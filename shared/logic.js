@@ -1187,9 +1187,6 @@ export function promoteToVeteran(piece, gs = gameState) {
 // ============================================================================
 export function handleSiphon(piece, gs = gameState) {
   if (!piece || piece.charges >= piece.ability.maxCharges) return false;
-  const rift = C.SHAPES.riftAreas.find((r) =>
-    r.cells.some(([rr, cc]) => rr === piece.row && cc === piece.col)
-  );
   const isOnFriendlyTerritory =
     gs.factionPassives[piece.team].ascension.ArcaneAttunement &&
     (piece.team === "snow"
@@ -1198,7 +1195,6 @@ export function handleSiphon(piece, gs = gameState) {
     ).has(`${piece.row},${piece.col}`);
 
   if (
-    rift ||
     C.SHAPES.shrineArea.some(([r, c]) => r === piece.row && c === piece.col) ||
     isOnFriendlyTerritory
   ) {
@@ -1207,10 +1203,10 @@ export function handleSiphon(piece, gs = gameState) {
       type: "ANIMATION",
       name: "SiphonParticles",
       pieceId: piece.id,
-      source: rift ? "rift" : "shrine"
+      source: "shrine"
     });
     flash(
-      `${C.PIECE_TYPES[piece.key].name} siphons energy.`,
+      `${C.PIECE_TYPES[piece.key].name} siphons energy from the Shrine.`,
       piece.team,
       gs
     );
@@ -1228,10 +1224,7 @@ export function handleTether(
   gs = gameState
 ) {
   if (!siphoner || siphoner.ability?.key !== "Siphon") return false;
-  const onRift = C.SHAPES.riftAreas.some((r) =>
-    r.cells.some(([rr, cc]) => rr === siphoner.row && cc === siphoner.col)
-  );
-  const maxRange = onRift ? 4 : 3;
+  const maxRange = 3;
   const canReach = (target) =>
     target &&
     Math.max(
@@ -1410,24 +1403,12 @@ export function ventOverload(siphoner, gs = gameState) {
     siphoner.overloadPoints <= 0
   )
     return false;
-  const onRift = C.SHAPES.riftAreas.some((r) =>
-    r.cells.some(([rr, cc]) => rr === siphoner.row && cc === siphoner.col)
-  );
   const onShrine = C.SHAPES.shrineArea.some(
     ([r, c]) => r === siphoner.row && c === siphoner.col
   );
   let vented = false;
 
-  if (onRift) {
-    triggerAbyssalForge(gs);
-    flash(
-      `${C.PIECE_TYPES[siphoner.key].name
-      } vents Overload into the Rift, triggering the Abyssal Forge!`,
-      siphoner.team,
-      gs
-    );
-    vented = true;
-  } else if (onShrine) {
+  if (onShrine) {
     gs.shrineChargeLevel = (gs.shrineChargeLevel || 0) + 1;
     emit(gs, {
       type: "ANIMATION",

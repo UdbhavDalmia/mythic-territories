@@ -150,15 +150,6 @@ function Board({
     return { r: visualRow, c: visualCol };
   };
 
-  // Check if cell is in a Rift zone
-  const isRiftCell = (r, c) => {
-    // Top-Left Rift
-    if (r <= 2 && c <= 2) return 'snow';
-    // Bottom-Right Rift
-    if (r >= 7 && c >= 7) return 'ash';
-    return null;
-  };
-
   // Render grid cells (memoized to eliminate redundant 100-cell VDOM allocations)
   const memoizedCells = useMemo(() => {
     if (!gameState) return null;
@@ -173,8 +164,6 @@ function Board({
     const wallSet = new Set((gameState?.glacialWalls || []).map(w => `${w.row},${w.col}`));
     const craterSet = new Set((gameState?.specialTerrains || []).filter(st => st.type === 'crater').map(st => `${Math.round(st.row)},${Math.round(st.col)}`));
 
-
-
     for (let i = 0; i < 100; i++) {
       const { r, c } = getCellCoords(i);
       const posKey = `${r},${c}`;
@@ -184,8 +173,6 @@ function Board({
       const isVoid = voidSet.has(posKey);
       const isWall = wallSet.has(posKey);
       const hasCrater = craterSet.has(posKey);
-      
-      const riftOwner = isRiftCell(r, c);
 
 
 
@@ -318,41 +305,6 @@ function Board({
         });
       });
     });
-
-    // 2. Conduit Link Active (line connecting rifts)
-    if (gameState?.conduitLinkActive && gameState.dynamicRifts?.length >= 2) {
-      const [r1, r2] = gameState.dynamicRifts;
-      const cell1 = r1.cells[4];
-      const cell2 = r2.cells[4];
-
-      let x1 = cell1[1] * 10 + 5;
-      let y1 = cell1[0] * 10 + 5;
-      let x2 = cell2[1] * 10 + 5;
-      let y2 = cell2[0] * 10 + 5;
-
-      if (isAsh) {
-        x1 = (9 - cell1[1]) * 10 + 5;
-        y1 = (9 - cell1[0]) * 10 + 5;
-        x2 = (9 - cell2[1]) * 10 + 5;
-        y2 = (9 - cell2[0]) * 10 + 5;
-      }
-
-      const conduitColor = gameState?.conduitTeam === 'snow' ? 'rgba(56,189,248,0.85)' : 'rgba(239,68,68,0.85)';
-
-      lines.push(
-        <line 
-          key="conduit-line"
-          x1={`${x1}%`} y1={`${y1}%`} x2={`${x2}%`} y2={`${y2}%`}
-          stroke={conduitColor} 
-          strokeWidth={4} 
-          strokeDasharray="6 3"
-          className="animate-[dash_1s_linear_infinite]"
-          style={{
-            filter: `drop-shadow(0 0 6px ${conduitColor})`
-          }}
-        />
-      );
-    }
 
     return (
       <svg className="absolute inset-0 w-full h-full pointer-events-none z-10">

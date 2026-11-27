@@ -101,12 +101,13 @@ export function renderTerritoryLayer(bgCtx, currentGs, isAshLocal, arg4, arg5, a
 
             // 1. Draw each unit's bounded territorial influence with seamless organic elemental blending
             (voronoi.cells || []).forEach(cell => {
-              if (!cell.polygon || cell.polygon.length < 3) return;
+              const poly = (cell.renderPolygon && cell.renderPolygon.length >= 3) ? cell.renderPolygon : cell.polygon;
+              if (!poly || poly.length < 3) return;
 
               tCtx.beginPath();
-              tCtx.moveTo(cell.polygon[0].x * CS, cell.polygon[0].y * CS);
-              for (let k = 1; k < cell.polygon.length; k++) {
-                tCtx.lineTo(cell.polygon[k].x * CS, cell.polygon[k].y * CS);
+              tCtx.moveTo(poly[0].x * CS, poly[0].y * CS);
+              for (let k = 1; k < poly.length; k++) {
+                tCtx.lineTo(poly[k].x * CS, poly[k].y * CS);
               }
               tCtx.closePath();
 

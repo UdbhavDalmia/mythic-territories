@@ -495,58 +495,34 @@ export default function Guide({ navigateTo }) {
 
               {/* Landmarks */}
               <section aria-labelledby="landmarks-heading" className="pt-6 border-t border-slate-800">
-                <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-slate-400">Special Buildings</span>
+                <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-slate-400">Special Landmark</span>
                 <h2 id="landmarks-heading" className="font-almendra text-2xl sm:text-3xl font-bold text-white tracking-wide mt-0.5 mb-6">
-                  Shrine and Rifts
+                  The Sacred Shrine
                 </h2>
 
-                <div className="grid gap-8 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-800">
-                  {/* Shrine */}
-                  <article id="rule-sacred-shrine" className="pr-0 md:pr-6 scroll-mt-36 space-y-4">
-                    <div className="flex items-center gap-2.5">
-                      <Landmark className="h-5 w-5 text-amber-400" aria-hidden="true" />
-                      <h3 className="font-almendra text-xl font-bold text-amber-300 tracking-wide">The Center Shrine</h3>
+                <article id="rule-sacred-shrine" className="max-w-2xl scroll-mt-36 space-y-4">
+                  <div className="flex items-center gap-2.5">
+                    <Landmark className="h-5 w-5 text-amber-400" aria-hidden="true" />
+                    <h3 className="font-almendra text-xl font-bold text-amber-300 tracking-wide">The Center Shrine</h3>
+                  </div>
+                  <p className="text-xs leading-relaxed text-slate-300">
+                    A 2×2 zone in the exact center of the arena. Slaying an enemy here empowers your unit with permanent <span className="font-semibold text-amber-300">+1 Power</span> and adds 1 sacrificial charge.
+                  </p>
+                  <div className="space-y-2 text-xs">
+                    <div className="border-l-2 border-amber-400/50 pl-3 py-0.5">
+                      <span className="font-semibold text-amber-300">At 2 charges:</span>
+                      <span className="text-slate-300 ml-1.5">The Shrine overloads and traps the unit upon the altar.</span>
                     </div>
-                    <p className="text-xs leading-relaxed text-slate-300">
-                      A 2×2 zone in the center. Killing an enemy here gives your unit permanent <span className="font-semibold text-amber-300">+1 Power</span> and adds 1 charge.
-                    </p>
-                    <div className="space-y-2 text-xs">
-                      <div className="border-l-2 border-amber-400/50 pl-3 py-0.5">
-                        <span className="font-semibold text-amber-300">At 2 charges:</span>
-                        <span className="text-slate-300 ml-1.5">The Shrine overloads and traps the unit inside.</span>
-                      </div>
-                      <div className="border-l-2 border-rose-400/50 pl-3 py-0.5">
-                        <span className="font-semibold text-rose-300">Release:</span>
-                        <span className="text-slate-300 ml-1.5">Free the trapped unit: lose 1 Power and skip 3 turns.</span>
-                      </div>
+                    <div className="border-l-2 border-rose-400/50 pl-3 py-0.5">
+                      <span className="font-semibold text-rose-300">Release:</span>
+                      <span className="text-slate-300 ml-1.5">Free the trapped unit: lose 1 Power and skip 3 turns.</span>
                     </div>
-                    <button className="text-xs font-semibold text-amber-400 hover:text-amber-300 transition-colors cursor-pointer inline-flex items-center gap-1 pt-1" onClick={() => setActiveTab('ASCENSION')}>
-                      <span>See Ascension rewards</span>
-                      <span>→</span>
-                    </button>
-                  </article>
-
-                  {/* Power Rifts */}
-                  <article id="rule-power-rifts-and-conduit" className="pt-6 md:pt-0 md:pl-6 scroll-mt-36 space-y-4">
-                    <div className="flex items-center gap-2.5">
-                      <Zap className="h-5 w-5 text-purple-400" aria-hidden="true" />
-                      <h3 className="font-almendra text-xl font-bold text-purple-300 tracking-wide">Corner Rifts</h3>
-                    </div>
-                    <p className="text-xs leading-relaxed text-slate-300">
-                      Two 3×3 Rifts in opposite corners. Put at least one friendly unit on each Rift to connect them.
-                    </p>
-                    <div className="space-y-2 text-xs">
-                      <div className="border-l-2 border-emerald-400/50 pl-3 py-0.5">
-                        <span className="font-semibold text-emerald-300">Uncontested:</span>
-                        <span className="text-slate-300 ml-1.5">Both units on the Rifts gain +2 Power and a shield.</span>
-                      </div>
-                      <div className="border-l-2 border-amber-400/50 pl-3 py-0.5">
-                        <span className="font-semibold text-amber-300">Contested:</span>
-                        <span className="text-slate-300 ml-1.5">If an enemy steps onto a Rift, your bonus drops to +1.</span>
-                      </div>
-                    </div>
-                  </article>
-                </div>
+                  </div>
+                  <button className="text-xs font-semibold text-amber-400 hover:text-amber-300 transition-colors cursor-pointer inline-flex items-center gap-1 pt-1" onClick={() => setActiveTab('ASCENSION')}>
+                    <span>See Ascension rewards</span>
+                    <span>→</span>
+                  </button>
+                </article>
               </section>
 
               {/* Special Terrain & Status Reference */}

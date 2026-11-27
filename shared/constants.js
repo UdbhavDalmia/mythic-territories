@@ -539,7 +539,7 @@ export const SHAPES = {
     [7, 1, "Striker"],
     [6, 0, "Mystic"]
   ],
-  riftAreas: [generateRift(0, 0, 3), generateRift(ROWS - 3, COLS - 3, 3)],
+  riftAreas: [],
   shrineArea: [
     [4, 4],
     [4, 5],
@@ -562,8 +562,8 @@ export const SHAPES = {
 
 export function getVoidScarCells(rift1, rift2) {
   const cells = new Set();
-  [rift1, rift2].forEach((rift) => {
-    rift.cells.forEach(([r, c]) => {
+  [rift1, rift2].filter(Boolean).forEach((rift) => {
+    (rift.cells || []).forEach(([r, c]) => {
       cells.add(`${r},${c}`);
       for (let dr = -1; dr <= 1; dr++)
         for (let dc = -1; dc <= 1; dc++) {

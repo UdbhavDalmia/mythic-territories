@@ -31,6 +31,7 @@ export const drawProjectiles = gs => Particles.drawProjectiles(ctx, gs);
 export function drawRifts(gs) {
   const targetCtx = ctx || effectsCtx;
   if (!targetCtx) return;
+  if (!C.SHAPES.riftAreas || !C.SHAPES.riftAreas.length) return;
   
   C.SHAPES.riftAreas.forEach(r => {
     r.pulsePhase += 0.06;

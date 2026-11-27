@@ -330,8 +330,8 @@ export const QUICK_STEPS = [
   },
   {
     number: '05',
-    title: 'Capture Landmarks',
-    description: 'Control Rifts for bonus Power and capture the center Shrine for permanent team upgrades.',
+    title: 'Sacred Shrine & Ascension',
+    description: 'Slay enemies on the center Shrine to build sacrificial charges, overload the altar, and sacrifice for permanent Ascension upgrades.',
     icon: Landmark,
     accent: 'text-ember-gold border-ember-gold/25 bg-ember-gold/10'
   }
@@ -374,7 +374,6 @@ export const COMMON_RULES = [
 export const TERRAIN_RULES = [
   { name: 'Unstable Ground', color: 'text-red-400', description: 'Enemies take 1 damage when stepping here. Lasts 3 turns.' },
   { name: 'Icy Ground', color: 'text-blue-300', description: 'Freezes the first enemy who steps here; they lose their next turn.' },
-  { name: 'Void Scar', color: 'text-purple-400', description: 'Dark energy around Rifts that boosts combat skills.' },
   { name: 'Glacial Wall', color: 'text-slate-300', description: 'Ice wall that blocks movement and vision for 3 turns.' },
   { name: 'Obsidian Pillar', color: 'text-orange-400', description: 'Solid rock that blocks attacks and gives nearby allies shields.' }
 ];
@@ -420,14 +419,6 @@ export const RULEBOOK_SEARCH_INDEX = [
     description: 'Shrine captures grant Power and charges that lead to Overload, Trapping, Release, or Ascension.',
     keywords: 'sacred shrine capture power charge overload trapped release sacrifice ascension',
     target: 'rule-sacred-shrine'
-  },
-  {
-    tab: 'RULES',
-    section: 'Common Rules',
-    title: 'Power Rifts and Conduit',
-    description: 'Occupy both Rifts to activate contested or uncontested Anchor bonuses.',
-    keywords: 'power rift conduit anchor contested uncontested ward void scar',
-    target: 'rule-power-rifts-and-conduit'
   },
   ...TERRAIN_RULES.map((terrain) => ({
     tab: 'RULES',

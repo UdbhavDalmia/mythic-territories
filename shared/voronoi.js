@@ -189,6 +189,8 @@ export function computePowerDiagram(pieces = [], bounds = MAP_BOUNDS) {
       synergy,
       // Bounded territory: starts with an influence envelope around unit according to power
       polygon: createBoundedPolygon(x, y, radius, numSides, bounds),
+      // Visual rendering polygon: only clipped against opposing factions so friendly units merge organically
+      renderPolygon: createBoundedPolygon(x, y, radius, numSides, bounds),
     };
   });
 
@@ -213,20 +215,35 @@ export function computePowerDiagram(pieces = [], bounds = MAP_BOUNDS) {
         // Coincident points: heavier weight keeps the territory
         if (s1.weight < s2.weight) {
           s1.polygon = [];
+          s1.renderPolygon = [];
           break;
         }
         continue;
       }
 
-      // Half-plane parameters: 2(x2 - x1)x + 2(y2 - y1)y + (x1^2 + y1^2 - w1) - (x2^2 + y2^2 - w2) <= 0
+      // Radical plane between s1 and s2:
+      // Clamp (w1 - w2) to [ -0.75 * distSq, 0.75 * distSq ] so the boundary
+      // always stays strictly between s1 and s2 (t in [0.125, 0.875]), preventing
+      // high-weight leaders from swallowing adjacent units into degenerate empty polygons.
+      const maxWeightDiff = distSq * 0.75;
+      const effWeightDiff = Math.max(-maxWeightDiff, Math.min(maxWeightDiff, s1.weight - s2.weight));
+
       const A = 2 * dx;
       const B = 2 * dy;
-      const C = (s1.x * s1.x + s1.y * s1.y - s1.weight) - (s2.x * s2.x + s2.y * s2.y - s2.weight);
+      const C = -2 * dx * s1.x - 2 * dy * s1.y - distSq - effWeightDiff;
 
       s1.polygon = clipPolygonWithHalfPlane(s1.polygon, A, B, C);
       if (s1.polygon.length < 3) {
         s1.polygon = [];
-        break;
+      }
+
+      // For visual rendering: only clip against OPPOSING factions.
+      // Allies on the same team merge their elemental fields seamlessly without jagged internal cuts.
+      if (s1.team !== s2.team && s1.renderPolygon && s1.renderPolygon.length >= 3) {
+        s1.renderPolygon = clipPolygonWithHalfPlane(s1.renderPolygon, A, B, C);
+        if (s1.renderPolygon.length < 3) {
+          s1.renderPolygon = [];
+        }
       }
     }
   }
@@ -248,6 +265,7 @@ export function computePowerDiagram(pieces = [], bounds = MAP_BOUNDS) {
       weight: s.weight,
       radius: s.radius,
       polygon: s.polygon,
+      renderPolygon: s.renderPolygon,
       area,
       centroid: getPolygonCentroid(s.polygon),
     };

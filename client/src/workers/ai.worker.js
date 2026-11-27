@@ -248,17 +248,7 @@ function evaluateBoardState(gameState, aiTeam, aiConfig) {
 
 // Evaluates the current state of the Conduit Link.
 function evaluateConduitLink(gameState, aiTeam, opponentTeam, aiConfig) {
-    if (gameState.conduitLinkActive) {
-        if (gameState.conduitTeam === aiTeam) {
-            return gameState.conduitIsContested ? 1500 : 3500;
-        } else {
-            return gameState.conduitIsContested ? -1500 : -3500;
-        }
-    }
-    const aiPiecesOnRifts = C.SHAPES.riftAreas.filter(rift =>
-        rift.cells.some(([r, c]) => C.getPieceAt(r, c, gameState.pieces)?.team === aiTeam)
-    ).length;
-    return aiPiecesOnRifts * 1000;
+    return 0;
 }
 
 // Evaluates the safety of the AI's leader.
@@ -383,7 +373,6 @@ function evaluatePieceSafety(gameState, aiTeam, opponentTeam, aiConfig, getMoves
 function evaluatePositionalValue(gameState, aiTeam, opponentTeam, aiConfig) {
     let score = 0;
     const centerSquares = [[4, 4], [4, 5], [5, 4], [5, 5], [3, 4], [3, 5], [6, 4], [6, 5], [4, 3], [5, 3], [4, 6], [5, 6]];
-    const riftCells = C.SHAPES.riftAreas.flatMap(r => r.cells);
 
     gameState.pieces.forEach(p => {
         const valueModifier = (C.PIECE_VALUES[p.key] || 100) / 500;
@@ -391,8 +380,6 @@ function evaluatePositionalValue(gameState, aiTeam, opponentTeam, aiConfig) {
 
         if (centerSquares.some(([r, c]) => r === p.row && c === p.col)) positionBonus += 150;
         else if (centerSquares.some(([r, c]) => Math.max(Math.abs(r - p.row), Math.abs(c - p.col)) <= 1)) positionBonus += 50;
-
-        if (riftCells.some(([r, c]) => r === p.row && c === p.col)) positionBonus += 100;
 
         if (p.team === aiTeam) score += positionBonus * valueModifier;
         else score -= positionBonus * valueModifier;
@@ -507,10 +494,9 @@ function getOrderedActions(gameState, team) {
                 if (isUltimate && p.hasUsedUltimate) {
                     // skip used ultimate
                 } else if (p.ability.key === 'Siphon') {
-                    const onRift = C.SHAPES.riftAreas.some(rift => rift.cells.some(([rr, cc]) => rr === p.row && cc === p.col));
                     const onShrine = C.SHAPES.shrineArea.some(([rr, cc]) => rr === p.row && cc === p.col);
                     const canGain = (p.charges || 0) < (p.ability.maxCharges || 3);
-                    if ((onRift || onShrine) && canGain) {
+                    if (onShrine && canGain) {
                         possibleActions.push({ type: 'ability', piece: p, abilityKey: 'Siphon', target: null });
                     }
                 } else {
