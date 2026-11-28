@@ -11,6 +11,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      '@sounds': path.resolve(__dirname, './src/sounds'),
       '@services': path.resolve(__dirname, './src/services'),
       '@shared': path.resolve(__dirname, '../shared'),
       '@frostLord': path.resolve(__dirname, '../shared/units/frostLord'),

@@ -4,8 +4,11 @@ import ArrowLeft from 'lucide-react/dist/esm/icons/arrow-left.js';
 import BookOpen from 'lucide-react/dist/esm/icons/book-open.js';
 import ScrollText from 'lucide-react/dist/esm/icons/scroll-text.js';
 import SettingsIcon from 'lucide-react/dist/esm/icons/settings.js';
+import Volume2 from 'lucide-react/dist/esm/icons/volume-2.js';
+import VolumeX from 'lucide-react/dist/esm/icons/volume-x.js';
 import { getMotionPreference, applyMotionPreference } from '../services/motionPreference.js';
 import { getHapticsEnabled, setHapticsEnabled, triggerHaptic } from '../services/haptics.js';
+import { useSoundSettings } from '@sounds';
 
 export { getMotionPreference, applyMotionPreference };
 
@@ -13,6 +16,7 @@ export default function Settings({ navigateTo }) {
   const pageRef = useRef(null);
   const [motionMode, setMotionMode] = useState(getMotionPreference);
   const [hapticsEnabled, setHapticsEnabledState] = useState(getHapticsEnabled);
+  const { bgmVolume, bgmMuted, setBgmVolume, toggleBgmMute } = useSoundSettings();
 
   useLayoutEffect(() => {
     let active = true;
@@ -192,6 +196,61 @@ export default function Settings({ navigateTo }) {
                 }`}
               />
             </button>
+          </div>
+
+          {/* Row 3: Music Volume */}
+          <div className="py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div className="text-base text-white font-medium flex items-center gap-2">
+                <span>Music Volume</span>
+                <span className="text-xs text-amber-400 font-mono">
+                  {bgmMuted ? 'Muted' : `${Math.round(bgmVolume * 100)}%`}
+                </span>
+              </div>
+              <div className="text-xs text-slate-300 mt-0.5">Main menu background music.</div>
+            </div>
+
+            <div className="flex items-center gap-3 w-full sm:w-56 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  toggleBgmMute();
+                  if (hapticsEnabled) triggerHaptic('light');
+                }}
+                className={`p-2 rounded-lg border transition-colors cursor-pointer ${
+                  bgmMuted
+                    ? 'border-red-500/50 bg-red-950/30 text-red-400 hover:bg-red-900/40'
+                    : 'border-slate-700/60 bg-slate-800/80 text-amber-400 hover:text-amber-300 hover:border-amber-400/50'
+                }`}
+                title={bgmMuted ? 'Unmute music' : 'Mute music'}
+                aria-label={bgmMuted ? 'Unmute music' : 'Mute music'}
+              >
+                {bgmMuted || bgmVolume === 0 ? (
+                  <VolumeX className="h-4 w-4" />
+                ) : (
+                  <Volume2 className="h-4 w-4" />
+                )}
+              </button>
+
+              <div className="relative flex-1 flex items-center">
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.01"
+                  value={bgmMuted ? 0 : bgmVolume}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    if (bgmMuted && val > 0) {
+                      toggleBgmMute();
+                    }
+                    setBgmVolume(val);
+                  }}
+                  className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-amber-400 focus:outline-none"
+                  aria-label="Music volume slider"
+                />
+              </div>
+            </div>
           </div>
         </div>
       </main>

@@ -3,6 +3,7 @@ import { computePowerDiagram, isPointInPolygon } from '@shared/voronoi.js';
 import { getValidMoves, getPieceMoveRadius } from '@shared/utils.js';
 import * as Effects from '@/effects';
 import { drawCastAnimations } from '../services/spriteAnimator.js';
+import { drawAllShrineEffects } from '../effects/shrineEffects.js';
 
 export function isPointInTeamTerritory(px, py, cells, CS) {
   if (!cells || cells.length === 0) return false;
@@ -1376,6 +1377,9 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
       if (Effects.drawShieldBreakAnimations) {
         Effects.drawShieldBreakAnimations(ctx, currentGs);
       }
+
+      // Shrine dynamic ambient & atmospheric effects (Basin micro-bubbles, vapors, etc.)
+      drawAllShrineEffects(ctx, currentGs, CS);
 
       if (Effects.drawShrineEffects) Effects.drawShrineEffects(currentGs);
 

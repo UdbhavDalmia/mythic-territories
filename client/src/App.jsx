@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useState, useEffect } from 'react';
 import Lobby from './components/Lobby.jsx';
+import { soundEngine } from '@sounds';
 
 const loadGame = () => import('./components/Game.jsx');
 const loadGuide = () => import('./components/Guide.jsx');
@@ -117,6 +118,15 @@ export default function App() {
       document.body.classList.remove('overflow-hidden');
       document.documentElement.style.overflow = '';
       document.body.style.overflow = '';
+    }
+  }, [view]);
+
+  // Main menu BGM management: plays in lobby / menu screens, stops inside active game
+  useEffect(() => {
+    if (view === 'GAME') {
+      soundEngine.stopBgm(0.6);
+    } else {
+      soundEngine.playBgm('mainMenu', 0.8);
     }
   }, [view]);
 

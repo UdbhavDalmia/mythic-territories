@@ -153,6 +153,9 @@ export function createMockContext2D(canvas = null) {
     arc(x, y, radius, startAngle, endAngle, anticlockwise) {
       calls.push({ method: 'arc', args: [x, y, radius, startAngle, endAngle, anticlockwise] });
     },
+    ellipse(x, y, radiusX, radiusY, rotation, startAngle, endAngle, anticlockwise) {
+      calls.push({ method: 'ellipse', args: [x, y, radiusX, radiusY, rotation, startAngle, endAngle, anticlockwise] });
+    },
     rect(x, y, w, h) {
       calls.push({ method: 'rect', args: [x, y, w, h] });
     },

@@ -3,6 +3,8 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["src/*"],
+      "@sounds/*": ["src/sounds/*"],
+      "@sounds": ["src/sounds/index.js"],
       "@shared/*": ["../shared/*"]
     },
     "jsx": "react-jsx"
