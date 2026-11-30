@@ -18,8 +18,6 @@ function GameActionDrawer({
   selectedPiece,
   selectedPieceName,
   hasPrimaryAbility,
-  hasSiphon,
-  hasRiftPulse,
   canDespawn,
   isMyTurn,
   sendAction,
@@ -217,7 +215,7 @@ function GameActionDrawer({
                         {hasPrimaryAbility && (
                           <button 
                             className="ability-btn-mobile primary-action" 
-                            onClick={() => isMyTurn && (selectedPiece.ability.cooldown || 0) <= 0 && sendAction('ABILITY', { pieceId: selectedPiece.id, abilityKey: selectedPiece.ability.key })} 
+                            onClick={() => isMyTurn && (selectedPiece.ability.cooldown || 0) <= 0 && sendAction('ABILITY', { pieceId: selectedPiece.id, abilityKey: selectedPiece.ability.key }) && setDrawerExpanded(false)} 
                             onMouseEnter={() => setHoveredAbilityKey(selectedPiece.ability.key)}
                             onMouseLeave={() => setHoveredAbilityKey(null)}
                             disabled={!isMyTurn || (selectedPiece.ability.cooldown || 0) > 0}
@@ -226,19 +224,13 @@ function GameActionDrawer({
                             {(selectedPiece.ability.cooldown || 0) > 0 ? ` (CD: ${selectedPiece.ability.cooldown})` : ''}
                           </button>
                         )}
-                        {hasSiphon && (
-                          <button className="ability-btn-mobile primary-action" onClick={() => isMyTurn && sendAction('ABILITY', { pieceId: selectedPiece.id, abilityKey: 'Siphon' })} disabled={!isMyTurn}>Siphon</button>
-                        )}
-                        {hasRiftPulse && (
-                          <button className="ability-btn-mobile" onClick={() => isMyTurn && sendAction('RIFT_PULSE', { pieceId: selectedPiece.id })} disabled={!isMyTurn}>Rift Pulse</button>
-                        )}
                         {selectedPiece.tethers && selectedPiece.tethers.length > 0 && (
-                          <button className="ability-btn-mobile unleash-btn" onClick={() => sendAction('RELEASE', { pieceId: selectedPiece.id })}>Release</button>
+                          <button className="ability-btn-mobile unleash-btn" onClick={() => sendAction('RELEASE', { pieceId: selectedPiece.id }) && setDrawerExpanded(false)}>Release</button>
                         )}
                         {canDespawn && (
                           <button 
                             className="ability-btn-mobile" 
-                            onClick={() => isMyTurn && sendAction('DESPAWN', { pieceId: selectedPiece.id })}
+                            onClick={() => isMyTurn && sendAction('DESPAWN', { pieceId: selectedPiece.id }) && setDrawerExpanded(false)}
                             disabled={!isMyTurn}
                           >
                             Despawn

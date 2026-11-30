@@ -168,7 +168,6 @@ export function createBaseGameState() {
     voidScarSquares: [],
     deathMeteors: [],
     groundEffectParticles: [],
-    siphonParticles: [],
     conduitParticles: [],
     shrineParticles: [],
     battleParticles: [],

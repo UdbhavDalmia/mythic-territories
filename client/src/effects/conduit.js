@@ -66,76 +66,7 @@ export function updateConduitParticles(gameState, startX, startY, endX, endY) {
   }
 }
 
-export function spawnSiphonParticles(piece, sourceType, gameState) {
-  const targetX = piece.col * C.CELL_SIZE + C.CELL_SIZE / 2;
-  const targetY = piece.row * C.CELL_SIZE + C.CELL_SIZE / 2;
-  let startX;
-  let startY;
-  let color;
-
-  if (sourceType === 'rift') {
-    const rift = C.SHAPES.riftAreas.find(r => r.cells.some(([rr, cc]) => rr === piece.row && cc === piece.col));
-    const [riftR, riftC] = rift.cells[4];
-    startX = riftC * C.CELL_SIZE + C.CELL_SIZE / 2;
-    startY = riftR * C.CELL_SIZE + C.CELL_SIZE / 2;
-    color = '190, 120, 255';
-  } else {
-    startX = 5 * C.CELL_SIZE;
-    startY = 5 * C.CELL_SIZE;
-    color = '220, 20, 60';
-  }
-
-  for (let i = 0; i < 30; i++) {
-    const spawnX = startX + (Math.random() - 0.5) * C.CELL_SIZE * 1.5;
-    const spawnY = startY + (Math.random() - 0.5) * C.CELL_SIZE * 1.5;
-    gameState.siphonParticles.push({
-      x: spawnX,
-      y: spawnY,
-      targetX,
-      targetY,
-      alpha: 1,
-      radius: Math.random() * 2 + 1.5,
-      color,
-      speed: Math.random() * 3 + 2
-    });
-  }
-}
-
-export function drawSiphonParticles(ctx, gameState) {
-  if (!gameState?.siphonParticles?.length) return;
-  ctx.shadowBlur = 8;
-  for (let i = gameState.siphonParticles.length - 1; i >= 0; i--) {
-    const p = gameState.siphonParticles[i];
-    const dx = p.targetX - p.x;
-    const dy = p.targetY - p.y;
-    const distSq = dx * dx + dy * dy;
-
-    if (distSq < p.speed * p.speed) {
-      gameState.siphonParticles.splice(i, 1);
-      continue;
-    }
-
-    const dist = Math.sqrt(distSq);
-    p.x += (dx / dist) * p.speed;
-    p.y += (dy / dist) * p.speed;
-    p.alpha -= 0.01;
-    if (p.alpha <= 0) {
-      gameState.siphonParticles.splice(i, 1);
-      continue;
-    }
-
-    ctx.fillStyle = `rgba(${p.color}, ${p.alpha})`;
-    ctx.shadowColor = `rgba(${p.color}, 1)`;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.shadowBlur = 0;
-}
-
-export function drawSiphonRunes(ctx, piece, gameState) {
-  if (!piece || piece.ability?.name !== 'Siphon' || !piece.charges || piece.charges <= 0) return;
-
+export function drawChargedUnit(ctx, piece) {
   const centerX = piece.col * C.CELL_SIZE + C.CELL_SIZE / 2;
   const centerY = piece.row * C.CELL_SIZE + C.CELL_SIZE / 2;
   const time = performance.now() * 0.002;

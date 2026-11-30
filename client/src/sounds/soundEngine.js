@@ -321,11 +321,33 @@ class SoundEngine {
     return this.bgmMuted;
   }
 
-  /**
-   * Sound Effect stub for future SFX additions
-   */
   async playSfx(sfxKey, volumeScale = 1.0) {
     if (this.sfxMuted || this.sfxVolume <= 0) return;
+    const ctx = this._getAudioContext();
+    if (!ctx) return;
+    const track = SFX_TRACKS[sfxKey];
+    if (!track) return;
+    if (this.audioBufferCache.has(sfxKey)) {
+      const buffer = this.audioBufferCache.get(sfxKey);
+      this._playBuffer(buffer, this.sfxGain, volumeScale);
+      return;
+    }
+    const buffer = await this._loadBuffer(track.src);
+    if (!buffer) return;
+    this.audioBufferCache.set(sfxKey, buffer);
+    this._playBuffer(buffer, this.sfxGain, volumeScale);
+  }
+
+  _playBuffer(buffer, gainNode, volumeScale) {
+    const ctx = this._getAudioContext();
+    if (!ctx) return;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(gainNode);
+    const now = ctx.currentTime;
+    const targetVol = Math.min(Math.max(this.sfxVolume * volumeScale, 0), 1);
+    gainNode.gain.setValueAtTime(targetVol, now);
+    source.start(0);
   }
 
   setSfxVolume(volume) {

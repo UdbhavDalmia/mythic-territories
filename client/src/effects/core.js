@@ -46,16 +46,6 @@ export function drawRifts(gs) {
 export const drawShockwaves = gs => Particles.drawShockwaves(ctx, gs);
 export const drawShrineEffects = gs => Shrine.drawShrineEffects(ctx, gs);
 export const drawShrineOverloadEffects = gs => Shrine.drawShrineOverloadEffects(ctx, gs);
-export const drawSiphonParticles = gs => Conduit.drawSiphonParticles(ctx, gs);
-export const drawSiphonRunes = (piece, gs) => Conduit.drawSiphonRunes(ctx, piece, gs);
-
-export const initParticles = gs => Particles.initParticles(gs);
-export const spawnBattleParticles = (a, d, gs) => Particles.spawnBattleParticles(a, d, gs);
-export const spawnBurningGroundParticle = (r, c, gs) => Terrain.spawnBurningGroundParticle(r, c, gs);
-export const spawnMarkHitParticles = (t, gs) => Particles.spawnMarkHitParticles(t, gs);
-export const spawnSiphonParticles = (p, src, gs) => Conduit.spawnSiphonParticles(p, src, gs);
-export const triggerShrineOverloadEffects = (gs, isNova = false) => Shrine.triggerShrineOverloadEffects(gs, isNova);
-export const updateConduitParticles = (gs, sx, sy, ex, ey) => Conduit.updateConduitParticles(gs, sx, sy, ex, ey);
 export const updateShrineParticles = (charge, gs) => Shrine.updateShrineParticles(charge, gs);
 
 export function triggerShatterCapture(x, y, color) {

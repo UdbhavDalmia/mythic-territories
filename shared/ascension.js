@@ -75,7 +75,6 @@ export function executeAscensionChoice(gameState, choice) {
     Brawler: ["Rampage", "Vengeance"],
     Skirmisher: ["AcrobaticTactics", "HitAndRun"],
     Mystic: ["ArcaneAttunement", "RiftReinforcement"],
-    Siphoner: ["PrimalPower", "EnergySiphon"],
     Mage: ["ElementalHarmony", "MagicalSupremacy"],
     Striker: ["LethalPrecision", "TargetedWeakness"],
     Warrior: ["UnstoppableForce", "HomeFieldAdvantage"],

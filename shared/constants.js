@@ -345,7 +345,7 @@ export const PIECE_TYPES = {
     power: 3,
     stats: { hp: 8, def: 2, strength: 3, range: 1, agility: 3, control: 0.1 },
     ability: { name: "Frenzied Dash", key: "FrenziedDash" },
-    veteranAbility: { key: "SiphonCharge", isPermanentUpgrade: true }
+    veteranAbility: { name: "Frenzied Dash", key: "FrenziedDash" },
   },
   ashMagmaSpitter: {
     name: "Magma Spitter",
@@ -358,17 +358,6 @@ export const PIECE_TYPES = {
     }
   },
   ashMagmaShaper: UNIT_REGISTRY.ashMagmaShaper.stats,
-  ashRiftForger: {
-    name: "Rift Forger",
-    power: 2,
-    stats: { hp: 7, def: 1, strength: 2, range: 2, agility: 2, control: 0.1 },
-    ability: { name: "Unstable Ground", key: "UnstableGround" },
-    veteranAbility: {
-      key: "VolatileForge",
-      isPermanentUpgrade: true,
-      isPassive: true
-    }
-  },
   ashAshReaper: UNIT_REGISTRY.ashAshReaper.stats,
   ashScorchPriest: {
     name: "Scorch Priest",
@@ -500,7 +489,6 @@ export const TEAM_PIECES = {
     Mystic: "snowHoarfrostMystic",
     Priest: "snowSoulFreeze",
     Shaper: "snowIceWeaver",
-    Siphoner: UNIT_REGISTRY.snowSoulLinker.key,
     Skirmisher: "snowArcticTrapper",
     Striker: "snowFrostbiteStalker",
     Tyrant: UNIT_REGISTRY.snowFrostLord.key,
@@ -548,9 +536,9 @@ export const SHAPES = {
   ],
   topLayout: [
     [0, 9, "Tyrant"],
-    [0, 8, "Siphoner"],
-    [0, 7, "Brawler"],
-    [0, 6, "Shaper"],
+    [0, 8, "Brawler"],
+    [0, 7, "Mage"],
+    [0, 6, "Priest"],
     [1, 9, "Mage"],
     [1, 8, "Priest"],
     [1, 7, "Skirmisher"],
@@ -641,22 +629,6 @@ export const ASCENSION_CHOICES = {
       passive:
         "Faction Passive: Conduit Contested state always gives full +2 Power.",
       key: "RiftReinforcement"
-    }
-  },
-  Siphoner: {
-    A: {
-      name: "Primal Power",
-      team: {
-        snow: "Glacial Mage: Summoned Wisp is Power 1.",
-        ash: "Magma Spitter: Lava Glob targets up to Power 3."
-      },
-      key: "PrimalPower"
-    },
-    B: {
-      name: "Energy Siphon",
-      passive:
-        "Faction Passive: New capture adjacent to enemy Dazes enemy for 1 turn.",
-      key: "EnergySiphon"
     }
   },
   Mage: {

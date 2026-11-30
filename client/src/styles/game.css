@@ -727,7 +727,6 @@ body::before {
 .ascension-cancel-btn,
 #abilityBtn,
 #despawnBtn,
-#siphonBtn,
 .unleash-btn,
 #riftPulseBtn,
 .menu-btn,
@@ -756,9 +755,7 @@ body::before {
 .ascension-btn:hover,
 #abilityBtn:not(:disabled):hover,
 #despawnBtn:not(:disabled):hover,
-#siphonBtn:not(:disabled):hover,
 .unleash-btn:not(:disabled):hover,
-#riftPulseBtn:not(:disabled):hover,
 .menu-btn:not(:disabled):hover,
 .action-btn:hover {
    background: var(--elemental-glow, #66aaff);

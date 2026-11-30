@@ -81,7 +81,6 @@ export function generatePieceInfoHtml(piece, gameState) {
   if (piece.stuck > 0) statuses.push(`Stuck (${piece.stuck} turns)`);
   if (piece.isDazed) statuses.push('Dazed');
   if (piece.hasDefensiveWard) statuses.push('Ward (Immune)');
-  if (piece.canRiftPulse) statuses.push('Rift Pulse Ready');
   if (piece.isTrapped) statuses.push('Trapped by Shrine');
   if (piece.hasDeathMeteorInvincibility) {
     const tLeft = piece.deathMeteorInvincibilityTurns || 1;
@@ -113,7 +112,7 @@ export function generatePieceInfoHtml(piece, gameState) {
 
   if (statuses.length > 0) info += `<span style="color:#ffff55;font-size:11px;">Status: ${statuses.join(', ')}</span><br>`;
   
-  if (piece.ability?.key && piece.ability.key !== 'Siphon') {
+  if (piece.ability?.key) {
     const cdText = (piece.ability.cooldown || 0) > 0 ? `CD: ${piece.ability.cooldown}` : 'Ready';
     info += `<div style="margin-top:5px;font-size:11px;line-height:1.3;"><span style="color:#88ccff">Active:</span> <span style="color:#ffcc00">${piece.ability.name}</span> (${cdText})`;
     const desc = C.ABILITY_DESCRIPTIONS[piece.ability.key];

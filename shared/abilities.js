@@ -66,7 +66,6 @@ export const ABILITY_VALUES = {
   ScorchedRetreat: { range: 1, cooldown: 3 },
   SetSnare: { range: 2, cooldown: 4, duration: 3 },
   Shrine: { powerBoost: 1, overloadCharges: 2 },
-  Siphon: { maxCharges: 3 },
   GlacialFracture: GLACIAL_FRACTURE_VALUES,
   AColdFarewell: A_COLD_FAREWELL_VALUES,
   SummonIceWisp: SUMMON_ICE_WISP_VALUES,
@@ -77,7 +76,6 @@ export const ABILITY_VALUES = {
   FrostbiteCurse: { cooldown: 4, range: 2, duration: 2, powerDebuff: 1 },
   DistractingRoar: { cooldown: 2, range: 1, duration: 2, powerDebuff: 1 },
   IcyShift: { cooldown: 5, range: 2, duration: 2 },
-  SiphonCharge: { permDamageCost: 1, cooldownReset: "FrenziedDash" },
   BlazeLunge: { cooldown: 4, range: 2 },
   VolatileCinder: { cooldown: 4, range: 3, damage: 1 },
   SoulfireBurst: { cooldown: 6, range: 3, damage: 1 },
@@ -630,11 +628,6 @@ export const ABILITIES = {
     requiresTargeting: true,
     range: ABILITY_VALUES.IcyShift.range,
     targetType: "any",
-    effect: () => { }
-  },
-  SiphonCharge: {
-    name: "Siphon Charge",
-    requiresTargeting: false,
     effect: () => { }
   },
   BlazeLunge: {

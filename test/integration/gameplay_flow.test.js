@@ -191,23 +191,6 @@ describe('Integration: Gameplay Flow, Simulations & Win/Defeat Conditions', () =
       assert.ok(rehydrated.specialTerrains.some(t => t.type === 'crater'));
     });
 
-    test('RW-05: Conduit siphon and ancient shrine overload particle loop with split effects', async () => {
-      const core = await import(path.resolve(rootDir, 'client/src/effects/core.js'));
-      const unitEffects = await import(path.resolve(rootDir, 'client/src/effects/unitEffects.js'));
-
-      const ctx = createMockContext2D();
-      core.initEffects(ctx, ctx);
-
-      const gs = createActiveCombatGameState();
-      gs.shrineChargeLevel = 5;
-      gs.shrineIsOverloaded = true;
-      gs.conduitLinkActive = true;
-
-      assert.doesNotThrow(() => {
-        core.drawShrineEffects(gs);
-        core.drawConduitParticles(gs);
-        core.drawSiphonParticles(gs);
-      });
 
       assert.ok(unitEffects.drawGlacialFractureAnimations);
     });

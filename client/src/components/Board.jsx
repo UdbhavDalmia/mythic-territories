@@ -11,10 +11,10 @@ import {
   renderEnvironmentalEffects
 } from '../rendering/boardRenderer.js';
 
-function Board({ 
-  gameState, 
-  myTeam, 
-  onCellClick, 
+function Board({
+  gameState,
+  myTeam,
+  onCellClick,
   onPieceClick,
   onBoardClick,
   onMouseEnterPiece,
@@ -143,7 +143,7 @@ function Board({
   const getCellCoords = (index) => {
     const visualRow = Math.floor(index / 10);
     const visualCol = index % 10;
-    
+
     if (isAsh) {
       return { r: 9 - visualRow, c: 9 - visualCol };
     }
@@ -189,7 +189,7 @@ function Board({
       } else if (isWall) {
         if (isObsidian) {
           // Minimal, natural blend into the terrain without high-contrast black box cutoff
-          cellStyle = { 
+          cellStyle = {
             backgroundColor: 'transparent',
             border: 'none',
             boxShadow: 'none'
@@ -202,7 +202,7 @@ function Board({
       }
 
       cells.push(
-        <div 
+        <div
           key={i}
           style={cellStyle}
           className={`relative w-full aspect-square flex items-center justify-center pointer-events-none ${cellClass}`}
@@ -212,10 +212,10 @@ function Board({
             <div className={`absolute inset-0 flex flex-col items-center justify-center pointer-events-none p-0.5 ${isObsidian ? 'overflow-hidden' : ''}`}>
               {isObsidian ? (
                 <>
-                  <img 
-                    src="/images/obsidian-pillar.webp" 
-                    alt="Obsidian Pillar" 
-                    className="w-full h-full object-contain filter drop-shadow-[0_8px_14px_rgba(0,0,0,0.7)] select-none pointer-events-none animate-pillar-erupt" 
+                  <img
+                    src="/images/obsidian-pillar.webp"
+                    alt="Obsidian Pillar"
+                    className="w-full h-full object-contain filter drop-shadow-[0_8px_14px_rgba(0,0,0,0.7)] select-none pointer-events-none animate-pillar-erupt"
                   />
                   <div className="absolute bottom-1 right-1 bg-black/80 text-orange-200 border border-orange-500/50 rounded-full w-4 h-4 flex items-center justify-center text-[10px] font-bold shadow-md pointer-events-none z-10">
                     {wallObj.duration}
@@ -258,51 +258,30 @@ function Board({
 
     const lines = [];
 
-    // 1. Siphon Tethers
-    gameState.pieces.forEach(siphoner => {
-      if (siphoner.ability?.key !== 'Siphon' || !Array.isArray(siphoner.tethers)) return;
-
-      siphoner.tethers.forEach((t, tIdx) => {
-        const ally = t.allyId !== null ? gameState.pieces.find(p => p.id === t.allyId) : null;
-        const enemy = t.enemyId !== null ? gameState.pieces.find(p => p.id === t.enemyId) : null;
-        
-        const targets = [];
-        if (ally) targets.push(ally);
-        if (enemy) targets.push(enemy);
-
-        targets.forEach((target, targetIdx) => {
-          // Visual percentages
-          let x1 = siphoner.col * 10 + 5;
-          let y1 = siphoner.row * 10 + 5;
-          let x2 = target.col * 10 + 5;
-          let y2 = target.row * 10 + 5;
-
-          if (isAsh) {
-            x1 = (9 - siphoner.col) * 10 + 5;
-            y1 = (9 - siphoner.row) * 10 + 5;
-            x2 = (9 - target.col) * 10 + 5;
-            y2 = (9 - target.row) * 10 + 5;
-          }
-
-          const strokeColor = siphoner.team === 'snow' ? 'rgba(34,211,238,0.8)' : 'rgba(249,115,22,0.8)';
-          const id = `tether-${siphoner.id}-${target.id}-${tIdx}`;
-
-          lines.push(
-            <g key={id}>
-              {/* Pulsing energy glow line */}
-              <line 
-                x1={`${x1}%`} y1={`${y1}%`} x2={`${x2}%`} y2={`${y2}%`}
-                stroke={strokeColor} 
-                strokeWidth={3} 
-                strokeDasharray="4 4"
-                className="animate-[dash_2s_linear_infinite]"
-                style={{
-                  filter: `drop-shadow(0 0 4px ${strokeColor})`
-                }}
-              />
-            </g>
-          );
-        });
+    // Energy links between conjoined units
+    gameState.pieces.forEach(piece => {
+      if (!piece.tethers || !Array.isArray(piece.tethers)) return;
+      const fromCol = piece.col * 10 + 5;
+      const fromRow = piece.row * 10 + 5;
+      const strokeColor = piece.team === 'snow' ? '#64c8ff' : '#ff6450';
+      piece.tethers.forEach(targetId => {
+        const target = gameState.pieces.find(p => p.id === targetId);
+        if (!target) return;
+        const toCol = target.col * 10 + 5;
+        const toRow = target.row * 10 + 5;
+        lines.push(
+          <g key={`tether-${piece.id}-${targetId}`}>
+            <line
+              x1={`${fromCol}%`} y1={`${fromRow}%`}
+              x2={`${toCol}%`} y2={`${toRow}%`}
+              stroke={strokeColor}
+              strokeWidth={3}
+              strokeDasharray="4 4"
+              className="animate-[dash_2s_linear_infinite]"
+              style={{ filter: `drop-shadow(0 0 4px ${strokeColor})` }}
+            />
+          </g>
+        );
       });
     });
 
@@ -313,101 +292,101 @@ function Board({
     );
   };
 
-  const handleBoardContainerClick = (e) => {
-    if (!onBoardClick) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    const clickY = e.clientY - rect.top;
-    const visualCol = Math.max(0, Math.min(10, (clickX / rect.width) * 10));
-    const visualRow = Math.max(0, Math.min(10, (clickY / rect.height) * 10));
-    const rawR = isAsh ? 10 - visualRow : visualRow;
-    const rawC = isAsh ? 10 - visualCol : visualCol;
-    const r = Number(rawR.toFixed(2));
-    const c = Number(rawC.toFixed(2));
-    onBoardClick(r, c);
+const handleBoardContainerClick = (e) => {
+  if (!onBoardClick) return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  const clickX = e.clientX - rect.left;
+  const clickY = e.clientY - rect.top;
+  const visualCol = Math.max(0, Math.min(10, (clickX / rect.width) * 10));
+  const visualRow = Math.max(0, Math.min(10, (clickY / rect.height) * 10));
+  const rawR = isAsh ? 10 - visualRow : visualRow;
+  const rawC = isAsh ? 10 - visualCol : visualCol;
+  const r = Number(rawR.toFixed(2));
+  const c = Number(rawC.toFixed(2));
+  onBoardClick(r, c);
+};
+
+const handlePointerMove = (e) => {
+  const rect = e.currentTarget.getBoundingClientRect();
+  const clickX = e.clientX - rect.left;
+  const clickY = e.clientY - rect.top;
+  const visualCol = Math.max(0, Math.min(10, (clickX / rect.width) * 10));
+  const visualRow = Math.max(0, Math.min(10, (clickY / rect.height) * 10));
+  const rawR = isAsh ? 10 - visualRow : visualRow;
+  const rawC = isAsh ? 10 - visualCol : visualCol;
+  mousePosRef.current = {
+    r: Number(rawR.toFixed(2)),
+    c: Number(rawC.toFixed(2)),
+    visualCol,
+    visualRow,
+    active: true
   };
+};
 
-  const handlePointerMove = (e) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    const clickY = e.clientY - rect.top;
-    const visualCol = Math.max(0, Math.min(10, (clickX / rect.width) * 10));
-    const visualRow = Math.max(0, Math.min(10, (clickY / rect.height) * 10));
-    const rawR = isAsh ? 10 - visualRow : visualRow;
-    const rawC = isAsh ? 10 - visualCol : visualCol;
-    mousePosRef.current = {
-      r: Number(rawR.toFixed(2)),
-      c: Number(rawC.toFixed(2)),
-      visualCol,
-      visualRow,
-      active: true
-    };
-  };
+const handlePointerLeave = () => {
+  mousePosRef.current.active = false;
+};
 
-  const handlePointerLeave = () => {
-    mousePosRef.current.active = false;
-  };
-
-  return (
-    <div 
-      id="gameBoard"
-      className="relative select-none overflow-hidden"
-      onClick={handleBoardContainerClick}
-      onPointerMove={handlePointerMove}
-      onPointerLeave={handlePointerLeave}
-      style={{
-        backgroundImage: isAsh ? "url('/images/bg-game2.webp')" : "url('/images/bg-game.webp')",
-        backgroundSize: '100% 100%',
-        backgroundRepeat: 'no-repeat',
-        backgroundPosition: 'center center'
-      }}
-    >
-      {/* 1. Grid Cells Layer */}
-      <div className="absolute inset-0 grid grid-cols-10 grid-rows-10 z-0">
-        {memoizedCells}
-      </div>
-
-      {/* 1b. Background Canvas Layer for territory trails (renders UNDER pieces) */}
-      <canvas 
-        ref={bgCanvasRef} 
-        width={C.CANVAS_SIZE} 
-        height={C.CANVAS_SIZE} 
-        className="absolute inset-0 w-full h-full pointer-events-none"
-        style={{ zIndex: 5 }}
-      />
-
-      {/* 2. SVG Tether & Ley Line Connections Overlay */}
-      {renderSVGOverlays()}
-
-      {/* 3. Canvas Layer for high-performance particle animation effects (above pieces) */}
-      <canvas 
-        ref={canvasRef} 
-        width={C.CANVAS_SIZE} 
-        height={C.CANVAS_SIZE} 
-        className="absolute inset-0 w-full h-full pointer-events-none z-30" 
-      />
-
-      {/* 4. Piece Component Tokens absolute overlay */}
-      {gameState?.pieces && gameState.pieces.map(piece => {
-        // Don't render if trapped (drawn differently)
-        if (piece.id === gameState.trappedPiece) return null;
-        
-        return (
-          <Piece 
-            key={piece.id}
-            piece={piece}
-            gameState={gameState}
-            isAsh={isAsh}
-            isSelected={gameState.selectedPiece?.id === piece.id}
-            onClick={onPieceClick}
-            onMouseEnter={onMouseEnterPiece}
-            onMouseMove={onMouseMovePiece}
-            onMouseLeave={onMouseLeavePiece}
-          />
-        );
-      })}
+return (
+  <div
+    id="gameBoard"
+    className="relative select-none overflow-hidden"
+    onClick={handleBoardContainerClick}
+    onPointerMove={handlePointerMove}
+    onPointerLeave={handlePointerLeave}
+    style={{
+      backgroundImage: isAsh ? "url('/images/bg-game2.webp')" : "url('/images/bg-game.webp')",
+      backgroundSize: '100% 100%',
+      backgroundRepeat: 'no-repeat',
+      backgroundPosition: 'center center'
+    }}
+  >
+    {/* 1. Grid Cells Layer */}
+    <div className="absolute inset-0 grid grid-cols-10 grid-rows-10 z-0">
+      {memoizedCells}
     </div>
-  );
+
+    {/* 1b. Background Canvas Layer for territory trails (renders UNDER pieces) */}
+    <canvas
+      ref={bgCanvasRef}
+      width={C.CANVAS_SIZE}
+      height={C.CANVAS_SIZE}
+      className="absolute inset-0 w-full h-full pointer-events-none"
+      style={{ zIndex: 5 }}
+    />
+
+    {/* 2. SVG Tether & Ley Line Connections Overlay */}
+    {renderSVGOverlays()}
+
+    {/* 3. Canvas Layer for high-performance particle animation effects (above pieces) */}
+    <canvas
+      ref={canvasRef}
+      width={C.CANVAS_SIZE}
+      height={C.CANVAS_SIZE}
+      className="absolute inset-0 w-full h-full pointer-events-none z-30"
+    />
+
+    {/* 4. Piece Component Tokens absolute overlay */}
+    {gameState?.pieces && gameState.pieces.map(piece => {
+      // Don't render if trapped (drawn differently)
+      if (piece.id === gameState.trappedPiece) return null;
+
+      return (
+        <Piece
+          key={piece.id}
+          piece={piece}
+          gameState={gameState}
+          isAsh={isAsh}
+          isSelected={gameState.selectedPiece?.id === piece.id}
+          onClick={onPieceClick}
+          onMouseEnter={onMouseEnterPiece}
+          onMouseMove={onMouseMovePiece}
+          onMouseLeave={onMouseLeavePiece}
+        />
+      );
+    })}
+  </div>
+);
 }
 
 export default React.memo(Board);

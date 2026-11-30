@@ -1081,7 +1081,6 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
       // Draw all particle systems from effects.js
       if (Effects.drawParticles) Effects.drawParticles(currentGs);
       if (Effects.drawGroundEffectParticles) Effects.drawGroundEffectParticles(currentGs);
-      if (Effects.drawSiphonParticles) Effects.drawSiphonParticles(currentGs);
       if (Effects.drawProjectiles) Effects.drawProjectiles(currentGs);
       if (Effects.drawHelpFromAboveFog) Effects.drawHelpFromAboveFog(ctx, currentGs);
       if (Effects.drawHelpFromAboveVapors) Effects.drawHelpFromAboveVapors(ctx, currentGs);

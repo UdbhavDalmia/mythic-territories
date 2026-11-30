@@ -23,7 +23,6 @@ describe('Integration: Visual Effects Architecture & Particle Pipelines', () => 
       const core = await import(path.resolve(rootDir, 'client/src/effects/core.js'));
       assert.strictEqual(typeof core.drawShrineEffects, 'function', 'drawShrineEffects must be a function in core.js');
       assert.strictEqual(typeof core.drawConduitParticles, 'function', 'drawConduitParticles must be a function in core.js');
-      assert.strictEqual(typeof core.drawSiphonParticles, 'function', 'drawSiphonParticles must be a function in core.js');
     });
 
     test('client/src/effects/unitEffects.js exists and exports unit-specific animations', async () => {

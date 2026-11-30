@@ -49,19 +49,6 @@ export const PATCHES = [
     ]
   },
   {
-    version: "1.7",
-    title: "Siphoner Rework: Weavers of Essence",
-    date: "12/04/2026",
-    tags: ["Balancing"],
-    colorTheme: "ice",
-    highlights: [
-      { text: "Aetheric Tethering: Siphoners can weave mystical tethers between champions, draining vitality from foes and fueling allied power reserves.", icon: "link", color: "text-ice-light" },
-      { text: "Essence Interception: Tethered comrades are shielded from afflictions as Siphoners absorb incoming curses directly into their spirit.", icon: "swap_horiz", color: "text-ice-light" },
-      { text: "Overload Cataclysm: Channel volatile stored energy into the Rifts to ignite the Abyssal Forge or overcharge the Sacred Shrine.", icon: "wind_power", color: "text-ice-light" },
-      { text: "Arcane Flourish: Devastating skills like FrenziedDash and LavaGlob now erupt with bespoke magical spellcraft animations.", icon: "auto_awesome", color: "text-ice-light" }
-    ]
-  },
-  {
     version: "1.6",
     title: "The Architect's Rebirth",
     date: "30/03/2026",

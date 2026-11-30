@@ -825,14 +825,11 @@ export default function Game({ navigateTo }) {
     events.forEach(event => {
       switch (event.type) {
         case 'FLASH':
-          const lastMessage = prev[0]?.text;
-          if (lastMessage !== event.message) {
-            setEventLog(prev => [{
-              text: event.message,
-              turn: gs?.turnCount || 1,
-              team: event.team === 'snow' ? 'snow' : event.team === 'ash' ? 'ash' : 'neutral'
-            }, ...prev.slice(0, 49)]);
-          }
+          setEventLog(prev => [{
+            text: event.message,
+            turn: gs?.turnCount || 1,
+            team: event.team === 'snow' ? 'snow' : event.team === 'ash' ? 'ash' : 'neutral'
+          }, ...prev.slice(0, 49)]);
           break;
 
         case 'GAME_OVER':
@@ -912,10 +909,6 @@ export default function Game({ navigateTo }) {
         break;
       case 'WallShatter':
         Effects.spawnWallShatterEffect(anim.r, anim.c, gs, anim.wallType === 'obsidianPillar');
-        break;
-      case 'SiphonParticles':
-        const siphoner = gs.pieces.find(p => p.id === anim.pieceId);
-        Effects.spawnSiphonParticles(siphoner, anim.source, gs);
         break;
       case 'TrapTrigger':
         const stuckPiece = gs.pieces.find(p => p.id === anim.pieceId);
@@ -1193,8 +1186,6 @@ export default function Game({ navigateTo }) {
     ? (selectedPiece.name || C.PIECE_TYPES[selectedPiece.key]?.name || 'Selected Unit')
     : '';
   const hasPrimaryAbility = !!selectedPiece?.ability && selectedPiece.ability.key !== 'Siphon';
-  const hasSiphon = selectedPiece?.ability?.key === 'Siphon';
-  const hasRiftPulse = !!selectedPiece?.canRiftPulse && !selectedPiece?.hasUsedRiftPulse;
   const canDespawn = !!selectedPiece && ['snowIceWisp', 'glacialWall'].includes(selectedPiece.key);
 
   // Main UI returns
@@ -1486,7 +1477,7 @@ export default function Game({ navigateTo }) {
                   </div>
                 </div>
 
-                <div className={`ability-actions-wrapper ${selectedPiece && (hasPrimaryAbility || hasSiphon || (selectedPiece.tethers && selectedPiece.tethers.length > 0) || hasRiftPulse || canDespawn) ? 'open' : ''}`}>
+                <div className={`ability-actions-wrapper ${selectedPiece && (hasPrimaryAbility || (selectedPiece.tethers && selectedPiece.tethers.length > 0) || canDespawn) ? 'open' : ''}`}>
                   <div className="ability-actions-inner">
                     {hasPrimaryAbility && (
                       <button
@@ -1501,34 +1492,8 @@ export default function Game({ navigateTo }) {
                         {(selectedPiece.ability.cooldown || 0) > 0 ? ` (CD: ${selectedPiece.ability.cooldown})` : ''}
                       </button>
                     )}
-                    {hasSiphon && (
-                      <button
-                        id="siphonBtn"
-                        className={!isMyTurn ? 'disabled' : ''}
-                        onClick={() => isMyTurn && sendAction('ABILITY', { pieceId: selectedPiece.id, abilityKey: 'Siphon' })}
-                        disabled={!isMyTurn}
-                      >
-                        Siphon
-                      </button>
-                    )}
-                    <button
-                      id="releaseBtn"
-                      className="unleash-btn"
-                      style={{ display: (selectedPiece?.tethers && selectedPiece.tethers.length > 0) ? 'block' : 'none' }}
-                      onClick={() => sendAction('RELEASE', { pieceId: selectedPiece.id })}
-                    >
-                      Release
-                    </button>
-                    {hasRiftPulse && (
-                      <button
-                        id="riftPulseBtn"
-                        className={!isMyTurn ? 'disabled' : ''}
-                        onClick={() => isMyTurn && sendAction('RIFT_PULSE', { pieceId: selectedPiece.id })}
-                        disabled={!isMyTurn}
-                      >
-                        Rift Pulse
-                      </button>
-                    )}
+                    {(selectedPiece?.tethers && selectedPiece.tethers.length > 0 ? 'block' : 'none')}
+                    onClick={() => sendAction('RELEASE', { pieceId: selectedPiece.id })}
                     {canDespawn && (
                       <button
                         id="despawnBtn"
@@ -1671,8 +1636,6 @@ export default function Game({ navigateTo }) {
               selectedPiece={selectedPiece}
               selectedPieceName={selectedPieceName}
               hasPrimaryAbility={hasPrimaryAbility}
-              hasSiphon={hasSiphon}
-              hasRiftPulse={hasRiftPulse}
               canDespawn={canDespawn}
               isMyTurn={isMyTurn}
               sendAction={sendAction}

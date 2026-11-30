@@ -187,11 +187,6 @@ export const UNIT_PROFILES = {
           name: "Frenzied Dash",
           type: "Active",
           desc: "Move 2 squares in a straight line to an empty square. Cannot capture."
-        },
-        {
-          name: "Siphon Charge",
-          type: "Veteran",
-          desc: "Permanent upgrade: gains the Siphon action, allowing power transfer between linked units."
         }
       ]
     },
@@ -231,7 +226,6 @@ export const UNIT_PROFILES = {
   ]
 };
 
-
 // ─── Shrine Ascension roles, both choices ──────────────────────────────────
 export const ASCENSION_ROLES = [
   {
@@ -261,13 +255,6 @@ export const ASCENSION_ROLES = [
     ash: "Magma Shaper",
     A: { name: "Arcane Attunement", desc: "Siphoners may use Siphon on friendly territory." },
     B: { name: "Rift Reinforcement", desc: "Faction Passive: Conduit Contested state always gives full +2 Power." }
-  },
-  {
-    role: "Siphoner",
-    snow: "Soul Linker",
-    ash: "Ash Reaper",
-    A: { name: "Primal Power", desc: "Frost: Glacial Mage's summoned Wisp is Power 1. Ash: Lava Glob targets up to Power 3." },
-    B: { name: "Energy Siphon", desc: "Faction Passive: New capture adjacent to enemy Dazes that enemy for 1 turn." }
   },
   {
     role: "Mage",
