@@ -158,7 +158,7 @@ export const UNIT_PROFILES = {
         {
           name: "Ashes To Ashes",
           type: "Passive",
-          desc: "When The Reaper's Toll expires, the stolen stats return and the enemy has a 50% chance to take 1 unavoidable damage."
+          desc: "When The Reaper's Toll expires, the stolen stats return and the enemy has a 30% chance to take 1 unavoidable damage."
         }
       ]
     },

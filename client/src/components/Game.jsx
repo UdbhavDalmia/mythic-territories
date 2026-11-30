@@ -825,11 +825,14 @@ export default function Game({ navigateTo }) {
     events.forEach(event => {
       switch (event.type) {
         case 'FLASH':
-          setEventLog(prev => [{
-            text: event.message,
-            turn: gs?.turnCount || 1,
-            team: event.team === 'snow' ? 'snow' : event.team === 'ash' ? 'ash' : 'neutral'
-          }, ...prev.slice(0, 49)]);
+          const lastMessage = prev[0]?.text;
+          if (lastMessage !== event.message) {
+            setEventLog(prev => [{
+              text: event.message,
+              turn: gs?.turnCount || 1,
+              team: event.team === 'snow' ? 'snow' : event.team === 'ash' ? 'ash' : 'neutral'
+            }, ...prev.slice(0, 49)]);
+          }
           break;
 
         case 'GAME_OVER':

@@ -21,10 +21,34 @@ const BGM_TRACKS = {
   },
 };
 
+const SFX_TRACKS = {
+  entry: {
+    src: '/sounds/entry.ogg',
+    fallback: '/sounds/entry.mp3',
+  },
+  exit: {
+    src: '/sounds/exit.ogg',
+    fallback: '/sounds/exit.mp3',
+  },
+  matchmaking: {
+    src: '/sounds/matchmaking.ogg',
+    fallback: '/sounds/matchmaking.mp3',
+  },
+  victory: {
+    src: '/sounds/victory.ogg',
+    fallback: '/sounds/victory.mp3',
+  },
+  defeat: {
+    src: '/sounds/defeat.mp3',
+    fallback: '/sounds/defeat.ogg',
+  },
+};
+
 class SoundEngine {
   constructor() {
     this.ctx = null;
     this.bgmGain = null;
+    this.sfxGain = null;
     this.bgmSource = null;
     this.audioBufferCache = new Map();
     this.currentTrackKey = null;
@@ -84,6 +108,8 @@ class SoundEngine {
         this.bgmGain = this.ctx.createGain();
         this.bgmGain.gain.setValueAtTime(this._getEffectiveBgmVolume(), this.ctx.currentTime);
         this.bgmGain.connect(this.ctx.destination);
+        this.sfxGain = this.ctx.createGain();
+        this.sfxGain.connect(this.ctx.destination);
       }
     }
     return this.ctx;

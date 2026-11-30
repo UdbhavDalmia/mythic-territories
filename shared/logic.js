@@ -2372,7 +2372,7 @@ function endOfTurnUpkeep(gs = gameState) {
         mg.duration -= 1;
       }
       if (mg.duration <= 0) {
-        // AshesToAshes passive: revert stats, then 50% chance to shatter for 1 damage
+        // AshesToAshes passive: revert stats, then 30% chance to shatter for 1 damage
         const target = gs.pieces.find(p => p.id === mg.targetId);
         const harvester = gs.pieces.find(p => p.id === mg.harvesterId);
         // Revert stat steal
@@ -2385,7 +2385,7 @@ function endOfTurnUpkeep(gs = gameState) {
           harvester.agility = Math.max(0.1, (harvester.agility || 1) - (mg.agiStolen || 0));
         }
         // 50% AshesToAshes shatter
-        if (target && Math.random() < 0.5) {
+        if (target && Math.random() < 0.3) {
           target.currentHp = Math.max(0, target.currentHp - 1);
           flash(`AshesToAshes! ${C.PIECE_TYPES[target.key]?.name || 'Unit'} shatters for 1 damage!`, 'ash', gs);
           resolveDeaths(gs, harvester);
