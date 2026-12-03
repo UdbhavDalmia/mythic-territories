@@ -20,6 +20,7 @@ function Board({
   onMouseEnterPiece,
   onMouseLeavePiece,
   onMouseMovePiece,
+  onLungeComplete,
   hoveredAbilityKey
 }) {
   const canvasRef = useRef(null);
@@ -30,6 +31,7 @@ function Board({
   const terrCacheCanvasRef = useRef(null);
   const terrCacheKeyRef = useRef('');
   const gradCacheRef = useRef(new Map());
+  const lastBgDrawRef = useRef(0);
 
   const playerTeam = gameState?.playerTeam || myTeam || 'snow';
   const isAsh = playerTeam === 'ash';
@@ -52,7 +54,7 @@ function Board({
     const bgCanvas = bgCanvasRef.current;
     const bgCtx = bgCanvas ? bgCanvas.getContext('2d') : null;
 
-    // Create memory buffer canvas for effects.js rifts/particles if not created
+    // Create memory buffer canvas for effects.js particles if not created
     if (!effectsCanvasRef.current) {
       const eCanvas = document.createElement('canvas');
       eCanvas.width = C.CANVAS_SIZE;
@@ -68,12 +70,10 @@ function Board({
       Effects.initParticles(gameStateRef.current);
     }
 
-    // Background canvas context (territory + shrine, drawn BEHIND pieces)
-    // Territory is now rendered via CSS in renderCells() — no bgCanvas needed.
-
+    // Background canvas context (territory trails + special terrain, drawn BEHIND pieces)
     const animationLoop = (time) => {
       const currentGs = gameStateRef.current;
-      if (!currentGs) {
+      if (!currentGs || (typeof document !== 'undefined' && document.hidden)) {
         requestRef.current = requestAnimationFrame(animationLoop);
         return;
       }
@@ -93,11 +93,16 @@ function Board({
       if (bgCtx) {
         const pieces = currentGs?.pieces || [];
         const piecesKey = currentGs?._piecesKey || (currentGs ? (currentGs._piecesKey = pieces
-          .map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.power}`)
+          .map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.power},${p.isVeteran ? 1 : 0}`)
           .join('|')) : '');
-        const newKey = `${piecesKey}_${currentGs?.gameStarted ? 1 : 0}`;
-        const hasDynamicGround = (currentGs.deathMeteors && currentGs.deathMeteors.length > 0);
-        if (newKey !== terrCacheKeyRef.current || hasDynamicGround || !terrCacheCanvasRef.current) {
+        const terrainKey = (currentGs.specialTerrains || []).map(t => `${t.type}:${t.row},${t.col}`).join(';');
+        const newKey = `${piecesKey}_${currentGs?.gameStarted ? 1 : 0}_${terrainKey}`;
+        const hasDynamicGround = (currentGs.deathMeteors && currentGs.deathMeteors.length > 0) ||
+          (currentGs.specialTerrains && currentGs.specialTerrains.some(t => t.type === 'crater'));
+        const bgNeedsSync = newKey !== terrCacheKeyRef.current || !terrCacheCanvasRef.current;
+        const bgPulseDue = hasDynamicGround && (time - lastBgDrawRef.current >= 50);
+        if (bgNeedsSync || bgPulseDue) {
+          lastBgDrawRef.current = time;
           bgCtx.clearRect(0, 0, C.CANVAS_SIZE, C.CANVAS_SIZE);
           renderTerritoryLayer(bgCtx, currentGs, isAshLocal, CS, terrCacheCanvasRef, terrCacheKeyRef, gradCacheRef.current);
         }
@@ -154,12 +159,6 @@ function Board({
   const memoizedCells = useMemo(() => {
     if (!gameState) return null;
     const cells = [];
-    const snowSet = gameState?.snowTerritory instanceof Set
-      ? gameState.snowTerritory
-      : new Set(Array.isArray(gameState?.snowTerritory) ? gameState.snowTerritory : []);
-    const ashSet = gameState?.ashTerritory instanceof Set
-      ? gameState.ashTerritory
-      : new Set(Array.isArray(gameState?.ashTerritory) ? gameState.ashTerritory : []);
     const voidSet = new Set((gameState?.voidSquares || []).map(v => `${v.row},${v.col}`));
     const wallSet = new Set((gameState?.glacialWalls || []).map(w => `${w.row},${w.col}`));
     const craterSet = new Set((gameState?.specialTerrains || []).filter(st => st.type === 'crater').map(st => `${Math.round(st.row)},${Math.round(st.col)}`));
@@ -168,8 +167,6 @@ function Board({
       const { r, c } = getCellCoords(i);
       const posKey = `${r},${c}`;
 
-      const hasSnowTerritory = snowSet.has(posKey);
-      const hasAshTerritory = ashSet.has(posKey);
       const isVoid = voidSet.has(posKey);
       const isWall = wallSet.has(posKey);
       const hasCrater = craterSet.has(posKey);
@@ -252,32 +249,52 @@ function Board({
     isAsh
   ]);
 
-  // Render SVG Paths representing active tethers and energy links
+  // Render SVG Paths representing active Fate Links / tethers
   const renderSVGOverlays = () => {
     if (!gameState || !gameState.pieces) return null;
 
     const lines = [];
+    const toPctX = (col) => (isAsh ? 95 - col * 10 : col * 10 + 5);
+    const toPctY = (row) => (isAsh ? 95 - row * 10 : row * 10 + 5);
 
-    // Energy links between conjoined units
+    (gameState.fateLinks || []).forEach((fl, idx) => {
+      const src = gameState.pieces.find(p => p.id === fl.sourceId);
+      const dst = gameState.pieces.find(p => p.id === fl.targetId);
+      if (!src || !dst) return;
+      lines.push(
+        <g key={`fatelink-${fl.sourceId}-${fl.targetId}-${idx}`}>
+          <line
+            x1={`${toPctX(src.col)}%`} y1={`${toPctY(src.row)}%`}
+            x2={`${toPctX(dst.col)}%`} y2={`${toPctY(dst.row)}%`}
+            stroke="#c084fc"
+            strokeWidth={2.5}
+            strokeDasharray="6 4"
+            style={{ filter: 'drop-shadow(0 0 4px #c084fc)' }}
+          />
+        </g>
+      );
+    });
+
+    // Legacy piece tethers (if any)
     gameState.pieces.forEach(piece => {
       if (!piece.tethers || !Array.isArray(piece.tethers)) return;
-      const fromCol = piece.col * 10 + 5;
-      const fromRow = piece.row * 10 + 5;
+      const fromCol = toPctX(piece.col);
+      const fromRow = toPctY(piece.row);
       const strokeColor = piece.team === 'snow' ? '#64c8ff' : '#ff6450';
-      piece.tethers.forEach(targetId => {
+      piece.tethers.forEach((tether, idx) => {
+        const targetId = typeof tether === 'object' ? (tether.allyId ?? tether.enemyId ?? tether.targetId) : tether;
         const target = gameState.pieces.find(p => p.id === targetId);
         if (!target) return;
-        const toCol = target.col * 10 + 5;
-        const toRow = target.row * 10 + 5;
+        const toCol = toPctX(target.col);
+        const toRow = toPctY(target.row);
         lines.push(
-          <g key={`tether-${piece.id}-${targetId}`}>
+          <g key={`tether-${piece.id}-${targetId}-${idx}`}>
             <line
               x1={`${fromCol}%`} y1={`${fromRow}%`}
               x2={`${toCol}%`} y2={`${toRow}%`}
               stroke={strokeColor}
               strokeWidth={3}
               strokeDasharray="4 4"
-              className="animate-[dash_2s_linear_infinite]"
               style={{ filter: `drop-shadow(0 0 4px ${strokeColor})` }}
             />
           </g>
@@ -368,9 +385,6 @@ return (
 
     {/* 4. Piece Component Tokens absolute overlay */}
     {gameState?.pieces && gameState.pieces.map(piece => {
-      // Don't render if trapped (drawn differently)
-      if (piece.id === gameState.trappedPiece) return null;
-
       return (
         <Piece
           key={piece.id}
@@ -379,6 +393,7 @@ return (
           isAsh={isAsh}
           isSelected={gameState.selectedPiece?.id === piece.id}
           onClick={onPieceClick}
+          onLungeComplete={onLungeComplete}
           onMouseEnter={onMouseEnterPiece}
           onMouseMove={onMouseMovePiece}
           onMouseLeave={onMouseLeavePiece}

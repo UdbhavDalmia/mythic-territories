@@ -178,6 +178,7 @@ export function computePowerDiagram(pieces = [], bounds = MAP_BOUNDS) {
     const radius = getPieceInfluenceRadius(p, synergy);
     const isLeader = p.isLeader || (p.key && (p.key.includes('Lord') || p.key.includes('Tyrant')));
     const numSides = isLeader ? 24 : 16;
+    const basePoly = createBoundedPolygon(x, y, radius, numSides, bounds);
     return {
       piece: p,
       id: p.id,
@@ -188,9 +189,9 @@ export function computePowerDiagram(pieces = [], bounds = MAP_BOUNDS) {
       radius,
       synergy,
       // Bounded territory: starts with an influence envelope around unit according to power
-      polygon: createBoundedPolygon(x, y, radius, numSides, bounds),
+      polygon: basePoly,
       // Visual rendering polygon: only clipped against opposing factions so friendly units merge organically
-      renderPolygon: createBoundedPolygon(x, y, radius, numSides, bounds),
+      renderPolygon: basePoly.slice(),
     };
   });
 
@@ -203,14 +204,14 @@ export function computePowerDiagram(pieces = [], bounds = MAP_BOUNDS) {
 
       const dx = s2.x - s1.x;
       const dy = s2.y - s1.y;
-      const dist = Math.hypot(dx, dy);
+      const distSq = dx * dx + dy * dy;
+      const maxR = s1.radius + s2.radius + 1.2;
 
       // If units are far apart, their influence envelopes don't overlap (uncontested)
-      if (dist > s1.radius + s2.radius + 1.2) {
+      if (distSq > maxR * maxR) {
         continue;
       }
 
-      const distSq = dx * dx + dy * dy;
       if (distSq < 1e-9) {
         // Coincident points: heavier weight keeps the territory
         if (s1.weight < s2.weight) {

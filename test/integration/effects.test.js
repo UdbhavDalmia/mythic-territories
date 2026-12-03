@@ -16,13 +16,13 @@ describe('Integration: Visual Effects Architecture & Particle Pipelines', () => 
       const core = await import(path.resolve(rootDir, 'client/src/effects/core.js'));
       assert.strictEqual(typeof core.drawParticles, 'function', 'drawParticles must be a function in core.js');
       assert.strictEqual(typeof core.drawShockwaves, 'function', 'drawShockwaves must be a function in core.js');
-      assert.strictEqual(typeof core.drawRifts, 'function', 'drawRifts must be a function in core.js');
+      assert.strictEqual(typeof core.drawGroundEffectParticles, 'function', 'drawGroundEffectParticles must be a function in core.js');
     });
 
-    test('client/src/effects/core.js exports shrine and conduit rendering systems', async () => {
+    test('client/src/effects/core.js exports shrine and terrain rendering systems', async () => {
       const core = await import(path.resolve(rootDir, 'client/src/effects/core.js'));
       assert.strictEqual(typeof core.drawShrineEffects, 'function', 'drawShrineEffects must be a function in core.js');
-      assert.strictEqual(typeof core.drawConduitParticles, 'function', 'drawConduitParticles must be a function in core.js');
+      assert.strictEqual(typeof core.drawShrineOverloadEffects, 'function', 'drawShrineOverloadEffects must be a function in core.js');
     });
 
     test('client/src/effects/unitEffects.js exists and exports unit-specific animations', async () => {
@@ -80,7 +80,7 @@ describe('Integration: Visual Effects Architecture & Particle Pipelines', () => 
       const ctx = createMockContext2D();
       core.initEffects(ctx, ctx);
       assert.doesNotThrow(() => {
-        core.drawRifts({ pieces: [] });
+        core.drawShrineEffects({ pieces: [], shrineParticles: [] });
       });
     });
   });

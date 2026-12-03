@@ -5,7 +5,6 @@
  */
 export * from './units/helpers.js';
 export * from './units/magmaProwler.js';
-export * from './units/iceWeaver.js';
 export * from './units/arcticTrapper.js';
 export * from './units/hoarfrostMystic.js';
 export * from './units/magmaSpitter.js';
@@ -21,3 +20,4 @@ export * from '@glacialMageClient/effects.js';
 export * from '@soulLinkerClient/effects.js';
 export * from '@magmaShaperClient/effects.js';
 export * from '@iceWispClient/effects.js';
+export * from '@iceWeaverClient/effects.js';

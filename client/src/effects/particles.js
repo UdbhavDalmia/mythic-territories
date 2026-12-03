@@ -164,8 +164,10 @@ export function drawParticles(ctx, gameState) {
   }
 
   if (snowParticlesPool.length > 0) {
-    ctx.shadowColor = '#66ccff';
-    ctx.shadowBlur = 4;
+    if (!gameState.lowDetail) {
+      ctx.shadowColor = '#66ccff';
+      ctx.shadowBlur = 4;
+    }
     for (let i = snowParticlesPool.length - 1; i >= 0; i--) {
       const p = snowParticlesPool[i];
       p.swayOffset += 0.04;
@@ -235,8 +237,10 @@ export function drawParticles(ctx, gameState) {
   }
 
   if (ashParticlesPool.length > 0) {
-    ctx.shadowColor = '#ff6622';
-    ctx.shadowBlur = 4;
+    if (!gameState.lowDetail) {
+      ctx.shadowColor = '#ff6622';
+      ctx.shadowBlur = 4;
+    }
     for (let i = ashParticlesPool.length - 1; i >= 0; i--) {
       const p = ashParticlesPool[i];
       p.wobbleOffset += 0.05;

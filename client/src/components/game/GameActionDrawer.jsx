@@ -215,7 +215,12 @@ function GameActionDrawer({
                         {hasPrimaryAbility && (
                           <button 
                             className="ability-btn-mobile primary-action" 
-                            onClick={() => isMyTurn && (selectedPiece.ability.cooldown || 0) <= 0 && sendAction('ABILITY', { pieceId: selectedPiece.id, abilityKey: selectedPiece.ability.key }) && setDrawerExpanded(false)} 
+                            onClick={() => {
+                              if (isMyTurn && (selectedPiece.ability.cooldown || 0) <= 0) {
+                                sendAction('ABILITY', { pieceId: selectedPiece.id, abilityKey: selectedPiece.ability.key });
+                                setDrawerExpanded(false);
+                              }
+                            }} 
                             onMouseEnter={() => setHoveredAbilityKey(selectedPiece.ability.key)}
                             onMouseLeave={() => setHoveredAbilityKey(null)}
                             disabled={!isMyTurn || (selectedPiece.ability.cooldown || 0) > 0}
@@ -224,13 +229,28 @@ function GameActionDrawer({
                             {(selectedPiece.ability.cooldown || 0) > 0 ? ` (CD: ${selectedPiece.ability.cooldown})` : ''}
                           </button>
                         )}
-                        {selectedPiece.tethers && selectedPiece.tethers.length > 0 && (
-                          <button className="ability-btn-mobile unleash-btn" onClick={() => sendAction('RELEASE', { pieceId: selectedPiece.id }) && setDrawerExpanded(false)}>Release</button>
+                        {selectedPiece.isTrapped && (
+                          <>
+                            <button
+                              className="ability-btn-mobile primary-action"
+                              onClick={() => { if (isMyTurn) { sendAction('SACRIFICE', { pieceId: selectedPiece.id }); setDrawerExpanded(false); } }}
+                              disabled={!isMyTurn}
+                            >
+                              Sacrifice for Ascension
+                            </button>
+                            <button
+                              className="ability-btn-mobile unleash-btn"
+                              onClick={() => { if (isMyTurn) { sendAction('RELEASE', { pieceId: selectedPiece.id }); setDrawerExpanded(false); } }}
+                              disabled={!isMyTurn}
+                            >
+                              Release from Shrine
+                            </button>
+                          </>
                         )}
                         {canDespawn && (
                           <button 
                             className="ability-btn-mobile" 
-                            onClick={() => isMyTurn && sendAction('DESPAWN', { pieceId: selectedPiece.id }) && setDrawerExpanded(false)}
+                            onClick={() => { if (isMyTurn) { sendAction('DESPAWN', { pieceId: selectedPiece.id }); setDrawerExpanded(false); } }}
                             disabled={!isMyTurn}
                           >
                             Despawn

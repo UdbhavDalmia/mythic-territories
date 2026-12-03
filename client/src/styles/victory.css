@@ -60,7 +60,7 @@
 
 .v-title { margin: 0 0 10px; font-weight: 900; line-height: 1.05; }
 .v-title-reveal {
-  display: inline-block; font-family: 'Metamorphous', 'Almendra', Georgia, serif;
+  display: inline-block; font-family: 'Almendra SC', Georgia, serif;
   font-size: clamp(2.4rem, 5.5vw, 4.4rem); letter-spacing: .02em; text-transform: uppercase;
   background: linear-gradient(180deg, #ffffff 10%, var(--light) 50%, var(--accent) 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent;

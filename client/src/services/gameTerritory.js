@@ -30,7 +30,7 @@ export const INITIAL_ASH_KEYS = TEAM_PIECES?.ash ? Object.values(TEAM_PIECES.ash
 let lastTerritoryCache = {
   piecesKey: '',
   voronoiData: null,
-  scores: { snow: 50.0, ash: 50.0 }
+  scores: { snow: 50.0, ash: 50.0, neutral: 0.0 }
 };
 
 export function calculateDynamicTerritoryAreas(gs) {
@@ -38,7 +38,7 @@ export function calculateDynamicTerritoryAreas(gs) {
   
   // Fast cache check: piece id, coordinates, hp, power
   const piecesKey = gs._piecesKey || gs.pieces
-    .map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.power}`)
+    .map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.power},${p.isVeteran ? 1 : 0}`)
     .join('|');
   gs._piecesKey = piecesKey;
 

@@ -378,7 +378,7 @@ function Piece({
           draggable="false"
           className={`w-full h-full object-contain pointer-events-none transition-all duration-150 ${
             isSelected 
-              ? 'scale-110 drop-shadow-[0_0_14px_#ffcc00]' 
+              ? (isSnow ? 'scale-105 drop-shadow-[0_0_12px_rgba(56,189,248,0.85)]' : 'scale-105 drop-shadow-[0_0_12px_rgba(249,115,22,0.85)]')
               : 'hover:scale-105 hover:drop-shadow-[0_0_10px_rgba(255,255,255,0.4)]'
           }`} 
         />
@@ -429,11 +429,19 @@ function Piece({
           />
         </div>
 
-        {/* Stuck/Dazed Indicators */}
-        {piece.isStuck && (
+        {/* Stuck/Dazed/Trapped Indicators */}
+        {((piece.stuck || 0) > 0 || piece.isStuck) && (
           <div className="absolute top-0 left-0 z-30 w-5 h-5 rounded-full bg-blue-500/80 border border-white/40 flex items-center justify-center text-[10px] text-white shadow-sm animate-bounce" title="Stuck">
             ⛓
           </div>
+        )}
+        {piece.isDazed && !((piece.stuck || 0) > 0 || piece.isStuck) && (
+          <div className="absolute top-0 left-0 z-30 w-5 h-5 rounded-full bg-amber-500/85 border border-white/40 flex items-center justify-center text-[10px] text-slate-950 font-bold shadow-sm" title="Dazed">
+            ✦
+          </div>
+        )}
+        {piece.isTrapped && (
+          <div className="absolute inset-0 rounded-full border-2 border-purple-400 shadow-[0_0_16px_rgba(192,132,252,0.9)] animate-pulse pointer-events-none z-30" title="Trapped on Sacred Shrine" />
         )}
       </div>
     </div>
@@ -460,6 +468,14 @@ export default React.memo(Piece, (prev, next) => {
       p1.isStuck !== p2.isStuck ||
       p1.stuck !== p2.stuck ||
       p1.isDazed !== p2.isDazed ||
+      p1.isTrapped !== p2.isTrapped ||
+      p1.isVeteran !== p2.isVeteran ||
+      p1.isEntrenched !== p2.isEntrenched ||
+      p1.isSteadfast !== p2.isSteadfast ||
+      p1.hasPriestsWard !== p2.hasPriestsWard ||
+      p1.hasPermanentAegis !== p2.hasPermanentAegis ||
+      p1.isAnimating !== p2.isAnimating ||
+      p1.isPhasing !== p2.isPhasing ||
       p1.shrineBoost !== p2.shrineBoost ||
       p1.anchorBoost !== p2.anchorBoost ||
       p1.tethers?.length !== p2.tethers?.length ||
@@ -472,7 +488,11 @@ export default React.memo(Piece, (prev, next) => {
   // Check if status shields for this specific piece changed
   const prevShield = (prev.gameState?.shields || []).find(s => s.pieceId === prev.piece.id);
   const nextShield = (next.gameState?.shields || []).find(s => s.pieceId === next.piece.id);
-  if (prevShield?.duration !== nextShield?.duration || prevShield?.name !== nextShield?.name) {
+  if (
+    prevShield?.duration !== nextShield?.duration ||
+    prevShield?.name !== nextShield?.name ||
+    prevShield?.hp !== nextShield?.hp
+  ) {
     return false;
   }
 

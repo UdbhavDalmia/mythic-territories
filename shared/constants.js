@@ -11,7 +11,6 @@ export const ROWS = 10;
 export const CELL_SIZE = CANVAS_SIZE / COLS;
 export const TILE_TYPES = {
   EMPTY: "empty",
-  RIFT: "rift",
   VOID: "void",
   ELEMENTAL_CORE: "core"
 };
@@ -23,7 +22,6 @@ export const BOOST_NAMES = {};
    Dictionaries mapping unit keys to their visual assets and color palettes. 
    The server ignores this, but the client reads it to render the board.
    ========================================================================== */
-export const RIFT_COLORS = { VOID: "#11001C", SNOW: "#00BFFF", ASH: "#FF4500" };
 export const BOARD_IMAGE_KEYS = ["gameBackgroundSnow", "gameBackgroundAsh"];
 export const IMAGES = {
   ashAshStrider: "units/blaze-runner.webp",
@@ -45,7 +43,7 @@ export const IMAGES = {
   snowFrostbiteStalker: "units/snow-wolf.webp",
   snowGlacialBrute: "units/glacial-brute.webp",
   snowHoarfrostMystic: "units/hoarfrost-mystic.webp",
-  snowIceWeaver: "units/ice-weaver.webp",
+  snowIceWeaver: UNIT_REGISTRY.snowIceWeaver.image,
   snowIceWisp: UNIT_REGISTRY.snowIceWisp.image,
   snowRampagingYeti: "units/yeti.webp",
   snowSoulFreeze: "units/soul-freeze.webp",
@@ -58,26 +56,13 @@ export const IMAGES = {
    Tweak these to balance the game without hunting through logic functions.
    ========================================================================== */
 export const TERRITORY_UNLOCK_THRESHOLD = 30;
+export const ANCHOR_AURA_POWER = 1;
 export const TERRITORY_PASSIVES = {
   ICY_HIGHWAYS: "IcyHighways",
   VOLATILE_CLAIM: "ScorchedEarth",
   DEBUFF_AMOUNT: 1
 };
-export const CONDUIT_OVERCHARGE_TIER1_TURNS = 4;
-export const CONDUIT_OVERCHARGE_TIER2_TURNS = 7;
-export const ANCHOR_AURA_POWER = 1;
-export const CONDUIT_HIGHWAY_BUFF_DURATION = 2;
 export const ULTIMATE_MIN_TURN = 5;
-export const CONDUIT_VALUES = {
-  VENTING_TEMP_DAMAGE: 1,
-  OVERCHARGE_RADIUS: 2,
-  SCAR_DURATION: 99,
-  GRAVITY_WELL_RANGE: 1,
-  STABILIZE_COST: 1,
-  PHASE_SPARKING: 1,
-  PHASE_CRITICAL: 2,
-  PHASE_COLLAPSE: 3
-};
 
 export function cellIntersectsCircle(r, c, targetR, targetC, radius) {
   // Support both continuous float unit coordinates and legacy grid tiles
@@ -204,6 +189,32 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
     for (let i = 0; i < wLen; i++) {
       const w = gameState.glacialWalls[i];
       if (!w || (w.duration !== undefined && w.duration <= 0)) continue;
+
+      if (w.type === 'glacialArc' && Array.isArray(w.points) && w.points.length >= 2) {
+        for (let s = 0; s < w.points.length - 1; s++) {
+          const a = w.points[s];
+          const b = w.points[s + 1];
+          const sR = b.row - a.row;
+          const sC = b.col - a.col;
+          const denom = dr * sC - dc * sR;
+          if (Math.abs(denom) > 1e-6) {
+            const diffR = a.row - fromR;
+            const diffC = a.col - fromC;
+            const rayFrac = (diffR * sC - diffC * sR) / denom;
+            const segFrac = (diffR * dc - diffC * dr) / denom;
+            if (rayFrac > 0.02 && rayFrac < 0.99 && segFrac >= -0.05 && segFrac <= 1.05) {
+              const t = rayFrac * totalDist;
+              if (t < minHitDist) {
+                minHitDist = t;
+                hitR = fromR + dr * rayFrac;
+                hitC = fromC + dc * rayFrac;
+                closestBlocker = { type: 'wall', wall: w, row: hitR, col: hitC };
+              }
+            }
+          }
+        }
+        continue;
+      }
 
       const wR = w.row - fromR;
       const wC = w.col - fromC;
@@ -358,6 +369,16 @@ export const PIECE_TYPES = {
     }
   },
   ashMagmaShaper: UNIT_REGISTRY.ashMagmaShaper.stats,
+  ashRiftForger: {
+    name: "Rift Forger",
+    power: 2,
+    stats: { hp: 7, def: 1, strength: 2, range: 2, agility: 2.4, control: 0.6 },
+    ability: { name: "Unstable Ground", key: "UnstableGround" },
+    veteranAbility: {
+      key: "RiftBurst",
+      cooldown: ABILITY_VALUES.RiftBurst?.cooldown ?? 5
+    }
+  },
   ashAshReaper: UNIT_REGISTRY.ashAshReaper.stats,
   ashScorchPriest: {
     name: "Scorch Priest",
@@ -411,17 +432,7 @@ export const PIECE_TYPES = {
       cooldown: ABILITY_VALUES.GlacialBeacon.cooldown
     }
   },
-  snowIceWeaver: {
-    name: "Ice Weaver",
-    power: 2,
-    stats: { hp: 7, def: 1, strength: 2, range: 2, agility: 2.4, control: 0.6 },
-    ability: { name: "Glacial Wall", key: "GlacialWall" },
-    veteranAbility: {
-      key: "GlacialFortress",
-      isPermanentUpgrade: true,
-      isPassive: true
-    }
-  },
+  snowIceWeaver: UNIT_REGISTRY.snowIceWeaver.stats,
   snowIceWisp: UNIT_REGISTRY.snowIceWisp.stats,
   snowRampagingYeti: {
     name: "Rampaging Yeti",
@@ -463,7 +474,7 @@ export const PIECE_VALUES = {
   snowFrostLord: UNIT_REGISTRY.snowFrostLord.value,
   snowGlacialBrute: 300,
   snowHoarfrostMystic: 250,
-  snowIceWeaver: 250,
+  snowIceWeaver: UNIT_REGISTRY.snowIceWeaver.value,
   snowIceWisp: UNIT_REGISTRY.snowIceWisp.value,
   snowRampagingYeti: 300,
   snowSoulFreeze: 450,
@@ -488,7 +499,8 @@ export const TEAM_PIECES = {
     Mage: UNIT_REGISTRY.snowGlacialMage.key,
     Mystic: "snowHoarfrostMystic",
     Priest: "snowSoulFreeze",
-    Shaper: "snowIceWeaver",
+    Shaper: UNIT_REGISTRY.snowIceWeaver.key,
+    Siphoner: UNIT_REGISTRY.snowSoulLinker.key,
     Skirmisher: "snowArcticTrapper",
     Striker: "snowFrostbiteStalker",
     Tyrant: UNIT_REGISTRY.snowFrostLord.key,
@@ -501,19 +513,6 @@ export const TEAM_PIECES = {
    Default starting layouts, territory parsing, and the dynamic buffs 
    granted by the Shrine Ascension system.
    ========================================================================== */
-const generateRift = (startRow, startCol, size) => {
-  const cells = [];
-  for (let r = 0; r < size; r++)
-    for (let c = 0; c < size; c++) cells.push([startRow + r, startCol + c]);
-  return {
-    id: startRow === 0 ? "topLeft" : "bottomRight",
-    cells,
-    name: "Power Rift",
-    pulsePhase: 0,
-    particles: []
-  };
-};
-
 export const SHAPES = {
   bottomLayout: [
     [9, 0, "Tyrant"],
@@ -537,36 +536,16 @@ export const SHAPES = {
   topLayout: [
     [0, 9, "Tyrant"],
     [0, 8, "Brawler"],
-    [0, 7, "Mage"],
+    [0, 7, "Shaper"],
     [0, 6, "Priest"],
     [1, 9, "Mage"],
-    [1, 8, "Priest"],
+    [1, 8, "Siphoner"],
     [1, 7, "Skirmisher"],
     [2, 9, "Warrior"],
     [2, 8, "Striker"],
     [3, 9, "Mystic"]
   ]
 };
-
-export function getVoidScarCells(rift1, rift2) {
-  const cells = new Set();
-  [rift1, rift2].filter(Boolean).forEach((rift) => {
-    (rift.cells || []).forEach(([r, c]) => {
-      cells.add(`${r},${c}`);
-      for (let dr = -1; dr <= 1; dr++)
-        for (let dc = -1; dc <= 1; dc++) {
-          const nr = r + dr,
-            nc = c + dc;
-          if (!inBounds(nr, nc)) continue;
-          cells.add(`${nr},${nc}`);
-          if (Math.abs(dr) === 1 && Math.abs(dc) === 1) {
-            if (inBounds(nr + dr, nc + dc)) cells.add(`${nr + dr},${nc + dc}`);
-          }
-        }
-    });
-  });
-  return Array.from(cells).map((pos) => pos.split(",").map(Number));
-}
 
 export const ASCENSION_CHOICES = {
   Shaper: {
@@ -586,12 +565,12 @@ export const ASCENSION_CHOICES = {
   },
   Brawler: {
     A: {
-      name: "Rampage",
+      name: "Unstoppable Force",
       team: {
-        snow: "Glacial Brute: Frost Armor reflects 1 permanent damage.",
-        ash: "Magma Prowler: Frenzied Dash jumps over allies."
+        snow: "Rampaging Yeti gains Steadfast (Immune to Daze, Stuck, Push/Pull).",
+        ash: "Blazebound Beast gains Steadfast (Immune to Daze, Stuck, Push/Pull)."
       },
-      key: "Rampage"
+      key: "UnstoppableForce"
     },
     B: {
       name: "Vengeance",
@@ -601,12 +580,12 @@ export const ASCENSION_CHOICES = {
   },
   Skirmisher: {
     A: {
-      name: "Acrobatic Tactics",
+      name: "Lethal Precision",
       team: {
-        snow: "Frostbite Stalker is Acrobat (jumps over ally).",
-        ash: "Cinder Scout: Acrobat (jumps over ally)."
+        snow: "Arctic Trapper gains +1 Power.",
+        ash: "Ash Strider Base Power becomes 2."
       },
-      key: "AcrobaticTactics"
+      key: "LethalPrecision"
     },
     B: {
       name: "Hit and Run",
@@ -617,29 +596,42 @@ export const ASCENSION_CHOICES = {
   },
   Mystic: {
     A: {
+      name: "Elemental Harmony",
+      team: {
+        snow: "Soul Freeze: Chilling Aura also Hamstrings.",
+        ash: "Scorch Priest: Mark of Cinder deals 1 permanent damage on application."
+      },
+      key: "ElementalHarmony"
+    },
+    B: {
+      name: "Arcane Attunement",
+      passive: "Faction Passive: Siphoners may draw energy on friendly territory.",
+      key: "ArcaneAttunement"
+    }
+  },
+  Siphoner: {
+    A: {
       name: "Arcane Attunement",
       team: {
-        snow: "Siphoners use Siphon on friendly territory.",
-        ash: "Siphoners use Siphon on friendly territory."
+        snow: "Soul Linker empowers allied defenses on link.",
+        ash: "Ash Reaper empowers offensive pressure on toll."
       },
       key: "ArcaneAttunement"
     },
     B: {
-      name: "Rift Reinforcement",
-      passive:
-        "Faction Passive: Conduit Contested state always gives full +2 Power.",
-      key: "RiftReinforcement"
+      name: "Vengeance",
+      passive: "Faction Passive: Enemy is Marked for 2 turns on vanquish.",
+      key: "Vengeance"
     }
   },
   Mage: {
     A: {
-      name: "Elemental Harmony",
+      name: "Primal Power",
       team: {
-        snow: "Soul Freeze: Chilling Aura also Hamstrings.",
-        ash:
-          "Scorch Priest: MarkOfCinder deals 1 permanent damage on application."
+        snow: "Glacial Mage: Summoned Ice Wisps start with 1 Power.",
+        ash: "Magma Spitter: Lava Glob can target units up to Power 3."
       },
-      key: "ElementalHarmony"
+      key: "PrimalPower"
     },
     B: {
       name: "Magical Supremacy",
@@ -649,12 +641,12 @@ export const ASCENSION_CHOICES = {
   },
   Striker: {
     A: {
-      name: "Lethal Precision",
+      name: "Acrobatic Tactics",
       team: {
-        snow: "Arctic Trapper Base Power becomes 2.",
-        ash: "Ash Strider Base Power becomes 2."
+        snow: "Frostbite Stalker is Acrobat (jumps over ally).",
+        ash: "Cinder Scout: Acrobat (jumps over ally)."
       },
-      key: "LethalPrecision"
+      key: "AcrobaticTactics"
     },
     B: {
       name: "Targeted Weakness",
@@ -665,14 +657,12 @@ export const ASCENSION_CHOICES = {
   },
   Warrior: {
     A: {
-      name: "Unstoppable Force",
+      name: "Rampage",
       team: {
-        snow:
-          "Rampaging Yeti gains Steadfast (Immune to Daze, Stuck, Push/Pull).",
-        ash:
-          "Blazebound Beast gains Steadfast (Immune to Daze, Stuck, Push/Pull)."
+        snow: "Glacial Brute: Frost Armor reflects 1 permanent damage.",
+        ash: "Magma Prowler: Frenzied Dash jumps over allies."
       },
-      key: "UnstoppableForce"
+      key: "Rampage"
     },
     B: {
       name: "Home-Field Advantage",
@@ -700,19 +690,19 @@ export const ASCENSION_CHOICES = {
 };
 
 export const ABILITY_DESCRIPTIONS = {
-  SetSnare: 'Create a trap on an adjacent empty square. The first enemy to enter is Stuck for 2 turns.',
+  SetSnare: 'Create a trap on an empty square within 2 tiles. The first enemy to enter is Stuck.',
   ScorchedRetreat: 'Move 1 square backward and create an Unstable Ground hazard on the square you left.',
   HuntersRage: 'Gain +1 Power (attacking only) for 2 rounds.',
   KindleArmor: 'Grants an adjacent ally +1 Power (defending only) for 2 rounds.',
   SummonIceWisp: 'Summons a Power 0 wisp to an empty square within 4 squares.',
   Hamstring: 'An adjacent enemy cannot move diagonally for 1 round.',
-  FrostArmor: 'Gain +2 Power (defending only) for 2 rounds.',
+  FrostArmor: 'Gain +1 Defense/Power (defending only) for 3 turns.',
   FrigidPath: 'Creates a 1x3 line of IcyGround. First enemy to enter is Dazed.',
-  GlacialWall: 'Creates two impassable walls on adjacent empty squares. Lasts 3 turns.',
+  GlacialWall: 'Select 3 points (each within 1.5 tiles of the previous) to create an impassable ice wall arc. Lasts 6 turns.',
   FrenziedDash: 'Move 2 squares in a straight line to an empty square. Cannot capture.',
   LavaGlob: 'Deals 1 permanent damage to an enemy with base power 1 or 2, within 4 squares.',
   ObsidianPillar: 'Spawns an Obsidian Pillar: deals damage and pushback to enemies, works as cover, and forms an Obsidian Shield when targeting allies.',
-  Pummel: 'Pushes an adjacent enemy back 1 square. Deals no damage.',
+  Pummel: 'Pushes an adjacent enemy back 1-2 squares and Dazes them.',
   UnstableGround: 'Make an empty square within 4 squares hazardous.',
   MarkOfCinder: 'Mark an enemy within 2 squares, reducing its power by 1. Lasts 3 turns.',
   ChillingAura: 'Activates an aura that reduces the power of adjacent enemies by 1. Lasts 3 turns.',
@@ -725,9 +715,8 @@ export const ABILITY_DESCRIPTIONS = {
   VolatileCinder: 'Deals 1 permanent damage to an enemy within 3 squares Marked by Cinder.',
   HardenedIce: 'Grants an adjacent ally Steadfast for 2 full rounds.',
   SoulfireBurst: 'Detonates a nearby Unstable Ground, dealing 1 damage to adjacent units.',
-  Siphon: 'Link units to transfer power or absorb debuffs.',
   FrostfallBlessing: 'AOE (Range 2.5, Rad 2) deals 2 damage to enemies and heals allies for 1 HP for 5 turns.',
-  ReignOfFire: 'AOE (Range 2.5, Rad 2) deals 2 damage to enemies; deals 1 damage to allies but grants them +2 Strength for 3 turns.',
+  ReignOfFire: 'Directional cone (Range 2.5) deals 2 damage to enemies; deals 1 damage to allies but grants them +2 Strength for 3 turns.',
   FateLink: 'Binds an ally and enemy (Range 3) for 4 turns; any damage taken by the ally is mirrored exactly to the enemy.',
   TheReapersToll: 'Steals 1 Defence and 0.4 Agility from an enemy (Range 3) for 4 turns, transferring the stats to self.',
   GlacialFracture: 'AOE (Range 2.5, Rad 2) deals 2 damage, creates Frost territory, and summons 1 Ice Wisp furthest from caught enemies (Max 2).'

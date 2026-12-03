@@ -87,6 +87,8 @@ function VictoryScreen({
   myTeam = null,
   modalVisible = true,
   winnerShare = 68,
+  loserShare,
+  neutralShare = 0,
   stats = [],
   onPlayAgain = () => {},
   onMainMenu = () => {},
@@ -97,14 +99,18 @@ function VictoryScreen({
   const key = team === "ash" ? "ash" : "frost";
   const theme = themes[key];
   const loser = themes[theme.loser];
+  const safeWinnerShare = Number((Number(winnerShare) || 0).toFixed(1));
+  const safeLoserShare = Number((loserShare !== undefined ? Number(loserShare) : Math.max(0, 100 - safeWinnerShare)).toFixed(1));
+  const contestedTotal = safeWinnerShare + safeLoserShare;
+  const normalizedWinnerPct = contestedTotal > 0 ? Math.round((safeWinnerShare / contestedTotal) * 100) : safeWinnerShare;
 
   useEffect(() => {
     setBarWidth(0);
     setIsExiting(false);
     setExitTarget(null);
-    const t = setTimeout(() => setBarWidth(winnerShare), 700);
+    const t = setTimeout(() => setBarWidth(normalizedWinnerPct), 700);
     return () => clearTimeout(t);
-  }, [winnerShare, key]);
+  }, [normalizedWinnerPct, key]);
 
   const handleExit = (fn, target) => {
     if (isExiting) return;
@@ -165,11 +171,11 @@ function VictoryScreen({
           <div 
             className={`v-dominion v-lose-${theme.loser}`} 
             role="img"
-            aria-label={`Final territory dominion: ${theme.name} ${winnerShare} percent, ${loser.name} ${100 - winnerShare} percent`}
+            aria-label={`Final territory dominion: ${theme.name} ${safeWinnerShare} percent, ${loser.name} ${safeLoserShare} percent${neutralShare > 0 ? `, Uncontested ${Number(neutralShare).toFixed(1)} percent` : ''}`}
           >
             <div className="v-dom-head">
-              <span className="v-dom-win">{theme.name} {winnerShare}%</span>
-              <span className="v-dom-lose" style={{ color: loser.vars["--accent"] }}>{loser.name} {100 - winnerShare}%</span>
+              <span className="v-dom-win">{theme.name} {safeWinnerShare}%</span>
+              <span className="v-dom-lose" style={{ color: loser.vars["--accent"] }}>{loser.name} {safeLoserShare}%</span>
             </div>
             <div className="v-bar" style={{ background: `linear-gradient(90deg, ${loser.vars["--dark"]}, ${loser.vars["--accent"]})` }}>
               <div className="v-bar-win" style={{ width: `${barWidth}%` }} />

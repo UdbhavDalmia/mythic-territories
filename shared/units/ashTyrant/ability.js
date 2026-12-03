@@ -51,8 +51,23 @@ export const ReignOfFireAbility = {
     const duration = REIGN_OF_FIRE_VALUES.duration;
 
     const toRemove = [];
+    const coneRange = REIGN_OF_FIRE_VALUES.range;
+    const arcSpread = Math.PI / 6;
+    const fireAngle = Math.atan2(t.r - p.row, t.c - p.col);
+
     gs.pieces.forEach(target => {
-      if (cellIntersectsCircle(target.row, target.col, t.r, t.c, radius)) {
+      if (target.id === p.id) return;
+      const dr = target.row - p.row;
+      const dc = target.col - p.col;
+      const dist = Math.hypot(dr, dc);
+      if (dist > coneRange + 0.45) return;
+
+      const targetAngle = Math.atan2(dr, dc);
+      let angleDiff = targetAngle - fireAngle;
+      while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+      while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+
+      if (Math.abs(angleDiff) <= arcSpread) {
         if (target.key === 'snowFrostLord' && target.hasHelpFromAboveActive) {
           return; // Immune to damage
         }
@@ -161,8 +176,8 @@ export function handleDeathMeteorLethal(piece, gs, flashOrContext, optContext) {
     }
 
     // 3. Find a safe adjacent point to move the Tyrant to
-    const rows = context.ROWS || 8;
-    const cols = context.COLS || 8;
+    const rows = context.ROWS || 10;
+    const cols = context.COLS || 10;
     const isCandidateValid = cand => {
       if (cand.r < 0 || cand.r >= rows || cand.c < 0 || cand.c >= cols) return false;
       if ((gs.voidSquares || []).some(v => Math.hypot(v.row - cand.r, v.col - cand.c) < 0.6)) return false;

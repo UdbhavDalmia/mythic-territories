@@ -1,5 +1,5 @@
 import * as C from '@shared/constants.js';
-import { getValidMoves, getEffectivePower, isCaptureSuccessful } from '@shared/utils.js';
+import { getValidMoves, getEffectivePower, getEffectiveStrength, getEffectiveDefense, previewDamage, isCaptureSuccessful } from '@shared/utils.js';
 
 // Worker-side piece counter for simulations
 let workerPieceIdCounter = 1000;
@@ -61,12 +61,18 @@ export function deepClone(obj) {
 }
 
 // High-speed lightweight state cloner specifically for search simulations (avoids structuredClone overhead)
-function cloneStateForSimulation(gameState) {
+function cloneStateForSimulation(gameState, { cloneAll = true } = {}) {
     if (!gameState) return gameState;
     const pieces = (gameState.pieces || []).map(p => ({
         ...p,
         ability: p.ability ? { ...p.ability } : undefined
     }));
+    if (!cloneAll) {
+        return {
+            ...gameState,
+            pieces
+        };
+    }
     const pieceMap = new Map(pieces.map(p => [p.id, p]));
 
     return {
@@ -76,7 +82,13 @@ function cloneStateForSimulation(gameState) {
         ashTerritory: gameState.ashTerritory ? new Set(gameState.ashTerritory) : new Set(),
         specialTerrains: gameState.specialTerrains ? gameState.specialTerrains.map(t => ({ ...t })) : [],
         glacialWalls: gameState.glacialWalls ? gameState.glacialWalls.map(w => ({ ...w })) : [],
-        unstableGrounds: gameState.unstableGrounds ? gameState.unstableGrounds.map(g => ({ ...g })) : [],
+        unstableGrounds: gameState.unstableGrounds ? gameState.unstableGrounds.map(g => {
+            const creatorId = (typeof g.creator === 'object' && g.creator !== null) ? g.creator.id : g.creator;
+            return {
+                ...g,
+                creator: (creatorId != null && pieceMap.has(creatorId)) ? pieceMap.get(creatorId) : g.creator
+            };
+        }) : [],
         temporaryBoosts: gameState.temporaryBoosts ? gameState.temporaryBoosts.map(b => ({
             ...b,
             piece: b.pieceId != null ? pieceMap.get(b.pieceId) : b.piece
@@ -92,11 +104,7 @@ function cloneStateForSimulation(gameState) {
         shields: gameState.shields ? gameState.shields.map(s => ({
             ...s,
             piece: s.pieceId != null ? pieceMap.get(s.pieceId) : s.piece
-        })) : [],
-        dynamicRifts: gameState.dynamicRifts || [
-            { cells: [[0, 0], [0, 1], [1, 0], [1, 1]] },
-            { cells: [[8, 8], [8, 9], [9, 8], [9, 9]] }
-        ]
+        })) : []
     };
 }
 
@@ -223,7 +231,6 @@ function evaluateBoardState(gameState, aiTeam, aiConfig) {
     const W_NET_VALUE = aiConfig.W_NET_VALUE;
     const W_NET_POWER = aiConfig.W_NET_POWER;
     const W_SIPHON = aiConfig.W_SIPHON;
-    const W_CONDUIT = aiConfig.W_CONDUIT;
     const W_SHRINE = aiConfig.W_SHRINE;
     const W_ABILITY = aiConfig.W_ABILITY;
     const W_TERR_MOB = aiConfig.W_TERR_MOB;
@@ -236,7 +243,6 @@ function evaluateBoardState(gameState, aiTeam, aiConfig) {
     score += evaluateNetPieceValue(gameState, aiTeam, opponentTeam, aiConfig) * W_NET_VALUE;
     score += evaluateNetEffectivePower(gameState, aiTeam, opponentTeam, aiConfig) * W_NET_POWER;
     score += evaluateSiphonCharges(gameState, aiTeam, opponentTeam, aiConfig) * W_SIPHON;
-    score += evaluateConduitLink(gameState, aiTeam, opponentTeam, aiConfig) * W_CONDUIT;
     score += evaluateShrine(gameState, aiTeam, opponentTeam, aiConfig) * W_SHRINE;
     score += evaluateAbilityStatus(gameState, aiTeam, opponentTeam, aiConfig, evalIndex) * W_ABILITY;
     score += evaluateTerritoryAndMobility(gameState, aiTeam, opponentTeam, aiConfig, getMoves) * W_TERR_MOB;
@@ -244,11 +250,6 @@ function evaluateBoardState(gameState, aiTeam, aiConfig) {
     score += evaluateBoardHazards(gameState, aiTeam, opponentTeam, aiConfig) * W_HAZARDS;
 
     return score;
-}
-
-// Evaluates the current state of the Conduit Link.
-function evaluateConduitLink(gameState, aiTeam, opponentTeam, aiConfig) {
-    return 0;
 }
 
 // Evaluates the safety of the AI's leader.
@@ -296,13 +297,17 @@ function evaluateLeaderSafety(leader, opponentTeam, gameState, aiConfig, getMove
     return safetyScore;
 }
 
-// Calculates the difference in total effective power.
+// Calculates the difference in total effective combat strength, HP, and defense.
 function evaluateNetEffectivePower(gameState, aiTeam, opponentTeam, aiConfig) {
     let aiPower = 0, opponentPower = 0;
     gameState.pieces.forEach(p => {
-        const power = getEffectivePower(p, gameState, null, null);
-        if (p.team === aiTeam) aiPower += power;
-        else if (p.team === opponentTeam) opponentPower += power;
+        const hasHp = typeof p.currentHp === 'number';
+        const str = hasHp ? getEffectiveStrength(p, gameState, null) : getEffectivePower(p, gameState, null, null);
+        const def = hasHp ? getEffectiveDefense(p, gameState) : 0;
+        const hpRatio = hasHp ? (p.currentHp / (p.maxHp || C.PIECE_TYPES[p.key]?.stats?.hp || 6)) : 1;
+        const unitCombatScore = (str * 1.2 + def * 0.6) * (0.4 + 0.6 * Math.max(0, hpRatio));
+        if (p.team === aiTeam) aiPower += unitCombatScore;
+        else if (p.team === opponentTeam) opponentPower += unitCombatScore;
     });
     return (aiPower - opponentPower) * 150;
 }
@@ -489,30 +494,17 @@ function getOrderedActions(gameState, team) {
                 }
             };
 
-            if (p.ability) {
-                const isUltimate = C.ABILITIES[p.ability.key]?.isUltimate;
-                if (isUltimate && p.hasUsedUltimate) {
-                    // skip used ultimate
-                } else if (p.ability.key === 'Siphon') {
-                    const onShrine = C.SHAPES.shrineArea.some(([rr, cc]) => rr === p.row && cc === p.col);
-                    const canGain = (p.charges || 0) < (p.ability.maxCharges || 3);
-                    if (onShrine && canGain) {
-                        possibleActions.push({ type: 'ability', piece: p, abilityKey: 'Siphon', target: null });
-                    }
-                } else {
-                    if ((p.ability.cooldown || 0) <= 0 || isUltimate) {
-                        const ability = C.ABILITIES[p.ability.key];
-                        if (ability) {
-                            if (!ability.requiresTargeting) possibleActions.push({ type: 'ability', piece: p, abilityKey: p.ability.key, target: null });
-                            else {
-                                for (let r = 0; r < C.ROWS; r++) {
-                                    for (let c = 0; c < C.COLS; c++) {
-                                        if (!abilityTargetIsValid(ability, p, r, c)) continue;
-                                        const targetPiece = C.getPieceAt(r, c, gameState.pieces);
-                                        if (ability.canBeBlocked && targetPiece?.hasDefensiveWard) continue;
-                                        possibleActions.push({ type: 'ability', piece: p, abilityKey: p.ability.key, target: { r, c } });
-                                    }
-                                }
+            if (p.ability && (p.ability.cooldown || 0) <= 0) {
+                const ability = C.ABILITIES[p.ability.key];
+                if (ability) {
+                    if (!ability.requiresTargeting) possibleActions.push({ type: 'ability', piece: p, abilityKey: p.ability.key, target: null });
+                    else if (p.ability.key !== 'FateLink' && p.ability.key !== 'GlacialWall') {
+                        for (let r = 0; r < C.ROWS; r++) {
+                            for (let c = 0; c < C.COLS; c++) {
+                                if (!abilityTargetIsValid(ability, p, r, c)) continue;
+                                const targetPiece = C.getPieceAt(r, c, gameState.pieces);
+                                if (ability.canBeBlocked && (targetPiece?.hasPriestsWard || targetPiece?.hasDefensiveWard)) continue;
+                                possibleActions.push({ type: 'ability', piece: p, abilityKey: p.ability.key, target: { r, c } });
                             }
                         }
                     }
@@ -637,9 +629,14 @@ function scoreActionHeuristically(action, gameState, aiTeam) {
     if (action.type === 'move') {
         const defender = target ? C.getPieceAt(target.row, target.col, gameState.pieces) : null;
         if (defender) {
-            score += 1000 + (C.PIECE_VALUES[defender.key] || 0) * 10;
+            const preview = previewDamage(piece, defender, gameState);
+            if (preview.isFatal) {
+                score += 1000 + (C.PIECE_VALUES[defender.key] || 0) * 10;
+            } else {
+                score += 200 + preview.dmg * 120;
+            }
             if ((C.PIECE_VALUES[piece.key] || 0) < (C.PIECE_VALUES[defender.key] || 0)) score -= 50;
-            if ((gameState.shields || []).some(s => s.pieceId === defender.id)) score -= 500;
+            if ((gameState.shields || []).some(s => s.pieceId === defender.id)) score -= 250;
         }
         const centerDist = Math.max(Math.abs(target.row - 4.5), Math.abs(target.col - 4.5));
         score += (5 - centerDist) * 5;
@@ -703,20 +700,15 @@ function simulateAbility(gameState, piece, abilityKey, target = null) {
     // Abilities cannot be used by stuck or dazed pieces
     if ((simPiece.stuck || 0) > 0 || simPiece.isDazed) return tempState;
 
-    if (abilityKey === 'Siphon') {
-        if (simPiece.charges < (simPiece.ability?.maxCharges || 3)) {
-            simPiece.charges = (simPiece.charges || 0) + 1;
-        }
-        if (simPiece.ability) simPiece.ability.cooldown = 1;
-        return tempState;
-    }
-
     const ability = C.ABILITIES[abilityKey];
     if (ability?.effect) {
         let canApplyEffect = true;
         if (target && ability.canBeBlocked) {
             const targetPiece = C.getPieceAt(target.r, target.c, tempState.pieces);
-            if (targetPiece && targetPiece.hasDefensiveWard) canApplyEffect = false;
+            if (targetPiece && (targetPiece.hasPriestsWard || targetPiece.hasDefensiveWard)) {
+                canApplyEffect = false;
+                targetPiece.hasPriestsWard = false;
+            }
         }
 
         if (canApplyEffect) {
@@ -728,122 +720,61 @@ function simulateAbility(gameState, piece, abilityKey, target = null) {
         }
 
         if (simPiece.ability?.key === abilityKey) {
-            if (!ability.isUltimate) {
-                simPiece.ability.cooldown = ability.cooldown || 1;
-            }
+            simPiece.ability.cooldown = ability.cooldown || 1;
         }
-
-        updateConduitLink(tempState);
     }
     return tempState;
 }
 
 // Simulates a piece movement and potential combat/ground effects.
 function simulateMove(gameState, piece, target) {
-    const tempState = cloneStateForSimulation(gameState);
+    const tempState = cloneStateForSimulation(gameState, { cloneAll: false });
     const simPiece = findPieceInState(tempState, piece);
     if (!simPiece) return tempState;
 
     const defender = C.getPieceAt(target.row, target.col, tempState.pieces);
     if (defender) {
+        const captured = isCaptureSuccessful(simPiece, defender, tempState);
+        if (!captured) {
+            return tempState;
+        }
         tempState.pieces = tempState.pieces.filter(p => p.id !== defender.id);
     }
 
     simPiece.row = target.row;
     simPiece.col = target.col;
 
-    const trapIndex = (tempState.specialTerrains || []).findIndex(t => t.row === target.row && t.col === target.col);
+    const trapIndex = (tempState.specialTerrains || []).findIndex(t => Math.round(t.row) === Math.round(target.row) && Math.round(t.col) === Math.round(target.col));
     if (trapIndex !== -1) {
+        tempState.specialTerrains = tempState.specialTerrains.map(t => ({ ...t }));
         const trap = tempState.specialTerrains[trapIndex];
-        if (trap.type === 'snare') {
+        if (trap.type === 'snare' && trap.team !== simPiece.team) {
             simPiece.stuck = C.ABILITY_VALUES.SetSnare.duration;
             tempState.specialTerrains.splice(trapIndex, 1);
-        } else if (trap.type === 'icyGround') {
-            if (simPiece.team !== 'snow') {
-                simPiece.isDazed = true;
-                simPiece.dazedFor = 2;
-                tempState.specialTerrains.splice(trapIndex, 1);
+        } else if (trap.type === 'icyGround' && simPiece.team !== 'snow') {
+            simPiece.isDazed = true;
+            simPiece.dazedFor = 3;
+            tempState.specialTerrains.splice(trapIndex, 1);
+        } else if (trap.type === 'beacon' && simPiece.team !== 'snow') {
+            simPiece.isDazed = true;
+            simPiece.dazedFor = 2;
+            tempState.specialTerrains.splice(trapIndex, 1);
+        } else if (trap.type === 'magmaShards' && simPiece.team === 'snow') {
+            const dmg = 1;
+            simPiece.power = Math.max(0, simPiece.power - dmg);
+            if (typeof simPiece.currentHp === "number") {
+                if (!(simPiece.key === 'snowFrostLord' && simPiece.hasHelpFromAboveActive)) {
+                    simPiece.currentHp = Math.max(0, simPiece.currentHp - dmg);
+                }
             }
-        } else if (trap.type === 'magmaShards') {
-            if (simPiece.team === 'snow') {
-                const dmg = 1;
-                simPiece.power = Math.max(0, simPiece.power - dmg);
-                if (typeof simPiece.currentHp === "number") {
-                    if (!(simPiece.key === 'snowFrostLord' && simPiece.hasHelpFromAboveActive)) {
-                        simPiece.currentHp = Math.max(0, simPiece.currentHp - dmg);
-                    }
-                }
-                tempState.specialTerrains.splice(trapIndex, 1);
-                if (typeof simPiece.currentHp === 'number' && simPiece.currentHp <= 0) {
-                    tempState.pieces = tempState.pieces.filter(p => p.id !== simPiece.id);
-                }
+            tempState.specialTerrains.splice(trapIndex, 1);
+            if (typeof simPiece.currentHp === 'number' && simPiece.currentHp <= 0) {
+                tempState.pieces = tempState.pieces.filter(p => p.id !== simPiece.id);
             }
         }
     }
 
-    updateConduitLink(tempState);
     return tempState;
-}
-
-// Updates the Conduit Link state (copied from game.js/utils.js fix).
-function updateConduitLink(gameState) {
-    const [rift1, rift2] = gameState.dynamicRifts;
-
-    gameState.pieces.forEach(p => {
-        p.isAnchor = false;
-        p.hasDefensiveWard = false;
-        p.anchorBoost = 0;
-    });
-
-    gameState.conduitLinkActive = false;
-    gameState.conduitTeam = null;
-    gameState.riftAnchors = { topLeft: null, bottomRight: null };
-    gameState.conduitIsContested = false;
-
-    const piecesOnTL = gameState.pieces.filter(p => rift1.cells.some(([r, c]) => r === p.row && c === p.col));
-    const piecesOnBR = gameState.pieces.filter(p => rift2.cells.some(([r, c]) => r === p.row && c === p.col));
-
-    const snowAnchorTL = piecesOnTL.find(p => p.team === 'snow');
-    const snowAnchorBR = piecesOnBR.find(p => p.team === 'snow');
-    const ashAnchorTL = piecesOnTL.find(p => p.team === 'ash');
-    const ashAnchorBR = piecesOnBR.find(p => p.team === 'ash');
-
-    let linkTeam = null;
-    let linkAnchors = null;
-    let opponentTeam = null;
-
-    if (snowAnchorTL && snowAnchorBR) {
-        linkTeam = 'snow';
-        opponentTeam = 'ash';
-        linkAnchors = { TL: snowAnchorTL, BR: snowAnchorBR };
-    } else if (ashAnchorTL && ashAnchorBR) {
-        linkTeam = 'ash';
-        opponentTeam = 'snow';
-        linkAnchors = { TL: ashAnchorTL, BR: ashAnchorBR };
-    }
-
-    if (linkTeam && linkAnchors) {
-        gameState.conduitLinkActive = true;
-        gameState.conduitTeam = linkTeam;
-        gameState.riftAnchors = { topLeft: linkAnchors.TL, bottomRight: linkAnchors.BR };
-
-        const isContested = piecesOnTL.some(p => p.team === opponentTeam) || piecesOnBR.some(p => p.team === opponentTeam);
-        let boostAmount = isContested ? 1 : 2;
-
-        if (gameState.factionPassives[linkTeam].ascension.RiftReinforcement) boostAmount = 2;
-
-        linkAnchors.TL.isAnchor = true;
-        linkAnchors.TL.hasDefensiveWard = true;
-        linkAnchors.TL.anchorBoost = boostAmount;
-
-        linkAnchors.BR.isAnchor = true;
-        if (linkAnchors.BR.canRiftPulse === undefined) {
-            linkAnchors.BR.canRiftPulse = true;
-        }
-        linkAnchors.BR.anchorBoost = boostAmount;
-
-        gameState.conduitIsContested = isContested;
-    }
 }
 
 // Worker-side stub for createPiece (used only by SummonIceWisp in simulations).
@@ -874,7 +805,6 @@ if (typeof self !== 'undefined') {
             W_NET_VALUE: 2.0,
             W_NET_POWER: 150,
             W_SIPHON: 200,
-            W_CONDUIT: 1.0,
             W_SHRINE: 1.0,
             W_ABILITY: 1.0,
             W_TERR_MOB: 1.0,

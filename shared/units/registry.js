@@ -9,6 +9,7 @@ import { SoulLinkerUnit } from '@soulLinker/index.js';
 import { MagmaShaperUnit } from '@magmaShaper/index.js';
 import { AshReaperUnit } from '@ashReaper/index.js';
 import { IceWispUnit } from '@iceWisp/index.js';
+import { IceWeaverUnit } from '@iceWeaver/index.js';
 
 export const UNIT_REGISTRY = {
   snowFrostLord: FrostLordUnit,
@@ -17,7 +18,8 @@ export const UNIT_REGISTRY = {
   snowSoulLinker: SoulLinkerUnit,
   ashMagmaShaper: MagmaShaperUnit,
   ashAshReaper: AshReaperUnit,
-  snowIceWisp: IceWispUnit
+  snowIceWisp: IceWispUnit,
+  snowIceWeaver: IceWeaverUnit
 };
 
 /**

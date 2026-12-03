@@ -4,6 +4,7 @@ import { executeAscensionChoice as _executeAscensionLogic } from "./ascension.js
 import { computePowerDiagram, syncTerritorySetsFromVoronoi } from "./voronoi.js";
 import { UNIT_REGISTRY, isUnitInvulnerable, handleUnitLethalBlow, handleUnitDeath } from "./units/registry.js";
 import { executeGlacialFracture } from "@glacialMage/index.js";
+import { executeGlacialWallPlacement } from "@iceWeaver/ability.js";
 
 let gameState = {};
 
@@ -31,6 +32,7 @@ export const GameState = {
   ABILITY_TARGETING: "ABILITY_TARGETING",
   WALL_PLACEMENT_FIRST: "WALL_PLACEMENT_FIRST",
   WALL_PLACEMENT_SECOND: "WALL_PLACEMENT_SECOND",
+  WALL_PLACEMENT_THIRD: "WALL_PLACEMENT_THIRD",
   ASCENSION_CHOICE: "ASCENSION_CHOICE",
   GAME_OVER: "GAME_OVER",
   TETHER_TARGETING: "TETHER_TARGETING"
@@ -135,6 +137,10 @@ export function resolveDeaths(gs = gameState, defaultAttacker = null) {
     deathResolved = false;
     const dyingPiece = gs.pieces.find(p => typeof p.currentHp === "number" && p.currentHp <= 0);
     if (dyingPiece) {
+      const capName = dyingPiece.name || C.PIECE_TYPES[dyingPiece.key]?.name || "Unit";
+      const atkName = defaultAttacker?.name || C.PIECE_TYPES[defaultAttacker?.key]?.name;
+      const msg = atkName ? `${atkName} struck down ${capName}!` : `${capName} has fallen!`;
+      emit(gs, { type: "BATTLE_LOG", message: msg, team: defaultAttacker?.team || gs.currentTurn });
       handlePieceCapture(dyingPiece, defaultAttacker, gs);
       deathResolved = true;
       anyDied = true;
@@ -221,7 +227,10 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
           soulLinker.currentHp = Math.min(maxHp, soulLinker.currentHp + 2);
           flash(`Cold Snap! Soul Linker healed for 2 HP.`, soulLinker.team, gs);
         } else {
-          // At full HP or missing 1 — crystallise into Frost Shield
+          if (missingHp > 0) {
+            soulLinker.currentHp = maxHp;
+          }
+          // Excess healing crystallises into a 1-damage Frost Shield
           gs.shields = gs.shields || [];
           gs.shields.push({ pieceId: soulLinker.id, duration: 999, name: 'FrostShield' });
           flash(`Cold Snap! Frost Shield formed on Soul Linker.`, soulLinker.team, gs);
@@ -301,7 +310,8 @@ export function activateAbility(piece, unleashCostOrKey = 0, gs = gameState) {
   if (abilityKeyToUse === "GlacialWall" || (piece.ability?.isVeteranFortress && abilityKeyToUse === "GlacialFortress")) {
     setCurrentState(GameState.WALL_PLACEMENT_FIRST, gs);
     gs.abilityContext = { piece, abilityKey: "GlacialWall" };
-    flash("Select a location for the first wall.", piece.team, gs);
+    gs.wallPoints = [];
+    flash("Wall: Select point 1.", piece.team, gs);
     return false;
   }
 
@@ -309,7 +319,7 @@ export function activateAbility(piece, unleashCostOrKey = 0, gs = gameState) {
     ensureSets(gs);
     gs.abilityContext = { piece, abilityKey: abilityKeyToUse, step: 1 };
     setCurrentState(GameState.ABILITY_TARGETING, gs);
-    flash("Select a friendly target for Fate Link.", piece.team, gs);
+    flash("Fate Link: Select first unit.", piece.team, gs);
     return false;
   }
 
@@ -458,6 +468,9 @@ export function executeAbility(
         emit(gameStateLocal, { type: "ANIMATION", name: "DeathMeteor", targetR: target.r, targetC: target.c });
       }
     }
+    const unitName = piece.name || C.PIECE_TYPES[piece.key]?.name || "Unit";
+    const abName = ability.name || abilityKey;
+    emit(gameStateLocal, { type: "BATTLE_LOG", message: `${unitName} unleashed ${abName}!`, team: piece.team });
   }
 
   // 3. RESOLVE TRAPS AND BOARD STATE (Runs even if blocked!)
@@ -492,7 +505,6 @@ export function executeAbility(
   resolveDeaths(gameStateLocal, piece);
   if (!isAiTurn) deselectPiece(gameStateLocal);
   updateBoardMap(gameStateLocal);
-  updateConduitLink(gameStateLocal);
   checkTerritoryThresholds(gameStateLocal);
   return true;
 }
@@ -503,9 +515,10 @@ export function handleAbilityClick(row, col, gs = gameState) {
 
   if (
     isState(GameState.WALL_PLACEMENT_FIRST, gs) ||
-    isState(GameState.WALL_PLACEMENT_SECOND, gs)
+    isState(GameState.WALL_PLACEMENT_SECOND, gs) ||
+    isState(GameState.WALL_PLACEMENT_THIRD, gs)
   )
-    return handleGlacialWall(gridR, gridC, gs);
+    return handleGlacialWall(row, col, gs);
 
   if (isState(GameState.TETHER_TARGETING, gs)) {
     const { siphoner, mode, allyTarget } = gs.abilityContext;
@@ -569,151 +582,100 @@ export function handleAbilityClick(row, col, gs = gameState) {
 
   if (isState(GameState.ABILITY_TARGETING, gs)) {
     const { piece, abilityKey, step, target1 } = gs.abilityContext;
-    const gridR = Math.max(0, Math.min(9, Math.floor(row)));
-    const gridC = Math.max(0, Math.min(9, Math.floor(col)));
+
+    const findClickedPiece = (r, c) =>
+      (gs.pieces || []).find(
+        (p) => (typeof p.currentHp !== "number" || p.currentHp > 0) && Math.hypot((p.row + 0.5) - r, (p.col + 0.5) - c) <= 0.65
+      ) || C.getPieceAt(r, c, gs.pieces) || C.getPieceAt(gridR, gridC, gs.pieces);
 
     if (abilityKey === "FateLink") {
-      const tp = C.getPieceAt(row, col, gs.pieces) || C.getPieceAt(gridR, gridC, gs.pieces);
+      const tp = findClickedPiece(row, col);
+      const fateRange = gs.testMode ? 10 : C.ABILITIES.FateLink.range;
+      const hasLos = tp
+        ? C.hasLineOfSight(piece.row, piece.col, tp.row, tp.col, gs, {
+          ignoredPieceId: piece.id,
+          targetPieceId: tp.id
+        }).hasLos
+        : false;
       if (step === 1) {
-        if (tp && tp.team === piece.team && Math.hypot(tp.col - piece.col, tp.row - piece.row) <= C.ABILITIES.FateLink.range) {
+        if (tp && tp.id !== piece.id && Math.hypot(tp.col - piece.col, tp.row - piece.row) <= fateRange && hasLos) {
           gs.abilityContext.step = 2;
-          gs.abilityContext.target1 = { r: tp.row, c: tp.col, id: tp.id };
-          flash("Select an enemy target for Fate Link.", piece.team, gs);
+          gs.abilityContext.target1 = { r: tp.row, c: tp.col, id: tp.id, team: tp.team };
+          const nextPrompt = tp.team === piece.team
+            ? "Fate Link: Select enemy."
+            : "Fate Link: Select ally.";
+          flash(nextPrompt, piece.team, gs);
         } else {
-          flash("Invalid friendly target.", piece.team, gs);
-          deselectPiece(gs);
+          flash(tp && !hasLos ? "Fate Link blocked by obstacle." : "Invalid target.", piece.team, gs);
         }
         return false;
       } else if (step === 2) {
-        if (tp && tp.team !== piece.team && Math.hypot(tp.col - piece.col, tp.row - piece.row) <= C.ABILITIES.FateLink.range) {
-          return executeAbility(piece, { r: tp.row, c: tp.col, target1 }, abilityKey, gs);
+        const expectedOpposite = target1.team === piece.team ? "enemy" : "ally";
+        if (tp && tp.team !== target1.team && Math.hypot(tp.col - piece.col, tp.row - piece.row) <= fateRange && hasLos) {
+          if (target1.team === piece.team) {
+            return executeAbility(piece, { r: tp.row, c: tp.col, target1 }, abilityKey, gs);
+          }
+          // Enemy was picked first, ally second: swap so target1 is ally and target is enemy
+          const allyTarget = { r: tp.row, c: tp.col, id: tp.id };
+          return executeAbility(piece, { r: target1.r, c: target1.c, target1: allyTarget }, abilityKey, gs);
         } else {
-          flash("Invalid enemy target.", piece.team, gs);
-          deselectPiece(gs);
+          flash(tp && !hasLos ? "Fate Link blocked by obstacle." : `Select an ${expectedOpposite}.`, piece.team, gs);
           return false;
         }
       }
     }
+    const isContinuousAoe = ['GlacialFracture', 'FrostfallBlessing', 'ReignOfFire'].includes(abilityKey);
+    if (isContinuousAoe) {
+      const contR = Math.max(0, Math.min(9, row - 0.5));
+      const contC = Math.max(0, Math.min(9, col - 0.5));
+      return executeAbility(piece, { r: contR, c: contC }, abilityKey, gs);
+    }
+
     // Snap target to discrete grid cell for board tile structures (e.g. Obsidian Pillar wall, traps)
-    const targetPiece = C.getPieceAt(row, col, gs.pieces) || C.getPieceAt(gridR, gridC, gs.pieces);
+    const targetPiece = findClickedPiece(row, col);
     const targetCoords = targetPiece ? { r: targetPiece.row, c: targetPiece.col } : { r: gridR, c: gridC };
     return executeAbility(piece, targetCoords, abilityKey, gs);
   }
   return false;
 }
 
-function handleGlacialWall(row, col, gs = gameState) {
-  const piece = gs.selectedPiece;
-  const targetPiece = C.getPieceAt(row, col, gs.pieces);
-  const isVeteranFortress = piece.ability?.isVeteranFortress;
+function getLineCells(r1, c1, r2, c2) {
+  const cells = [];
+  let dr = Math.abs(r2 - r1);
+  let dc = Math.abs(c2 - c1);
+  let sr = r1 < r2 ? 1 : -1;
+  let sc = c1 < c2 ? 1 : -1;
+  let err = dr - dc;
+  let r = r1;
+  let c = c1;
 
-  if (isState(GameState.WALL_PLACEMENT_FIRST, gs)) {
-    const isVoid = (gs.voidSquares || []).some(
-      (v) => v.row === row && v.col === col
-    );
-    const hasWall = (gs.glacialWalls || []).some(
-      (w) => w.row === row && w.col === col
-    );
-    if (
-      !targetPiece &&
-      !isVoid &&
-      !hasWall &&
-      Math.abs(piece.row - row) <= 1 &&
-      Math.abs(piece.col - col) <= 1 &&
-      !(piece.row === row && piece.col === col)
-    ) {
-      gs.firstWallCoords = { row, col };
-      setCurrentState(GameState.WALL_PLACEMENT_SECOND, gs);
-      flash("Select location for the second wall.", piece.team, gs);
-    } else deselectPiece(gs);
-    return false;
+  while (true) {
+    cells.push({ row: r, col: c });
+    if (r === r2 && c === c2) break;
+    const e2 = 2 * err;
+    if (e2 > -dc) {
+      err -= dc;
+      r += sr;
+    }
+    if (e2 < dr) {
+      err += dr;
+      c += sc;
+    }
   }
+  return cells;
+}
 
-  const { firstWallCoords } = gs;
-  const isSecondVoid = (gs.voidSquares || []).some(
-    (v) => v.row === row && v.col === col
-  );
-  const isSecondWall = (gs.glacialWalls || []).some(
-    (w) => w.row === row && w.col === col
-  );
-
-  if (
-    !targetPiece &&
-    !isSecondVoid &&
-    !isSecondWall &&
-    Math.abs(firstWallCoords.row - row) <= 1 &&
-    Math.abs(firstWallCoords.col - col) <= 1
-  ) {
-    gs.glacialWalls.push({
-      row: firstWallCoords.row,
-      col: firstWallCoords.col,
-      duration: C.ABILITY_VALUES.GlacialWall.duration
-    });
-    emit(gs, {
-      type: "ANIMATION",
-      name: "GlacialWall",
-      r: firstWallCoords.row,
-      c: firstWallCoords.col
-    });
-
-    gs.glacialWalls.push({
-      row,
-      col,
-      duration: C.ABILITY_VALUES.GlacialWall.duration
-    });
-    emit(gs, { type: "ANIMATION", name: "GlacialWall", r: row, c: col });
-
-    if (isVeteranFortress) {
-      const walls = [
-        { r: firstWallCoords.row, c: firstWallCoords.col },
-        { r: row, c: col }
-      ];
-      let placedThird = false;
-      for (let dr = -1; dr <= 1; dr++)
-        for (let dc = -1; dc <= 1; dc++) {
-          if (dr === 0 && dc === 0) continue;
-          for (const wall of walls) {
-            const r3 = wall.r + dr,
-              c3 = wall.c + dc;
-            if (
-              r3 >= 0 &&
-              r3 < C.ROWS &&
-              c3 >= 0 &&
-              c3 < C.COLS &&
-              !C.getPieceAt(r3, c3, gs.pieces) &&
-              !gs.glacialWalls.some(
-                (w) => w.row === r3 && w.col === c3
-              ) &&
-              !(gs.voidSquares || []).some(
-                (v) => v.row === r3 && v.col === c3
-              )
-            ) {
-              gs.glacialWalls.push({
-                row: r3,
-                col: c3,
-                duration: C.ABILITY_VALUES.GlacialWall.duration
-              });
-              emit(gs, {
-                type: "ANIMATION",
-                name: "GlacialWall",
-                r: r3,
-                c: c3
-              });
-              placedThird = true;
-              break;
-            }
-          }
-          if (placedThird) break;
-        }
-      piece.ability.cooldown = placedThird
-        ? C.ABILITY_VALUES.GlacialFortress.cooldown
-        : C.ABILITIES.GlacialWall.cooldown;
-    } else piece.ability.cooldown = C.ABILITIES.GlacialWall.cooldown;
-  }
-  deselectPiece(gs);
-  gs.firstWallCoords = null;
-  updateBoardMap(gs);
-  return true;
+function handleGlacialWall(rawRow, rawCol, gs = gameState) {
+  return executeGlacialWallPlacement(rawRow, rawCol, gs, {
+    C,
+    GameState,
+    isState,
+    setCurrentState,
+    flash,
+    deselectPiece,
+    emit,
+    updateBoardMap
+  });
 }
 
 function isTargetValid(piece, target, ability, gameStateLocal = gameState) {
@@ -730,12 +692,13 @@ function isTargetValid(piece, target, ability, gameStateLocal = gameState) {
   if (gameStateLocal?.testMode && UNIT_REGISTRY[piece.key]) {
     abilityRange = 10;
   }
-  if (abilityRange > 0 && distance > abilityRange) return false;
+  const isDirectionalCone = ability.key === 'ReignOfFire' || ability.name === 'Reign of Fire';
+  if (!isDirectionalCone && abilityRange > 0 && distance > abilityRange) return false;
   if (targetPiece?.hasDefensiveWard && ability.canBeBlocked) return false;
 
   // Vision / Line of Sight Check:
   // Targeted abilities require an unobstructed line of sight unless it's an unblockable/sky ability
-  const isSkyAbility = ['FrostfallBlessing', 'ReignOfFire', 'GlacialFracture'].includes(ability.key || ability.name) || ability.canBeBlocked === false;
+  const isSkyAbility = ['FrostfallBlessing', 'ReignOfFire', 'Reign of Fire', 'GlacialFracture'].includes(ability.key || ability.name) || ability.canBeBlocked === false;
   if (!isSkyAbility) {
     const los = C.hasLineOfSight(piece.row, piece.col, r, c, gameStateLocal, {
       ignoredPieceId: piece.id,
@@ -829,19 +792,8 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
     gs.lastMoveIndicator = { row: piece.row, col: piece.col, life: 1.0 };
     deselectPiece(gs);
     updateBoardMap(gs);
-    updateConduitLink(gs);
     checkTerritoryThresholds(gs);
   };
-
-  if (isActualHighway) {
-    gs.temporaryBoosts.push({
-      pieceId: piece.id,
-      amount: C.ANCHOR_AURA_POWER,
-      duration: C.CONDUIT_HIGHWAY_BUFF_DURATION,
-      name: "ConduitHighwayBuff"
-    });
-    addedBoost = true;
-  }
 
   const isMovingToShrine = C.SHAPES.shrineArea.some(
     ([r, c]) => Math.hypot(c - targetCol, r - targetRow) <= 0.5
@@ -858,7 +810,7 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
       defender.id === trapped.id
     ) {
       applySacrificeBuff(piece.team, gs);
-      gs.pieces = gs.pieces.filter((p) => p.id !== trapped.id);
+      handlePieceCapture(trapped, piece, gs);
       resetShrine(gs);
       updatePiecePosition(piece, targetRow, targetCol, gs);
       checkSpecialTerrains(piece, targetRow, targetCol, gs);
@@ -929,8 +881,32 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
     }
   } else {
     // Empty ground move: ensure target position is not blocked by an impassable obstacle
+    const pointToSegDist = (px, py, x1, y1, x2, y2) => {
+      const dx = x2 - x1, dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+      const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    };
+    const segsIntersect = (ax, ay, bx, by, cx, cy, dx, dy) => {
+      const ccw = (p1x, p1y, p2x, p2y, p3x, p3y) => (p3y - p1y) * (p2x - p1x) > (p2y - p1y) * (p3x - p1x);
+      return ccw(ax, ay, cx, cy, dx, dy) !== ccw(bx, by, cx, cy, dx, dy) &&
+        ccw(ax, ay, bx, by, cx, cy) !== ccw(ax, ay, bx, by, dx, dy);
+    };
+
     const isBlocked = (gs.voidSquares || []).some(v => Math.hypot(v.row - targetRow, v.col - targetCol) < 0.6) ||
-      (gs.glacialWalls || []).some(w => Math.hypot(w.row - targetRow, w.col - targetCol) < 0.6) ||
+      (gs.glacialWalls || []).some(w => {
+        if (w.duration !== undefined && w.duration <= 0) return false;
+        if (w.type === 'glacialArc' && Array.isArray(w.points) && w.points.length >= 2) {
+          for (let i = 0; i < w.points.length - 1; i++) {
+            const a = w.points[i], b = w.points[i + 1];
+            if (pointToSegDist(targetRow, targetCol, a.row, a.col, b.row, b.col) < 0.45) return true;
+            if (segsIntersect(startRow, startCol, targetRow, targetCol, a.row, a.col, b.row, b.col)) return true;
+          }
+          return false;
+        }
+        return Math.hypot(w.row - targetRow, w.col - targetCol) < 0.6;
+      }) ||
       (gs.specialTerrains || []).some(t => t.type === 'crater' && Math.hypot(t.row - targetRow, t.col - targetCol) < 0.65);
     if (isBlocked) return false;
 
@@ -1107,7 +1083,7 @@ export function createPiece(r, c, key, team, gs = gameState) {
     range: stats.range,
     agility: stats.agility,
     control: stats.control || 0.1,
-    ability,
+    ability: ability ? { ...ability } : undefined,
     veteranAbility: { ...veteranAbility },
     boosts: properties.boosts || {},
     shrineBoost: 0,
@@ -1115,20 +1091,17 @@ export function createPiece(r, c, key, team, gs = gameState) {
     isPhasing: false,
     isTrapped: false,
     isSteadfast: false,
+    hasPermanentSteadfast: false,
     hasPriestsWard: false,
     isRampaging: false,
     isAcrobat: false,
     isElementalHarmony: false,
-    isConduitTier1: false,
     isVeteran: false,
     vanquishes: 0,
     secondaryAbilityKey: veteranAbility.key || null,
     secondaryAbilityCooldown: 0,
     isVeteranWispEnhancement: false,
-    isVeteranSiphonCharge: false,
-    ability: { ...ability },
-    canRiftPulse: false,
-    hasUsedRiftPulse: false
+    isVeteranSiphonCharge: false
   };
   return piece;
 }
@@ -1140,7 +1113,6 @@ export function despawnPiece(piece, gs = gameState) {
   flash("The Ice Wisp dissipates.", "snow", gs);
   deselectPiece(gs);
   updateBoardMap(gs);
-  updateConduitLink(gs);
   checkTerritoryThresholds(gs);
 }
 
@@ -1160,10 +1132,10 @@ export function promoteToVeteran(piece, gs = gameState) {
         piece.isVeteranWispEnhancement = true;
         break;
       case "GlacialFortress":
-        piece.ability.isVeteranFortress = true;
+        if (piece.ability) piece.ability.isVeteranFortress = true;
         break;
       case "VolatileForge":
-        piece.ability.isVeteranForge = true;
+        if (piece.ability) piece.ability.isVeteranForge = true;
         break;
       case "SiphonCharge":
         piece.isVeteranSiphonCharge = true;
@@ -1388,7 +1360,6 @@ export function handleTether(
       gs
     );
     updateBoardMap(gs);
-    updateConduitLink(gs);
   }
 
   updateBoardMap(gs);
@@ -1470,10 +1441,7 @@ export function checkTetherSnaps(gs = gameState) {
       siphoner.tethers.length === 0
     )
       return;
-    const onRift = C.SHAPES.riftAreas.some((r) =>
-      r.cells.some(([rr, cc]) => rr === siphoner.row && cc === siphoner.col)
-    );
-    const maxRange = onRift ? 4 : 3;
+    const maxRange = 3;
 
     for (let i = siphoner.tethers.length - 1; i >= 0; i--) {
       const t = siphoner.tethers[i];
@@ -1684,329 +1652,6 @@ function resetShrine(gs = gameState) {
   emit(gs, { type: "ANIMATION", name: "UpdateShrine", level: 0 });
 }
 
-// ============================================================================
-// CONDUIT & RIFT DYNAMICS
-// ============================================================================
-export function updateConduitLink(gs = gameState) {
-  if (!gs.dynamicRifts || gs.dynamicRifts.length < 2) {
-    gs.conduitLinkActive = false;
-    gs.conduitTeam = null;
-    gs.riftAnchors = { topLeft: null, bottomRight: null };
-    return;
-  }
-  const [rift1, rift2] = gs.dynamicRifts;
-  gs.pieces.forEach((p) => {
-    p.isAnchor = false;
-    p.hasDefensiveWard = false;
-    p.anchorBoost = 0;
-    p.canRiftPulse = false;
-  });
-  gs.conduitLinkActive = false;
-  const piecesOnTL = gs.pieces.filter((p) =>
-    rift1.cells.some(([r, c]) => r === p.row && c === p.col)
-  );
-  const piecesOnBR = gs.pieces.filter((p) =>
-    rift2.cells.some(([r, c]) => r === p.row && c === p.col)
-  );
-  const snowAnchor = piecesOnTL.find((p) => p.team === "snow") && piecesOnBR.find((p) => p.team === "snow");
-  const ashAnchor = piecesOnTL.find((p) => p.team === "ash") && piecesOnBR.find((p) => p.team === "ash");
-  let linkTeam = null;
-  if (snowAnchor && !ashAnchor) linkTeam = "snow";
-  else if (ashAnchor && !snowAnchor) linkTeam = "ash";
-
-  if (linkTeam) {
-    gs.conduitLinkActive = true;
-    gs.conduitTeam = linkTeam;
-    const anchors = {
-      TL: piecesOnTL.find((p) => p.team === linkTeam),
-      BR: piecesOnBR.find((p) => p.team === linkTeam)
-    };
-    gs.riftAnchors = { topLeft: anchors.TL, bottomRight: anchors.BR };
-    gs.conduitIsContested =
-      piecesOnTL.some((p) => p.team !== linkTeam) ||
-      piecesOnBR.some((p) => p.team !== linkTeam);
-    const boost =
-      gs.conduitIsContested &&
-        !gs.factionPassives[linkTeam].ascension.RiftReinforcement
-        ? 1
-        : 2;
-
-    anchors.TL.isAnchor = true;
-    anchors.TL.hasDefensiveWard = true;
-    anchors.TL.anchorBoost = boost;
-    if (
-      (anchors.TL.key.includes("Warden") ||
-        anchors.TL.key.includes("Chanter") ||
-        anchors.TL.key.includes("Linker") ||
-        anchors.TL.key.includes("Reaper") ||
-        anchors.TL.key.includes("Harvester")) &&
-      !anchors.TL.hasUsedRiftPulse
-    )
-      anchors.TL.canRiftPulse = true;
-    anchors.BR.isAnchor = true;
-    anchors.BR.hasDefensiveWard = true;
-    anchors.BR.anchorBoost = boost;
-    if (
-      (anchors.BR.key.includes("Warden") ||
-        anchors.BR.key.includes("Chanter") ||
-        anchors.BR.key.includes("Linker") ||
-        anchors.BR.key.includes("Reaper") ||
-        anchors.BR.key.includes("Harvester")) &&
-      !anchors.BR.hasUsedRiftPulse
-    )
-      anchors.BR.canRiftPulse = true;
-  }
-}
-
-export function executeRiftPulse(piece, gs = gameState) {
-  // Bug 1.4 fix: Updated from deprecated ashRiftWarden/snowVoidChanter
-  if (piece.key !== "ashAshReaper" && piece.key !== "snowSoulLinker")
-    return false;
-  if (!piece.canRiftPulse || piece.hasUsedRiftPulse) return false;
-  flash("The Anchor unleashes a Rift Pulse!", piece.team, gs);
-  piece.canRiftPulse = false;
-  piece.hasUsedRiftPulse = true;
-
-  for (let dr = -1; dr <= 1; dr++)
-    for (let dc = -1; dc <= 1; dc++) {
-      if (dr === 0 && dc === 0) continue;
-      const adjacentPiece = C.getPieceAt(
-        piece.row + dr,
-        piece.col + dc,
-        gs.pieces
-      );
-      if (!adjacentPiece) continue;
-      if (!adjacentPiece.isSteadfast) {
-        adjacentPiece.isDazed = true;
-        adjacentPiece.dazedFor = 2;
-      }
-      const newRow = adjacentPiece.row + dr,
-        newCol = adjacentPiece.col + dc;
-      if (
-        !adjacentPiece.isSteadfast &&
-        newRow >= 0 &&
-        newRow < C.ROWS &&
-        newCol >= 0 &&
-        newCol < C.COLS &&
-        !C.getPieceAt(newRow, newCol, gs.pieces) &&
-        !gs.glacialWalls.some(
-          (w) => w.row === newRow && w.col === newCol
-        )
-      ) {
-        updatePiecePosition(adjacentPiece, newRow, newCol, gs);
-        checkSpecialTerrains(adjacentPiece, newRow, newCol, gs);
-        const isShrine = C.SHAPES.shrineArea.some(
-          ([sr, sc]) => sr === newRow && sc === newCol
-        );
-        if (
-          isShrine &&
-          gs.shrineIsOverloaded &&
-          !gs.trappedPiece &&
-          !adjacentPiece.isTrapped
-        ) {
-          adjacentPiece.isTrapped = true;
-          gs.trappedPiece = adjacentPiece.id;
-        }
-      }
-    }
-  deselectPiece(gs);
-  updateBoardMap(gs);
-  updateConduitLink(gs);
-  checkTerritoryThresholds(gs);
-  return true;
-}
-
-export function processAbyssalForgeTurn(gs = gameState) {
-  if (!gs || !gs.dynamicRifts || gs.dynamicRifts.length === 0) return;
-  let snowPresence = false;
-  let ashPresence = false;
-  const riftCells = [];
-  gs.dynamicRifts.forEach((rift) => {
-    rift.cells.forEach((cell) => riftCells.push(cell));
-  });
-
-  gs.pieces.forEach((p) => {
-    if (riftCells.some(([r, c]) => r === p.row && c === p.col)) {
-      if (p.team === "snow") snowPresence = true;
-      if (p.team === "ash") ashPresence = true;
-    }
-  });
-
-  let currentTurnOwner = null;
-  if (snowPresence && !ashPresence) currentTurnOwner = "snow";
-  else if (ashPresence && !snowPresence) currentTurnOwner = "ash";
-  const conduit = gs.conduit;
-  if (!conduit) return;
-
-  if (!currentTurnOwner) {
-    conduit.consecutiveTurnsContested++;
-    if (conduit.consecutiveTurnsContested >= 4) {
-      if (conduit.hasBeenHighlyCharged) executeVoidSnap(gs);
-      else if (conduit.owner !== null) {
-        const territory =
-          conduit.owner === "snow"
-            ? gs.snowTerritory
-            : gs.ashTerritory;
-        riftCells.forEach(([r, c]) => {
-          territory.delete(`${r},${c}`);
-          if (gs.territoryCaptureTurn) delete gs.territoryCaptureTurn[`${r},${c}`];
-        });
-        flash(
-          "The Conduit destabilizes! Territory lost.",
-          "neutral",
-          gs
-        );
-        conduit.owner = null;
-        conduit.consecutiveTurnsHeld = 0;
-      }
-    }
-  } else {
-    if (conduit.owner === currentTurnOwner) {
-      conduit.consecutiveTurnsHeld++;
-      conduit.consecutiveTurnsContested = 0;
-      if (conduit.consecutiveTurnsHeld >= 6)
-        conduit.hasBeenHighlyCharged = true;
-      if (
-        conduit.consecutiveTurnsHeld > 0 &&
-        conduit.consecutiveTurnsHeld % 4 === 0
-      )
-        triggerAbyssalForge(gs);
-    } else {
-      conduit.owner = currentTurnOwner;
-      conduit.consecutiveTurnsHeld = 1;
-      conduit.consecutiveTurnsContested = 0;
-    }
-    if (conduit.consecutiveTurnsHeld === 6) {
-      const territory =
-        conduit.owner === "snow"
-          ? gs.snowTerritory
-          : gs.ashTerritory;
-      riftCells.forEach(([r, c]) => {
-        territory.add(`${r},${c}`);
-        if (gs.territoryCaptureTurn) gs.territoryCaptureTurn[`${r},${c}`] = gs.turnCount;
-      });
-      flash(
-        `The ${conduit.owner.toUpperCase()} faction claims the Conduit!`,
-        conduit.owner,
-        gs
-      );
-    }
-  }
-}
-
-function executeVoidSnap(gs = gameState) {
-  flash("THE VOID SNAPS! The Conduit collapses!", "neutral", gs);
-  const riftCells = [];
-  gs.dynamicRifts.forEach((rift) => {
-    rift.cells.forEach(([r, c]) => {
-      riftCells.push({ row: r, col: c });
-      const posStr = `${r},${c}`;
-      if (gs.snowTerritory) gs.snowTerritory.delete(posStr);
-      if (gs.ashTerritory) gs.ashTerritory.delete(posStr);
-      const pieceOnVoid = C.getPieceAt(r, c, gs.pieces);
-      if (pieceOnVoid)
-        gs.pieces = gs.pieces.filter((p) => p.id !== pieceOnVoid.id);
-    });
-  });
-  if (!gs.voidSquares) gs.voidSquares = [];
-  gs.voidSquares.push(...riftCells);
-  gs.dynamicRifts = [];
-  if (gs.conduit) {
-    gs.conduit.owner = null;
-    gs.conduit.hasBeenHighlyCharged = false;
-    gs.conduit.consecutiveTurnsContested = 0;
-  }
-  gs.conduitLinkActive = false;
-  gs.riftAnchors = { topLeft: null, bottomRight: null };
-  updateBoardMap(gs);
-}
-
-function triggerAbyssalForge(gs = gameState) {
-  const currentRiftCells = new Set();
-  gs.dynamicRifts.forEach((rift) =>
-    rift.cells.forEach(([r, c]) => currentRiftCells.add(`${r},${c}`))
-  );
-  const adjacentEmptyCells = new Set();
-  const dirs = [
-    [0, 1],
-    [1, 0],
-    [0, -1],
-    [-1, 0],
-    [1, 1],
-    [-1, -1],
-    [1, -1],
-    [-1, 1]
-  ];
-
-  currentRiftCells.forEach((cellStr) => {
-    const [r, c] = cellStr.split(",").map(Number);
-    for (const [dr, dc] of dirs) {
-      const nr = r + dr,
-        nc = c + dc;
-      if (nr >= 0 && nr < C.ROWS && nc >= 0 && nc < C.COLS) {
-        const nStr = `${nr},${nc}`;
-        if (
-          !currentRiftCells.has(nStr) &&
-          !C.getPieceAt(nr, nc, gs.pieces) &&
-          !(gs.glacialWalls || []).some((w) => w.row === nr && w.col === nc) &&
-          !(gs.voidSquares || []).some((v) => v.row === nr && v.col === nc) &&
-          !(gs.elementalCores || []).some((ec) => ec.row === nr && ec.col === nc)
-        ) {
-          adjacentEmptyCells.add(nStr);
-        }
-      }
-    }
-  });
-
-  const possibleTargets = Array.from(adjacentEmptyCells).map((str) => {
-    const [r, c] = str.split(",").map(Number);
-    return { r, c };
-  });
-  if (possibleTargets.length === 0) return;
-
-  const targetCell =
-    possibleTargets[Math.floor(Math.random() * possibleTargets.length)];
-  if (Math.random() < 0.5) {
-    let attached = false;
-    for (let rift of gs.dynamicRifts) {
-      if (
-        rift.cells.some(
-          ([rr, cc]) =>
-            Math.abs(rr - targetCell.r) <= 1 && Math.abs(cc - targetCell.c) <= 1
-        )
-      ) {
-        rift.cells.push([targetCell.r, targetCell.c]);
-        attached = true;
-        break;
-      }
-    }
-    if (!attached && gs.dynamicRifts.length > 0) gs.dynamicRifts[0].cells.push([targetCell.r, targetCell.c]);
-    if (gs.conduit && gs.conduit.consecutiveTurnsHeld >= 6) {
-      const territory =
-        gs.conduit.owner === "snow" ? gs.snowTerritory : gs.ashTerritory;
-      if (territory) {
-        territory.add(`${targetCell.r},${targetCell.c}`);
-        if (gs.territoryCaptureTurn) gs.territoryCaptureTurn[`${targetCell.r},${targetCell.c}`] = gs.turnCount;
-      }
-    }
-    flash(`The Abyssal Forge expands the Rift!`, gs.conduit ? gs.conduit.owner : null, gs);
-  } else {
-    const coreTypes = ["ruby", "topaz", "emerald", "sapphire"];
-    const randomType = coreTypes[Math.floor(Math.random() * coreTypes.length)];
-    if (!gs.elementalCores) gs.elementalCores = [];
-    gs.elementalCores.push({
-      row: targetCell.r,
-      col: targetCell.c,
-      type: randomType
-    });
-    flash(
-      `The Forge spawns a ${randomType.toUpperCase()} Core!`,
-      gs.conduit ? gs.conduit.owner : null,
-      gs
-    );
-  }
-}
-
 export function consumeCore(piece, r, c, gs = gameState) {
   if (!gs || !gs.elementalCores) return;
   const coreIndex = gs.elementalCores.findIndex(
@@ -2112,8 +1757,7 @@ export function consumeCore(piece, r, c, gs = gameState) {
 function startOfTurnUpkeep(team, gs = gameState) {
   if (!gs || !gs.pieces) return;
   gs.pieces.forEach((p) => {
-    p.hasUsedRiftPulse = false;
-    if (p.isSteadfast) {
+    if (p.isSteadfast && !p.hasPermanentSteadfast) {
       const hardenedIce = (gs.debuffs || []).find(
         (d) => d.pieceId === p.id && d.name === "HardenedIce"
       );
@@ -2166,6 +1810,7 @@ function endOfTurnUpkeep(gs = gameState) {
       // Ability cooldowns and durations decrement only on the piece's team's turn
       if (p.deathMeteorCooldown > 0) p.deathMeteorCooldown--;
       if (p.helpFromAboveCooldown > 0) p.helpFromAboveCooldown--;
+      if (p.secondaryAbilityCooldown > 0) p.secondaryAbilityCooldown--;
       if (p.ability && p.ability.cooldown > 0) p.ability.cooldown--;
       if (p.ability && p.ability.active && p.ability.duration > 0) {
         p.ability.duration--;
@@ -2226,7 +1871,8 @@ function endOfTurnUpkeep(gs = gameState) {
           name: "WallShatter",
           r: w.row,
           c: w.col,
-          wallType: w.type
+          wallType: w.type,
+          points: w.points || null
         });
         if (w.type === 'obsidianPillar') {
           gs.specialTerrains = gs.specialTerrains || [];
@@ -2313,6 +1959,25 @@ function endOfTurnUpkeep(gs = gameState) {
     });
   }
 
+  if (gs.glacialFractureZones) {
+    gs.glacialFractureZones = gs.glacialFractureZones.filter((z) => {
+      if (gs.currentTurn === z.team) {
+        z.duration -= 1;
+        if (z.duration > 0) {
+          const creator = gs.pieces.find(c => c.id === z.creatorId) || { id: 'fracture', team: z.team, name: 'Glacial Fracture' };
+          gs.pieces.forEach((p) => {
+            if (p.team !== z.team && p.currentHp > 0 && Math.hypot(p.row - z.r, p.col - z.c) <= z.radius + 0.45) {
+              if (isUnitInvulnerable(p, gs)) return;
+              p.currentHp = Math.max(0, Math.round((p.currentHp - z.damage) * 10) / 10);
+            }
+          });
+          resolveDeaths(gs, creator);
+        }
+      }
+      return z.duration > 0;
+    });
+  }
+
   if (gs.reignOfFires) {
     gs.reignOfFires = gs.reignOfFires.filter((r) => {
       r.duration -= 1;
@@ -2340,7 +2005,7 @@ function endOfTurnUpkeep(gs = gameState) {
                 }
               } else {
                 // Leaders cannot heal from Frostfall Blessing
-                if (UNIT_REGISTRY[p.key]?.role !== 'Leader') {
+                if (!isLeader(p)) {
                   p.currentHp = Math.min(p.maxHp || 5, Math.round((p.currentHp + s.heal) * 10) / 10);
                 }
               }
@@ -2384,7 +2049,7 @@ function endOfTurnUpkeep(gs = gameState) {
           harvester.def = Math.max(0, (harvester.def || 0) - (mg.defStolen || 0));
           harvester.agility = Math.max(0.1, (harvester.agility || 1) - (mg.agiStolen || 0));
         }
-        // 50% AshesToAshes shatter
+        // 30% AshesToAshes shatter
         if (target && Math.random() < 0.3) {
           target.currentHp = Math.max(0, target.currentHp - 1);
           flash(`AshesToAshes! ${C.PIECE_TYPES[target.key]?.name || 'Unit'} shatters for 1 damage!`, 'ash', gs);
@@ -2412,18 +2077,6 @@ function endOfTurnUpkeep(gs = gameState) {
 
 export function switchTurn(gs = gameState) {
   endOfTurnUpkeep(gs);
-  processAbyssalForgeTurn(gs);
-
-  if (gs.conduitLinkActive && !gs.conduitIsContested) {
-    const progress = gs.conduitOverchargeProgress[gs.conduitTeam];
-    if (progress && ++progress.turnsUncontested === C.CONDUIT_OVERCHARGE_TIER2_TURNS) {
-      const { topLeft, bottomRight } = gs.riftAnchors || {};
-      if (topLeft) topLeft.power++;
-      if (bottomRight) bottomRight.power++;
-      progress.turnsUncontested = 0;
-    }
-  }
-
   if (gs && gs.gameOver) return;
 
   const nextTurn = gs.currentTurn === "snow" ? "ash" : "snow";
@@ -2433,9 +2086,8 @@ export function switchTurn(gs = gameState) {
   checkTerritoryThresholds(gs);
 
   // Clear active selections and reset state so UI doesn't ghost during the next turn
+  gs.wallPoints = [];
   deselectPiece(gs);
-  gs.firstWallCoords = null;
-  setCurrentState(GameState.AWAITING_PIECE_SELECTION, gs);
 }
 
 export function endGame(winningTeam, gs = gameState) {
@@ -2527,6 +2179,7 @@ export function initGame(gs = gameState) {
   gs.dyingGlacialRemnants = [];
   gs.blizzardStorms = [];
   gs.glacialFractureAnimations = [];
+  gs.glacialFractureZones = [];
   gs.aColdFarewellAnimations = [];
   gs.deathMeteorAnimations = [];
   gs.trapDeployments = [];
@@ -2540,33 +2193,16 @@ export function initGame(gs = gameState) {
   gs.temporaryBoosts = [];
   gs.debuffs = [];
   gs.abilityContext = null;
-  gs.conduitLinkActive = false;
-  gs.conduitIsContested = false;
   gs.voidScarSquares = [];
   gs.flashEffects = [];
-  gs.conduitTeam = null;
-  gs.riftAnchors = { topLeft: null, bottomRight: null };
   gs.factionPassives = {
     snow: { ascension: {}, territory: {} },
     ash: { ascension: {}, territory: {} }
   };
   gs.pendingAscension = null;
-  gs.conduitOverchargeProgress = {
-    snow: { turnsUncontested: 0 },
-    ash: { turnsUncontested: 0 }
-  };
-
-  gs.conduit = {
-    owner: null,
-    consecutiveTurnsHeld: 0,
-    consecutiveTurnsContested: 0,
-    hasBeenHighlyCharged: false
-  };
-  gs.dynamicRifts = JSON.parse(JSON.stringify(C.SHAPES.riftAreas));
   gs.voidSquares = [];
   gs.elementalCores = [];
   gs.groundEffectParticles = [];
-  gs.conduitParticles = [];
   gs.siphonParticles = [];
   gs.shrineParticles = [];
 
@@ -2588,7 +2224,7 @@ export function initGame(gs = gameState) {
   // Base territories are seeded entirely by the pieces' starting positions
 
   if (isTestMode) {
-    const testKeys = Object.keys(UNIT_REGISTRY);
+    const testKeys = [...Object.keys(UNIT_REGISTRY), "snowIceWeaver"];
     gs.pieces = gs.pieces.filter(p => testKeys.includes(p.key));
   }
 

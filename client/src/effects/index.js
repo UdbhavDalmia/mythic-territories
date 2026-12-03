@@ -30,7 +30,6 @@ export function checkAndPreloadUnitEffects(gs) {
 
 // Intercept initParticles to trigger checkAndPreload
 export const initParticles = gs => {
-  Core.initParticles(gs);
   checkAndPreloadUnitEffects(gs);
 };
 

@@ -132,19 +132,23 @@ describe('Integration: Multiplayer Networking, Serialization & Room Codes', () =
   // Secondary Fields & Rehydration Edge Cases (M2 Iteration 2)
   // =========================================================================
   describe('Secondary Game Fields & In-Game Action Rehydration', () => {
-    test('serializeDelta includes territoryCaptureTurn, riftAnchors, dynamicRifts and secondary state fields', async () => {
+    test('serializeDelta includes territoryCaptureTurn, frostfallBlessings, glacialFractureZones and secondary state fields', async () => {
       const { serializeDelta } = await import(path.resolve(rootDir, 'client/src/services/multiplayer.js'));
 
       const gs = {
         pieces: [{ id: 1, key: 'snowFrostLord' }],
+        pieceIdCounter: 2,
         turnCount: 5,
         currentTurn: 'snow',
         currentState: 'AWAITING_PIECE_SELECTION',
         snowTerritory: new Set(['0,4']),
         ashTerritory: new Set(['9,4']),
         territoryCaptureTurn: { '0,4': 1 },
-        riftAnchors: { topLeft: { r: 1, c: 1, power: 1 }, bottomRight: { r: 8, c: 8, power: 1 } },
-        dynamicRifts: [{ r: 1, c: 1 }],
+        frostfallBlessings: [{ r: 4, c: 4, duration: 3 }],
+        glacialFractureZones: [{ r: 2, c: 2, duration: 2 }],
+        blizzardStorms: [{ r: 3, c: 3, duration: 4 }],
+        spikeRains: [],
+        wallPoints: [{ row: 1, col: 1 }],
         voidSquares: [{ r: 4, c: 4 }],
         elementalCores: [{ r: 5, c: 5 }],
         fateLinks: [{ sourceId: 1, targetId: 2 }],
@@ -157,8 +161,11 @@ describe('Integration: Multiplayer Networking, Serialization & Room Codes', () =
       const parsed = JSON.parse(serialized);
 
       assert.deepStrictEqual(parsed.territoryCaptureTurn, { '0,4': 1 });
-      assert.ok(parsed.riftAnchors && parsed.riftAnchors.topLeft);
-      assert.ok(Array.isArray(parsed.dynamicRifts));
+      assert.strictEqual(parsed.pieceIdCounter, 2);
+      assert.ok(Array.isArray(parsed.frostfallBlessings) && parsed.frostfallBlessings.length === 1);
+      assert.ok(Array.isArray(parsed.glacialFractureZones) && parsed.glacialFractureZones.length === 1);
+      assert.ok(Array.isArray(parsed.blizzardStorms) && parsed.blizzardStorms.length === 1);
+      assert.ok(Array.isArray(parsed.wallPoints) && parsed.wallPoints.length === 1);
       assert.ok(Array.isArray(parsed.voidSquares));
       assert.ok(Array.isArray(parsed.elementalCores));
       assert.ok(Array.isArray(parsed.fateLinks));
@@ -173,13 +180,17 @@ describe('Integration: Multiplayer Networking, Serialization & Room Codes', () =
 
       const rawState = {
         pieces: [{ id: 0, key: 'snowFrostLord' }, null],
+        selectedPiece: { id: 0, key: 'snowFrostLord' },
         unstableGrounds: [{ r: 2, c: 2, creator: 0 }]
       };
 
       const rehydrated = rehydrateGameState(rawState);
       assert.strictEqual(rehydrated.unstableGrounds[0].creator, rehydrated.pieces[0], 'creator with ID 0 must be re-linked to piece with ID 0');
+      assert.strictEqual(rehydrated.selectedPiece, rehydrated.pieces[0], 'selectedPiece must be re-linked to piece instance');
       assert.ok(rehydrated.territoryCaptureTurn, 'territoryCaptureTurn must be initialized');
-      assert.ok(rehydrated.riftAnchors, 'riftAnchors must be initialized');
+      assert.ok(Array.isArray(rehydrated.frostfallBlessings), 'frostfallBlessings must be array');
+      assert.ok(Array.isArray(rehydrated.glacialFractureZones), 'glacialFractureZones must be array');
+      assert.ok(Array.isArray(rehydrated.blizzardStorms), 'blizzardStorms must be array');
       assert.ok(Array.isArray(rehydrated.voidSquares), 'voidSquares must be array');
       assert.ok(Array.isArray(rehydrated.elementalCores), 'elementalCores must be array');
       assert.ok(Array.isArray(rehydrated.fateLinks), 'fateLinks must be array');

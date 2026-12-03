@@ -7,6 +7,8 @@ import {
   CELL_SIZE,
   COLS,
   ROWS,
+  PIECE_TYPES,
+  TEAM_PIECES,
   cellIntersectsCircle,
   cellIntersectsSector,
   getPieceAt,
@@ -51,7 +53,7 @@ export const ABILITY_VALUES = {
   FrenziedDash: { range: 2, cooldown: 3 },
   FrigidPath: { range: 4, cooldown: 5, duration: 4 },
   FrostArmor: { duration: 3, cooldown: 4, powerBoost: 1 },
-  GlacialWall: { cooldown: 6, duration: 3 },
+  GlacialWall: { cooldown: 6, duration: 6 },
   Hamstring: { range: 1, duration: 2, cooldown: 3 },
   HoarfrostArmaments: { duration: 4, powerBoost: 1 },
   HuntersRage: { duration: 3, cooldown: 4, powerBoost: 1 },
@@ -62,7 +64,6 @@ export const ABILITY_VALUES = {
   MarkOfCinder: { cooldown: 4, range: 2, duration: 3, powerDebuff: 1 },
   PowerInfusion: { powerBoost: 4, duration: 5 },
   Pummel: { range: 1, cooldown: 3 },
-  RiftAnchor: { powerBoost: 2 },
   ScorchedRetreat: { range: 1, cooldown: 3 },
   SetSnare: { range: 2, cooldown: 4, duration: 3 },
   Shrine: { powerBoost: 1, overloadCharges: 2 },
@@ -267,8 +268,8 @@ export const ABILITIES = {
   GlacialWall: {
     name: "Glacial Wall",
     cooldown: ABILITY_VALUES.GlacialWall.cooldown,
+    range: 1.5,
     requiresTargeting: true,
-    range: 1,
     targetType: "special",
     specialTargeting: glacialWallTargeting,
     effect: (p, t, gs) => {
@@ -748,9 +749,8 @@ export const ABILITIES = {
         tp.isDazed = false;
         tp.dazedFor = 0;
         tp.stuck = 0;
-        gs.debuffs = gs.debuffs.filter(
-          (d) => (d.name !== "FrostArmor" && d.name !== "KindleArmor")
-        );
+        gs.debuffs = (gs.debuffs || []).filter((d) => d.pieceId !== tp.id);
+        gs.markedPieces = (gs.markedPieces || []).filter((m) => m.targetId !== tp.id);
       }
     }
   },

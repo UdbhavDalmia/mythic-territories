@@ -9,3 +9,8 @@
   display: flex;
   flex-direction: column;
 }
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useState, useEffect } from 'react';
 import Lobby from './components/Lobby.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { soundEngine } from '@sounds';
 
 const loadGame = () => import('./components/Game.jsx');
@@ -187,18 +188,25 @@ export default function App() {
     });
 
     window.history.pushState({}, '', url.toString());
+    if (newView === 'GAME' && view !== 'GAME') {
+      soundEngine.playSfx('entry');
+    } else if (newView === 'LOBBY' && view === 'GAME') {
+      soundEngine.playSfx('exit');
+    }
     setView(newView);
   };
 
   return (
     <div className={`w-full flex flex-col ${['LOBBY', 'SETTINGS', 'GAME'].includes(view) ? 'h-screen h-[100dvh] max-h-screen max-h-[100dvh] overflow-hidden' : 'min-h-screen'} ${view === 'GAME' ? 'bg-transparent' : 'bg-surface'} text-on-surface select-none font-body-md`}>
-      <Suspense fallback={<ScreenLoader />}>
-        {view === 'LOBBY' && <Lobby navigateTo={navigateTo} onWarm={warmRoute} />}
-        {view === 'GAME' && <Game navigateTo={navigateTo} />}
-        {view === 'GUIDE' && <Guide navigateTo={navigateTo} />}
-        {view === 'NOTES' && <Notes navigateTo={navigateTo} />}
-        {view === 'SETTINGS' && <Settings navigateTo={navigateTo} />}
-      </Suspense>
+      <ErrorBoundary onReset={() => navigateTo('LOBBY')}>
+        <Suspense fallback={<ScreenLoader />}>
+          {view === 'LOBBY' && <Lobby navigateTo={navigateTo} onWarm={warmRoute} />}
+          {view === 'GAME' && <Game navigateTo={navigateTo} />}
+          {view === 'GUIDE' && <Guide navigateTo={navigateTo} />}
+          {view === 'NOTES' && <Notes navigateTo={navigateTo} />}
+          {view === 'SETTINGS' && <Settings navigateTo={navigateTo} />}
+        </Suspense>
+      </ErrorBoundary>
     </div>
   );
 }

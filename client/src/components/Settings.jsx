@@ -21,7 +21,7 @@ export default function Settings({ navigateTo }) {
   useLayoutEffect(() => {
     let active = true;
     let entrance = null;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (getMotionPreference() === 'reduced' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       if (pageRef.current) pageRef.current.style.opacity = '1';
       return;
     }
@@ -40,7 +40,7 @@ export default function Settings({ navigateTo }) {
   }, []);
 
   const handleNavigate = (dest) => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (getMotionPreference() === 'reduced' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       navigateTo(dest);
       return;
     }

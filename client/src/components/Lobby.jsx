@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { soundEngine } from '@sounds';
 import LobbyHero from './lobby/LobbyHero.jsx';
 import LobbyFooter from './lobby/LobbyFooter.jsx';
 import ModeSelectModal from './lobby/ModeSelectModal.jsx';
@@ -8,8 +9,11 @@ import { useLobbyMatchmaking } from '../hooks/useLobbyMatchmaking.js';
 import '@/styles/menu.css';
 import { triggerHaptic } from '../services/haptics.js';
 import { loadGsap } from '../services/gsap.js';
+import { getMotionPreference } from '../services/motionPreference.js';
 
-const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const prefersReducedMotion = () =>
+  getMotionPreference() === 'reduced' ||
+  (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 const loadMultiplayer = () => import('../services/multiplayer.js');
 
 const getDomElements = list => (list || []).filter(el => Boolean(el && el.nodeType === 1));
@@ -864,7 +868,10 @@ export default function Lobby({ navigateTo, onWarm }) {
           isTransitioningRef={isTransitioningRef}
           handleCloseMp={handleCloseMp}
           handleMpToModes={handleMpToModes}
-          handleQuickMatch={handleQuickMatch}
+          handleQuickMatch={(...args) => {
+            soundEngine.playSfx('matchmaking');
+            return handleQuickMatch(...args);
+          }}
           isMatching={isMatching}
           handleCardMouseMove={handleCardMouseMove}
           handleCardMouseLeave={handleCardMouseLeave}

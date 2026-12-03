@@ -17,11 +17,11 @@ export const OBSIDIAN_PILLAR_VALUES = {
  * Checks if coordinates are within standard board bounds
  */
 function inBounds(r, c) {
-  return r >= 0 && r < 8 && c >= 0 && c < 8;
+  return r >= 0 && r < 10 && c >= 0 && c < 10;
 }
 
 function getPieceAt(r, c, pieces = []) {
-  return pieces.find(p => p.row === r && p.col === c) || null;
+  return pieces.find(p => Math.hypot(p.row - r, p.col - c) < 0.7) || null;
 }
 
 function emit(gs, event) {
@@ -143,9 +143,14 @@ export const ObsidianPillarAbility = {
         tp.col = destC;
 
         const pos = `${destR},${destC}`;
-        (tp.team === "snow" ? gs.snowTerritory : gs.ashTerritory).add(pos);
-        (tp.team === "snow" ? gs.ashTerritory : gs.snowTerritory).delete(pos);
-        gs.territoryCaptureTurn[pos] = gs.turnCount;
+        if (tp.team === "snow") {
+          if (gs.snowTerritory) gs.snowTerritory.add(pos);
+          if (gs.ashTerritory) gs.ashTerritory.delete(pos);
+        } else {
+          if (gs.ashTerritory) gs.ashTerritory.add(pos);
+          if (gs.snowTerritory) gs.snowTerritory.delete(pos);
+        }
+        if (gs.territoryCaptureTurn) gs.territoryCaptureTurn[pos] = gs.turnCount;
 
         gs.glacialWalls = gs.glacialWalls || [];
         gs.glacialWalls.push({
@@ -159,8 +164,10 @@ export const ObsidianPillarAbility = {
         if (gs.snowTerritory) gs.snowTerritory.delete(pillarPos);
         if (gs.territoryCaptureTurn) gs.territoryCaptureTurn[pillarPos] = gs.turnCount;
       } else {
-        tp.isDazed = true;
-        tp.dazedFor = Math.max(tp.dazedFor || 0, 2);
+        if (!tp.isSteadfast) {
+          tp.isDazed = true;
+          tp.dazedFor = Math.max(tp.dazedFor || 0, 2);
+        }
 
         const blocker = getPieceAt(destR, destC, gs.pieces);
         if (blocker && !blocker.isSteadfast) {

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { loadGsap } from '../services/gsap.js';
+import { getMotionPreference } from '../services/motionPreference.js';
 import '@/styles/notes.css';
 import ArrowLeft from 'lucide-react/dist/esm/icons/arrow-left.js';
 import BookOpen from 'lucide-react/dist/esm/icons/book-open.js';
@@ -65,7 +66,7 @@ export default function Notes({ navigateTo }) {
       const el = document.getElementById(targetId);
       if (el) {
         el.scrollIntoView({
-          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+          behavior: (getMotionPreference() === 'reduced' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth',
           block: 'start'
         });
       }
@@ -87,7 +88,7 @@ export default function Notes({ navigateTo }) {
   useEffect(() => {
     let active = true;
     let entrance = null;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (getMotionPreference() === 'reduced' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       if (pageRef.current) pageRef.current.style.opacity = '1';
       return;
     }
@@ -131,7 +132,7 @@ export default function Notes({ navigateTo }) {
   }, []);
 
   const handleNavigate = (dest) => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (getMotionPreference() === 'reduced' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       navigateTo(dest);
       return;
     }
@@ -171,7 +172,7 @@ export default function Notes({ navigateTo }) {
 
       setTimeout(() => {
         document.getElementById(versionId(version))?.scrollIntoView({
-          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+          behavior: (getMotionPreference() === 'reduced' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth',
           block: 'start'
         });
       }, 50);

@@ -122,6 +122,21 @@
   mask-image: linear-gradient(to bottom, transparent, black 35%, transparent);
 }
 
+.reduced-motion .animate-title-shimmer,
+.reduced-motion .animate-pulse-glow,
+.reduced-motion .animate-slow-zoom,
+.reduced-motion .pulse-glow {
+  animation: none !important;
+}
+
+.reduced-motion .home-play-button::before,
+.reduced-motion .home-resource-link,
+.reduced-motion .card-frost,
+.reduced-motion .card-fire,
+.reduced-motion .card-gold {
+  transition-duration: 0.01ms !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-title-shimmer,
   .animate-pulse-glow,

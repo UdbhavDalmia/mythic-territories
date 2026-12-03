@@ -10,36 +10,62 @@ const firebaseConfig = {
 let appInstance = null;
 let dbInstance = null;
 let authInstance = null;
-let initPromise = null;
+let appPromise = null;
+let dbPromise = null;
+let authPromiseInit = null;
+
+async function getFirebaseApp() {
+  if (appInstance) return appInstance;
+  if (!appPromise) {
+    appPromise = (async () => {
+      const { initializeApp, getApps, getApp } = await import('firebase/app');
+      appInstance = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+      return appInstance;
+    })();
+  }
+  return appPromise;
+}
+
+export async function getDb() {
+  if (dbInstance) return dbInstance;
+  if (!dbPromise) {
+    dbPromise = (async () => {
+      const [app, { initializeFirestore }] = await Promise.all([
+        getFirebaseApp(),
+        import('firebase/firestore')
+      ]);
+      dbInstance = initializeFirestore(app, { ignoreUndefinedProperties: true });
+      return dbInstance;
+    })();
+  }
+  return dbPromise;
+}
+
+export async function getAuth() {
+  if (authInstance) return authInstance;
+  if (!authPromiseInit) {
+    authPromiseInit = (async () => {
+      const [app, { getAuth: getFirebaseAuth }] = await Promise.all([
+        getFirebaseApp(),
+        import('firebase/auth')
+      ]);
+      authInstance = getFirebaseAuth(app);
+      return authInstance;
+    })();
+  }
+  return authPromiseInit;
+}
 
 export async function getFirebaseServices() {
   if (dbInstance && authInstance) {
     return { app: appInstance, db: dbInstance, auth: authInstance };
   }
-  if (!initPromise) {
-    initPromise = (async () => {
-      const [{ initializeApp, getApps, getApp }, { initializeFirestore }, { getAuth }] = await Promise.all([
-        import('firebase/app'),
-        import('firebase/firestore'),
-        import('firebase/auth')
-      ]);
-      appInstance = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-      dbInstance = initializeFirestore(appInstance, { ignoreUndefinedProperties: true });
-      authInstance = getAuth(appInstance);
-      return { app: appInstance, db: dbInstance, auth: authInstance };
-    })();
-  }
-  return initPromise;
-}
-
-export async function getDb() {
-  const { db } = await getFirebaseServices();
-  return db;
-}
-
-export async function getAuth() {
-  const { auth } = await getFirebaseServices();
-  return auth;
+  const [app, db, auth] = await Promise.all([
+    getFirebaseApp(),
+    getDb(),
+    getAuth()
+  ]);
+  return { app, db, auth };
 }
 
 // Authenticate anonymously in the background (zero friction, no credentials needed)

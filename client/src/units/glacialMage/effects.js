@@ -6,77 +6,67 @@ export function spawnGlacialFractureEffect(row, col, gameState) {
   const targetY = row * C.CELL_SIZE + C.CELL_SIZE / 2;
   const maxRadiusPx = (C.ABILITY_VALUES.GlacialFracture?.radius || 2) * C.CELL_SIZE;
 
-  // 1. Organic branching fracture fissures radiating from epicenter (lessened to 5 clean cracks)
+  // 1. Crisp crystalline frost-fracture web radiating from epicenter
   const cracks = [];
-  const numCracks = 5;
+  const numCracks = 8;
   for (let i = 0; i < numCracks; i++) {
-    const baseAngle = (i / numCracks) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
-    const crackLength = maxRadiusPx * (0.8 + Math.random() * 0.25);
+    const baseAngle = (i / numCracks) * Math.PI * 2 + (Math.random() - 0.5) * 0.18;
+    const crackLength = maxRadiusPx * (0.72 + Math.random() * 0.22);
     const points = [{ x: 0, y: 0 }];
-    const segments = 4;
+    const segments = 5;
     let curDist = 0;
     let curAngle = baseAngle;
     for (let s = 1; s <= segments; s++) {
       curDist += crackLength / segments;
-      curAngle += (Math.random() - 0.5) * 0.35;
+      curAngle += (Math.random() - 0.5) * 0.32;
       points.push({
         x: Math.cos(curAngle) * curDist,
         y: Math.sin(curAngle) * curDist
       });
     }
 
-    // Secondary sub-branch
     const branches = [];
-    if (Math.random() > 0.35 && points.length >= 3) {
-      const bIdx = 2;
-      const bOrigin = points[bIdx];
-      const bAngle = curAngle + (Math.random() > 0.5 ? 0.6 : -0.6);
-      const bLen = maxRadiusPx * 0.3;
-      branches.push({
-        x1: bOrigin.x,
-        y1: bOrigin.y,
-        x2: bOrigin.x + Math.cos(bAngle) * bLen,
-        y2: bOrigin.y + Math.sin(bAngle) * bLen
-      });
+    for (let b = 1; b < points.length - 1; b++) {
+      if (Math.random() > 0.45) {
+        const bOrigin = points[b];
+        const bAngle = curAngle + (Math.random() > 0.5 ? 0.55 : -0.55);
+        const bLen = maxRadiusPx * (0.16 + Math.random() * 0.14);
+        branches.push({
+          x1: bOrigin.x,
+          y1: bOrigin.y,
+          x2: bOrigin.x + Math.cos(bAngle) * bLen,
+          y2: bOrigin.y + Math.sin(bAngle) * bLen
+        });
+      }
     }
 
-    cracks.push({ points, branches, width: Math.random() * 1.5 + 2.5 });
+    cracks.push({ points, branches, width: Math.random() * 0.8 + 1.4 });
   }
 
-  // 2. Faceted Glacial Ice Spikes erupting from the ground (lessened to 5 prominent spires)
+  // 2. Evenly spread field of 3D conical/faceted blue ice spikes across the zone
   const spikes = [];
-  const numSpikes = 5;
+  const numSpikes = 16;
+  const goldenAngle = 2.399963229728653;
+  const angleOffset = Math.random() * Math.PI * 2;
   for (let i = 0; i < numSpikes; i++) {
-    const angle = (i / numSpikes) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
-    const dist = (0.25 + Math.random() * 0.6) * maxRadiusPx;
+    const angle = angleOffset + i * goldenAngle + (Math.random() - 0.5) * 0.12;
+    const dist = Math.sqrt((i + 0.5) / numSpikes) * maxRadiusPx * 0.86;
+    const sizeScale = 0.75 + Math.random() * 0.4;
     spikes.push({
       x: Math.cos(angle) * dist,
       y: Math.sin(angle) * dist,
-      height: (0.55 + Math.random() * 0.45) * C.CELL_SIZE,
-      width: (0.22 + Math.random() * 0.15) * C.CELL_SIZE,
-      rot: angle + Math.PI / 2 + (Math.random() - 0.5) * 0.25,
-      delay: Math.floor(Math.random() * 6)
+      height: (0.24 + Math.random() * 0.14) * C.CELL_SIZE * sizeScale,
+      width: (0.065 + Math.random() * 0.035) * C.CELL_SIZE * sizeScale,
+      rot: (Math.cos(angle) * 0.25) + (Math.random() - 0.5) * 0.15,
+      delay: Math.floor((i / numSpikes) * 8),
+      sparkle: i % 4 === 0
     });
   }
+  // Sort top-to-bottom so spikes overlap naturally in 2.5D
+  spikes.sort((a, b) => a.y - b.y);
 
-  // 3. Faceted diamond ice shards bursting outward
+  // 3. No pentagon chunks
   const shards = [];
-  for (let i = 0; i < 22; i++) {
-    const angle = Math.random() * Math.PI * 2;
-    const speed = Math.random() * 6 + 2.5;
-    const startDist = Math.random() * maxRadiusPx * 0.5;
-    shards.push({
-      x: Math.cos(angle) * startDist,
-      y: Math.sin(angle) * startDist,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed - (Math.random() * 1.5),
-      alpha: 1,
-      size: Math.random() * 5 + 3,
-      rot: Math.random() * Math.PI * 2,
-      vrot: (Math.random() - 0.5) * 0.3,
-      delay: 12 + Math.floor(Math.random() * 8)
-    });
-  }
 
   // 4. Soft volumetric frost mist
   const mist = [];
@@ -92,10 +82,13 @@ export function spawnGlacialFractureEffect(row, col, gameState) {
   }
 
   gameState.glacialFractureAnimations.push({
+    row,
+    col,
     x: targetX,
     y: targetY,
     maxRadiusPx,
     ticks: 0,
+    fadeAlpha: 1,
     maxTicks: 65,
     cracks,
     spikes,
@@ -115,64 +108,63 @@ export function drawGlacialFractureAnimations(ctx, gameState) {
     const anim = gameState.glacialFractureAnimations[i];
     anim.ticks++;
 
+    const hasActiveZone = !Array.isArray(gameState.glacialFractureZones) || gameState.glacialFractureZones.some(
+      z => Math.abs(z.r - anim.row) < 0.25 && Math.abs(z.c - anim.col) < 0.25 && z.duration > 0
+    );
+    if (!hasActiveZone && anim.ticks > 20) {
+      anim.fadeAlpha = Math.max(0, (anim.fadeAlpha ?? 1) - 0.04);
+      if (anim.fadeAlpha <= 0) {
+        gameState.glacialFractureAnimations.splice(i, 1);
+        continue;
+      }
+    }
+
     ctx.save();
+    ctx.globalAlpha = anim.fadeAlpha ?? 1;
     ctx.translate(anim.x, anim.y);
 
     const R = anim.maxRadiusPx;
     const overallProg = Math.min(anim.ticks / anim.maxTicks, 1);
 
-    // 1. Frost territory ground bloom (organic radial gradient)
-    const bloomAlpha = anim.ticks < 20 ? (anim.ticks / 20) * 0.45 : Math.max(0, (1 - (anim.ticks - 20) / (anim.maxTicks - 20)) * 0.45);
-    const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
-    grad.addColorStop(0, `rgba(224, 242, 254, ${bloomAlpha})`);
-    grad.addColorStop(0.5, `rgba(56, 189, 248, ${bloomAlpha * 0.6})`);
-    grad.addColorStop(0.85, `rgba(14, 116, 144, ${bloomAlpha * 0.3})`);
-    grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    // 1. Deep cryo-blue radial ground bloom + subtle glowing cyan perimeter ring
+    const bloomAlpha = anim.ticks < 12 ? (anim.ticks / 12) : 1;
+    const grad = ctx.createRadialGradient(0, 0, R * 0.1, 0, 0, R);
+    grad.addColorStop(0, `rgba(30, 64, 175, ${bloomAlpha * 0.14})`);
+    grad.addColorStop(0.65, `rgba(37, 99, 235, ${bloomAlpha * 0.18})`);
+    grad.addColorStop(0.92, `rgba(56, 189, 248, ${bloomAlpha * 0.20})`);
+    grad.addColorStop(1, 'rgba(34, 211, 238, 0)');
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.arc(0, 0, R, 0, Math.PI * 2);
     ctx.fill();
 
-    // 2. Expanding Cryo-Shockwave Rings (0 -> maxRadius)
-    if (anim.ticks <= 32) {
-      const ringProg = anim.ticks / 32;
-      const currentRingR = R * Math.sin((ringProg * Math.PI) / 2);
-      const ringAlpha = (1 - ringProg) * 0.85;
+    // Crisp glowing cyan boundary ring (subdued intensity)
+    const ringScale = anim.ticks < 10 ? 0.4 + 0.6 * Math.sin((anim.ticks / 10) * (Math.PI / 2)) : 1;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, R * ringScale, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(103, 232, 249, ${bloomAlpha * 0.55})`;
+    ctx.lineWidth = 2.0;
+    ctx.shadowColor = '#22d3ee';
+    ctx.shadowBlur = 6;
+    ctx.stroke();
+    ctx.restore();
 
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(0, 0, currentRingR, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(186, 230, 253, ${ringAlpha})`;
-      ctx.lineWidth = 3.5 * (1 - ringProg * 0.6);
-      ctx.shadowColor = '#38bdf8';
-      ctx.shadowBlur = 12;
-      ctx.stroke();
-
-      // Secondary decorative dashed ring
-      ctx.beginPath();
-      ctx.arc(0, 0, Math.max(0, currentRingR - 10), 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(56, 189, 248, ${ringAlpha * 0.6})`;
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([6, 6]);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 3. Jagged Ground Fracture Cracks
-    const crackProg = Math.min(anim.ticks / 16, 1);
-    const crackFade = anim.ticks > 40 ? Math.max(0, 1 - (anim.ticks - 40) / 25) : 1;
+    // 3. Crisp Frost-Fracture Web (dark fissure under-stroke + bright ice-cyan core)
+    const crackProg = Math.min(anim.ticks / 12, 1);
+    const crackFade = anim.ticks > 28 ? Math.max(0.25, 1 - (anim.ticks - 28) / 28) : 1;
     if (crackFade > 0) {
       ctx.save();
-      ctx.strokeStyle = `rgba(224, 242, 254, ${0.9 * crackFade})`;
-      ctx.shadowColor = '#38bdf8';
-      ctx.shadowBlur = 8;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
+      ctx.lineCap = 'butt';
+      ctx.lineJoin = 'miter';
 
       anim.cracks.forEach(c => {
         const segCount = Math.ceil(c.points.length * crackProg);
         if (segCount < 2) return;
-        ctx.lineWidth = c.width * crackFade;
+
+        // Dark abyssal fissure under-stroke for depth
+        ctx.strokeStyle = `rgba(12, 34, 64, ${0.75 * crackFade})`;
+        ctx.lineWidth = c.width + 1.4;
         ctx.beginPath();
         ctx.moveTo(c.points[0].x, c.points[0].y);
         for (let s = 1; s < segCount; s++) {
@@ -180,12 +172,23 @@ export function drawGlacialFractureAnimations(ctx, gameState) {
         }
         ctx.stroke();
 
+        // Pale ice-cyan fracture core
+        ctx.strokeStyle = `rgba(165, 232, 255, ${0.85 * crackFade})`;
+        ctx.lineWidth = c.width * 0.7;
+        ctx.stroke();
+
         // Sub-branches
-        if (crackProg > 0.6 && c.branches.length > 0) {
+        if (crackProg > 0.5 && c.branches.length > 0) {
           c.branches.forEach(b => {
+            ctx.strokeStyle = `rgba(12, 34, 64, ${0.6 * crackFade})`;
+            ctx.lineWidth = 1.6;
             ctx.beginPath();
             ctx.moveTo(b.x1, b.y1);
             ctx.lineTo(b.x2, b.y2);
+            ctx.stroke();
+
+            ctx.strokeStyle = `rgba(165, 232, 255, ${0.7 * crackFade})`;
+            ctx.lineWidth = 0.8;
             ctx.stroke();
           });
         }
@@ -193,75 +196,112 @@ export function drawGlacialFractureAnimations(ctx, gameState) {
       ctx.restore();
     }
 
-    // 4. Erupting 3D Glacial Ice Spikes (Crystalline Facets)
+    // 4. Dense Erupting 3D Blue Ice Spikes + 4-point star sparkles (permanent)
     anim.spikes.forEach(sp => {
       if (anim.ticks < sp.delay) return;
       const spTicks = anim.ticks - sp.delay;
-      const spProg = Math.min(spTicks / 10, 1);
-      const spFade = anim.ticks > 36 ? Math.max(0, 1 - (anim.ticks - 36) / 20) : 1;
-      if (spFade <= 0) return;
+      const spProg = Math.min(spTicks / 9, 1);
+      const spFade = 1;
 
-      const curH = sp.height * Math.sin((spProg * Math.PI) / 2) * spFade;
-      const curW = sp.width * spFade;
+      const curH = sp.height * Math.sin((spProg * Math.PI) / 2);
+      const curW = sp.width * Math.min(1, spProg * 1.4);
 
       ctx.save();
       ctx.translate(sp.x, sp.y);
       ctx.rotate(sp.rot);
 
-      // Left Facet (Light ice cyan)
-      ctx.fillStyle = `rgba(224, 242, 254, ${0.85 * spFade})`;
+      // Subtle dark base shadow
+      ctx.fillStyle = `rgba(15, 23, 42, ${0.22 * spFade})`;
+      ctx.beginPath();
+      ctx.ellipse(0, curW * 0.15, curW * 1.15, curW * 0.45, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Left Lit Facet (Bright sky-cyan blue)
+      ctx.fillStyle = `rgba(56, 189, 248, ${0.65 * spFade})`;
       ctx.beginPath();
       ctx.moveTo(0, -curH);
       ctx.lineTo(-curW, 0);
-      ctx.lineTo(0, curW * 0.3);
+      ctx.lineTo(0, curW * 0.35);
       ctx.closePath();
       ctx.fill();
 
-      // Right Facet (Deep glacial blue)
-      ctx.fillStyle = `rgba(56, 189, 248, ${0.75 * spFade})`;
+      // Right Shadow Facet (Deep cobalt blue)
+      ctx.fillStyle = `rgba(29, 78, 216, ${0.65 * spFade})`;
       ctx.beginPath();
       ctx.moveTo(0, -curH);
       ctx.lineTo(curW, 0);
-      ctx.lineTo(0, curW * 0.3);
+      ctx.lineTo(0, curW * 0.35);
       ctx.closePath();
       ctx.fill();
 
-      // Specular Center Spine
-      ctx.strokeStyle = `rgba(255, 255, 255, ${0.95 * spFade})`;
-      ctx.lineWidth = 1.2;
+      // Crisp tip highlight
+      ctx.strokeStyle = `rgba(186, 230, 253, ${0.55 * spFade})`;
+      ctx.lineWidth = 0.9;
       ctx.beginPath();
       ctx.moveTo(0, -curH);
-      ctx.lineTo(0, curW * 0.3);
+      ctx.lineTo(0, curW * 0.35);
       ctx.stroke();
+
+      // 4-point star glint on select spike tips
+      if (sp.sparkle && spProg >= 0.8) {
+        const glintPulse = 0.5 + 0.5 * Math.sin(anim.ticks * 0.12 + sp.x);
+        const sR = 2.5 + 2.0 * glintPulse;
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.65 * spFade})`;
+        ctx.beginPath();
+        ctx.moveTo(0, -curH - sR);
+        ctx.lineTo(sR * 0.25, -curH - sR * 0.25);
+        ctx.lineTo(sR, -curH);
+        ctx.lineTo(sR * 0.25, -curH + sR * 0.25);
+        ctx.lineTo(0, -curH + sR);
+        ctx.lineTo(-sR * 0.25, -curH + sR * 0.25);
+        ctx.lineTo(-sR, -curH);
+        ctx.lineTo(-sR * 0.25, -curH - sR * 0.25);
+        ctx.closePath();
+        ctx.fill();
+      }
 
       ctx.restore();
     });
 
-    // 5. Faceted Diamond Ice Shards flying outward
+    // 5. Chunky Faceted Ice Crystal Boulders tumbling & settling
     anim.shards.forEach(sh => {
       if (anim.ticks < sh.delay) return;
       sh.x += sh.vx;
       sh.y += sh.vy;
-      sh.vx *= 0.93;
-      sh.vy *= 0.93;
+      sh.vx *= 0.90;
+      sh.vy *= 0.90;
       sh.rot += sh.vrot;
-      sh.alpha = Math.max(0, sh.alpha - 0.024);
-      if (sh.alpha <= 0) return;
+      sh.vrot *= 0.94;
+      const shFade = 1;
 
+      const r = sh.size;
       ctx.save();
       ctx.translate(sh.x, sh.y);
       ctx.rotate(sh.rot);
-      ctx.fillStyle = `rgba(186, 230, 253, ${sh.alpha})`;
-      ctx.strokeStyle = `rgba(255, 255, 255, ${sh.alpha * 0.9})`;
-      ctx.lineWidth = 0.8;
+
+      // Base hexagon-like crystal chunk
+      ctx.fillStyle = `rgba(103, 232, 249, ${0.62 * shFade})`;
+      ctx.strokeStyle = `rgba(14, 116, 144, ${0.62 * shFade})`;
+      ctx.lineWidth = 1.0;
       ctx.beginPath();
-      ctx.moveTo(0, -sh.size);
-      ctx.lineTo(sh.size * 0.55, 0);
-      ctx.lineTo(0, sh.size);
-      ctx.lineTo(-sh.size * 0.55, 0);
+      ctx.moveTo(0, -r);
+      ctx.lineTo(r * 0.85, -r * 0.35);
+      ctx.lineTo(r * 0.7, r * 0.75);
+      ctx.lineTo(-r * 0.5, r * 0.85);
+      ctx.lineTo(-r * 0.9, -r * 0.1);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+
+      // Inner dark-blue top facet
+      ctx.fillStyle = `rgba(2, 132, 199, ${0.58 * shFade})`;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.3);
+      ctx.lineTo(r * 0.7, r * 0.75);
+      ctx.lineTo(-r * 0.5, r * 0.85);
+      ctx.closePath();
+      ctx.fill();
+
       ctx.restore();
     });
 
@@ -279,10 +319,6 @@ export function drawGlacialFractureAnimations(ctx, gameState) {
     });
 
     ctx.restore();
-
-    if (anim.ticks >= anim.maxTicks) {
-      gameState.glacialFractureAnimations.splice(i, 1);
-    }
   }
 }
 

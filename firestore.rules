@@ -34,9 +34,15 @@ service cloud.firestore {
         && request.resource.data.players is list
         && request.resource.data.players.size() <= 2
         && (
-          // Case A: Disbanded or player leaves
-          request.resource.data.status == 'DISBANDED'
-          || request.resource.data.players.size() < resource.data.players.size()
+          // Case A: Disbanded or player leaves (requires participant auth or stale/abandoned room)
+          (
+            (request.resource.data.status == 'DISBANDED' || request.resource.data.players.size() < resource.data.players.size())
+            && (
+              (request.auth != null && (!('playerUids' in resource.data) || resource.data.playerUids.size() == 0 || request.auth.uid in resource.data.playerUids))
+              || !('updatedAt' in resource.data)
+              || (request.time.toMillis() - resource.data.updatedAt > 600000)
+            )
+          )
           ||
           // Case B: Player 2 joins waiting lobby
           (resource.data.status == 'WAITING' && resource.data.players.size() <= 1 && request.resource.data.players.size() <= 2)
@@ -51,9 +57,15 @@ service cloud.firestore {
         && request.resource.data.gameState is string
         && request.resource.data.gameState.size() <= 150000;
 
-      // 4. Client-side room deletions (allow removing DISBANDED or inactive empty rooms)
-      allow delete: if resource.data.status == 'DISBANDED'
-        || (resource.data.players is list && resource.data.players.size() == 0);
+      // 4. Client-side room deletions (allow removing DISBANDED, empty, or stale rooms by participant or timeout)
+      allow delete: if (
+        resource.data.status == 'DISBANDED'
+        || (resource.data.players is list && resource.data.players.size() == 0)
+      ) && (
+        (request.auth != null && (!('playerUids' in resource.data) || resource.data.playerUids.size() == 0 || request.auth.uid in resource.data.playerUids))
+        || !('updatedAt' in resource.data)
+        || (request.time.toMillis() - resource.data.updatedAt > 600000)
+      );
     }
   }
 }

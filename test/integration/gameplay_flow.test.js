@@ -191,7 +191,8 @@ describe('Integration: Gameplay Flow, Simulations & Win/Defeat Conditions', () =
       assert.ok(rehydrated.specialTerrains.some(t => t.type === 'crater'));
     });
 
-
+    test('RW-05: Glacial Fracture unit effects module loads and exposes animation renderer', async () => {
+      const unitEffects = await import(path.resolve(rootDir, 'client/src/effects/unitEffects.js'));
       assert.ok(unitEffects.drawGlacialFractureAnimations);
     });
 

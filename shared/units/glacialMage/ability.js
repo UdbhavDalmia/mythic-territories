@@ -18,7 +18,7 @@ export const WISP_ENHANCEMENT_VALUES = {
 };
 
 function inBounds(r, c) {
-  return r >= 0 && r < 8 && c >= 0 && c < 8;
+  return r >= 0 && r < 10 && c >= 0 && c < 10;
 }
 
 function emit(gs, event) {
@@ -39,11 +39,26 @@ export function executeGlacialFracture(piece, target, gameStateLocal, createPiec
   const rad = GLACIAL_FRACTURE_VALUES.radius;
   (gameStateLocal.pieces || []).forEach(p => {
     if (p.team !== piece.team && p.currentHp > 0) {
+      if ((p.key === 'snowFrostLord' && p.hasHelpFromAboveActive) || (p.key === 'ashAshTyrant' && p.hasDeathMeteorInvincibility)) {
+        return;
+      }
       if (Math.hypot(p.row - target.r, p.col - target.c) <= rad + 0.45) {
         enemiesCaught.push(p);
         p.currentHp = Math.max(0, Math.round((p.currentHp - GLACIAL_FRACTURE_VALUES.damage) * 10) / 10);
       }
     }
+  });
+
+  // 1b. Create temporary AoE damage zone lasting remnantDuration turns
+  gameStateLocal.glacialFractureZones = gameStateLocal.glacialFractureZones || [];
+  gameStateLocal.glacialFractureZones.push({
+    r: target.r,
+    c: target.c,
+    radius: rad,
+    damage: 1,
+    team: piece.team,
+    creatorId: piece.id,
+    duration: GLACIAL_FRACTURE_VALUES.remnantDuration
   });
 
   // 2. Convert nearby ground to snow territory

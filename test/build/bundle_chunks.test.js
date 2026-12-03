@@ -104,9 +104,10 @@ describe('Build: Bundle Chunks, Dynamic Imports & Tooling Settings', () => {
       assert.strictEqual(manualChunks('/workspace/client/node_modules/gsap/index.js'), 'vendor-gsap');
     });
 
-    test('manualChunks preserves vendor-firebase chunk for firebase packages', () => {
+    test('manualChunks preserves vendor-firebase chunks for firebase packages', () => {
       assert.strictEqual(manualChunks('/workspace/client/node_modules/firebase/app/dist/index.mjs'), 'vendor-firebase');
-      assert.strictEqual(manualChunks('/workspace/client/node_modules/@firebase/firestore/dist/index.mjs'), 'vendor-firebase');
+      assert.strictEqual(manualChunks('/workspace/client/node_modules/@firebase/firestore/dist/index.mjs'), 'vendor-firebase-firestore');
+      assert.strictEqual(manualChunks('/workspace/client/node_modules/@firebase/auth/dist/index.mjs'), 'vendor-firebase-auth');
     });
 
     test('manualChunks handles Windows-style backslashes in id paths gracefully', () => {

@@ -218,12 +218,12 @@ describe('Integration: Cross-Feature Interactions', () => {
   });
 
   test('T3-20 (F14+F16): Pure gameState passing to unit effect particle triggers', async () => {
-    const { drawRifts, initEffects } = await import(path.resolve(rootDir, 'client/src/effects/core.js'));
+    const { drawShrineEffects, initEffects } = await import(path.resolve(rootDir, 'client/src/effects/core.js'));
     const ctx = createMockContext2D();
     initEffects(ctx, ctx);
     const customGs = createBaseGameState();
     assert.doesNotThrow(() => {
-      drawRifts(customGs);
+      drawShrineEffects(customGs);
     });
   });
 

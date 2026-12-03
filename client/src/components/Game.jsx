@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { soundEngine } from '@sounds';
+import { formatTime, cloneGameState as cloneState } from '../utils/gameStateClone.js';
 import '@/styles/game.css';
 import ArrowLeft from 'lucide-react/dist/esm/icons/arrow-left.js';
 import ChevronDown from 'lucide-react/dist/esm/icons/chevron-down.js';
@@ -48,6 +50,7 @@ import {
   resetTerritoryCache
 } from '../services/gameTerritory.js';
 import { loadGsap } from '../services/gsap.js';
+import { getMotionPreference } from '../services/motionPreference.js';
 
 export default function Game({ navigateTo }) {
   const [gameState, setGameState] = useState(null);
@@ -76,9 +79,13 @@ export default function Game({ navigateTo }) {
     setHoveredAbilityKey(null);
   }, [gameState?.selectedPiece?.id, gameState?.currentState]);
 
+  const prefersReducedMotion = () =>
+    getMotionPreference() === 'reduced' ||
+    (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
   // Entry animation (opposite of exit: smoothly fade and slide in from -25px down to 0)
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !pageRef.current) return;
+    if (prefersReducedMotion() || !pageRef.current) return;
 
     let ctx;
     loadGsap().then(gsap => {
@@ -203,40 +210,6 @@ export default function Game({ navigateTo }) {
   const gameMode = params.get('mode');
   const isLocal = gameMode === 'local';
   const vsAI = params.get('ai') === '1';
-
-  // Helper to format remaining timer values
-  const formatTime = (seconds) => {
-    if (seconds === undefined || seconds === null) return '10:00';
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
-
-  // Safe state cloner avoiding DataCloneError on Image objects
-  const cloneState = (gs) => {
-    if (!gs) return null;
-    return {
-      ...gs,
-      pieces: gs.pieces ? gs.pieces.map(p => ({
-        ...p,
-        ability: p.ability ? { ...p.ability } : undefined,
-        veteranAbility: p.veteranAbility ? { ...p.veteranAbility } : undefined
-      })) : [],
-      frostfallBlessings: gs.frostfallBlessings?.length ? gs.frostfallBlessings.map(b => ({ ...b })) : [],
-      spikeRains: gs.spikeRains?.length ? gs.spikeRains.map(s => ({ ...s })) : [],
-      reignOfFires: gs.reignOfFires?.length ? gs.reignOfFires.map(r => ({ ...r })) : [],
-      shields: gs.shields?.length ? gs.shields.map(s => ({ ...s })) : [],
-      debuffs: gs.debuffs?.length ? gs.debuffs.map(d => ({ ...d })) : [],
-      temporaryBoosts: gs.temporaryBoosts?.length ? gs.temporaryBoosts.map(b => ({ ...b })) : [],
-      specialTerrains: gs.specialTerrains?.length ? gs.specialTerrains.map(t => ({ ...t })) : [],
-      unstableGrounds: gs.unstableGrounds?.length ? gs.unstableGrounds.map(u => ({ ...u })) : [],
-      glacialWalls: gs.glacialWalls?.length ? gs.glacialWalls.map(w => ({ ...w })) : [],
-      deathMeteors: gs.deathMeteors?.length ? gs.deathMeteors.map(m => ({ ...m })) : [],
-      events: gs.events?.length ? [...gs.events] : [],
-      snowTerritory: Array.isArray(gs.snowTerritory) ? gs.snowTerritory : (gs.snowTerritory ? Array.from(gs.snowTerritory) : []),
-      ashTerritory: Array.isArray(gs.ashTerritory) ? gs.ashTerritory : (gs.ashTerritory ? Array.from(gs.ashTerritory) : [])
-    };
-  };
 
   // Toast/Flash messages
   const showFlash = (msg, type = 'neutral') => {
@@ -366,7 +339,7 @@ export default function Game({ navigateTo }) {
         // Anti-Cheat Peer Move Verification
         if (roomData.lastAction && lastVerifiedGsRef.current) {
           const action = roomData.lastAction;
-          if (action.senderId !== playerId && ['MOVE', 'ABILITY', 'HANDLE_CLICK', 'SACRIFICE', 'RELEASE', 'RIFT_PULSE', 'DESPAWN'].includes(action.type)) {
+          if (action.senderId !== playerId && ['MOVE', 'ABILITY', 'HANDLE_CLICK', 'SACRIFICE', 'RELEASE', 'DESPAWN'].includes(action.type)) {
             const verification = validatePeerAction(lastVerifiedGsRef.current, action, gs);
             if (!verification.valid) {
               console.warn('[Anti-Cheat] Flagged invalid opponent action:', verification.reason);
@@ -546,7 +519,7 @@ export default function Game({ navigateTo }) {
   }, [gameState?.selectedPiece?.id]);
 
   const piecesKey = useMemo(() => {
-    return gameState?._piecesKey || (gameState?.pieces ? gameState.pieces.map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.power}`).join('|') : '');
+    return gameState?._piecesKey || (gameState?.pieces ? gameState.pieces.map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.power},${p.isVeteran ? 1 : 0}`).join('|') : '');
   }, [gameState?.pieces, gameState?._piecesKey]);
   const terrScores = useMemo(() => calculateDynamicTerritoryAreas(gameState), [gameState, piecesKey]);
   const { fallenSnow, fallenAsh } = useMemo(() => getFallenUnits(gameState?.pieces), [piecesKey]);
@@ -584,7 +557,7 @@ export default function Game({ navigateTo }) {
       leaveRoom(roomId, getOrCreatePlayerId());
     }
 
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !pageRef.current) {
+    if (prefersReducedMotion() || !pageRef.current) {
       navigateTo('LOBBY');
       return;
     }
@@ -695,11 +668,7 @@ export default function Game({ navigateTo }) {
           if (mp) {
             const defender = C.getPieceAt(data.r, data.c, nextState.pieces);
             if (defender && defender.team !== mp.team) {
-              if (mp.key === 'ashMagmaShaper') {
-                Effects.spawnLavaGlobEffect(mp.row, mp.col, data.r, data.c, nextState);
-              } else {
-                mp.isAnimating = true; // Trigger visual shake/lunge in Piece.jsx
-              }
+              mp.isAnimating = true; // Trigger visual shake/lunge in Piece.jsx
               const preview = E.previewDamage(mp, defender, nextState);
               if (preview.isFatal) {
                 // Piece dissolve trigger
@@ -747,12 +716,6 @@ export default function Game({ navigateTo }) {
           turnEnded = Logic.executeRelease(find(data.pieceId), nextState);
           break;
 
-        case 'RIFT_PULSE':
-          const rp = find(data.pieceId);
-          if (rp) rp.isAnimating = true;
-          turnEnded = Logic.executeRiftPulse(rp, nextState);
-          break;
-
         case 'DESPAWN':
           Logic.despawnPiece(find(data.pieceId), nextState);
           turnEnded = true;
@@ -768,13 +731,17 @@ export default function Game({ navigateTo }) {
             if (!nextState.originalPieces) {
               nextState.originalPieces = JSON.parse(JSON.stringify(nextState.pieces));
             }
-            const testKeys = ['snowFrostLord', 'snowGlacialMage', 'snowSoulLinker', 'ashAshTyrant', 'ashMagmaShaper', 'ashAshReaper'];
+            const testKeys = Object.keys(C.UNIT_REGISTRY || {});
             nextState.pieces = nextState.pieces.filter(x => testKeys.includes(x.key));
+            delete nextState._piecesKey;
+            Logic.updateVoronoiState(nextState);
           } else {
             if (nextState.originalPieces) {
               nextState.pieces = JSON.parse(JSON.stringify(nextState.originalPieces));
               delete nextState.originalPieces;
             }
+            delete nextState._piecesKey;
+            Logic.updateVoronoiState(nextState);
             nextState.glacialRemnants = [];
             nextState.knownGlacialRemnants = [];
             nextState.dyingGlacialRemnants = [];
@@ -824,15 +791,35 @@ export default function Game({ navigateTo }) {
   const processAnimationEvents = (events, gs) => {
     events.forEach(event => {
       switch (event.type) {
-        case 'FLASH':
-          setEventLog(prev => [{
-            text: event.message,
-            turn: gs?.turnCount || 1,
-            team: event.team === 'snow' ? 'snow' : event.team === 'ash' ? 'ash' : 'neutral'
-          }, ...prev.slice(0, 49)]);
+        case 'FLASH': {
+          const msg = event.message || '';
+          const isDirectionPrompt = /^(Wall: Select|Fate Link: Select|Select |Target )/i.test(msg);
+          if (!isDirectionPrompt) {
+            setEventLog(prev => {
+              const turn = gs?.turnCount || 1;
+              const team = event.team === 'snow' ? 'snow' : event.team === 'ash' ? 'ash' : 'neutral';
+              if (prev[0] && prev[0].text === msg && prev[0].turn === turn && prev[0].team === team) {
+                return prev;
+              }
+              return [{ text: msg, turn, team }, ...prev.slice(0, 49)];
+            });
+          }
+          break;
+        }
+
+        case 'BATTLE_LOG':
+          setEventLog(prev => {
+            const turn = gs?.turnCount || 1;
+            const team = event.team === 'snow' ? 'snow' : event.team === 'ash' ? 'ash' : 'neutral';
+            if (prev[0] && prev[0].text === event.message && prev[0].turn === turn && prev[0].team === team) {
+              return prev;
+            }
+            return [{ text: event.message, turn, team }, ...prev.slice(0, 49)];
+          });
           break;
 
         case 'GAME_OVER':
+          soundEngine.playSfx(isLocal || event.winningTeam === myTeam ? 'victory' : 'defeat');
           setEventLog(prev => [{
             text: `GAME OVER: Team ${event.winningTeam === 'snow' ? 'FROST' : 'ASH'} has secured victory!`,
             turn: gs?.turnCount || 1,
@@ -908,7 +895,7 @@ export default function Game({ navigateTo }) {
         { const casterGW = gs.pieces.find(p => p.id === anim.pieceId); if (casterGW) spawnCastAnimation(casterGW, 'GlacialWall', gs); }
         break;
       case 'WallShatter':
-        Effects.spawnWallShatterEffect(anim.r, anim.c, gs, anim.wallType === 'obsidianPillar');
+        Effects.spawnWallShatterEffect(anim.r, anim.c, gs, anim.wallType === 'obsidianPillar', anim.points);
         break;
       case 'TrapTrigger':
         const stuckPiece = gs.pieces.find(p => p.id === anim.pieceId);
@@ -955,7 +942,7 @@ export default function Game({ navigateTo }) {
   // Main input action dispatch bridge
   const sendAction = (actionType, data) => {
     if (battleCountdown !== null && battleCountdown > 0) return;
-    if (['ABILITY', 'RIFT_PULSE', 'HANDLE_CLICK'].includes(actionType)) {
+    if (['ABILITY', 'HANDLE_CLICK'].includes(actionType)) {
       triggerHaptic('ability');
     } else if (['SACRIFICE', 'RELEASE', 'ASCENSION_CHOICE'].includes(actionType)) {
       triggerHaptic('medium');
@@ -986,7 +973,7 @@ export default function Game({ navigateTo }) {
     setTimers({ snow: 600, ash: 600 });
     setGameState(prev => {
       if (!prev) return null;
-      const gs = { ...prev };
+      const gs = cloneState(prev);
       if (!gs.gameStarted) {
         gs.gameStarted = true;
         gs.timers = { snow: 600, ash: 600 };
@@ -1037,7 +1024,7 @@ export default function Game({ navigateTo }) {
     const isMyTurn = isLocal || currentGs?.currentTurn === myTeam;
     if (!isMyTurn || currentGs?.gameOver) return;
 
-    if (currentGs?.currentState === 'ABILITY_TARGETING' || currentGs?.currentState === 'WALL_PLACEMENT_FIRST' || currentGs?.currentState === 'TETHER_TARGETING' || currentGs?.currentState === 'WALL_PLACEMENT_SECOND') {
+    if (currentGs?.currentState === 'ABILITY_TARGETING' || currentGs?.currentState === 'WALL_PLACEMENT_FIRST' || currentGs?.currentState === 'TETHER_TARGETING' || currentGs?.currentState === 'WALL_PLACEMENT_SECOND' || currentGs?.currentState === 'WALL_PLACEMENT_THIRD') {
       triggerHaptic('ability');
       sendAction('HANDLE_CLICK', { r, c });
     } else if (currentGs?.selectedPiece) {
@@ -1085,6 +1072,23 @@ export default function Game({ navigateTo }) {
             }
             triggerHaptic('capture');
             sendAction('MOVE', { pieceId: currentGs.selectedPiece.id, r: defender.row, c: defender.col, isHighway: false });
+          } else if (dist <= maxRadius + 0.15) {
+            const placeRow = Math.max(0, Math.min(9, r - 0.5));
+            const placeCol = Math.max(0, Math.min(9, c - 0.5));
+            const los = C.hasLineOfSight(currentGs.selectedPiece.row, currentGs.selectedPiece.col, placeRow, placeCol, currentGs, {
+              ignoredPieceId: currentGs.selectedPiece.id
+            });
+            if (!los.hasLos) {
+              triggerHaptic('error');
+              return;
+            }
+            triggerHaptic('move');
+            sendAction('MOVE', {
+              pieceId: currentGs.selectedPiece.id,
+              r: Number(placeRow.toFixed(2)),
+              c: Number(placeCol.toFixed(2)),
+              isHighway: false
+            });
           } else if (matchingLegalCell) {
             // Legal grid-based move (e.g. stepping around allies or along BFS paths)
             const placeRow = matchingLegalCell.row !== undefined ? matchingLegalCell.row : matchingLegalCell.r;
@@ -1098,25 +1102,6 @@ export default function Game({ navigateTo }) {
             }
             triggerHaptic('move');
             sendAction('MOVE', { pieceId: currentGs.selectedPiece.id, r: placeRow, c: placeCol, isHighway: matchingLegalCell.isHighway || false });
-          } else {
-            // Freeform continuous ground movement: places piece center EXACTLY where clicked
-            const placeCol = Math.max(0, Math.min(9, c - 0.5));
-            const placeRow = Math.max(0, Math.min(9, r - 0.5));
-
-            const tooCloseToAlly = currentGs.pieces.some(
-              p => p.team === currentGs.selectedPiece.team && p.id !== currentGs.selectedPiece.id && Math.hypot((p.row + 0.5) - r, (p.col + 0.5) - c) < 0.65
-            );
-            if (!tooCloseToAlly) {
-              const los = C.hasLineOfSight(currentGs.selectedPiece.row, currentGs.selectedPiece.col, placeRow, placeCol, currentGs, {
-                ignoredPieceId: currentGs.selectedPiece.id
-              });
-              if (!los.hasLos) {
-                triggerHaptic('error');
-                return;
-              }
-              triggerHaptic('move');
-              sendAction('MOVE', { pieceId: currentGs.selectedPiece.id, r: Number(placeRow.toFixed(2)), c: Number(placeCol.toFixed(2)), isHighway: false });
-            }
           }
         } else {
           triggerHaptic('light');
@@ -1186,7 +1171,18 @@ export default function Game({ navigateTo }) {
     ? (selectedPiece.name || C.PIECE_TYPES[selectedPiece.key]?.name || 'Selected Unit')
     : '';
   const hasPrimaryAbility = !!selectedPiece?.ability && selectedPiece.ability.key !== 'Siphon';
-  const canDespawn = !!selectedPiece && ['snowIceWisp', 'glacialWall'].includes(selectedPiece.key);
+  const canDespawn = !!selectedPiece && selectedPiece.key === 'snowIceWisp';
+  const handleLungeComplete = useCallback((pieceId) => {
+    setGameState(prev => {
+      if (!prev?.pieces) return prev;
+      const target = prev.pieces.find(p => p.id === pieceId);
+      if (!target || !target.isAnimating) return prev;
+      const next = cloneState(prev);
+      const nextTarget = next.pieces.find(p => p.id === pieceId);
+      if (nextTarget) nextTarget.isAnimating = false;
+      return next;
+    });
+  }, []);
 
   // Main UI returns
   if (!imagesLoaded) {
@@ -1270,7 +1266,7 @@ export default function Game({ navigateTo }) {
 
       {/* Ascension Modal */}
       {gameState?.pendingAscension && (
-        <AscensionModal gameState={gameState} sendAction={sendAction} />
+        <AscensionModal gameState={gameState} sendAction={sendAction} isLocal={isLocal} myTeam={myTeam} />
       )}
 
       {/* Floating Flash Toast Notification */}
@@ -1300,6 +1296,7 @@ export default function Game({ navigateTo }) {
         const isTargeting = gameState?.currentState === 'ABILITY_TARGETING' ||
           gameState?.currentState === 'WALL_PLACEMENT_FIRST' ||
           gameState?.currentState === 'WALL_PLACEMENT_SECOND' ||
+          gameState?.currentState === 'WALL_PLACEMENT_THIRD' ||
           gameState?.currentState === 'TETHER_TARGETING';
 
         if (!isTargeting || !isMyTurn) return null;
@@ -1308,24 +1305,31 @@ export default function Game({ navigateTo }) {
         const abilityDef = C.ABILITIES[currentAbilityKey] || {};
         const abilityDisplayName = abilityDef.name || selectedPiece?.ability?.name || 'Target Ability';
 
-        let promptText = 'Select a valid target on the battlefield.';
+        let promptText = 'Select a target.';
         if (gameState?.currentState === 'WALL_PLACEMENT_FIRST') {
-          promptText = 'Select location for the first glacial wall.';
+          promptText = 'Select point 1.';
         } else if (gameState?.currentState === 'WALL_PLACEMENT_SECOND') {
-          promptText = 'Select location for the second glacial wall.';
+          promptText = 'Select point 2.';
+        } else if (gameState?.currentState === 'WALL_PLACEMENT_THIRD') {
+          promptText = 'Select point 3.';
         } else if (gameState?.currentState === 'TETHER_TARGETING') {
           const mode = gameState?.abilityContext?.mode;
           if (mode === 'resonance') {
-            promptText = gameState?.abilityContext?.allyTarget ? 'Select an enemy target for Resonance.' : 'Select a friendly target for Resonance.';
+            promptText = gameState?.abilityContext?.allyTarget ? 'Select an enemy.' : 'Select an ally.';
           } else if (mode === 'benevolent' || mode === 'parasitic') {
-            promptText = 'Select a friendly target.';
+            promptText = 'Select an ally.';
           } else {
-            promptText = 'Select an enemy target.';
+            promptText = 'Select an enemy.';
           }
         } else if (currentAbilityKey === 'FateLink') {
-          promptText = gameState?.abilityContext?.step === 2 ? 'Select an enemy target for Fate Link.' : 'Select a friendly target for Fate Link.';
+          if (gameState?.abilityContext?.step === 2) {
+            const firstTeam = gameState?.abilityContext?.target1?.team;
+            promptText = firstTeam === selectedPiece?.team ? 'Select an enemy.' : 'Select an ally.';
+          } else {
+            promptText = 'Select first unit.';
+          }
         } else if (currentAbilityKey === 'ObsidianPillar') {
-          promptText = 'Target empty tile for Pillar, ally for Shield, or enemy to strike.';
+          promptText = 'Select tile, ally, or enemy.';
         }
 
         const bannerTeam = selectedPiece?.team || gameState?.currentTurn || 'neutral';
@@ -1364,6 +1368,7 @@ export default function Game({ navigateTo }) {
         const isWinnerSnow = gameState.winner === 'snow';
         const voronoi = gameState?.voronoiData || computePowerDiagram(gameState?.pieces || []);
         const winnerShare = isWinnerSnow ? voronoi.frostShare : voronoi.ashShare;
+        const loserShare = isWinnerSnow ? voronoi.ashShare : voronoi.frostShare;
 
         return (
           <VictoryScreen
@@ -1372,6 +1377,8 @@ export default function Game({ navigateTo }) {
             myTeam={myTeam}
             modalVisible={modalVisible}
             winnerShare={winnerShare}
+            loserShare={loserShare}
+            neutralShare={voronoi.neutralShare || 0}
             onPlayAgain={handleStartReset}
             onMainMenu={handleExitToLobby}
           />
@@ -1477,13 +1484,19 @@ export default function Game({ navigateTo }) {
                   </div>
                 </div>
 
-                <div className={`ability-actions-wrapper ${selectedPiece && (hasPrimaryAbility || (selectedPiece.tethers && selectedPiece.tethers.length > 0) || canDespawn) ? 'open' : ''}`}>
+                <div className={`ability-actions-wrapper ${selectedPiece && (hasPrimaryAbility || selectedPiece.isTrapped || canDespawn) ? 'open' : ''}`}>
                   <div className="ability-actions-inner">
-                    {hasPrimaryAbility && (
+                    {hasPrimaryAbility && !selectedPiece.isTrapped && (
                       <button
                         id="abilityBtn"
                         className={!isMyTurn || (selectedPiece.ability.cooldown || 0) > 0 ? 'disabled' : ''}
-                        onClick={() => isMyTurn && (selectedPiece.ability.cooldown || 0) <= 0 && sendAction('ABILITY', { pieceId: selectedPiece.id, abilityKey: selectedPiece.ability.key })}
+                        onClick={() => {
+                          if (isMyTurn && (selectedPiece.ability.cooldown || 0) <= 0) {
+                            setHoveredAbilityKey(null);
+                            setDrawerExpanded(false);
+                            sendAction('ABILITY', { pieceId: selectedPiece.id, abilityKey: selectedPiece.ability.key });
+                          }
+                        }}
                         onMouseEnter={() => setHoveredAbilityKey(selectedPiece.ability.key)}
                         onMouseLeave={() => setHoveredAbilityKey(null)}
                         disabled={!isMyTurn || (selectedPiece.ability.cooldown || 0) > 0}
@@ -1492,8 +1505,26 @@ export default function Game({ navigateTo }) {
                         {(selectedPiece.ability.cooldown || 0) > 0 ? ` (CD: ${selectedPiece.ability.cooldown})` : ''}
                       </button>
                     )}
-                    {(selectedPiece?.tethers && selectedPiece.tethers.length > 0 ? 'block' : 'none')}
-                    onClick={() => sendAction('RELEASE', { pieceId: selectedPiece.id })}
+                    {selectedPiece?.isTrapped && (
+                      <>
+                        <button
+                          id="sacrificeBtn"
+                          className={!isMyTurn ? 'disabled' : ''}
+                          onClick={() => isMyTurn && sendAction('SACRIFICE', { pieceId: selectedPiece.id })}
+                          disabled={!isMyTurn}
+                        >
+                          Sacrifice for Ascension
+                        </button>
+                        <button
+                          id="releaseBtn"
+                          className={!isMyTurn ? 'disabled' : ''}
+                          onClick={() => isMyTurn && sendAction('RELEASE', { pieceId: selectedPiece.id })}
+                          disabled={!isMyTurn}
+                        >
+                          Release from Shrine
+                        </button>
+                      </>
+                    )}
                     {canDespawn && (
                       <button
                         id="despawnBtn"
@@ -1597,6 +1628,7 @@ export default function Game({ navigateTo }) {
                 onMouseEnterPiece={handleMouseEnterPiece}
                 onMouseMovePiece={handleMouseMovePiece}
                 onMouseLeavePiece={handleMouseLeavePiece}
+                onLungeComplete={handleLungeComplete}
               />
               <div className="labels-bar">
                 <div id="snowLabel" className="label snow">

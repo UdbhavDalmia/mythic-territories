@@ -17,14 +17,14 @@ describe('Ash Tyrant Unit Domain Tests', () => {
   it('ReignOfFire damages enemies and damages/buffs allies', () => {
     const tyrant = { id: 'at1', key: 'ashAshTyrant', team: 'ash', row: 3, col: 3 };
     const enemy = { id: 'en1', key: 'snowWarrior', team: 'snow', row: 3, col: 4, currentHp: 5 };
-    const ally = { id: 'al1', key: 'ashBeast', team: 'ash', row: 4, col: 3, currentHp: 5 };
+    const ally = { id: 'al1', key: 'ashBeast', team: 'ash', row: 3.3, col: 4.5, currentHp: 5 };
     const gs = {
       pieces: [tyrant, enemy, ally],
       temporaryBoosts: [],
       reignOfFires: []
     };
 
-    ReignOfFireAbility.effect(tyrant, { r: 3, c: 3 }, gs);
+    ReignOfFireAbility.effect(tyrant, { r: 3, c: 5 }, gs);
 
     assert.equal(enemy.currentHp, 3); // 5 - 2 dmg
     assert.equal(ally.currentHp, 4); // 5 - 1 ally dmg

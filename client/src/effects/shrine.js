@@ -58,6 +58,12 @@ export function drawShrineEffects(ctx, gameState) {
         p.angle += p.speed;
       }
 
+      const underPiece = (gameState.pieces || []).some(
+        pc => (typeof pc.currentHp !== 'number' || pc.currentHp > 0) &&
+              Math.hypot((pc.col + 0.5) * C.CELL_SIZE - currentX, (pc.row + 0.5) * C.CELL_SIZE - currentY) < C.CELL_SIZE * 0.48
+      );
+      if (underPiece) continue;
+
       ctx.beginPath();
       ctx.arc(currentX, currentY, p.size, 0, Math.PI * 2);
       ctx.fill();

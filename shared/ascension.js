@@ -26,15 +26,18 @@ function applyUpgrade(gameState, team, upgradeKey) {
       if (p) p.power = (p.power || 1) + 1;
     },
     UnstoppableForce: () => {
-      const p = findKey("Warrior");
-      if (p) p.isSteadfast = true;
+      const p = findKey("Brawler");
+      if (p) {
+        p.isSteadfast = true;
+        p.hasPermanentSteadfast = true;
+      }
     },
     LeadersWard: () => {
       const p = findKey("Tyrant");
       if (p) p.hasPriestsWard = true;
     },
     Rampage: () => {
-      const p = findKey("Brawler");
+      const p = findKey("Warrior");
       if (p) p.isRampaging = true;
     },
     PrimalPower: () =>
@@ -72,17 +75,19 @@ export function executeAscensionChoice(gameState, choice) {
   const { team, role } = gameState.pendingAscension;
   const choiceMap = {
     Shaper: ["MasterOfCreation", "TerritorialClaim"],
-    Brawler: ["Rampage", "Vengeance"],
-    Skirmisher: ["AcrobaticTactics", "HitAndRun"],
-    Mystic: ["ArcaneAttunement", "RiftReinforcement"],
-    Mage: ["ElementalHarmony", "MagicalSupremacy"],
-    Striker: ["LethalPrecision", "TargetedWeakness"],
-    Warrior: ["UnstoppableForce", "HomeFieldAdvantage"],
+    Brawler: ["UnstoppableForce", "Vengeance"],
+    Skirmisher: ["LethalPrecision", "HitAndRun"],
+    Mystic: ["ElementalHarmony", "ArcaneAttunement"],
+    Siphoner: ["ArcaneAttunement", "Vengeance"],
+    Mage: ["PrimalPower", "MagicalSupremacy"],
+    Striker: ["AcrobaticTactics", "TargetedWeakness"],
+    Warrior: ["Rampage", "HomeFieldAdvantage"],
     Priest: ["LeadersWard", "Martyrdom"]
   };
 
   if (!choiceMap[role]) return false;
   const upgradeKey = choiceMap[role][choice === "PathA" ? 0 : 1];
+  if (!upgradeKey) return false;
 
   if (applyUpgrade(gameState, team, upgradeKey)) {
     gameState.factionPassives[team].ascension.isChosen = true;

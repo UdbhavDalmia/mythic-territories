@@ -56,7 +56,7 @@ export function useLobbyMatchmaking({
         if (status.exists && status.active) {
           setRecoverableSession({
             roomId: session.roomId,
-            team: status.myTeam || session.team || 'snow'
+            team: status.team || status.myTeam || session.team || 'snow'
           });
         } else {
           clearActiveSession();

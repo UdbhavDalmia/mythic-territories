@@ -31,12 +31,13 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // Cache-first for static fonts, images, units, and badges
+  // Cache-first for static fonts, images, units, badges, and sounds
   if (
     url.pathname.startsWith('/fonts/') ||
     url.pathname.startsWith('/images/') ||
     url.pathname.startsWith('/units/') ||
-    url.pathname.startsWith('/badges/')
+    url.pathname.startsWith('/badges/') ||
+    url.pathname.startsWith('/sounds/')
   ) {
     event.respondWith(
       caches.match(event.request).then((cached) => {

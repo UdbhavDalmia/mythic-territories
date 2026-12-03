@@ -151,6 +151,74 @@ export function drawGlacialWallBlock(ctx, row, col, cellSize, gameState, duratio
     return gameState.glacialWalls.some(w => w.row === r && w.col === c && (w.type === 'obsidianPillar') === isObsidian);
   };
 
+  if (!isObsidian) {
+    // Render dynamic ice wall segment: shorter in height, connected to adjacent wall segments
+    const cx = x + cellSize / 2;
+    const cy = y + cellSize / 2;
+    const wallThickness = cellSize * 0.34;
+    const halfT = wallThickness / 2;
+
+    const nUp = hasNeighbor(row - 1, col);
+    const nDown = hasNeighbor(row + 1, col);
+    const nLeft = hasNeighbor(row, col - 1);
+    const nRight = hasNeighbor(row, col + 1);
+    const nUL = hasNeighbor(row - 1, col - 1);
+    const nUR = hasNeighbor(row - 1, col + 1);
+    const nDL = hasNeighbor(row + 1, col - 1);
+    const nDR = hasNeighbor(row + 1, col + 1);
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    const drawSegment = (x1, y1, x2, y2) => {
+      // Outer ice glow
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.35)';
+      ctx.lineWidth = wallThickness + 6;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      // Main glacial body
+      const grad = ctx.createLinearGradient(x1, y1 - halfT, x2, y2 + halfT);
+      grad.addColorStop(0, 'rgba(224, 247, 255, 0.95)');
+      grad.addColorStop(0.5, 'rgba(100, 200, 255, 0.85)');
+      grad.addColorStop(1, 'rgba(20, 110, 190, 0.9)');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = wallThickness;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      // Crisp crystal ridge highlight
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    };
+
+    let hasAnyNeighbor = false;
+    if (nUp) { drawSegment(cx, cy, cx, y); hasAnyNeighbor = true; }
+    if (nDown) { drawSegment(cx, cy, cx, y + cellSize); hasAnyNeighbor = true; }
+    if (nLeft) { drawSegment(cx, cy, x, cy); hasAnyNeighbor = true; }
+    if (nRight) { drawSegment(cx, cy, x + cellSize, cy); hasAnyNeighbor = true; }
+    if (nUL) { drawSegment(cx, cy, x, y); hasAnyNeighbor = true; }
+    if (nUR) { drawSegment(cx, cy, x + cellSize, y); hasAnyNeighbor = true; }
+    if (nDL) { drawSegment(cx, cy, x, y + cellSize); hasAnyNeighbor = true; }
+    if (nDR) { drawSegment(cx, cy, x + cellSize, y + cellSize); hasAnyNeighbor = true; }
+
+    if (!hasAnyNeighbor) {
+      drawSegment(x + cellSize * 0.15, cy, x + cellSize * 0.85, cy);
+    }
+
+    ctx.restore();
+    return;
+  }
+
   let minRow = row;
   while (minRow > 0 && hasNeighbor(minRow - 1, col)) {
     minRow--;

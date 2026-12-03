@@ -36,9 +36,27 @@ export function drawGlacialWallAnimations(ctx, gameState) {
     }
 
     if (anim.isShatter) {
+      // Smoothly dissolve remaining wall silhouette as shards crumble into the ground
+      if (anim.wallAlpha > 0 && Array.isArray(anim.wallPts) && anim.wallPts.length >= 2) {
+        anim.wallAlpha = Math.max(0, anim.wallAlpha - 0.025);
+        ctx.save();
+        ctx.globalAlpha = anim.wallAlpha * 0.65;
+        ctx.strokeStyle = 'rgba(68, 136, 192, 0.8)';
+        ctx.lineWidth = C.CELL_SIZE * 0.24 * anim.wallAlpha;
+        ctx.lineCap = 'butt';
+        ctx.lineJoin = 'miter';
+        ctx.beginPath();
+        ctx.moveTo((anim.wallPts[0].col + 0.5) * C.CELL_SIZE, (anim.wallPts[0].row + 0.5) * C.CELL_SIZE);
+        for (let p = 1; p < anim.wallPts.length; p++) {
+          ctx.lineTo((anim.wallPts[p].col + 0.5) * C.CELL_SIZE, (anim.wallPts[p].row + 0.5) * C.CELL_SIZE);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
       for (let k = anim.shards.length - 1; k >= 0; k--) {
         const s = anim.shards[k];
-        s.x += s.vx; s.y += s.vy; s.vy += 0.4; s.rot += s.vrot; s.alpha -= 0.04;
+        s.x += s.vx; s.y += s.vy; s.vx *= 0.94; s.vy *= 0.94; s.rot += s.vrot; s.vrot *= 0.95; s.size *= 0.996; s.alpha -= 0.005;
         if (s.alpha <= 0) { anim.shards.splice(k, 1); continue; }
 
         ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot);
@@ -71,26 +89,68 @@ export function drawGlacialWallAnimations(ctx, gameState) {
   }
 }
 
-export function spawnWallShatterEffect(row, col, gameState, isObsidian = false) {
+export function spawnWallShatterEffect(row, col, gameState, isObsidian = false, points = null) {
   gameState.wallAnimations = gameState.wallAnimations || [];
   const shards = [];
   const targetX = col * C.CELL_SIZE + C.CELL_SIZE / 2;
   const targetY = row * C.CELL_SIZE + C.CELL_SIZE / 2;
-  const shardColor = isObsidian ? 'rgba(25, 30, 42, ALPHA)' : 'rgba(150, 230, 255, ALPHA)';
-  for (let i = 0; i < 24; i++) {
-    const angle = Math.random() * Math.PI * 2;
-    const speed = Math.random() * 6 + 2.5;
-    shards.push({
-      x: targetX,
-      y: targetY,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed - 2.5,
-      alpha: 1,
-      size: Math.random() * 6 + 3,
-      rot: Math.random() * Math.PI,
-      vrot: (Math.random() - 0.5) * 0.5,
-      color: shardColor
-    });
+  const icePalette = [
+    'rgba(48, 112, 168, ALPHA)',
+    'rgba(92, 160, 212, ALPHA)',
+    'rgba(148, 204, 240, ALPHA)',
+    'rgba(28, 74, 122, ALPHA)'
+  ];
+  const getShardColor = () => isObsidian
+    ? 'rgba(25, 30, 42, ALPHA)'
+    : icePalette[Math.floor(Math.random() * icePalette.length)];
+
+  if (Array.isArray(points) && points.length >= 2) {
+    // Crumble in place along the entire wall segments
+    for (let s = 0; s < points.length - 1; s++) {
+      const a = points[s];
+      const b = points[s + 1];
+      const ax = (a.col + 0.5) * C.CELL_SIZE;
+      const ay = (a.row + 0.5) * C.CELL_SIZE;
+      const bx = (b.col + 0.5) * C.CELL_SIZE;
+      const by = (b.row + 0.5) * C.CELL_SIZE;
+      const count = 16;
+      for (let i = 0; i < count; i++) {
+        const t = i / (count - 1);
+        const px = ax + (bx - ax) * t + (Math.random() - 0.5) * 10;
+        const py = ay + (by - ay) * t + (Math.random() - 0.5) * 10;
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 0.35 + 0.05;
+        shards.push({
+          x: px,
+          y: py,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          alpha: 1,
+          size: Math.random() * 4.5 + 2.5,
+          rot: Math.random() * Math.PI,
+          vrot: (Math.random() - 0.5) * 0.03,
+          color: getShardColor()
+        });
+      }
+    }
+  } else {
+    for (let i = 0; i < 20; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const spawnDist = C.CELL_SIZE * (0.22 + Math.random() * 0.25);
+      const sx = targetX + Math.cos(angle) * spawnDist;
+      const sy = targetY + Math.sin(angle) * spawnDist;
+      shards.push({
+        x: sx,
+        y: sy,
+        vx: (targetX - sx) * (0.018 + Math.random() * 0.015),
+        vy: (targetY - sy) * (0.018 + Math.random() * 0.015),
+        alpha: 1,
+        size: Math.random() * 4.5 + 2.2,
+        rot: Math.random() * Math.PI,
+        vrot: (Math.random() - 0.5) * 0.04,
+        color: getShardColor()
+      });
+    }
   }
   gameState.shockwaves = gameState.shockwaves || [];
   gameState.shockwaves.push({
@@ -98,9 +158,14 @@ export function spawnWallShatterEffect(row, col, gameState, isObsidian = false) 
     y: targetY,
     radius: 15,
     life: 1,
-    color: isObsidian ? '210, 225, 240' : '0, 191, 255'
+    color: isObsidian ? '210, 225, 240' : '68, 136, 192'
   });
-  gameState.wallAnimations.push({ isShatter: true, shards });
+  gameState.wallAnimations.push({
+    isShatter: true,
+    shards,
+    wallPts: points,
+    wallAlpha: points ? 1 : 0
+  });
 }
 
 

@@ -48,7 +48,7 @@ export function generatePieceInfoHtml(piece, gameState) {
     const effDef = E.getEffectiveDefense ? E.getEffectiveDefense(piece, gameState) : (piece.def ?? s?.def ?? 0);
     const effAgi = E.getEffectiveAgility ? E.getEffectiveAgility(piece, gameState) : (piece.agility ?? s?.agility ?? 2);
     const effCtrl = E.getEffectiveControl ? E.getEffectiveControl(piece, gameState) : (piece.control ?? s?.control ?? 0.1);
-    const rng = piece.range ?? s?.rng ?? 1;
+    const rng = piece.range ?? s?.range ?? 1;
     info += `<div style="font-size:11px;color:#aac;margin-bottom:4px;display:flex;gap:6px;flex-wrap:wrap;">`;
     info += `<span title="Strength">⚔${formatHp(effStr)}</span>`;
     info += `<span title="Defense">🛡${formatHp(effDef)}</span>`;
@@ -73,14 +73,18 @@ export function generatePieceInfoHtml(piece, gameState) {
   const debuffs = [];
   if ((gameState?.markedPieces || []).some(m => m.targetId === piece.id)) debuffs.push(`Marked (-${C.ABILITY_VALUES.MarkOfCinder.powerDebuff})`);
   (gameState?.debuffs || []).filter(d => d.pieceId === piece.id).forEach(debuff => {
-    if (debuff.amount < 0) debuffs.push(`${C.ABILITIES[debuff.name]?.name || debuff.name} (${debuff.amount}, ${debuff.duration} turns)`);
+    const label = C.ABILITIES[debuff.name]?.name || debuff.name;
+    if (debuff.amount > 0) debuffs.push(`${label} (-${debuff.amount}, ${debuff.duration} turns)`);
+    else if (debuff.amount < 0) debuffs.push(`${label} (${debuff.amount}, ${debuff.duration} turns)`);
+    else if (debuff.name === 'Hamstrung' || debuff.name === 'ColdFarewellControlLock') debuffs.push(`${label} (${debuff.duration} turns)`);
   });
   if (debuffs.length > 0) info += `<span class="debuff-text" style="color:#ff5555;font-size:11px;">${debuffs.join('<br>')}</span><br>`;
 
   const statuses = [];
   if (piece.stuck > 0) statuses.push(`Stuck (${piece.stuck} turns)`);
   if (piece.isDazed) statuses.push('Dazed');
-  if (piece.hasDefensiveWard) statuses.push('Ward (Immune)');
+  if (piece.hasPriestsWard || piece.hasDefensiveWard) statuses.push("Priest's Ward (Blocks Ability)");
+  if (piece.hasPermanentAegis) statuses.push('Permanent Aegis');
   if (piece.isTrapped) statuses.push('Trapped by Shrine');
   if (piece.hasDeathMeteorInvincibility) {
     const tLeft = piece.deathMeteorInvincibilityTurns || 1;
@@ -290,7 +294,7 @@ function PieceTooltip({ hoveredPiece, gameState, initialMousePos }) {
     <div
       ref={popupRef}
       id="piecePopup"
-      className="piece-Popup pointer-events-none"
+      className="piece-popup pointer-events-none"
       style={{
         display: 'block',
         position: 'fixed',

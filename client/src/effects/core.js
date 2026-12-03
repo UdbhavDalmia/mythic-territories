@@ -1,7 +1,6 @@
 import * as C from '@shared/constants.js';
 import * as Particles from './particles.js';
 import * as Shrine from './shrine.js';
-import * as Conduit from './conduit.js';
 import * as Terrain from './terrain.js';
 import { spawnCastAnimation } from '../services/spriteAnimator.js';
 
@@ -22,26 +21,10 @@ export function getEffectsCtx() {
 }
 
 export const drawAttackTexts = gs => Particles.drawAttackTexts(ctx, gs);
-export const drawConduitParticles = gs => Conduit.drawConduitParticles(ctx, gs);
 export const drawGroundEffectParticles = gs => Terrain.drawGroundEffectParticles(ctx, gs);
 export const drawMarkOfCinderSparks = gs => Particles.drawMarkOfCinderSparks(ctx, gs);
 export const drawParticles = gs => Particles.drawParticles(ctx, gs);
 export const drawProjectiles = gs => Particles.drawProjectiles(ctx, gs);
-
-export function drawRifts(gs) {
-  const targetCtx = ctx || effectsCtx;
-  if (!targetCtx) return;
-  if (!C.SHAPES.riftAreas || !C.SHAPES.riftAreas.length) return;
-  
-  C.SHAPES.riftAreas.forEach(r => {
-    r.pulsePhase += 0.06;
-    const p = 0.25 + 0.08 * Math.sin(r.pulsePhase);
-    targetCtx.fillStyle = `rgba(190,120,255,${p * 0.5})`;
-    r.cells.forEach(([rr, cc]) => {
-      targetCtx.fillRect(cc * C.CELL_SIZE, rr * C.CELL_SIZE, C.CELL_SIZE, C.CELL_SIZE);
-    });
-  });
-}
 
 export const drawShockwaves = gs => Particles.drawShockwaves(ctx, gs);
 export const drawShrineEffects = gs => Shrine.drawShrineEffects(ctx, gs);

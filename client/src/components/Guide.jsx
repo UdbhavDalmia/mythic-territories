@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { loadGsap } from '../services/gsap.js';
+import { getMotionPreference } from '../services/motionPreference.js';
 import '@/styles/rules.css';
 import ArrowLeft from 'lucide-react/dist/esm/icons/arrow-left.js';
 import BookOpen from 'lucide-react/dist/esm/icons/book-open.js';
@@ -58,7 +59,7 @@ export default function Guide({ navigateTo }) {
   useEffect(() => {
     let active = true;
     let entrance = null;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (getMotionPreference() === 'reduced' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       if (pageRef.current) pageRef.current.style.opacity = '1';
       return;
     }
@@ -101,7 +102,7 @@ export default function Guide({ navigateTo }) {
       const target = document.getElementById(pendingSearchTarget);
       if (!target) return;
 
-      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const reduceMotion = getMotionPreference() === 'reduced' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
       if (!reduceMotion) {
         target.animate(
@@ -120,7 +121,7 @@ export default function Guide({ navigateTo }) {
 
   // Exit — slide down + fade, then navigate
   const handleNavigate = (dest) => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (getMotionPreference() === 'reduced' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       navigateTo(dest);
       return;
     }

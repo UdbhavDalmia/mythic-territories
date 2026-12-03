@@ -54,7 +54,7 @@ export async function resolve(specifier, context, nextResolve) {
   // 1b. Handle unit-specific aliases: @frostLord, @ashTyrant, etc.
   const sharedUnits = [
     'frostLord', 'ashTyrant', 'glacialMage', 'soulLinker',
-    'magmaShaper', 'ashReaper', 'iceWisp'
+    'magmaShaper', 'ashReaper', 'iceWisp', 'iceWeaver'
   ];
   for (const u of sharedUnits) {
     const sharedPrefix = `@${u}`;
@@ -70,7 +70,7 @@ export async function resolve(specifier, context, nextResolve) {
 
   const clientUnits = [
     'frostLord', 'ashTyrant', 'glacialMage', 'soulLinker',
-    'magmaShaper', 'ashReaper', 'iceWisp'
+    'magmaShaper', 'ashReaper', 'iceWisp', 'iceWeaver'
   ];
   for (const u of clientUnits) {
     const clientPrefix = `@${u}Client`;

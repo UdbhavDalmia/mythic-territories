@@ -1,6 +1,7 @@
 import * as C from '@shared/constants.js';
 import { computePowerDiagram, isPointInPolygon } from '@shared/voronoi.js';
 import { getValidMoves, getPieceMoveRadius } from '@shared/utils.js';
+import { drawGlacialWallArcs } from '@iceWeaverClient/glacialWall.js';
 import * as Effects from '@/effects';
 import { drawCastAnimations } from '../services/spriteAnimator.js';
 import { drawAllShrineEffects } from '../effects/shrineEffects.js';
@@ -81,7 +82,7 @@ export function renderTerritoryLayer(bgCtx, currentGs, isAshLocal, arg4, arg5, a
 
         const pieces = currentGs?.pieces || [];
         const piecesKey = currentGs?._piecesKey || (currentGs ? (currentGs._piecesKey = pieces
-          .map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.power}`)
+          .map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.power},${p.isVeteran ? 1 : 0}`)
           .join('|')) : '');
         // Cache key tracks piece configuration and game start without forcing cache invalidation on idle turn switches
         const newKey = `${piecesKey}_${currentGs?.gameStarted ? 1 : 0}`;
@@ -137,6 +138,10 @@ export function renderTerritoryLayer(bgCtx, currentGs, isAshLocal, arg4, arg5, a
                   grad.addColorStop(1, 'rgba(185, 28, 28, 0.0)');
                 }
                 if (gradCache && typeof gradCache.set === 'function') {
+                  if (gradCache.size >= 128) {
+                    const oldestKey = gradCache.keys().next().value;
+                    if (oldestKey !== undefined) gradCache.delete(oldestKey);
+                  }
                   gradCache.set(gradKey, grad);
                 }
               }
@@ -261,14 +266,15 @@ export function renderTerritoryLayer(bgCtx, currentGs, isAshLocal, arg4, arg5, a
                 bgCtx.drawImage(offscreenCrater, cx - CS, cy - CS);
               }
 
-              // 4. Molten Magma Core (Deep glowing core rendered live on main canvas)
+              // 4. Molten Magma Core (layered glow avoids expensive shadowBlur)
               const pulse = 0.85 + 0.15 * Math.sin(performance.now() * 0.003 + seed);
               const magmaW = CS * 0.22;
               const magmaH = CS * 0.20;
 
               bgCtx.save();
-              bgCtx.shadowColor = 'rgba(255, 60, 0, 0.8)';
-              bgCtx.shadowBlur = 12 * pulse;
+              bgCtx.fillStyle = `rgba(255, 60, 0, ${pulse * 0.28})`;
+              bgCtx.fillRect(cx - magmaW * 0.8, cy - magmaH * 0.8, magmaW * 1.6, magmaH * 1.6);
+
               bgCtx.fillStyle = `rgba(220, 50, 0, ${pulse * 0.9})`;
               bgCtx.fillRect(cx - magmaW / 2, cy - magmaH / 2, magmaW, magmaH);
 
@@ -279,8 +285,6 @@ export function renderTerritoryLayer(bgCtx, currentGs, isAshLocal, arg4, arg5, a
               // Molten gold center sliver
               bgCtx.fillStyle = `rgba(255, 240, 180, ${pulse})`;
               bgCtx.fillRect(cx - magmaW * 0.12, cy - magmaH * 0.12, magmaW * 0.24, magmaH * 0.24);
-              bgCtx.shadowBlur = 0;
-              bgCtx.shadowColor = 'transparent';
               bgCtx.restore();
 
               bgCtx.shadowBlur = 0;
@@ -309,6 +313,30 @@ export function renderTerritoryLayer(bgCtx, currentGs, isAshLocal, arg4, arg5, a
       }
 
 
+}
+
+let _reticleTransition = {
+  pieceId: null,
+  currentRadius: null,
+  lastTime: 0
+};
+
+function getAnimatedReticleRadius(pieceId, targetRadiusPx) {
+  const now = performance.now();
+  if (_reticleTransition.pieceId !== pieceId || _reticleTransition.currentRadius === null) {
+    _reticleTransition.pieceId = pieceId;
+    _reticleTransition.currentRadius = targetRadiusPx;
+    _reticleTransition.lastTime = now;
+    return targetRadiusPx;
+  }
+  const dt = Math.min(0.1, Math.max(0, (now - _reticleTransition.lastTime) / 1000));
+  _reticleTransition.lastTime = now;
+  const factor = Math.min(1, dt * 14);
+  _reticleTransition.currentRadius += (targetRadiusPx - _reticleTransition.currentRadius) * factor;
+  if (Math.abs(targetRadiusPx - _reticleTransition.currentRadius) < 0.5) {
+    _reticleTransition.currentRadius = targetRadiusPx;
+  }
+  return _reticleTransition.currentRadius;
 }
 
 export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mousePos, hoveredAbilityKey) {
@@ -340,15 +368,74 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
       ctx.stroke();
       ctx.restore();
 
+      // Draw Glacial Wall 3-point targeting 1-radius circle & selected points preview
+      if (
+        currentGs.selectedPiece &&
+        (currentGs.currentState === 'WALL_PLACEMENT_FIRST' ||
+          currentGs.currentState === 'WALL_PLACEMENT_SECOND' ||
+          currentGs.currentState === 'WALL_PLACEMENT_THIRD')
+      ) {
+        const selP = currentGs.selectedPiece;
+        const pts = currentGs.wallPoints || [];
+        let anchor = null;
+        if (currentGs.currentState === 'WALL_PLACEMENT_FIRST') {
+          anchor = { row: selP.row, col: selP.col };
+        } else if (currentGs.currentState === 'WALL_PLACEMENT_SECOND' && pts[0]) {
+          anchor = pts[0];
+        } else if (currentGs.currentState === 'WALL_PLACEMENT_THIRD' && pts[1]) {
+          anchor = pts[1];
+        }
+
+        if (anchor) {
+          ctx.save();
+          const ax = (anchor.col + 0.5) * CS;
+          const ay = (anchor.row + 0.5) * CS;
+          const targetRadiusPx = 1.5 * CS;
+          const radiusPx = currentGs.currentState === 'WALL_PLACEMENT_FIRST'
+            ? getAnimatedReticleRadius(selP.id, targetRadiusPx)
+            : targetRadiusPx;
+
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.18)';
+          ctx.strokeStyle = 'rgba(125, 211, 252, 0.9)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(ax, ay, radiusPx, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          if (pts.length > 0) {
+            ctx.strokeStyle = 'rgba(224, 247, 255, 0.9)';
+            ctx.lineWidth = 5;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            pts.forEach((pt, idx) => {
+              const px = (pt.col + 0.5) * CS;
+              const py = (pt.row + 0.5) * CS;
+              if (idx === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            });
+            ctx.stroke();
+            pts.forEach((pt) => {
+              ctx.fillStyle = 'rgba(125, 211, 252, 0.95)';
+              ctx.beginPath();
+              ctx.arc((pt.col + 0.5) * CS, (pt.row + 0.5) * CS, 5, 0, Math.PI * 2);
+              ctx.fill();
+            });
+          }
+          ctx.restore();
+        }
+      }
+
       // Draw Selected Piece Movement: Highlight possible move region, and highlight final spot a bit
-      if (currentGs.selectedPiece && currentGs.currentState !== 'ABILITY_TARGETING' && !hoveredAbilityKey && currentGs.currentState !== 'TETHER_TARGETING' && currentGs.currentState !== 'WALL_PLACEMENT_FIRST' && currentGs.currentState !== 'WALL_PLACEMENT_SECOND') {
+      if (currentGs.selectedPiece && currentGs.currentState !== 'ABILITY_TARGETING' && currentGs.currentState !== 'TETHER_TARGETING' && currentGs.currentState !== 'WALL_PLACEMENT_FIRST' && currentGs.currentState !== 'WALL_PLACEMENT_SECOND' && currentGs.currentState !== 'WALL_PLACEMENT_THIRD') {
         const selP = currentGs.selectedPiece;
         const selCenterC = selP.col + 0.5;
         const selCenterR = selP.row + 0.5;
         const selCx = selCenterC * CS;
         const selCy = selCenterR * CS;
         const maxRadius = (typeof getPieceMoveRadius === 'function') ? getPieceMoveRadius(selP, currentGs) : (selP.agility || 2);
-        const moveRadiusPx = maxRadius * CS;
+        const moveRadiusPx = getAnimatedReticleRadius(selP.id, maxRadius * CS);
         const isSnow = selP.team === 'snow';
         const primaryColor = isSnow ? 'rgba(56, 189, 248, ' : 'rgba(249, 115, 22, ';
         const glowColor = isSnow ? 'rgba(56, 189, 248, 0.65)' : 'rgba(239, 68, 68, 0.65)';
@@ -365,8 +452,21 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
             radius: 0.50 * CS
           });
         });
+        const wallSegments = [];
         (currentGs.glacialWalls || []).forEach(w => {
           if (w.duration !== undefined && w.duration <= 0) return;
+          if (w.type === 'glacialArc' && Array.isArray(w.points) && w.points.length >= 2) {
+            for (let i = 0; i < w.points.length - 1; i++) {
+              const a = w.points[i], b = w.points[i + 1];
+              wallSegments.push({
+                x1: (a.col + 0.5) * CS,
+                y1: (a.row + 0.5) * CS,
+                x2: (b.col + 0.5) * CS,
+                y2: (b.row + 0.5) * CS
+              });
+            }
+            return;
+          }
           obstacles.push({
             x: (w.col + 0.5) * CS,
             y: (w.row + 0.5) * CS,
@@ -419,7 +519,7 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
         ctx.stroke();
 
         // 1b. Cut out covered / blocked shadow areas directly behind obstacles and draw line-of-sight borders
-        if (obstacles.length > 0) {
+        if (obstacles.length > 0 || wallSegments.length > 0) {
           ctx.save();
           // Clip strictly inside the movement circle
           ctx.beginPath();
@@ -431,6 +531,32 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
           ctx.fillStyle = 'rgba(0, 0, 0, 1)';
 
           const visibleRays = [];
+          const visibleWallRays = [];
+
+          wallSegments.forEach(seg => {
+            const theta1 = Math.atan2(seg.y1 - selCy, seg.x1 - selCx);
+            const theta2 = Math.atan2(seg.y2 - selCy, seg.x2 - selCx);
+            let diff = theta2 - theta1;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            const anticlockwise = diff < 0;
+
+            const farDist = moveRadiusPx + 30;
+            const f1x = selCx + farDist * Math.cos(theta1);
+            const f1y = selCy + farDist * Math.sin(theta1);
+            const f2x = selCx + farDist * Math.cos(theta2);
+            const f2y = selCy + farDist * Math.sin(theta2);
+
+            ctx.beginPath();
+            ctx.moveTo(seg.x1, seg.y1);
+            ctx.lineTo(f1x, f1y);
+            ctx.arc(selCx, selCy, farDist, theta1, theta2, anticlockwise);
+            ctx.lineTo(seg.x2, seg.y2);
+            ctx.closePath();
+            ctx.fill();
+
+            visibleWallRays.push({ x1: seg.x1, y1: seg.y1, x2: seg.x2, y2: seg.y2, f1x, f1y, f2x, f2y });
+          });
 
           obstacles.forEach(obs => {
             const dx = obs.x - selCx;
@@ -470,40 +596,6 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
           });
 
           ctx.restore();
-
-          // 1c. Render crisp line-of-sight borders and obstacle occlusion silhouettes
-          visibleRays.forEach(ray => {
-            ctx.save();
-            ctx.beginPath();
-            ctx.arc(selCx, selCy, moveRadiusPx, 0, Math.PI * 2);
-            ctx.clip();
-
-            // Tangent shadow borders bounding the occluded cone
-            ctx.strokeStyle = isSnow ? 'rgba(56, 189, 248, 0.40)' : 'rgba(249, 115, 22, 0.40)';
-            ctx.lineWidth = 1.3;
-            ctx.shadowColor = glowColor;
-            ctx.shadowBlur = 4;
-            ctx.setLineDash([4, 4]);
-
-            ctx.beginPath();
-            ctx.moveTo(ray.t1x, ray.t1y);
-            ctx.lineTo(ray.f1x, ray.f1y);
-            ctx.moveTo(ray.t2x, ray.t2y);
-            ctx.lineTo(ray.f2x, ray.f2y);
-            ctx.stroke();
-
-            // Tactile illuminated rim on the facing edge of the blocker catching the unit's aura
-            ctx.setLineDash([]);
-            ctx.strokeStyle = isSnow ? 'rgba(186, 230, 253, 0.75)' : 'rgba(254, 215, 170, 0.75)';
-            ctx.lineWidth = 1.6;
-            ctx.shadowColor = glowColor;
-            ctx.shadowBlur = 6;
-            ctx.beginPath();
-            ctx.arc(ray.obs.x, ray.obs.y, ray.obs.radius, ray.alpha + Math.PI / 2, ray.alpha - Math.PI / 2, true);
-            ctx.stroke();
-
-            ctx.restore();
-          });
         }
 
         // 2. Highlight the final destination spot under the mouse with exact pixel synchronization
@@ -613,9 +705,16 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
         ctx.restore();
       }
 
+      // Draw dynamic Glacial Wall arcs (after movement shadow so walls are never clipped)
+      drawGlacialWallArcs(ctx, currentGs, CS);
+
       // Valid Ability Usage Circle & Vector Targeting Reticles
       const activeHoveredAbility = hoveredAbilityKey;
-      const isAbilityActive = (currentGs.currentState === 'ABILITY_TARGETING' || !!activeHoveredAbility) && currentGs.selectedPiece;
+      const isWallPlacement =
+        currentGs.currentState === 'WALL_PLACEMENT_FIRST' ||
+        currentGs.currentState === 'WALL_PLACEMENT_SECOND' ||
+        currentGs.currentState === 'WALL_PLACEMENT_THIRD';
+      const isAbilityActive = !isWallPlacement && currentGs.currentState === 'ABILITY_TARGETING' && currentGs.selectedPiece;
 
       if (isAbilityActive) {
         const caster = currentGs.selectedPiece;
@@ -627,9 +726,9 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
           const casterCenterR = caster.row + 0.5;
           const cCx = casterCenterC * CS;
           const cCy = casterCenterR * CS;
-          const isTestCaster = currentGs.testMode && ['ashMagmaShaper', 'snowFrostLord', 'ashAshTyrant', 'snowGlacialMage', 'snowSoulLinker', 'ashAshReaper', 'snowIceWisp'].includes(caster.key);
+          const isTestCaster = currentGs.testMode && !!C.UNIT_REGISTRY?.[caster.key];
           const maxEffectiveRange = isTestCaster ? 10 : (ability.range !== undefined ? ability.range : 2.5);
-          const rangePx = maxEffectiveRange * CS;
+          const rangePx = getAnimatedReticleRadius(caster.id, maxEffectiveRange * CS);
           const radiusPx = (ability.radius || (abilityKey === 'ObsidianPillar' ? 1.0 : 2.0)) * CS;
           const isSnow = caster.team === 'snow';
 
@@ -796,49 +895,58 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
                 ctx.setLineDash([]);
                 if (abilityKey === 'FrostfallBlessing') {
                   const grad = ctx.createRadialGradient(mCx, mCy, 0, mCx, mCy, radiusPx);
-                  grad.addColorStop(0, 'rgba(186, 230, 253, 0.38)');
-                  grad.addColorStop(0.7, 'rgba(56, 189, 248, 0.18)');
+                  grad.addColorStop(0, 'rgba(186, 230, 253, 0.24)');
+                  grad.addColorStop(0.7, 'rgba(56, 189, 248, 0.12)');
                   grad.addColorStop(1, 'rgba(14, 165, 233, 0)');
                   ctx.fillStyle = grad;
                   ctx.beginPath();
                   ctx.arc(mCx, mCy, radiusPx, 0, Math.PI * 2);
                   ctx.fill();
 
-                  ctx.strokeStyle = 'rgba(224, 242, 254, 0.95)';
-                  ctx.lineWidth = 2.2;
-                  ctx.shadowColor = 'rgba(56, 189, 248, 0.85)';
-                  ctx.shadowBlur = 12;
+                  ctx.strokeStyle = 'rgba(186, 230, 253, 0.9)';
+                  ctx.lineWidth = 2.0;
+                  ctx.shadowColor = 'rgba(56, 189, 248, 0.65)';
+                  ctx.shadowBlur = 6;
                   ctx.beginPath();
                   ctx.arc(mCx, mCy, radiusPx, 0, Math.PI * 2);
                   ctx.stroke();
 
-                  // Diamond Frost Rune at center
+                  // Crystalline crosshair (same center icon as GlacialFracture)
                   ctx.strokeStyle = '#ffffff';
-                  ctx.lineWidth = 2;
+                  ctx.lineWidth = 1.8;
                   ctx.beginPath();
-                  ctx.moveTo(mCx, mCy - 12);
-                  ctx.lineTo(mCx + 12, mCy);
-                  ctx.lineTo(mCx, mCy + 12);
-                  ctx.lineTo(mCx - 12, mCy);
-                  ctx.closePath();
+                  ctx.moveTo(mCx - 8, mCy);
+                  ctx.lineTo(mCx + 8, mCy);
+                  ctx.moveTo(mCx, mCy - 8);
+                  ctx.lineTo(mCx, mCy + 8);
                   ctx.stroke();
                 } else if (abilityKey === 'ReignOfFire') {
-                  const grad = ctx.createRadialGradient(mCx, mCy, 0, mCx, mCy, radiusPx);
-                  grad.addColorStop(0, 'rgba(254, 240, 138, 0.45)');
-                  grad.addColorStop(0.7, 'rgba(239, 68, 68, 0.2)');
-                  grad.addColorStop(1, 'rgba(185, 28, 28, 0)');
-                  ctx.fillStyle = grad;
+                  const angle = Math.atan2(mCy - cCy, mCx - cCx);
+                  const arcSpread = Math.PI / 6;
+
+                  // Minimal 60-degree directional fire arc anchored to Ash Tyrant
+                  ctx.save();
+                  const coneGrad = ctx.createRadialGradient(cCx, cCy, CS * 0.2, cCx, cCy, rangePx);
+                  coneGrad.addColorStop(0, 'rgba(254, 240, 138, 0.24)');
+                  coneGrad.addColorStop(0.7, 'rgba(249, 115, 22, 0.14)');
+                  coneGrad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+                  ctx.fillStyle = coneGrad;
                   ctx.beginPath();
-                  ctx.arc(mCx, mCy, radiusPx, 0, Math.PI * 2);
+                  ctx.moveTo(cCx, cCy);
+                  ctx.arc(cCx, cCy, rangePx, angle - arcSpread, angle + arcSpread);
+                  ctx.closePath();
                   ctx.fill();
 
-                  ctx.strokeStyle = 'rgba(254, 240, 138, 0.95)';
-                  ctx.lineWidth = 2.2;
-                  ctx.shadowColor = 'rgba(239, 68, 68, 0.9)';
-                  ctx.shadowBlur = 12;
+                  ctx.strokeStyle = 'rgba(251, 146, 60, 0.9)';
+                  ctx.lineWidth = 2.0;
+                  ctx.shadowColor = 'rgba(239, 68, 68, 0.65)';
+                  ctx.shadowBlur = 6;
                   ctx.beginPath();
-                  ctx.arc(mCx, mCy, radiusPx, 0, Math.PI * 2);
+                  ctx.moveTo(cCx, cCy);
+                  ctx.arc(cCx, cCy, rangePx, angle - arcSpread, angle + arcSpread);
+                  ctx.closePath();
                   ctx.stroke();
+                  ctx.restore();
 
                   // Flaming Crosshair at center
                   ctx.strokeStyle = '#ffedd5';
@@ -903,9 +1011,11 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
             } else if (abilityKey === 'ObsidianPillar') {
               if (isValidTarget) {
                 const targetPiece = C.getPieceAt(mR, mC, currentGs.pieces);
-                const isWall = (currentGs.glacialWalls || []).some(w => w.row === mR && w.col === mC);
-                const isVoid = (currentGs.voidSquares || []).some(v => v.row === mR && v.col === mC);
-                const isCrater = (currentGs.specialTerrains || []).some(t => t.type === 'crater' && Math.round(t.row) === mR && Math.round(t.col) === mC);
+                const tileR = Math.max(0, Math.min(9, Math.floor(mR)));
+                const tileC = Math.max(0, Math.min(9, Math.floor(mC)));
+                const isWall = (currentGs.glacialWalls || []).some(w => Math.round(w.row) === tileR && Math.round(w.col) === tileC);
+                const isVoid = (currentGs.voidSquares || []).some(v => Math.round(v.row) === tileR && Math.round(v.col) === tileC);
+                const isCrater = (currentGs.specialTerrains || []).some(t => t.type === 'crater' && Math.round(t.row) === tileR && Math.round(t.col) === tileC);
 
                 if (targetPiece) {
                   if (targetPiece.team === caster.team) {
@@ -1001,7 +1111,9 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
                   ctx.fillStyle = 'rgba(148, 163, 184, 0.08)';
                   ctx.strokeStyle = 'rgba(203, 213, 225, 0.55)';
                   ctx.lineWidth = 1.2;
-                  ctx.strokeRect(mCx - pW, mCy - pH, pW * 2, pH * 2);
+                  ctx.beginPath();
+                  ctx.arc(mCx, mCy, Math.max(pW, pH), 0, Math.PI * 2);
+                  ctx.stroke();
 
                   // Minimal corner tick accents
                   const cLen = CS * 0.08;
@@ -1058,14 +1170,40 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
                 ctx.restore();
               }
             } else {
-              // Single target or other abilities
-              const targetR = 0.5 * CS;
+              // Single target or other abilities (tactical corner brackets matching normal attack lock-on)
+              const hoveredPiece = (currentGs.pieces || []).find(
+                p => (typeof p.currentHp !== 'number' || p.currentHp > 0) && Math.hypot((p.row + 0.5) - mousePos.r, (p.col + 0.5) - mousePos.c) <= 0.65
+              );
+              const lockX = hoveredPiece ? (hoveredPiece.col + 0.5) * CS : mCx;
+              const lockY = hoveredPiece ? (hoveredPiece.row + 0.5) * CS : mCy;
+              const isAlly = hoveredPiece && hoveredPiece.team === caster.team;
+              const lockColor = !isValidTarget
+                ? 'rgba(239, 68, 68, 0.85)'
+                : isAlly
+                  ? 'rgba(56, 189, 248, 0.9)'
+                  : 'rgba(239, 68, 68, 0.85)';
+
               ctx.save();
-              ctx.strokeStyle = isValidTarget ? (isSnow ? 'rgba(56, 189, 248, 0.9)' : 'rgba(245, 158, 11, 0.9)') : 'rgba(239, 68, 68, 0.7)';
-              ctx.lineWidth = 2;
-              ctx.beginPath();
-              ctx.arc(mCx, mCy, targetR, 0, Math.PI * 2);
-              ctx.stroke();
+              ctx.strokeStyle = lockColor;
+              ctx.shadowColor = lockColor;
+              ctx.shadowBlur = 6;
+
+              if (hoveredPiece) {
+                const effR = CS * 0.44;
+                const bracketLen = CS * 0.14;
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.moveTo(lockX - effR, lockY - effR + bracketLen); ctx.lineTo(lockX - effR, lockY - effR); ctx.lineTo(lockX - effR + bracketLen, lockY - effR);
+                ctx.moveTo(lockX + effR - bracketLen, lockY - effR); ctx.lineTo(lockX + effR, lockY - effR); ctx.lineTo(lockX + effR, lockY - effR + bracketLen);
+                ctx.moveTo(lockX - effR, lockY + effR - bracketLen); ctx.lineTo(lockX - effR, lockY + effR); ctx.lineTo(lockX - effR + bracketLen, lockY + effR);
+                ctx.moveTo(lockX + effR - bracketLen, lockY + effR); ctx.lineTo(lockX + effR, lockY + effR); ctx.lineTo(lockX + effR, lockY + effR - bracketLen);
+                ctx.stroke();
+              } else {
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ctx.arc(lockX, lockY, 0.44 * CS, 0, Math.PI * 2);
+                ctx.stroke();
+              }
               ctx.restore();
             }
           }

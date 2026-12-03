@@ -1,0 +1,101 @@
+/**
+ * Ice Weaver Abilities: Glacial Wall & Glacial Fortress
+ */
+export const GLACIAL_WALL_VALUES = {
+  GlacialWall: { cooldown: 6, duration: 6, range: 1.5 },
+  GlacialFortress: { cooldown: 8, duration: 6, range: 1.5 }
+};
+
+export const GLACIAL_WALL_DESCRIPTIONS = {
+  GlacialWall: "Select 3 points (each within 1.5 units of the previous) to create an impassable ice wall arc. Lasts 6 turns.",
+  GlacialFortress: "Upgrades Glacial Wall with enhanced fortress durability."
+};
+
+export function isValidWallPoint(row, col, gs, rows, cols) {
+  if (row < 0 || row >= rows || col < 0 || col >= cols) return false;
+  const hitPiece = (gs.pieces || []).some(
+    (p) => (typeof p.currentHp !== "number" || p.currentHp > 0) && Math.hypot(row - p.row, col - p.col) < 0.45
+  );
+  if (hitPiece) return false;
+  const gridR = Math.floor(row);
+  const gridC = Math.floor(col);
+  if ((gs.voidSquares || []).some((v) => v.row === gridR && v.col === gridC)) return false;
+  return true;
+}
+
+export function executeGlacialWallPlacement(rawRow, rawCol, gs, deps) {
+  const { C, GameState, isState, setCurrentState, flash, deselectPiece, emit, updateBoardMap } = deps;
+  const row = Math.max(0, Math.min(C.ROWS - 1, rawRow - 0.5));
+  const col = Math.max(0, Math.min(C.COLS - 1, rawCol - 0.5));
+  const piece = gs.selectedPiece;
+  const isVeteranFortress = piece.ability?.isVeteranFortress;
+  if (!Array.isArray(gs.wallPoints)) gs.wallPoints = [];
+
+  if (isState(GameState.WALL_PLACEMENT_FIRST, gs)) {
+    const inRange = Math.hypot(row - piece.row, col - piece.col) <= 1.5;
+    const hasLos = C.hasLineOfSight(piece.row, piece.col, row, col, gs, { ignoredPieceId: piece.id }).hasLos;
+    if (inRange && hasLos && isValidWallPoint(row, col, gs, C.ROWS, C.COLS)) {
+      gs.wallPoints = [{ row, col }];
+      setCurrentState(GameState.WALL_PLACEMENT_SECOND, gs);
+      flash("Wall: Select point 2.", piece.team, gs);
+    } else {
+      if (inRange && !hasLos) flash("Wall placement blocked by obstacle.", piece.team, gs);
+      deselectPiece(gs);
+      gs.wallPoints = [];
+    }
+    return false;
+  }
+
+  if (isState(GameState.WALL_PLACEMENT_SECOND, gs)) {
+    const p1 = gs.wallPoints[0];
+    const inRange = p1 && Math.hypot(row - p1.row, col - p1.col) <= 1.5;
+    if (inRange && isValidWallPoint(row, col, gs, C.ROWS, C.COLS)) {
+      gs.wallPoints.push({ row, col });
+      setCurrentState(GameState.WALL_PLACEMENT_THIRD, gs);
+      flash("Wall: Select point 3.", piece.team, gs);
+    } else {
+      flash("Wall cancelled.", piece.team, gs);
+      deselectPiece(gs);
+      gs.wallPoints = [];
+    }
+    return false;
+  }
+
+  const p2 = gs.wallPoints[1];
+  const inRange = p2 && Math.hypot(row - p2.row, col - p2.col) <= 1.5;
+
+  if (inRange && isValidWallPoint(row, col, gs, C.ROWS, C.COLS)) {
+    gs.wallPoints.push({ row, col });
+    const [pt1, pt2, pt3] = gs.wallPoints;
+    gs.glacialWalls.push({
+      type: "glacialArc",
+      points: [pt1, pt2, pt3],
+      row: pt2.row,
+      col: pt2.col,
+      duration: C.ABILITY_VALUES.GlacialWall.duration
+    });
+    for (const pt of [pt1, pt2, pt3]) {
+      emit(gs, {
+        type: "ANIMATION",
+        name: "GlacialWall",
+        r: pt.row,
+        c: pt.col
+      });
+    }
+
+    const boardPiece = (gs.pieces || []).find((p) => p.id === piece.id) || piece;
+    if (boardPiece.ability) {
+      boardPiece.ability.cooldown = isVeteranFortress
+        ? C.ABILITY_VALUES.GlacialFortress.cooldown
+        : C.ABILITIES.GlacialWall.cooldown;
+    }
+    flash("Ice Weaver raised a Glacial Wall!", piece.team, gs);
+  } else {
+    flash("Wall cancelled.", piece.team, gs);
+  }
+
+  deselectPiece(gs);
+  gs.wallPoints = [];
+  updateBoardMap(gs);
+  return true;
+}

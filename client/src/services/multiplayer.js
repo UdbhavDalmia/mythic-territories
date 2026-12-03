@@ -78,24 +78,38 @@ export const serializeGameState = (gs) => {
 // Serialize only mutable gameplay delta to JSON string for Firestore turn sync
 export const serializeDelta = (gs) => {
   if (!gs) return null;
+  const trimmedPieces = (gs.pieces || []).map(p => {
+    if (!p) return p;
+    const { name, description, lore, ...rest } = p;
+    if (p.ability) {
+      const { description: _abDesc, ...abRest } = p.ability;
+      rest.ability = abRest;
+    }
+    return rest;
+  });
   const delta = {
-    pieces: gs.pieces || [],
+    pieces: trimmedPieces,
+    pieceIdCounter: gs.pieceIdCounter,
     turnCount: gs.turnCount,
     currentTurn: gs.currentTurn,
     currentState: gs.currentState,
     events: (gs.events || []).slice(-20),
-    selectedPiece: gs.selectedPiece || null,
+    selectedPiece: gs.selectedPiece?.id != null ? { id: gs.selectedPiece.id } : null,
     snowTerritory: Array.from(gs.snowTerritory || []),
     ashTerritory: Array.from(gs.ashTerritory || []),
     territoryTrails: gs.territoryTrails || [],
     territoryCaptureTurn: gs.territoryCaptureTurn || {},
-    riftAnchors: gs.riftAnchors || { topLeft: null, bottomRight: null },
-    dynamicRifts: gs.dynamicRifts || null,
     voidSquares: gs.voidSquares || [],
     elementalCores: gs.elementalCores || [],
     fateLinks: gs.fateLinks || [],
     TheReapersTolls: gs.TheReapersTolls || [],
     reignOfFires: gs.reignOfFires || [],
+    frostfallBlessings: gs.frostfallBlessings || [],
+    glacialFractureZones: gs.glacialFractureZones || [],
+    blizzardStorms: gs.blizzardStorms || [],
+    spikeRains: gs.spikeRains || [],
+    wallPoints: gs.wallPoints || [],
+    pendingCaptures: gs.pendingCaptures || [],
     timers: gs.timers || { snow: 600, ash: 600 },
     gameOver: !!gs.gameOver,
     winner: gs.winner || null,
@@ -112,11 +126,6 @@ export const serializeDelta = (gs) => {
     temporaryBoosts: (gs.temporaryBoosts || []).map(b => (b.piece ? { ...b, piece: undefined } : b)),
     debuffs: (gs.debuffs || []).map(d => (d.piece ? { ...d, piece: undefined } : d)),
     abilityContext: gs.abilityContext || null,
-    conduit: gs.conduit || null,
-    conduitLinkActive: !!gs.conduitLinkActive,
-    conduitIsContested: !!gs.conduitIsContested,
-    conduitTeam: gs.conduitTeam || null,
-    conduitOverchargeProgress: gs.conduitOverchargeProgress || null,
     factionPassives: gs.factionPassives || null,
     pendingAscension: gs.pendingAscension || null,
     voidScarSquares: gs.voidScarSquares || [],
@@ -136,13 +145,17 @@ export function rehydrateGameState(state) {
   state.events = state.events || [];
   state.territoryTrails = state.territoryTrails || [];
   state.territoryCaptureTurn = state.territoryCaptureTurn || {};
-  state.riftAnchors = state.riftAnchors || { topLeft: null, bottomRight: null };
-  state.dynamicRifts = state.dynamicRifts || (C.SHAPES && C.SHAPES.riftAreas ? JSON.parse(JSON.stringify(C.SHAPES.riftAreas)) : null);
   state.voidSquares = state.voidSquares || [];
   state.elementalCores = state.elementalCores || [];
   state.fateLinks = state.fateLinks || [];
   state.TheReapersTolls = state.TheReapersTolls || [];
   state.reignOfFires = state.reignOfFires || [];
+  state.frostfallBlessings = state.frostfallBlessings || [];
+  state.glacialFractureZones = state.glacialFractureZones || [];
+  state.blizzardStorms = state.blizzardStorms || [];
+  state.spikeRains = state.spikeRains || [];
+  state.wallPoints = state.wallPoints || [];
+  state.pendingCaptures = state.pendingCaptures || [];
   state.glacialWalls = state.glacialWalls || [];
   state.markedPieces = state.markedPieces || [];
   state.unstableGrounds = state.unstableGrounds || [];
@@ -160,6 +173,40 @@ export function rehydrateGameState(state) {
   else if (!state.ashTerritory) state.ashTerritory = new Set();
 
   const pieceMap = new Map((state.pieces || []).filter(Boolean).map(p => [p.id, p]));
+  if (state.pieceIdCounter === undefined) {
+    let maxId = -1;
+    pieceMap.forEach((_, id) => {
+      if (typeof id === 'number' && id > maxId) maxId = id;
+    });
+    state.pieceIdCounter = maxId + 1;
+  }
+
+  if (state.selectedPiece && state.selectedPiece.id != null && pieceMap.has(state.selectedPiece.id)) {
+    state.selectedPiece = pieceMap.get(state.selectedPiece.id);
+  }
+  if (state.abilityContext?.piece && state.abilityContext.piece.id != null && pieceMap.has(state.abilityContext.piece.id)) {
+    state.abilityContext.piece = pieceMap.get(state.abilityContext.piece.id);
+  }
+  if (Array.isArray(state.shields)) {
+    state.shields.forEach(s => {
+      if (s && s.pieceId != null && pieceMap.has(s.pieceId)) s.piece = pieceMap.get(s.pieceId);
+    });
+  }
+  if (Array.isArray(state.temporaryBoosts)) {
+    state.temporaryBoosts.forEach(b => {
+      if (b && b.pieceId != null && pieceMap.has(b.pieceId)) b.piece = pieceMap.get(b.pieceId);
+    });
+  }
+  if (Array.isArray(state.debuffs)) {
+    state.debuffs.forEach(d => {
+      if (d && d.pieceId != null && pieceMap.has(d.pieceId)) d.piece = pieceMap.get(d.pieceId);
+    });
+  }
+  if (Array.isArray(state.markedPieces)) {
+    state.markedPieces.forEach(m => {
+      if (m && m.targetId != null && pieceMap.has(m.targetId)) m.target = pieceMap.get(m.targetId);
+    });
+  }
   if (Array.isArray(state.unstableGrounds)) {
     state.unstableGrounds.forEach(g => {
       const creatorId = (typeof g.creator === 'object' && g.creator !== null) ? g.creator.id : g.creator;
@@ -449,8 +496,10 @@ export async function joinOrCreateRoom(roomId, playerId) {
       const newRoom = {
         id: normalizedId,
         status: 'WAITING',
+        hostId: playerId,
         createdAt: Date.now(),
         updatedAt: Date.now(),
+        expireAt: getRoomTtl('WAITING'),
         moveIndex: 0,
         playerIds: [playerId],
         playerUids: authUid ? [authUid] : [],
@@ -774,7 +823,9 @@ export async function dispatchGameAction(roomId, playerId, actionType, data = {}
           break;
         case 'ABILITY':
           if (p && p.team === player.team) {
-            if (p.abilityCooldown > 0) throw new Error('Anti-Cheat: Ability is currently on cooldown');
+            const isSecondary = data.abilityKey && p.secondaryAbilityKey === data.abilityKey;
+            const activeCd = isSecondary ? (p.secondaryAbilityCooldown || 0) : (p.ability?.cooldown || 0);
+            if (activeCd > 0) throw new Error('Anti-Cheat: Ability is currently on cooldown');
             if (data.target) turnEnded = Logic.executeAbility(p, data.target, data.abilityKey, gs);
             else turnEnded = Logic.activateAbility(p, data.abilityKey || 0, gs);
           }
@@ -787,7 +838,6 @@ export async function dispatchGameAction(roomId, playerId, actionType, data = {}
         case 'CANCEL_ASCENSION': Logic.cancelAscensionChoice(gs); break;
         case 'SACRIFICE': if (p && p.team === player.team) turnEnded = Logic.executeSacrifice(p, gs); break;
         case 'RELEASE': if (p && p.team === player.team) turnEnded = Logic.executeRelease(p, gs); break;
-        case 'RIFT_PULSE': if (p && p.team === player.team) turnEnded = Logic.executeRiftPulse(p, gs); break;
         case 'DESPAWN': if (p && p.team === player.team) { Logic.despawnPiece(p, gs); turnEnded = true; } break;
         default:
           break;
@@ -1020,7 +1070,9 @@ export function validatePeerAction(prevGameState, lastAction, reportedGameState)
 
   // 4. Ability readiness validation
   if (type === 'ABILITY') {
-    if (prevPiece && (prevPiece.abilityCooldown || 0) > 0) {
+    const isSecondary = abilityKey && prevPiece?.secondaryAbilityKey === abilityKey;
+    const prevCd = isSecondary ? (prevPiece?.secondaryAbilityCooldown || 0) : (prevPiece?.ability?.cooldown || 0);
+    if (prevPiece && prevCd > 0) {
       return { valid: false, reason: 'Ability triggered while still on cooldown' };
     }
   }

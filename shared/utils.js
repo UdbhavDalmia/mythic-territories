@@ -52,13 +52,11 @@ export function getEffectivePower(
   }
   let base =
     basePower + safe(piece.shrineBoost) + safe(piece.anchorBoost);
-  if (piece.isConduitTier1) base += C.ANCHOR_AURA_POWER;
 
   (gameState.temporaryBoosts || [])
     .filter((b) => b.pieceId === piece.id)
     .forEach((b) => {
-      if (b.name === "ConduitHighwayBuff") base += C.ANCHOR_AURA_POWER;
-      else if (
+      if (
         ["FrostArmor", "KindleArmor", "AegisDefense"].includes(b.name) &&
         combatRole !== "defending"
       )
@@ -113,7 +111,7 @@ export function getEffectivePower(
     gameState.factionPassives[piece.team]?.ascension?.HomeFieldAdvantage
   ) {
     if (
-      (piece.team === "snow" ? C.SHAPES.topLayout : C.SHAPES.bottomLayout).some(
+      (piece.team === "snow" ? C.SHAPES.bottomLayout : C.SHAPES.topLayout).some(
         ([r, c]) => r === piece.row && c === piece.col
       )
     )
@@ -281,14 +279,12 @@ export function getEffectiveStrength(piece, gameState, opponent = null) {
 
   // Shrine and anchor boosts apply to all combat stats
   str += safe(piece.shrineBoost) + safe(piece.anchorBoost);
-  if (piece.isConduitTier1) str += C.ANCHOR_AURA_POWER;
 
   // Temporary boosts
   (gameState.temporaryBoosts || [])
     .filter((b) => b.pieceId === piece.id)
     .forEach((b) => {
-      if (b.name === "ConduitHighwayBuff") str += C.ANCHOR_AURA_POWER;
-      else if (
+      if (
         b.name === "FrostArmor" ||
         b.name === "KindleArmor" ||
         b.name === "AegisDefense"
@@ -373,7 +369,6 @@ export function getEffectiveDefense(piece, gameState) {
         b.name === "AegisDefense"
       )
         def += safe(b.amount);
-      else if (b.name === "ConduitHighwayBuff") def += C.ANCHOR_AURA_POWER;
     });
 
   // Unstable Ground on own tile reduces effective defense
@@ -391,8 +386,8 @@ export function getEffectiveDefense(piece, gameState) {
   if (gameState?.factionPassives?.[piece.team]?.ascension?.HomeFieldAdvantage) {
     if (
       (piece.team === "snow"
-        ? C.SHAPES.topLayout
-        : C.SHAPES.bottomLayout
+        ? C.SHAPES.bottomLayout
+        : C.SHAPES.topLayout
       ).some(([r, c]) => Math.round(r) === Math.round(piece.row) && Math.round(c) === Math.round(piece.col))
     )
       def += 1;
@@ -565,8 +560,8 @@ export function previewDamage(attacker, defender, gameState) {
   if (isUnitInvulnerable(defender, gameState)) {
     return { dmg: 0, isFatal: false };
   }
-  const str = getEffectiveStrength(attacker, gameState, defender);
-  const def = getEffectiveDefense(defender, gameState);
+  const str = Math.round(getEffectiveStrength(attacker, gameState, defender));
+  const def = Math.round(getEffectiveDefense(defender, gameState));
   const dmg = Math.max(1, str - def);
   let actualDmg = dmg;
   const shieldIdx = (gameState.shields || []).findIndex(s => s.pieceId === defender.id);
@@ -641,10 +636,6 @@ export function getValidMoves(piece, gameState) {
   const isIcyHighways =
     piece.team === "snow" &&
     gameState.factionPassives?.snow?.territory?.IcyHighways;
-  const isLinkOwned =
-    gameState.conduitLinkActive &&
-    gameState.conduitTeam === piece.team &&
-    !gameState.conduitIsContested;
   const voids = gameState.voidSquares || [],
     walls = gameState.glacialWalls || [];
 
@@ -680,45 +671,6 @@ export function getValidMoves(piece, gameState) {
       hasBeacon ||
       hasMagmaShards;
   };
-
-  // 1. Conduit Link Anchor Teleports
-  if (isLinkOwned) {
-    const anchors = Object.values(gameState.riftAnchors || {});
-    const adj = anchors.find(
-      (a) =>
-        a &&
-        Math.max(Math.abs(piece.row - a.row), Math.abs(piece.col - a.col)) <= 1
-    );
-    if (
-      adj &&
-      (!isRestricted ||
-        Math.abs(piece.row - adj.row) !== 1 ||
-        Math.abs(piece.col - adj.col) !== 1)
-    ) {
-      const targetAnchor = anchors.find((a) => a && a !== adj);
-      if (targetAnchor) {
-        for (let dr = -1; dr <= 1; dr++)
-          for (let dc = -1; dc <= 1; dc++) {
-            if (
-              (dr === 0 && dc === 0) ||
-              (isRestricted && dr !== 0 && dc !== 0)
-            )
-              continue;
-            const r = targetAnchor.row + dr,
-              c = targetAnchor.col + dc;
-            if (r >= 0 && r < C.ROWS && c >= 0 && c < C.COLS) {
-              const target = C.getPieceAt(r, c, gameState.pieces);
-              if (
-                !target ||
-                (target.team !== piece.team &&
-                  previewDamage(piece, target, gameState).dmg > 0)
-              )
-                moves.push({ row: r, col: c, isHighway: true });
-            }
-          }
-      }
-    }
-  }
 
   // 2. BFS Pathfinding — budget driven by piece.agility stat
   const moveRadius = getPieceMoveRadius(piece, gameState);

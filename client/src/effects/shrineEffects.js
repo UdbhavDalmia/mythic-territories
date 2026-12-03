@@ -18,6 +18,24 @@ export const SHRINE_BASINS = [
 let basinBubbles = [];
 let lastBubbleSpawnTime = 0;
 
+// Persistent state for shrine walk blood splashes
+let shrineSplashDrops = [];
+const prevPiecePositions = new Map();
+
+function isUnderPiece(x, y, gameState, CS) {
+  const pieces = gameState?.pieces;
+  if (!Array.isArray(pieces)) return false;
+  const hitR = CS * 0.48;
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    if (!p || (typeof p.currentHp === 'number' && p.currentHp <= 0)) continue;
+    const px = (p.col + 0.5) * CS;
+    const py = (p.row + 0.5) * CS;
+    if (Math.hypot(x - px, y - py) < hitR) return true;
+  }
+  return false;
+}
+
 /**
  * Spawns a new viscous micro-bubble in one of the 4 sacrificial basins.
  */
@@ -91,6 +109,7 @@ export function drawBasinMicroBubbles(ctx, gameState, CS = C.CANVAS_SIZE / 10) {
     const cx = basin.col * CS;
     const cy = basin.row * CS;
     const rPx = basin.radius * CS;
+    if (isUnderPiece(cx, cy, gameState, CS)) return;
 
     // Gentle slow liquid breathing (sine oscillation)
     const breath = Math.sin(now * 0.0018 + bIdx * 1.57) * 0.06;
@@ -132,6 +151,8 @@ export function drawBasinMicroBubbles(ctx, gameState, CS = C.CANVAS_SIZE / 10) {
       basinBubbles.splice(i, 1);
       continue;
     }
+
+    if (isUnderPiece(b.x, b.y, gameState, CS)) continue;
 
     if (progress < 0.85) {
       // Phase A: Swelling & Surface Wobble
@@ -204,6 +225,70 @@ export function drawBasinMicroBubbles(ctx, gameState, CS = C.CANVAS_SIZE / 10) {
   ctx.restore();
 }
 
+export function drawShrineWalkSplashes(ctx, gameState, CS = C.CANVAS_SIZE / 10) {
+  if (!ctx) return;
+  const pieces = gameState?.pieces || [];
+
+  // Detect units walking into or across the shrine / blood basins
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    if (!p || (typeof p.currentHp === 'number' && p.currentHp <= 0)) continue;
+    const prev = prevPiecePositions.get(p.id);
+    if (prev) {
+      const moved = Math.hypot(p.row - prev.row, p.col - prev.col);
+      if (moved > 0.04) {
+        const pCol = p.col + 0.5;
+        const pRow = p.row + 0.5;
+        const inShrine = pRow >= 3.5 && pRow <= 6.5 && pCol >= 3.5 && pCol <= 6.5;
+        const nearBasin = SHRINE_BASINS.some(b => Math.hypot(pCol - b.col, pRow - b.row) < 0.85);
+        if (inShrine || nearBasin) {
+          const sx = pCol * CS;
+          const sy = pRow * CS;
+          const count = nearBasin ? 12 : 7;
+          for (let d = 0; d < count; d++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 1.2 + Math.random() * 2.6;
+            shrineSplashDrops.push({
+              x: sx + (Math.random() - 0.5) * 10,
+              y: sy + (Math.random() - 0.5) * 10,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd,
+              radius: 1.5 + Math.random() * 2.4,
+              alpha: 0.9,
+              life: 0,
+              maxLife: 24 + Math.floor(Math.random() * 14)
+            });
+          }
+        }
+      }
+    }
+    prevPiecePositions.set(p.id, { row: p.row, col: p.col });
+  }
+
+  if (shrineSplashDrops.length === 0) return;
+
+  ctx.save();
+  for (let i = shrineSplashDrops.length - 1; i >= 0; i--) {
+    const d = shrineSplashDrops[i];
+    d.life++;
+    if (d.life >= d.maxLife) {
+      shrineSplashDrops.splice(i, 1);
+      continue;
+    }
+    d.x += d.vx;
+    d.y += d.vy;
+    d.vx *= 0.89;
+    d.vy *= 0.89;
+    const t = d.life / d.maxLife;
+    const alpha = d.alpha * (1 - t);
+    ctx.fillStyle = `rgba(185, 20, 38, ${alpha})`;
+    ctx.beginPath();
+    ctx.arc(d.x, d.y, d.radius * (1 - t * 0.4), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 /**
  * Master draw function for all shrine effects.
  * Called every animation frame in the board rendering loop.
@@ -211,10 +296,11 @@ export function drawBasinMicroBubbles(ctx, gameState, CS = C.CANVAS_SIZE / 10) {
 export function drawAllShrineEffects(ctx, gameState, CS = C.CANVAS_SIZE / 10) {
   if (!ctx) return;
 
-  // 1. Sacrificial Basin Micro-Bubbles (Step 1)
+  // 1. Sacrificial Basin Micro-Bubbles (hidden under pieces)
   drawBasinMicroBubbles(ctx, gameState, CS);
 
-  // Future shrine steps (Wispy Blood Vapors, Splashes, Trails) will plug in here
+  // 2. Walk Blood Splashes when units step through the shrine or basins
+  drawShrineWalkSplashes(ctx, gameState, CS);
 }
 
 export default {
