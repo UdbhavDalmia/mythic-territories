@@ -1,6 +1,3 @@
-import { getAuth } from 'firebase-admin/auth';
-import { handleRoomCommand } from '../server/functions.js';
-
 function setCors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -17,6 +14,10 @@ export default async function handler(req, res) {
   }
 
   try {
+    const [{ getAuth }, { handleRoomCommand }] = await Promise.all([
+      import('firebase-admin/auth'),
+      import('../server/functions.js')
+    ]);
     const authHeader = req.headers.authorization || '';
     const match = authHeader.match(/^Bearer\s+(.+)$/i);
     if (!match) {
