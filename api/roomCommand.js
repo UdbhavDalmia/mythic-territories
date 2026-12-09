@@ -1,11 +1,3 @@
-import { createRemoteJWKSet, jwtVerify } from 'jose';
-import { handleRoomCommand } from '../server/functions.js';
-
-const FIREBASE_PROJECT_ID = 'mythic-territories-game';
-const FIREBASE_JWKS = createRemoteJWKSet(
-  new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com')
-);
-
 function setCors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -22,6 +14,14 @@ export default async function handler(req, res) {
   }
 
   try {
+    const [{ createRemoteJWKSet, jwtVerify }, { handleRoomCommand }] = await Promise.all([
+      import('jose'),
+      import('../server/functions.js')
+    ]);
+    const FIREBASE_PROJECT_ID = 'mythic-territories-game';
+    const FIREBASE_JWKS = createRemoteJWKSet(
+      new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com')
+    );
     const authHeader = req.headers.authorization || '';
     const match = authHeader.match(/^Bearer\s+(.+)$/i);
     if (!match) {
