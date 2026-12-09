@@ -10,9 +10,14 @@ import * as E from '../shared/utils.js';
 import { parseGameState, serializeGameState } from './gameState.js';
 
 if (!getApps().length) {
-  const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT
-    ? JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)
-    : null;
+  let serviceAccount = null;
+  if (process.env.FIREBASE_SERVICE_ACCOUNT) {
+    try {
+      serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+    } catch (err) {
+      console.error('Failed to parse FIREBASE_SERVICE_ACCOUNT:', err.message);
+    }
+  }
   initializeApp(serviceAccount ? { credential: cert(serviceAccount) } : undefined);
 } else {
   getApp();
