@@ -1,3 +1,11 @@
+import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { handleRoomCommand } from '../server/functions.js';
+
+const FIREBASE_PROJECT_ID = 'mythic-territories-game';
+const FIREBASE_JWKS = createRemoteJWKSet(
+  new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com')
+);
+
 function setCors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -14,17 +22,20 @@ export default async function handler(req, res) {
   }
 
   try {
-    const [{ getAuth }, { handleRoomCommand }] = await Promise.all([
-      import('firebase-admin/auth'),
-      import('../server/functions.js')
-    ]);
     const authHeader = req.headers.authorization || '';
     const match = authHeader.match(/^Bearer\s+(.+)$/i);
     if (!match) {
       return res.status(401).json({ error: { message: 'Authentication required.' } });
     }
-    const decoded = await getAuth().verifyIdToken(match[1]);
-    const result = await handleRoomCommand(decoded.uid, req.body);
+    const { payload } = await jwtVerify(match[1], FIREBASE_JWKS, {
+      issuer: `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`,
+      audience: FIREBASE_PROJECT_ID
+    });
+    const uid = payload.user_id || payload.sub;
+    if (!uid) {
+      return res.status(401).json({ error: { message: 'Invalid auth token.' } });
+    }
+    const result = await handleRoomCommand(uid, req.body);
     return res.status(200).json({ result });
   } catch (err) {
     const statusMap = {

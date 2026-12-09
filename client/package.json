@@ -10,7 +10,6 @@
   },
   "dependencies": {
     "@gsap/react": "^2.1.1",
-    "@tailwindcss/postcss": "^4.3.5",
     "dompurify": "^3.3.3",
     "firebase": "^13.4.0",
     "gsap": "^3.12.5",
@@ -26,7 +25,7 @@
     "esbuild": "^0.28.2",
     "postcss": "^8.4.38",
     "sharp": "^0.35.5",
-    "tailwindcss": "^4.3.5",
+    "tailwindcss": "^3.4.19",
     "vite": "^8.4.2"
   },
   "overrides": {
