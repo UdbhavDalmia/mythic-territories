@@ -1,4 +1,5 @@
 {
+  "buildCommand": "mkdir -p public",
   "crons": [
     {
       "path": "/api/cleanupStaleRooms",
