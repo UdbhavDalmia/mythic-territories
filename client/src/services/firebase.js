@@ -47,7 +47,27 @@ export async function getCloudFunctions() {
 }
 
 export async function callRoomCommand(payload) {
-  await getAuthUser();
+  const user = await getAuthUser();
+  const functionsUrl = import.meta.env.VITE_FUNCTIONS_URL;
+  if (functionsUrl) {
+    const token = await user.getIdToken();
+    const res = await fetch(`${functionsUrl.replace(/\/$/, '')}/api/roomCommand`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(data?.error?.message || 'Room command failed.');
+      err.code = data?.error?.code || 'internal';
+      throw err;
+    }
+    return data.result;
+  }
+
   const [functions, { httpsCallable }] = await Promise.all([
     getCloudFunctions(),
     import('firebase/functions')

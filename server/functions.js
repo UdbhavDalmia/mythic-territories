@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { initializeApp } from 'firebase-admin/app';
+import { initializeApp, getApps, getApp, cert } from 'firebase-admin/app';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
@@ -9,7 +9,14 @@ import * as C from '../shared/constants.js';
 import * as E from '../shared/utils.js';
 import { parseGameState, serializeGameState } from './gameState.js';
 
-initializeApp();
+if (!getApps().length) {
+  const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT
+    ? JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)
+    : null;
+  initializeApp(serviceAccount ? { credential: cert(serviceAccount) } : undefined);
+} else {
+  getApp();
+}
 
 const db = getFirestore();
 const ENFORCE_APP_CHECK = defineBoolean('ENFORCE_APP_CHECK', { default: false });
@@ -550,6 +557,22 @@ async function checkStatus(uid, input) {
   };
 }
 
+export async function handleRoomCommand(uid, input) {
+  const data = input && typeof input === 'object' ? input : {};
+  switch (data.command) {
+    case 'CREATE': return createRoom(uid, data);
+    case 'JOIN': return joinRoom(uid, data);
+    case 'QUICK_MATCH': return quickMatch(uid, data);
+    case 'SELECT_FACTION': return selectFaction(uid, data);
+    case 'ACTION': return dispatchAction(uid, data);
+    case 'LEAVE': return leaveRoom(uid, data);
+    case 'HEARTBEAT': return heartbeat(uid, data);
+    case 'DISBAND': return disbandRoom(uid, data);
+    case 'CHECK_STATUS': return checkStatus(uid, data);
+    default: throw new HttpsError('invalid-argument', 'Unknown room command.');
+  }
+}
+
 export const roomCommand = onCall(
   {
     region: 'us-central1',
@@ -561,32 +584,12 @@ export const roomCommand = onCall(
   },
   async (request) => {
     const uid = requireAuth(request);
-    const input = request.data && typeof request.data === 'object' ? request.data : {};
-    switch (input.command) {
-      case 'CREATE': return createRoom(uid, input);
-      case 'JOIN': return joinRoom(uid, input);
-      case 'QUICK_MATCH': return quickMatch(uid, input);
-      case 'SELECT_FACTION': return selectFaction(uid, input);
-      case 'ACTION': return dispatchAction(uid, input);
-      case 'LEAVE': return leaveRoom(uid, input);
-      case 'HEARTBEAT': return heartbeat(uid, input);
-      case 'DISBAND': return disbandRoom(uid, input);
-      case 'CHECK_STATUS': return checkStatus(uid, input);
-      default: throw new HttpsError('invalid-argument', 'Unknown room command.');
-    }
+    return handleRoomCommand(uid, request.data);
   }
 );
 
-export const cleanupStaleRooms = onSchedule(
-  {
-    region: 'us-central1',
-    schedule: 'every 1 minutes',
-    timeoutSeconds: 60,
-    memory: '256MiB',
-    maxInstances: 1
-  },
-  async () => {
-    const snapshot = await db.collection('rooms')
+export async function runCleanupStaleRooms() {
+  const snapshot = await db.collection('rooms')
       .where('status', 'in', ['WAITING', 'PLAYING'])
       .limit(250)
       .get();
@@ -637,5 +640,15 @@ export const cleanupStaleRooms = onSchedule(
         writeSummary(transaction, nextRoom);
       });
     }
-  }
+}
+
+export const cleanupStaleRooms = onSchedule(
+  {
+    region: 'us-central1',
+    schedule: 'every 1 minutes',
+    timeoutSeconds: 60,
+    memory: '256MiB',
+    maxInstances: 1
+  },
+  runCleanupStaleRooms
 );
