@@ -1,9 +1,12 @@
 import { randomInt } from 'node:crypto';
 import { initializeApp, getApps, getApp, cert } from 'firebase-admin/app';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
-import { HttpsError, onCall } from 'firebase-functions/v2/https';
-import { onSchedule } from 'firebase-functions/v2/scheduler';
-import { defineBoolean } from 'firebase-functions/params';
+class HttpsError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
 import * as Logic from '../shared/logic.js';
 import * as C from '../shared/constants.js';
 import * as E from '../shared/utils.js';
@@ -24,7 +27,6 @@ if (!getApps().length) {
 }
 
 const db = getFirestore();
-const ENFORCE_APP_CHECK = defineBoolean('ENFORCE_APP_CHECK', { default: false });
 const ROOM_WORDS = ['FROST', 'EMBER'];
 const INVITE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const VALID_CODE = /^(FROST|EMBER)-(?:\d{3}|[A-HJ-KM-NP-Z2-9]{4}-[A-HJ-KM-NP-Z2-9]{4})$/;
@@ -578,21 +580,6 @@ export async function handleRoomCommand(uid, input) {
   }
 }
 
-export const roomCommand = onCall(
-  {
-    region: 'us-central1',
-    enforceAppCheck: ENFORCE_APP_CHECK,
-    consumeAppCheckToken: true,
-    timeoutSeconds: 30,
-    memory: '512MiB',
-    maxInstances: 50
-  },
-  async (request) => {
-    const uid = requireAuth(request);
-    return handleRoomCommand(uid, request.data);
-  }
-);
-
 export async function runCleanupStaleRooms() {
   const snapshot = await db.collection('rooms')
       .where('status', 'in', ['WAITING', 'PLAYING'])
@@ -646,14 +633,3 @@ export async function runCleanupStaleRooms() {
       });
     }
 }
-
-export const cleanupStaleRooms = onSchedule(
-  {
-    region: 'us-central1',
-    schedule: 'every 1 minutes',
-    timeoutSeconds: 60,
-    memory: '256MiB',
-    maxInstances: 1
-  },
-  runCleanupStaleRooms
-);
