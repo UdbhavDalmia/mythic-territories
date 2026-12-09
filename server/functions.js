@@ -13,15 +13,11 @@ import * as E from '../shared/utils.js';
 import { parseGameState, serializeGameState } from './gameState.js';
 
 if (!getApps().length) {
-  let serviceAccount = null;
-  if (process.env.FIREBASE_SERVICE_ACCOUNT) {
-    try {
-      serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
-    } catch (err) {
-      console.error('Failed to parse FIREBASE_SERVICE_ACCOUNT:', err.message);
-    }
+  if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
+    throw new Error('FIREBASE_SERVICE_ACCOUNT env var is not set');
   }
-  initializeApp(serviceAccount ? { credential: cert(serviceAccount) } : undefined);
+  const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+  initializeApp({ credential: cert(serviceAccount) });
 } else {
   getApp();
 }
