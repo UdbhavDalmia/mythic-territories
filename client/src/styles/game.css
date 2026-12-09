@@ -2806,11 +2806,12 @@ body.multiplayer #roomStatusOverlay {
 
 #roomStatusOverlay:not(:empty) {
    display: block;
-   margin-top: 12px;
-   padding: 10px;
-   border: 1px solid rgba(255, 255, 255, 0.1);
+   margin-top: auto;
+   flex-shrink: 0;
+   padding: 10px 12px;
+   border-top: 1px solid rgba(255, 255, 255, 0.1);
    border-radius: 10px;
-   background: rgba(8, 12, 22, 0.5);
+   background: rgba(8, 12, 22, 0.65);
 }
 
 #playerCountDisplay {

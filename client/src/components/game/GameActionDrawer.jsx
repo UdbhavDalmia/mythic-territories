@@ -315,10 +315,13 @@ function GameActionDrawer({
                 </div>
 
                 {!isLocal && (
-                  <div className="drawer-network-status">
-                    <div id="playerCountDisplay-mobile" className="flex items-center gap-1.5 text-xs text-slate-300 py-1">
-                      <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Realm players: <strong>{playerCount}/2</strong></span>
+                  <div className="drawer-network-status mt-auto pt-2 border-t border-white/10">
+                    <div id="playerCountDisplay-mobile" className="flex items-center justify-between text-xs text-slate-300 px-3 py-2 rounded-lg bg-slate-950/60 border border-white/10">
+                      <span className="flex items-center gap-1.5 uppercase tracking-wider text-[10px] text-slate-300">
+                        <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                        Realm players
+                      </span>
+                      <strong className="text-[#ff9a72]">{playerCount}/2</strong>
                     </div>
                     {isOpponentDisconnected && (
                       <div className="bg-rose-700/80 text-white font-bold p-2 rounded text-center text-xs mt-1">

@@ -268,7 +268,7 @@ function Board({
           aria-label={`Row ${r + 1}, column ${c + 1}${occupant ? `, ${C.PIECE_TYPES[occupant.key]?.name || 'unit'}, ${occupant.team}` : ''}`}
           aria-selected={keyboardIndex === i}
           style={cellStyle}
-          className={`relative w-full aspect-square flex items-center justify-center pointer-events-none ${keyboardIndex === i ? 'outline outline-2 outline-offset-[-2px] outline-ember-gold/90' : ''} ${cellClass}`}
+          className={`relative w-full aspect-square flex items-center justify-center pointer-events-none ${cellClass}`}
         >
           {/* Wall Visualization: Obsidian Pillar or Ice Wall */}
           {isWall && wallObj && (
