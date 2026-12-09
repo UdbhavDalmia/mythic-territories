@@ -1,15 +1,15 @@
-import BookOpen from 'lucide-react/dist/esm/icons/book-open.js';
-import Clock3 from 'lucide-react/dist/esm/icons/clock-3.js';
-import Crosshair from 'lucide-react/dist/esm/icons/crosshair.js';
-import Footprints from 'lucide-react/dist/esm/icons/footprints.js';
-import Landmark from 'lucide-react/dist/esm/icons/landmark.js';
-import Map from 'lucide-react/dist/esm/icons/map.js';
-import Shield from 'lucide-react/dist/esm/icons/shield.js';
-import Sparkles from 'lucide-react/dist/esm/icons/sparkles.js';
-import Swords from 'lucide-react/dist/esm/icons/swords.js';
-import Target from 'lucide-react/dist/esm/icons/target.js';
-import Users from 'lucide-react/dist/esm/icons/users.js';
-import X from 'lucide-react/dist/esm/icons/x.js';
+import { BookOpen } from "lucide-react";
+import { Clock3 } from "lucide-react";
+import { Crosshair } from "lucide-react";
+import { Footprints } from "lucide-react";
+import { Landmark } from "lucide-react";
+import { Map } from "lucide-react";
+import { Shield } from "lucide-react";
+import { Sparkles } from "lucide-react";
+import { Swords } from "lucide-react";
+import { Target } from "lucide-react";
+import { Users } from "lucide-react";
+import { X } from "lucide-react";
 
 // ─── Accurate unit profiles matching constants.js ───────────────────────────
 export const UNIT_PROFILES = {

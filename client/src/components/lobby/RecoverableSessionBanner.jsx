@@ -1,5 +1,5 @@
 import React from 'react';
-import Swords from 'lucide-react/dist/esm/icons/swords.js';
+import { Swords } from "lucide-react";
 
 function RecoverableSessionBanner({
   recoverableSession,

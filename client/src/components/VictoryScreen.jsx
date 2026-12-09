@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import RotateCcw from 'lucide-react/dist/esm/icons/rotate-ccw.js';
-import ArrowLeft from 'lucide-react/dist/esm/icons/arrow-left.js';
+import { RotateCcw } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import FactionBanner from "./FactionBanner.jsx";
 import '@/styles/victory.css';
 import useDialogFocus from '../hooks/useDialogFocus.js';

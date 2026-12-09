@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useMemo, useState } from 'react';
 import Piece from './Piece.jsx';
 import * as C from '@shared/constants.js';
 import * as Effects from '@/effects';
-import Snowflake from 'lucide-react/dist/esm/icons/snowflake.js';
+import { Snowflake } from "lucide-react";
 import { getValidMoves, getPieceMoveRadius } from '@shared/utils.js';
 import { computePowerDiagram, isPointInPolygon } from '@shared/voronoi.js';
 import {

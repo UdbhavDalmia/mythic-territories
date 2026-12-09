@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import ScrollText from 'lucide-react/dist/esm/icons/scroll-text.js';
-import BookOpen from 'lucide-react/dist/esm/icons/book-open.js';
-import Settings from 'lucide-react/dist/esm/icons/settings.js';
+import { ScrollText } from "lucide-react";
+import { BookOpen } from "lucide-react";
+import { Settings } from "lucide-react";
 import { hasUnreadPatchNotes } from '../../services/patchTracking.js';
 
 function LobbyFooter({

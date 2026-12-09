@@ -1,11 +1,11 @@
 import React, { useState, useLayoutEffect, useRef } from 'react';
 import { loadGsap } from '../services/gsap.js';
-import ArrowLeft from 'lucide-react/dist/esm/icons/arrow-left.js';
-import BookOpen from 'lucide-react/dist/esm/icons/book-open.js';
-import ScrollText from 'lucide-react/dist/esm/icons/scroll-text.js';
-import SettingsIcon from 'lucide-react/dist/esm/icons/settings.js';
-import Volume2 from 'lucide-react/dist/esm/icons/volume-2.js';
-import VolumeX from 'lucide-react/dist/esm/icons/volume-x.js';
+import { ArrowLeft } from "lucide-react";
+import { BookOpen } from "lucide-react";
+import { ScrollText } from "lucide-react";
+import { Settings as SettingsIcon } from "lucide-react";
+import { Volume2 } from "lucide-react";
+import { VolumeX } from "lucide-react";
 import { getMotionPreference, applyMotionPreference } from '../services/motionPreference.js';
 import { getHapticsEnabled, setHapticsEnabled, triggerHaptic } from '../services/haptics.js';
 import { useSoundSettings } from '@sounds';

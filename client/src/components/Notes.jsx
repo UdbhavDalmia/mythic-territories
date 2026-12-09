@@ -2,12 +2,12 @@ import React, { useState, useEffect, useRef } from 'react';
 import { loadGsap } from '../services/gsap.js';
 import { getMotionPreference } from '../services/motionPreference.js';
 import '@/styles/notes.css';
-import ArrowLeft from 'lucide-react/dist/esm/icons/arrow-left.js';
-import BookOpen from 'lucide-react/dist/esm/icons/book-open.js';
-import ChevronDown from 'lucide-react/dist/esm/icons/chevron-down.js';
-import ScrollText from 'lucide-react/dist/esm/icons/scroll-text.js';
-import SettingsIcon from 'lucide-react/dist/esm/icons/settings.js';
-import Sparkles from 'lucide-react/dist/esm/icons/sparkles.js';
+import { ArrowLeft } from "lucide-react";
+import { BookOpen } from "lucide-react";
+import { ChevronDown } from "lucide-react";
+import { ScrollText } from "lucide-react";
+import { Settings as SettingsIcon } from "lucide-react";
+import { Sparkles } from "lucide-react";
 
 import {
   PATCHES,

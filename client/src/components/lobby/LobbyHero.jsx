@@ -1,6 +1,6 @@
 import React from 'react';
-import Swords from 'lucide-react/dist/esm/icons/swords.js';
-import ChevronRight from 'lucide-react/dist/esm/icons/chevron-right.js';
+import { Swords } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { triggerHaptic } from '../../services/haptics.js';
 import RecoverableSessionBanner from './RecoverableSessionBanner.jsx';
 

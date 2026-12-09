@@ -2,25 +2,25 @@ import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 're
 import { loadGsap } from '../services/gsap.js';
 import { getMotionPreference } from '../services/motionPreference.js';
 import '@/styles/rules.css';
-import ArrowLeft from 'lucide-react/dist/esm/icons/arrow-left.js';
-import BookOpen from 'lucide-react/dist/esm/icons/book-open.js';
-import Clock3 from 'lucide-react/dist/esm/icons/clock-3.js';
-import Flame from 'lucide-react/dist/esm/icons/flame.js';
-import Flag from 'lucide-react/dist/esm/icons/flag.js';
-import Footprints from 'lucide-react/dist/esm/icons/footprints.js';
-import Landmark from 'lucide-react/dist/esm/icons/landmark.js';
-import Map from 'lucide-react/dist/esm/icons/map.js';
-import ScrollText from 'lucide-react/dist/esm/icons/scroll-text.js';
-import Search from 'lucide-react/dist/esm/icons/search.js';
-import SettingsIcon from 'lucide-react/dist/esm/icons/settings.js';
-import Shield from 'lucide-react/dist/esm/icons/shield.js';
-import Snowflake from 'lucide-react/dist/esm/icons/snowflake.js';
-import Sparkles from 'lucide-react/dist/esm/icons/sparkles.js';
-import Swords from 'lucide-react/dist/esm/icons/swords.js';
-import Target from 'lucide-react/dist/esm/icons/target.js';
-import Users from 'lucide-react/dist/esm/icons/users.js';
-import X from 'lucide-react/dist/esm/icons/x.js';
-import Zap from 'lucide-react/dist/esm/icons/zap.js';
+import { ArrowLeft } from "lucide-react";
+import { BookOpen } from "lucide-react";
+import { Clock3 } from "lucide-react";
+import { Flame } from "lucide-react";
+import { Flag } from "lucide-react";
+import { Footprints } from "lucide-react";
+import { Landmark } from "lucide-react";
+import { Map } from "lucide-react";
+import { ScrollText } from "lucide-react";
+import { Search } from "lucide-react";
+import { Settings as SettingsIcon } from "lucide-react";
+import { Shield } from "lucide-react";
+import { Snowflake } from "lucide-react";
+import { Sparkles } from "lucide-react";
+import { Swords } from "lucide-react";
+import { Target } from "lucide-react";
+import { Users } from "lucide-react";
+import { X } from "lucide-react";
+import { Zap } from "lucide-react";
 
 import {
   UNIT_PROFILES,

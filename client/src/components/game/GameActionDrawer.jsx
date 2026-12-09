@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import ScrollText from 'lucide-react/dist/esm/icons/scroll-text.js';
-import Users from 'lucide-react/dist/esm/icons/users.js';
-import ChevronDown from 'lucide-react/dist/esm/icons/chevron-down.js';
-import ChevronUp from 'lucide-react/dist/esm/icons/chevron-up.js';
-import Skull from 'lucide-react/dist/esm/icons/skull.js';
-import Zap from 'lucide-react/dist/esm/icons/zap.js';
+import { ScrollText } from "lucide-react";
+import { Users } from "lucide-react";
+import { ChevronDown } from "lucide-react";
+import { ChevronUp } from "lucide-react";
+import { Skull } from "lucide-react";
+import { Zap } from "lucide-react";
 import * as C from '@shared/constants.js';
 
 function GameActionDrawer({

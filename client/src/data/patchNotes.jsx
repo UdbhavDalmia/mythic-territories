@@ -1,13 +1,13 @@
 import React from 'react';
-import Plus from 'lucide-react/dist/esm/icons/plus.js';
-import SlidersHorizontal from 'lucide-react/dist/esm/icons/sliders-horizontal.js';
-import Wrench from 'lucide-react/dist/esm/icons/wrench.js';
-import Minus from 'lucide-react/dist/esm/icons/minus.js';
-import Sparkles from 'lucide-react/dist/esm/icons/sparkles.js';
-import CircleAlert from 'lucide-react/dist/esm/icons/circle-alert.js';
-import CalendarDays from 'lucide-react/dist/esm/icons/calendar-days.js';
-import ChevronDown from 'lucide-react/dist/esm/icons/chevron-down.js';
-import BookOpen from 'lucide-react/dist/esm/icons/book-open.js';
+import { Plus } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
+import { Wrench } from "lucide-react";
+import { Minus } from "lucide-react";
+import { Sparkles } from "lucide-react";
+import { CircleAlert } from "lucide-react";
+import { CalendarDays } from "lucide-react";
+import { ChevronDown } from "lucide-react";
+import { BookOpen } from "lucide-react";
 
 export const PATCHES = [
   {

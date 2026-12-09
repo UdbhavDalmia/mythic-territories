@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { loadGsap } from '../services/gsap.js';
 import { IMAGES, PIECE_TYPES } from '@shared/constants.js';
 import { getEffectivePower } from '@shared/utils.js';
-import Shield from 'lucide-react/dist/esm/icons/shield.js';
+import { Shield } from "lucide-react";
 
 let cachedGsap = null;
 const getGsap = () => {

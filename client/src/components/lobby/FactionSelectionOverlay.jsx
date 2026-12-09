@@ -1,20 +1,20 @@
 import React from 'react';
 import FactionBanner from '../FactionBanner.jsx';
-import Copy from 'lucide-react/dist/esm/icons/copy.js';
-import Check from 'lucide-react/dist/esm/icons/check.js';
-import Clock from 'lucide-react/dist/esm/icons/clock.js';
-import Eye from 'lucide-react/dist/esm/icons/eye.js';
-import EyeClosed from 'lucide-react/dist/esm/icons/eye-closed.js';
-import CheckCircle from 'lucide-react/dist/esm/icons/check-circle.js';
-import ChevronDown from 'lucide-react/dist/esm/icons/chevron-down.js';
-import ChevronUp from 'lucide-react/dist/esm/icons/chevron-up.js';
-import ArrowLeft from 'lucide-react/dist/esm/icons/arrow-left.js';
-import Shield from 'lucide-react/dist/esm/icons/shield.js';
-import ChevronRight from 'lucide-react/dist/esm/icons/chevron-right.js';
-import Lock from 'lucide-react/dist/esm/icons/lock.js';
-import Flame from 'lucide-react/dist/esm/icons/flame.js';
-import Snowflake from 'lucide-react/dist/esm/icons/snowflake.js';
-import Swords from 'lucide-react/dist/esm/icons/swords.js';
+import { Copy } from "lucide-react";
+import { Check } from "lucide-react";
+import { Clock } from "lucide-react";
+import { Eye } from "lucide-react";
+import { EyeClosed } from "lucide-react";
+import { CheckCircle } from "lucide-react";
+import { ChevronDown } from "lucide-react";
+import { ChevronUp } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { Shield } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import { Lock } from "lucide-react";
+import { Flame } from "lucide-react";
+import { Snowflake } from "lucide-react";
+import { Swords } from "lucide-react";
 import useDialogFocus from '../../hooks/useDialogFocus.js';
 
 function FactionSelectionOverlay({

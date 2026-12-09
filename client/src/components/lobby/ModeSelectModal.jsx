@@ -1,8 +1,8 @@
 import React from 'react';
-import Users from 'lucide-react/dist/esm/icons/users.js';
-import Globe2 from 'lucide-react/dist/esm/icons/globe-2.js';
-import Bot from 'lucide-react/dist/esm/icons/bot.js';
-import ArrowLeft from 'lucide-react/dist/esm/icons/arrow-left.js';
+import { Users } from "lucide-react";
+import { Globe2 } from "lucide-react";
+import { Bot } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import useDialogFocus from '../../hooks/useDialogFocus.js';
 
 function ModeSelectModal({
