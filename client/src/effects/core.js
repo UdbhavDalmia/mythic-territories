@@ -27,6 +27,7 @@ export const drawParticles = gs => Particles.drawParticles(ctx, gs);
 export const drawProjectiles = gs => Particles.drawProjectiles(ctx, gs);
 
 export const drawShockwaves = gs => Particles.drawShockwaves(ctx, gs);
+export const spawnBattleParticles = (...a) => Particles.spawnBattleParticles(...a);
 export const drawShrineEffects = gs => Shrine.drawShrineEffects(ctx, gs);
 export const drawShrineOverloadEffects = gs => Shrine.drawShrineOverloadEffects(ctx, gs);
 export const updateShrineParticles = (charge, gs) => Shrine.updateShrineParticles(charge, gs);

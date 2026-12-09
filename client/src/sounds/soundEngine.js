@@ -16,31 +16,31 @@ const STORAGE_KEYS = {
 
 const BGM_TRACKS = {
   mainMenu: {
-    src: '/sounds/bgm-main.ogg',
-    fallback: '/sounds/bgm-main.mp3',
+    src: '/sounds/music/bgm-main.ogg',
+    fallback: '/sounds/music/bgm-main.mp3',
   },
 };
 
 const SFX_TRACKS = {
   entry: {
-    src: '/sounds/entry.ogg',
-    fallback: '/sounds/entry.mp3',
+    src: '/sounds/sfx/entry.ogg',
+    fallback: '/sounds/sfx/entry.mp3',
   },
   exit: {
-    src: '/sounds/exit.ogg',
-    fallback: '/sounds/exit.mp3',
+    src: '/sounds/sfx/exit.ogg',
+    fallback: '/sounds/sfx/exit.mp3',
   },
   matchmaking: {
-    src: '/sounds/matchmaking.ogg',
-    fallback: '/sounds/matchmaking.mp3',
+    src: '/sounds/sfx/matchmaking.ogg',
+    fallback: '/sounds/sfx/matchmaking.mp3',
   },
   victory: {
-    src: '/sounds/victory.ogg',
-    fallback: '/sounds/victory.mp3',
+    src: '/sounds/sfx/victory.ogg',
+    fallback: '/sounds/sfx/victory.mp3',
   },
   defeat: {
-    src: '/sounds/defeat.mp3',
-    fallback: '/sounds/defeat.ogg',
+    src: '/sounds/sfx/defeat.mp3',
+    fallback: '/sounds/sfx/defeat.ogg',
   },
 };
 
@@ -51,6 +51,8 @@ class SoundEngine {
     this.sfxGain = null;
     this.bgmSource = null;
     this.audioBufferCache = new Map();
+    this.missingAudioSrcs = new Set();
+    this.loopingSfx = new Map();
     this.currentTrackKey = null;
     this.shouldPlayBgm = false;
     this.subscribers = new Set();
@@ -62,7 +64,7 @@ class SoundEngine {
     this.sfxVolume = this._loadFloat(STORAGE_KEYS.SFX_VOLUME, 0.7);
     this.sfxMuted = this._loadBool(STORAGE_KEYS.SFX_MUTED, false);
 
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       this._initAutoplayListeners();
     }
   }
@@ -123,31 +125,34 @@ class SoundEngine {
           this.isUnlocked = true;
           this._notify();
           if (this.shouldPlayBgm && this.currentTrackKey && !this.bgmSource) {
-            this._startWebAudioSource(this.currentTrackKey);
+            this._startWebAudioSource(this.currentTrackKey, 1.8);
           }
         }).catch(() => {});
       } else if (ctx && ctx.state === 'running') {
         this.isUnlocked = true;
         this._notify();
         if (this.shouldPlayBgm && this.currentTrackKey && !this.bgmSource) {
-          this._startWebAudioSource(this.currentTrackKey);
+          this._startWebAudioSource(this.currentTrackKey, 1.8);
         }
       }
 
       ['pointerdown', 'pointerup', 'keydown', 'click', 'touchstart', 'touchend', 'wheel'].forEach((event) => {
         window.removeEventListener(event, unlock, true);
       });
+
+      // Pre-warm warning SFX buffer on first user gesture to avoid first-play decode hitch
+      if (SFX_TRACKS.invalidWarning?.src) {
+        this._loadBuffer(SFX_TRACKS.invalidWarning.src).catch(() => {});
+      }
     };
 
     ['pointerdown', 'pointerup', 'keydown', 'click', 'touchstart', 'touchend', 'wheel'].forEach((event) => {
       window.addEventListener(event, unlock, { once: true, passive: true, capture: true });
     });
-
-    // Preload main track immediately
-    this._preloadTrack('mainMenu');
   }
 
   async _loadBuffer(src) {
+    if (!src || this.missingAudioSrcs.has(src)) return null;
     if (this.audioBufferCache.has(src)) {
       return this.audioBufferCache.get(src);
     }
@@ -156,12 +161,16 @@ class SoundEngine {
 
     try {
       const response = await fetch(src);
-      if (!response.ok) return null;
+      if (!response.ok) {
+        this.missingAudioSrcs.add(src);
+        return null;
+      }
       const arrayBuffer = await response.arrayBuffer();
       const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
       this.audioBufferCache.set(src, audioBuffer);
       return audioBuffer;
     } catch (err) {
+      this.missingAudioSrcs.add(src);
       console.warn(`[SoundEngine] Failed to load/decode audio buffer: ${src}`, err);
       return null;
     }
@@ -183,7 +192,7 @@ class SoundEngine {
    * @param {string} trackKey - 'mainMenu'
    * @param {number} fadeDuration - duration of fade-in in seconds
    */
-  async playBgm(trackKey = 'mainMenu', fadeDuration = 0.8) {
+  async playBgm(trackKey = 'mainMenu', fadeDuration = 1.8) {
     this.shouldPlayBgm = true;
 
     if (this.currentTrackKey === trackKey && this.bgmSource) {
@@ -194,15 +203,15 @@ class SoundEngine {
     await this._startWebAudioSource(trackKey, fadeDuration);
   }
 
-  async _startWebAudioSource(trackKey, fadeDuration = 0.8) {
+  async _startWebAudioSource(trackKey, fadeDuration = 1.8) {
     const ctx = this._getAudioContext();
-    if (!ctx) return;
+    if (!ctx || ctx.state === 'suspended') return;
 
     const track = BGM_TRACKS[trackKey];
     if (!track) return;
 
     const buffer = await this._loadBuffer(track.src);
-    if (!buffer || !this.shouldPlayBgm || this.currentTrackKey !== trackKey) {
+    if (!buffer || !this.shouldPlayBgm || this.currentTrackKey !== trackKey || ctx.state === 'suspended') {
       return;
     }
 
@@ -226,7 +235,7 @@ class SoundEngine {
 
     if (fadeDuration > 0) {
       this.bgmGain.gain.cancelScheduledValues(now);
-      this.bgmGain.gain.setValueAtTime(0, now);
+      this.bgmGain.gain.setValueAtTime(0.0001, now);
       this.bgmGain.gain.linearRampToValueAtTime(targetVol, now + fadeDuration);
     } else {
       this.bgmGain.gain.setValueAtTime(targetVol, now);
@@ -321,10 +330,24 @@ class SoundEngine {
     return this.bgmMuted;
   }
 
+  registerSfxTrack(sfxKey, trackConfig) {
+    if (sfxKey && trackConfig?.src) {
+      SFX_TRACKS[sfxKey] = trackConfig;
+    }
+  }
+
+  registerSfxTracks(tracksMap) {
+    if (!tracksMap || typeof tracksMap !== 'object') return;
+    Object.entries(tracksMap).forEach(([key, cfg]) => this.registerSfxTrack(key, cfg));
+  }
+
   async playSfx(sfxKey, volumeScale = 1.0) {
     if (this.sfxMuted || this.sfxVolume <= 0) return;
     const ctx = this._getAudioContext();
     if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
     const track = SFX_TRACKS[sfxKey];
     if (!track) return;
     if (this.audioBufferCache.has(sfxKey)) {
@@ -332,10 +355,92 @@ class SoundEngine {
       this._playBuffer(buffer, this.sfxGain, volumeScale);
       return;
     }
-    const buffer = await this._loadBuffer(track.src);
+    let buffer = await this._loadBuffer(track.src);
+    if (!buffer && track.fallback) {
+      buffer = await this._loadBuffer(track.fallback);
+    }
     if (!buffer) return;
     this.audioBufferCache.set(sfxKey, buffer);
     this._playBuffer(buffer, this.sfxGain, volumeScale);
+  }
+
+  async startLoopingSfx(sfxKey, volumeScale = 0.5, fadeInSec = 0.45) {
+    if (this.sfxMuted || this.sfxVolume <= 0) return;
+    if (this.loopingSfx.has(sfxKey)) return;
+    const ctx = this._getAudioContext();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    const track = SFX_TRACKS[sfxKey];
+    if (!track) return;
+
+    this.loopingSfx.set(sfxKey, { pending: true });
+
+    let buffer = this.audioBufferCache.get(sfxKey) || await this._loadBuffer(track.src);
+    if (!buffer && track.fallback) {
+      buffer = await this._loadBuffer(track.fallback);
+    }
+    const entry = this.loopingSfx.get(sfxKey);
+    if (!buffer || !entry || entry.cancelled) {
+      this.loopingSfx.delete(sfxKey);
+      return;
+    }
+    this.audioBufferCache.set(sfxKey, buffer);
+
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+
+    const gainNode = ctx.createGain();
+    const now = ctx.currentTime;
+    const targetVol = Math.min(Math.max(volumeScale, 0), 1);
+    gainNode.gain.setValueAtTime(0.001, now);
+    gainNode.gain.linearRampToValueAtTime(targetVol, now + fadeInSec);
+
+    source.connect(gainNode);
+    gainNode.connect(this.sfxGain || ctx.destination);
+    source.start(0);
+
+    this.loopingSfx.set(sfxKey, { source, gainNode, pending: false });
+  }
+
+  stopLoopingSfx(sfxKey, fadeOutSec = 0.6) {
+    const entry = this.loopingSfx.get(sfxKey);
+    if (!entry) return;
+    if (entry.pending) {
+      entry.cancelled = true;
+      this.loopingSfx.delete(sfxKey);
+      return;
+    }
+    this.loopingSfx.delete(sfxKey);
+    const ctx = this._getAudioContext();
+    if (!ctx || !entry.source || !entry.gainNode) return;
+    const now = ctx.currentTime;
+    try {
+      entry.gainNode.gain.cancelScheduledValues(now);
+      entry.gainNode.gain.setValueAtTime(entry.gainNode.gain.value || 0.001, now);
+      entry.gainNode.gain.linearRampToValueAtTime(0.0001, now + fadeOutSec);
+      entry.source.stop(now + fadeOutSec + 0.05);
+    } catch {
+      // ignore already-stopped source
+    }
+  }
+
+  stopAllLoopingSfx(fadeOutSec = 0.35) {
+    Array.from(this.loopingSfx.keys()).forEach((key) => this.stopLoopingSfx(key, fadeOutSec));
+  }
+
+  async unlock() {
+    const ctx = this._getAudioContext();
+    if (ctx && ctx.state === 'suspended') {
+      await ctx.resume().catch(() => {});
+    }
+    this.isUnlocked = true;
+    if (this.shouldPlayBgm && !this.bgmSource) {
+      await this._startWebAudioSource(this.currentTrackKey || 'mainMenu', 1.8);
+    }
+    this._notify();
   }
 
   _playBuffer(buffer, gainNode, volumeScale) {
@@ -343,10 +448,12 @@ class SoundEngine {
     if (!ctx) return;
     const source = ctx.createBufferSource();
     source.buffer = buffer;
-    source.connect(gainNode);
+    const playGain = ctx.createGain();
     const now = ctx.currentTime;
     const targetVol = Math.min(Math.max(this.sfxVolume * volumeScale, 0), 1);
-    gainNode.gain.setValueAtTime(targetVol, now);
+    playGain.gain.setValueAtTime(targetVol, now);
+    source.connect(playGain);
+    playGain.connect(gainNode);
     source.start(0);
   }
 
@@ -355,6 +462,16 @@ class SoundEngine {
     this.sfxVolume = clamped;
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(STORAGE_KEYS.SFX_VOLUME, clamped.toString());
+    }
+    const ctx = this._getAudioContext();
+    if (ctx && this.loopingSfx.size > 0) {
+      const now = ctx.currentTime;
+      this.loopingSfx.forEach((entry) => {
+        if (entry?.gainNode) {
+          const target = this.sfxMuted ? 0 : Math.min(Math.max(clamped * 0.45, 0), 1);
+          entry.gainNode.gain.setTargetAtTime(target, now, 0.05);
+        }
+      });
     }
     this._notify();
   }
@@ -367,6 +484,9 @@ class SoundEngine {
     this.sfxMuted = Boolean(muted);
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(STORAGE_KEYS.SFX_MUTED, this.sfxMuted ? 'true' : 'false');
+    }
+    if (this.sfxMuted) {
+      this.stopAllLoopingSfx(0.2);
     }
     this._notify();
   }

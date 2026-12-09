@@ -2,14 +2,14 @@
  * Central Unit Registry
  * Aggregates all modular units and feeds shared engine constants, ability lookups, and passive handlers.
  */
-import { FrostLordUnit } from '@frostLord/index.js';
-import { AshTyrantUnit } from '@ashTyrant/index.js';
-import { GlacialMageUnit } from '@glacialMage/index.js';
-import { SoulLinkerUnit } from '@soulLinker/index.js';
-import { MagmaShaperUnit } from '@magmaShaper/index.js';
-import { AshReaperUnit } from '@ashReaper/index.js';
-import { IceWispUnit } from '@iceWisp/index.js';
-import { IceWeaverUnit } from '@iceWeaver/index.js';
+import { FrostLordUnit } from './frostLord/index.js';
+import { AshTyrantUnit } from './ashTyrant/index.js';
+import { GlacialMageUnit } from './glacialMage/index.js';
+import { SoulLinkerUnit } from './soulLinker/index.js';
+import { MagmaShaperUnit } from './magmaShaper/index.js';
+import { AshReaperUnit } from './ashReaper/index.js';
+import { IceWispUnit } from './iceWisp/index.js';
+import { IceWeaverUnit } from './iceWeaver/index.js';
 
 export const UNIT_REGISTRY = {
   snowFrostLord: FrostLordUnit,

@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import RotateCcw from 'lucide-react/dist/esm/icons/rotate-ccw.js';
 import ArrowLeft from 'lucide-react/dist/esm/icons/arrow-left.js';
 import FactionBanner from "./FactionBanner.jsx";
 import '@/styles/victory.css';
+import useDialogFocus from '../hooks/useDialogFocus.js';
 
 /**
  * VictoryScreen — Heraldic Animated Faction Banners, Living Ambient Particles,
@@ -96,6 +97,7 @@ function VictoryScreen({
   const [barWidth, setBarWidth] = useState(0);
   const [isExiting, setIsExiting] = useState(false);
   const [exitTarget, setExitTarget] = useState(null); // 'playAgain' | 'mainMenu'
+  const dialogRef = useRef(null);
   const key = team === "ash" ? "ash" : "frost";
   const theme = themes[key];
   const loser = themes[theme.loser];
@@ -103,12 +105,13 @@ function VictoryScreen({
   const safeLoserShare = Number((loserShare !== undefined ? Number(loserShare) : Math.max(0, 100 - safeWinnerShare)).toFixed(1));
   const contestedTotal = safeWinnerShare + safeLoserShare;
   const normalizedWinnerPct = contestedTotal > 0 ? Math.round((safeWinnerShare / contestedTotal) * 100) : safeWinnerShare;
+  useDialogFocus(modalVisible, dialogRef);
 
   useEffect(() => {
     setBarWidth(0);
     setIsExiting(false);
     setExitTarget(null);
-    const t = setTimeout(() => setBarWidth(normalizedWinnerPct), 700);
+    const t = setTimeout(() => setBarWidth(normalizedWinnerPct), 480);
     return () => clearTimeout(t);
   }, [normalizedWinnerPct, key]);
 
@@ -124,6 +127,11 @@ function VictoryScreen({
   return (
     <div 
       id="gameOverModal"
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="v-title"
+      tabIndex={-1}
       className={`v-root v-theme-${key} ${modalVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'} ${isExiting ? 'v-exiting' : ''}`} 
       style={theme.vars}
     >

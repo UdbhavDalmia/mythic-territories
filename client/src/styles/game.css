@@ -129,22 +129,64 @@
    ------------------------------------------------------------- */
 .floating-flash-toast-container {
    position: fixed;
-   top: 24px;
+   top: 0;
    left: 50%;
    transform: translateX(-50%);
    z-index: 10000;
    pointer-events: auto;
    display: flex;
    justify-content: center;
+   padding-top: 26px;
    max-width: 90vw;
    width: max-content;
-   animation: toastSlideDown 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+   animation: toastSlideDown 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.toast-chain {
+   position: absolute;
+   top: -6px;
+   width: 6px;
+   height: 34px;
+   pointer-events: none;
+   background: repeating-linear-gradient(
+      to bottom,
+      rgba(203, 213, 225, 0.9) 0px,
+      rgba(148, 163, 184, 0.85) 3px,
+      rgba(51, 65, 85, 0.95) 4px,
+      rgba(15, 23, 42, 0.85) 6px,
+      rgba(226, 232, 240, 0.9) 7px
+   );
+   border-radius: 3px;
+   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55), inset 0 0 2px rgba(255, 255, 255, 0.45);
+   z-index: 1;
+}
+
+.toast-chain::after {
+   content: "";
+   position: absolute;
+   bottom: -2px;
+   left: 50%;
+   transform: translateX(-50%);
+   width: 9px;
+   height: 9px;
+   border-radius: 50%;
+   border: 2px solid rgba(203, 213, 225, 0.9);
+   background: rgba(30, 41, 59, 0.95);
+   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+.toast-chain-left {
+   left: 28px;
+}
+
+.toast-chain-right {
+   right: 28px;
 }
 
 @keyframes toastSlideDown {
    from {
       opacity: 0;
-      transform: translate(-50%, -14px) scale(0.96);
+      transform: translate(-50%, -44px) scale(0.97);
    }
    to {
       opacity: 1;
@@ -153,41 +195,103 @@
 }
 
 .floating-flash-toast {
+   position: relative;
+   z-index: 2;
    display: inline-flex;
    align-items: center;
    justify-content: center;
    gap: 8px;
-   min-width: 240px;
-   padding: 5px 26px;
-   border-radius: 9999px;
-   background: rgba(15, 23, 42, 0.48);
-   backdrop-filter: blur(18px) saturate(160%);
-   -webkit-backdrop-filter: blur(18px) saturate(160%);
-   border: 1px solid rgba(255, 255, 255, 0.14);
-   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+   min-width: 0;
+   padding: 6px 18px;
+   border-radius: 10px;
+   background: linear-gradient(135deg, rgba(30, 41, 59, 0.46) 0%, rgba(15, 23, 42, 0.56) 100%);
+   backdrop-filter: blur(28px) saturate(210%);
+   -webkit-backdrop-filter: blur(28px) saturate(210%);
+   border: 1.5px solid rgba(255, 255, 255, 0.34);
+   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.42), inset 0 -1px 0 rgba(0, 0, 0, 0.28);
    font-size: 12.5px;
    font-weight: 500;
-   letter-spacing: 0.25px;
-   color: #f1f5f9;
+   letter-spacing: 0.2px;
+   color: #f8fafc;
    transition: all 0.2s ease;
 }
 
 .floating-flash-toast.snow {
-   background: rgba(14, 34, 58, 0.45);
-   border-color: rgba(125, 211, 252, 0.35);
-   color: #e0f2fe;
+   background: linear-gradient(135deg, rgba(56, 189, 248, 0.22) 0%, rgba(12, 32, 58, 0.54) 100%);
+   border-color: rgba(125, 211, 252, 0.5);
+   color: #f0f9ff;
 }
 
 .floating-flash-toast.ash {
-   background: rgba(45, 16, 14, 0.45);
-   border-color: rgba(252, 165, 165, 0.35);
-   color: #fee2e2;
+   background: linear-gradient(135deg, rgba(251, 146, 60, 0.22) 0%, rgba(45, 16, 14, 0.54) 100%);
+   border-color: rgba(252, 165, 165, 0.5);
+   color: #fef2f2;
 }
 
 .floating-flash-toast.error {
-   background: rgba(55, 14, 18, 0.52);
-   border-color: rgba(248, 113, 113, 0.5);
-   color: #fecaca;
+   background: linear-gradient(135deg, rgba(239, 68, 68, 0.26) 0%, rgba(69, 10, 10, 0.58) 100%);
+   border-color: rgba(248, 113, 113, 0.58);
+   color: #fee2e2;
+}
+
+.bottom-warning-toast-container {
+   position: fixed;
+   bottom: 26px;
+   left: 50%;
+   transform: translateX(-50%);
+   z-index: 10001;
+   pointer-events: auto;
+   display: flex;
+   justify-content: center;
+   max-width: 90vw;
+   width: max-content;
+   animation: bottomWarningSlideUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.bottom-warning-toast-container.exiting {
+   pointer-events: none;
+   animation: bottomWarningSlideDown 0.26s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@keyframes bottomWarningSlideUp {
+   from {
+      opacity: 0;
+      transform: translate(-50%, 18px) scale(0.96);
+   }
+   to {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+   }
+}
+
+@keyframes bottomWarningSlideDown {
+   from {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+   }
+   to {
+      opacity: 0;
+      transform: translate(-50%, 18px) scale(0.96);
+   }
+}
+
+.bottom-warning-toast {
+   display: inline-flex;
+   align-items: center;
+   justify-content: center;
+   gap: 8px;
+   min-width: 0;
+   padding: 7px 18px;
+   border-radius: 10px;
+   background: linear-gradient(135deg, rgba(239, 68, 68, 0.28) 0%, rgba(69, 10, 10, 0.58) 100%);
+   backdrop-filter: blur(28px) saturate(210%);
+   -webkit-backdrop-filter: blur(28px) saturate(210%);
+   border: 1.5px solid rgba(248, 113, 113, 0.58);
+   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48), 0 0 18px rgba(239, 68, 68, 0.22), inset 0 1px 0 rgba(254, 202, 202, 0.42), inset 0 -1px 0 rgba(0, 0, 0, 0.28);
+   font-size: 12.5px;
+   font-weight: 600;
+   letter-spacing: 0.25px;
+   color: #fee2e2;
 }
 
 .floating-flash-toast.neutral {
@@ -230,20 +334,21 @@
 /* Targeting Action Banner */
 .targeting-banner-wrapper {
    position: fixed;
-   top: 18px;
+   top: 0;
    left: 50%;
    transform: translateX(-50%);
    z-index: 9999;
    width: max-content;
    max-width: 92vw;
+   padding-top: 26px;
    pointer-events: auto;
-   animation: bannerDropIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+   animation: bannerDropIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes bannerDropIn {
    from {
       opacity: 0;
-      transform: translate(-50%, -20px) scale(0.95);
+      transform: translate(-50%, -48px) scale(0.97);
    }
    to {
       opacity: 1;
@@ -252,45 +357,47 @@
 }
 
 .targeting-banner {
+   position: relative;
+   z-index: 2;
    display: flex;
    align-items: center;
    justify-content: space-between;
-   gap: 24px;
-   padding: 10px 18px 10px 14px;
-   border-radius: 14px;
-   backdrop-filter: blur(24px) saturate(190%);
-   -webkit-backdrop-filter: blur(24px) saturate(190%);
+   gap: 16px;
+   padding: 7px 14px 7px 10px;
+   border-radius: 10px;
+   backdrop-filter: blur(28px) saturate(210%);
+   -webkit-backdrop-filter: blur(28px) saturate(210%);
    box-sizing: border-box;
    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .targeting-banner.snow {
-   background: linear-gradient(135deg, rgba(8, 20, 38, 0.92) 0%, rgba(14, 28, 52, 0.95) 100%);
-   border: 1.5px solid rgba(56, 189, 248, 0.6);
-   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8), 0 0 28px rgba(56, 189, 248, 0.35), inset 0 0 20px rgba(56, 189, 248, 0.12);
+   background: linear-gradient(135deg, rgba(56, 189, 248, 0.22) 0%, rgba(10, 26, 48, 0.56) 100%);
+   border: 1.5px solid rgba(125, 211, 252, 0.52);
+   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45), 0 0 18px rgba(56, 189, 248, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.42), inset 0 -1px 0 rgba(0, 0, 0, 0.28);
 }
 
 .targeting-banner.ash {
-   background: linear-gradient(135deg, rgba(28, 10, 8, 0.92) 0%, rgba(42, 14, 12, 0.95) 100%);
-   border: 1.5px solid rgba(249, 115, 22, 0.65);
-   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8), 0 0 28px rgba(239, 68, 68, 0.35), inset 0 0 20px rgba(249, 115, 22, 0.12);
+   background: linear-gradient(135deg, rgba(251, 146, 60, 0.22) 0%, rgba(42, 14, 12, 0.56) 100%);
+   border: 1.5px solid rgba(253, 186, 116, 0.52);
+   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45), 0 0 18px rgba(249, 115, 22, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.42), inset 0 -1px 0 rgba(0, 0, 0, 0.28);
 }
 
 .targeting-banner.neutral {
-   background: linear-gradient(135deg, rgba(16, 20, 28, 0.92) 0%, rgba(24, 28, 38, 0.95) 100%);
-   border: 1.5px solid rgba(251, 191, 36, 0.6);
-   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8), 0 0 28px rgba(245, 158, 11, 0.3), inset 0 0 20px rgba(251, 191, 36, 0.12);
+   background: linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0%, rgba(20, 24, 34, 0.56) 100%);
+   border: 1.5px solid rgba(255, 255, 255, 0.36);
+   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.42), inset 0 -1px 0 rgba(0, 0, 0, 0.28);
 }
 
 .targeting-banner-left {
    display: flex;
    align-items: center;
-   gap: 12px;
+   gap: 10px;
 }
 
 .targeting-pulse-ring {
-   width: 34px;
-   height: 34px;
+   width: 28px;
+   height: 28px;
    border-radius: 50%;
    display: flex;
    align-items: center;
@@ -561,6 +668,18 @@
    display: flex;
    align-items: center;
    justify-content: center;
+   animation: selectionPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes selectionPopIn {
+   from {
+      opacity: 0;
+      transform: scale(0.76);
+   }
+   to {
+      opacity: 1;
+      transform: scale(1);
+   }
 }
 
 .selection-snow .selection-glow {
@@ -750,7 +869,11 @@ body::before {
    transform: scale(1.02);
 }
 
-button:disabled {
+.game-screen .action-btn:disabled,
+.game-screen .menu-btn:disabled,
+.game-screen .unleash-btn:disabled,
+.game-screen #abilityBtn:disabled,
+.game-screen #despawnBtn:disabled {
    background: rgba(50, 50, 50, 0.5) !important;
    border-color: #555 !important;
    color: #888 !important;
@@ -775,7 +898,8 @@ button:disabled {
    align-items: stretch;
    gap: 16px;
    margin-top: 0;
-   padding: 0;
+   padding: 8px 0 0 0;
+   box-sizing: border-box;
    height: 981px;
    width: 1536px;
    margin: 0 auto;
@@ -2531,6 +2655,7 @@ body.multiplayer #roomStatusOverlay {
    font-weight: 700;
    letter-spacing: 0.05em;
    line-height: 1.2;
+   transition: color 0.3s ease, text-shadow 0.3s ease, transform 0.25s ease;
 }
 
 .labels-bar .turn {
@@ -2542,6 +2667,7 @@ body.multiplayer #roomStatusOverlay {
    min-width: 0;
    text-align: center;
    padding: 0;
+   transition: color 0.3s ease, filter 0.3s ease;
 }
 
 .turn-content {
@@ -2558,6 +2684,18 @@ body.multiplayer #roomStatusOverlay {
    justify-content: center;
    gap: 8px;
    line-height: 1.2;
+   animation: turnShiftIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes turnShiftIn {
+   from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.96);
+   }
+   to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+   }
 }
 
 .turn-clock-icon {
@@ -2615,6 +2753,23 @@ body.multiplayer #roomStatusOverlay {
    }
 }
 
+#messageLog,
+.drawer-event-items {
+   padding-top: 8px;
+}
+
+.event-log-item {
+   display: flex;
+   align-items: flex-start;
+   gap: 9px;
+   padding: 7px 10px;
+   margin-bottom: 5px;
+   border-radius: 8px;
+   background: rgba(255, 255, 255, 0.03);
+   border: 1px solid rgba(255, 255, 255, 0.06);
+   animation: eventLogSlideIn 0.25s ease-out;
+}
+
 .event-turn-badge {
    display: inline-flex;
    align-items: center;
@@ -2643,9 +2798,10 @@ body.multiplayer #roomStatusOverlay {
 .event-text {
    flex-grow: 1;
    word-break: break-word;
-   color: rgba(255, 255, 255, 0.68);
+   color: rgba(241, 245, 249, 0.86);
    font-size: 12px;
-   line-height: 1.4;
+   line-height: 1.48;
+   letter-spacing: 0.015em;
 }
 
 #roomStatusOverlay:not(:empty) {
@@ -2738,6 +2894,7 @@ body.multiplayer #roomStatusOverlay {
 
    #gameBoard {
       width: 100% !important;
+      box-sizing: border-box !important;
       border: 1px solid rgba(255, 255, 255, 0.08) !important;
       touch-action: manipulation;
       overflow: hidden !important;
@@ -3052,7 +3209,7 @@ body.multiplayer #roomStatusOverlay {
    }
 }
 
-@media (max-height: 500px) and (orientation: landscape) {
+@media (max-height: 700px) and (orientation: landscape) {
    .mobile-only-header {
       min-height: 44px;
       padding-top: 4px;

@@ -1,5 +1,6 @@
 import BookOpen from 'lucide-react/dist/esm/icons/book-open.js';
 import Clock3 from 'lucide-react/dist/esm/icons/clock-3.js';
+import Crosshair from 'lucide-react/dist/esm/icons/crosshair.js';
 import Footprints from 'lucide-react/dist/esm/icons/footprints.js';
 import Landmark from 'lucide-react/dist/esm/icons/landmark.js';
 import Map from 'lucide-react/dist/esm/icons/map.js';
@@ -17,7 +18,7 @@ export const UNIT_PROFILES = {
       name: "Frost Lord",
       title: "King of absolute order and cold geometry",
       role: "Frost Leader",
-      portrait: "/units/frost-lord.webp",
+      portrait: "/units/frostLord.webp",
       stats: { HP: 12, DEF: 3, STR: 5, RNG: 1.5, AGI: 1.8 },
       abilities: [
         {
@@ -36,7 +37,7 @@ export const UNIT_PROFILES = {
       name: "Soul Linker",
       title: "Weaver of fate between ally and enemy",
       role: "Siphoner",
-      portrait: "/units/soul-linker.webp",
+      portrait: "/units/soulLinker.webp",
       stats: { HP: 8, DEF: 2, STR: 3, RNG: 2, AGI: 1.8 },
       abilities: [
         {
@@ -48,6 +49,11 @@ export const UNIT_PROFILES = {
           name: "Cold Snap",
           type: "Passive",
           desc: "If the bound enemy dies, the Soul Linker heals 2 HP; excess healing converts into a 1-damage absorb shield."
+        },
+        {
+          name: "Soul Anchor",
+          type: "Veteran",
+          desc: "Fate Link lasts +1 turn (5 turns) and Cold Snap heals +1 extra Health (3 HP)."
         }
       ]
     },
@@ -55,8 +61,8 @@ export const UNIT_PROFILES = {
       name: "Glacial Mage",
       title: "Conduit of glacial fractures and frost storms",
       role: "Mage",
-      portrait: "/units/cryomancer.webp",
-      stats: { HP: 7, DEF: 2, STR: 2, RNG: 2.5, AGI: 1.4 },
+      portrait: "/units/glacialMage.webp",
+      stats: { HP: 7, DEF: 2, STR: 2, RNG: 3.5, AGI: 1.4 },
       abilities: [
         {
           name: "Glacial Fracture",
@@ -67,6 +73,11 @@ export const UNIT_PROFILES = {
           name: "Frost Duo",
           type: "Passive",
           desc: "Gains +0.2 Control and +0.2 Agility per active Ice Wisp; gains an additional +1 Strength if both Wisps are active."
+        },
+        {
+          name: "Wisp Enhancement",
+          type: "Veteran",
+          desc: "Summoned Ice Wisps gain +1 Health and +1 Defense."
         }
       ]
     },
@@ -74,8 +85,8 @@ export const UNIT_PROFILES = {
       name: "Ice Weaver",
       title: "Architect of living crystalline barriers",
       role: "Shaper",
-      portrait: "/units/ice-weaver.webp",
-      stats: { HP: 7, DEF: 1, STR: 2, RNG: 2, AGI: 2.4 },
+      portrait: "/units/iceWeaver.webp",
+      stats: { HP: 7, DEF: 1, STR: 2, RNG: 3, AGI: 2.4 },
       abilities: [
         {
           name: "Glacial Wall",
@@ -85,121 +96,7 @@ export const UNIT_PROFILES = {
         {
           name: "Glacial Fortress",
           type: "Veteran",
-          desc: "Upgrades Glacial Wall with enhanced fortress durability."
-        }
-      ]
-    },
-    {
-      name: "Hoarfrost Mystic",
-      title: "Warden of treacherous permafrost",
-      role: "Mystic",
-      portrait: "/units/hoarfrost-mystic.webp",
-      stats: { HP: 7, DEF: 1, STR: 2, RNG: 2, AGI: 2 },
-      abilities: [
-        {
-          name: "Frigid Path",
-          type: "Active",
-          desc: "Creates a 1x3 line of Icy Ground. First enemy to enter is Dazed."
-        },
-        {
-          name: "Glacial Beacon",
-          type: "Veteran",
-          desc: "Target empty square within 3; next enemy there is Dazed 1 turn."
-        }
-      ]
-    },
-    {
-      name: "Soul Freeze",
-      title: "Harbinger of numbing winter auras",
-      role: "Priest",
-      portrait: "/units/soul-freeze.webp",
-      stats: { HP: 8, DEF: 2, STR: 3, RNG: 3, AGI: 2 },
-      abilities: [
-        {
-          name: "Chilling Aura",
-          type: "Active",
-          desc: "Activates an aura that reduces the power of adjacent enemies by 1. Lasts 3 turns."
-        },
-        {
-          name: "Frostbite Curse",
-          type: "Veteran",
-          desc: "Strips an active boost from a unit within 2 squares and applies a 1-power debuff."
-        }
-      ]
-    },
-    {
-      name: "Glacial Brute",
-      title: "Unstoppable force of glacial mass",
-      role: "Warrior",
-      portrait: "/units/glacial-brute.webp",
-      stats: { HP: 10, DEF: 3, STR: 3, RNG: 1, AGI: 3 },
-      abilities: [
-        {
-          name: "Frost Armor",
-          type: "Active",
-          desc: "Gain +1 Defense/Power (defending only) for 3 turns."
-        },
-        {
-          name: "Frost Stomp",
-          type: "Veteran",
-          desc: "Daze any adjacent enemy unit for 1 turn."
-        }
-      ]
-    },
-    {
-      name: "Rampaging Yeti",
-      title: "Avalanche-born colossus of the peaks",
-      role: "Brawler",
-      portrait: "/units/yeti.webp",
-      stats: { HP: 10, DEF: 3, STR: 3, RNG: 1, AGI: 3 },
-      abilities: [
-        {
-          name: "Pummel",
-          type: "Active",
-          desc: "Pushes an adjacent enemy back 1-2 squares and Dazes them."
-        },
-        {
-          name: "Hardened Ice",
-          type: "Veteran",
-          desc: "Grants an adjacent ally Steadfast for 2 full rounds."
-        }
-      ]
-    },
-    {
-      name: "Arctic Trapper",
-      title: "Patient stalker of frozen ambushes",
-      role: "Skirmisher",
-      portrait: "/units/arctic-trapper.webp",
-      stats: { HP: 6, DEF: 1, STR: 2, RNG: 1, AGI: 4 },
-      abilities: [
-        {
-          name: "Set Snare",
-          type: "Active",
-          desc: "Create a trap on an empty square within 2 tiles. The first enemy to enter is Stuck."
-        },
-        {
-          name: "Distracting Roar",
-          type: "Veteran",
-          desc: "Reduce effective power of an adjacent enemy by 1 for 1 round."
-        }
-      ]
-    },
-    {
-      name: "Frostbite Stalker",
-      title: "Lethal predator of the snowy plains",
-      role: "Striker",
-      portrait: "/units/snow-wolf.webp",
-      stats: { HP: 6, DEF: 1, STR: 2, RNG: 1, AGI: 4 },
-      abilities: [
-        {
-          name: "Hamstring",
-          type: "Active",
-          desc: "An adjacent enemy cannot move diagonally for 1 round."
-        },
-        {
-          name: "Icy Shift",
-          type: "Veteran",
-          desc: "Swap positions with any unit within 2 squares; both are Dazed for 1 turn."
+          desc: "Grants Ice Weaver +1 Defense while a Glacial Wall is active on the board."
         }
       ]
     },
@@ -223,7 +120,7 @@ export const UNIT_PROFILES = {
       name: "Ash Tyrant",
       title: "Lord of molten steel and volcanic fury",
       role: "Ash Leader",
-      portrait: "/units/ash-tyrant.webp",
+      portrait: "/units/ashTyrant.webp",
       stats: { HP: 12, DEF: 3, STR: 5, RNG: 1.5, AGI: 1.8 },
       abilities: [
         {
@@ -242,7 +139,7 @@ export const UNIT_PROFILES = {
       name: "Ash Reaper",
       title: "Thief of life and stolen strength",
       role: "Siphoner",
-      portrait: "/units/ash-reaper.webp",
+      portrait: "/units/ashReaper.webp",
       stats: { HP: 8, DEF: 2, STR: 3, RNG: 2, AGI: 1.8 },
       abilities: [
         {
@@ -254,6 +151,11 @@ export const UNIT_PROFILES = {
           name: "Ashes To Ashes",
           type: "Passive",
           desc: "When The Reaper's Toll expires, the stolen stats return and the enemy has a 30% chance to take 1 unavoidable damage."
+        },
+        {
+          name: "Relentless Harvest",
+          type: "Veteran",
+          desc: "The Reaper's Toll steals +0.2 extra Agility (0.6 total) and Ashes To Ashes shatter chance rises to 40%."
         }
       ]
     },
@@ -261,211 +163,100 @@ export const UNIT_PROFILES = {
       name: "Magma Shaper",
       title: "Architect of igneous structures and impact",
       role: "Mystic",
-      portrait: "/units/magma-shaper.webp",
-      stats: { HP: 7, DEF: 1, STR: 2, RNG: 2, AGI: 2 },
+      portrait: "/units/magmaShaper.webp",
+      stats: { HP: 7, DEF: 1, STR: 2, RNG: 3, AGI: 2 },
       abilities: [
         {
           name: "Obsidian Pillar",
           type: "Active",
           desc: "Spawns an Obsidian Pillar: deals damage and pushback to enemies, works as cover, and forms an Obsidian Shield when targeting allies."
-        }
-      ]
-    },
-    {
-      name: "Rift Forger",
-      title: "Saboteur of molten fissures and unstable earth",
-      role: "Shaper",
-      portrait: "/units/rift-forger.webp",
-      stats: { HP: 7, DEF: 1, STR: 2, RNG: 2, AGI: 2.4 },
-      abilities: [
-        {
-          name: "Unstable Ground",
-          type: "Active",
-          desc: "Make an empty square within 4 squares hazardous."
         },
         {
-          name: "Volatile Forge",
-          type: "Veteran",
-          desc: "Unstable Ground places an additional adjacent hazard tile."
-        }
-      ]
-    },
-    {
-      name: "Scorch Priest",
-      title: "Zealot branding foes with lingering cinders",
-      role: "Priest",
-      portrait: "/units/scorch-priest.webp",
-      stats: { HP: 7, DEF: 1, STR: 2, RNG: 2, AGI: 2 },
-      abilities: [
-        {
-          name: "Mark of Cinder",
-          type: "Active",
-          desc: "Mark an enemy within 2 squares, reducing its power by 1. Lasts 3 turns."
+          name: "Obsidian Bastion",
+          type: "Passive",
+          desc: "Grants nearby allies +1 Defense and creates an Obsidian Pillar that deflects projectiles."
         },
         {
-          name: "Soulfire Burst",
+          name: "Volcanic Bastion",
           type: "Veteran",
-          desc: "Detonates a nearby Unstable Ground, dealing 1 damage to adjacent units."
-        }
-      ]
-    },
-    {
-      name: "Magma Prowler",
-      title: "Hunter of the volcanic wastelands",
-      role: "Warrior",
-      portrait: "/units/magma-prowler.webp",
-      stats: { HP: 8, DEF: 2, STR: 3, RNG: 1, AGI: 3 },
-      abilities: [
-        {
-          name: "Frenzied Dash",
-          type: "Active",
-          desc: "Move 2 squares in a straight line to an empty square. Cannot capture."
-        }
-      ]
-    },
-    {
-      name: "Blazebound Beast",
-      title: "Relentless hound of the cinder packs",
-      role: "Brawler",
-      portrait: "/units/hell-hound.webp",
-      stats: { HP: 10, DEF: 3, STR: 3, RNG: 1, AGI: 3 },
-      abilities: [
-        {
-          name: "Hunter's Rage",
-          type: "Active",
-          desc: "Gain +1 Power (attacking only) for 2 rounds."
-        },
-        {
-          name: "Blaze Lunge",
-          type: "Veteran",
-          desc: "Move up to 2 squares in a straight line to an empty square adjacent to an enemy."
-        }
-      ]
-    },
-    {
-      name: "Magma Spitter",
-      title: "Ranged devastator of volcanic slugs",
-      role: "Mage",
-      portrait: "/units/magma-spitter.webp",
-      stats: { HP: 6, DEF: 0, STR: 5, RNG: 4, AGI: 2 },
-      abilities: [
-        {
-          name: "Lava Glob",
-          type: "Active",
-          desc: "Deals 1 permanent damage to an enemy with base power 1 or 2, within 4 squares."
-        },
-        {
-          name: "Volatile Cinder",
-          type: "Veteran",
-          desc: "Deals 1 permanent damage to an enemy within 3 squares Marked by Cinder."
-        }
-      ]
-    },
-    {
-      name: "Cinder Scout",
-      title: "Agile vanguard shielding allies in emberlight",
-      role: "Striker",
-      portrait: "/units/cinder-scout.webp",
-      stats: { HP: 6, DEF: 1, STR: 2, RNG: 1, AGI: 4 },
-      abilities: [
-        {
-          name: "Kindle Armor",
-          type: "Active",
-          desc: "Grants an adjacent ally +1 Power (defending only) for 2 rounds."
-        },
-        {
-          name: "Cinder Surge",
-          type: "Veteran",
-          desc: "Removes all debuffs from an adjacent friendly unit."
-        }
-      ]
-    },
-    {
-      name: "Ash Strider",
-      title: "Swift assassin of the brimstone wastes",
-      role: "Skirmisher",
-      portrait: "/units/blaze-runner.webp",
-      stats: { HP: 6, DEF: 1, STR: 2, RNG: 1, AGI: 4 },
-      abilities: [
-        {
-          name: "Scorched Retreat",
-          type: "Active",
-          desc: "Move 1 square backward and create an Unstable Ground hazard on the square you left."
-        },
-        {
-          name: "Tactical Swap",
-          type: "Veteran",
-          desc: "Swap positions with a friendly unit within 2 squares; both are Dazed for 1 turn."
+          desc: "Obsidian Pillar shields gain +1 Shield Health (3 HP instead of 2 HP)."
         }
       ]
     }
   ]
 };
 
-// ─── Shrine Ascension roles, both choices ──────────────────────────────────
+// ─── Shrine Ascension units, both choices (Non-Leaders only, alphabetical) ─
 export const ASCENSION_ROLES = [
   {
-    role: "Shaper",
-    snow: "Ice Weaver",
-    ash: "Rift Forger",
-    A: { name: "Master of Creation", desc: "Frost: Leader gains Mini-Glacial Wall. Ash: Leader gains Mini-Unstable Ground." },
-    B: { name: "Territorial Claim", desc: "Faction Passive: Capture +2 adjacent squares on kill." }
-  },
-  {
-    role: "Brawler",
-    snow: "Rampaging Yeti",
-    ash: "Blazebound Beast",
-    A: { name: "Unstoppable Force", desc: "Frost: Rampaging Yeti gains Steadfast. Ash: Blazebound Beast gains Steadfast (Immune to Daze, Stuck, Push/Pull)." },
-    B: { name: "Vengeance", desc: "Faction Passive: Enemy is Marked for 2 turns on vanquish." }
-  },
-  {
-    role: "Warrior",
-    snow: "Glacial Brute",
-    ash: "Magma Prowler",
-    A: { name: "Rampage", desc: "Frost: Glacial Brute Frost Armor reflects 1 permanent damage. Ash: Magma Prowler Frenzied Dash jumps over allies." },
-    B: { name: "Home-Field Advantage", desc: "Faction Passive: Units defending on starting squares gain +1 Power." }
-  },
-  {
-    role: "Skirmisher",
-    snow: "Arctic Trapper",
-    ash: "Ash Strider",
-    A: { name: "Lethal Precision", desc: "Frost: Arctic Trapper gains +1 Power. Ash: Ash Strider Base Power becomes 2." },
-    B: { name: "Hit and Run", desc: "Faction Passive: New capture grants Entrenched (wins combat tie)." }
-  },
-  {
-    role: "Striker",
-    snow: "Frostbite Stalker",
-    ash: "Cinder Scout",
-    A: { name: "Acrobatic Tactics", desc: "Frost: Frostbite Stalker is Acrobat. Ash: Cinder Scout is Acrobat (jumps over allies)." },
-    B: { name: "Targeted Weakness", desc: "Faction Passive: Attacking a debuffed enemy grants +1 Power (attacking only)." }
-  },
-  {
-    role: "Mystic",
-    snow: "Hoarfrost Mystic",
-    ash: "Magma Shaper",
-    A: { name: "Elemental Harmony", desc: "Frost: Chilling Aura also Hamstrings. Ash: Mark of Cinder deals 1 permanent damage on application." },
-    B: { name: "Arcane Attunement", desc: "Faction Passive: Siphoners may draw energy on friendly territory." }
-  },
-  {
-    role: "Siphoner",
-    snow: "Soul Linker",
+    role: "Ash Reaper",
+    faction: "ash",
+    snow: null,
     ash: "Ash Reaper",
-    A: { name: "Arcane Attunement", desc: "Frost: Soul Linker empowers allied defenses. Ash: Ash Reaper empowers offensive pressure." },
-    B: { name: "Vengeance", desc: "Faction Passive: Enemy is Marked for 2 turns on vanquish." }
+    A: {
+      name: "Executioner's Edge",
+      desc: "All Ash units with base Strength 1 or 2 ignore enemy Defense when attacking enemies at 50% or less of their maximum Health."
+    },
+    B: {
+      name: "Soul Tax",
+      desc: "Faction Passive: Enemies debuffed by Ash immediately take 1 unavoidable damage in all cases."
+    }
   },
   {
-    role: "Mage",
+    role: "Glacial Mage",
+    faction: "snow",
     snow: "Glacial Mage",
-    ash: "Magma Spitter",
-    A: { name: "Primal Power", desc: "Frost: Summoned Ice Wisps start with 1 Power. Ash: Lava Glob targets up to Power 3." },
-    B: { name: "Magical Supremacy", desc: "Faction Passive: Lose combat tie: Banished, −1 Power, Dazed." }
+    ash: null,
+    A: {
+      name: "Wisp Shepherd",
+      desc: "Frost Lord gains the ability to summon Ice Wisps, and all Ice Wisps gain +1 Health and a wider Cold Farewell explosion radius."
+    },
+    B: {
+      name: "Glacial Spread",
+      desc: "Faction Passive: All Snow units permanently gain +0.2 Movement (Agility) and +0.3 Territory Control."
+    }
   },
   {
-    role: "Priest",
-    snow: "Soul Freeze",
-    ash: "Scorch Priest",
-    A: { name: "Leader's Ward", desc: "Frost: Frost Lord gains Priest's Ward. Ash: Ash Tyrant gains Priest's Ward (blocks first enemy ability)." },
-    B: { name: "Martyrdom", desc: "Faction Passive: Vanquished unit Dazes the attacker for 2 turns." }
+    role: "Ice Weaver",
+    faction: "snow",
+    snow: "Ice Weaver",
+    ash: null,
+    A: {
+      name: "Crystalline Armor",
+      desc: "The highest-priority Snow ally after the Frost Lord gains a 2-damage absorb shield that regenerates after 3 turns out of combat."
+    },
+    B: {
+      name: "Permafrost Anchor",
+      desc: "Faction Passive: All Snow units gain a 10% chance to resist Ash team debuffs."
+    }
+  },
+  {
+    role: "Magma Shaper",
+    faction: "ash",
+    snow: null,
+    ash: "Magma Shaper",
+    A: {
+      name: "Obsidian Bulwark",
+      desc: "The nearest surviving Ash ally (excluding Ash Tyrant) gains a 1-damage absorb shield that regenerates after 2 turns out of combat and drops Magma Shards on break."
+    },
+    B: {
+      name: "Volcanic Slam",
+      desc: "Faction Passive: Whenever an Ash unit moves at least 2 tiles and attacks, it has a 50% chance to Daze the target for 1 turn."
+    }
+  },
+  {
+    role: "Soul Linker",
+    faction: "snow",
+    snow: "Soul Linker",
+    ash: null,
+    A: {
+      name: "Siphon Surge",
+      desc: "Lowest-Health Snow ally (excluding Frost Lord) within Range 3 of the Frost Lord gains a Frost Shield immediately, refreshing whenever an enemy dies within Range 3 of the Frost Lord."
+    },
+    B: {
+      name: "Cold Harvest",
+      desc: "Faction Passive: Whenever an enemy unit dies, 1 random non-Leader, non-Wisp Snow teammate gains a 3-Health absorb shield."
+    }
   }
 ];
 
@@ -538,6 +329,18 @@ export const COMMON_RULES = [
     description: 'Step into an enemy tile to attack. Damage equals attacker Strength minus defender Defense. At 0 HP, the unit is removed.',
     icon: Swords,
     accent: 'text-magma-core border-magma-core/25 bg-magma-core/10'
+  },
+  {
+    title: 'Melee vs. Ranged',
+    description: 'Melee units lunge into an adjacent enemy tile to strike. Ranged units (Range > 1) attack from afar without moving onto the target tile, though they still require clear line of sight.',
+    icon: Crosshair,
+    accent: 'text-ice-light border-ice-light/25 bg-ice-light/10'
+  },
+  {
+    title: '3-Tier Formation Synergy',
+    description: 'Units within 2.5 tiles form tactical synergies (Ice Wisps excluded): Top 3 Apex units gain no grouping buffs; Middle 4 Vanguards gain +1 Strength, +1 Defense, and +0.1 Control near an Apex or 2 other Vanguards; Bottom 3 Light units gain +0.2 Control together, +1 Defense and +0.2 Control with another Light + Vanguard, or +1 Strength, +1 Defense, and +0.3 Control in Combined Arms (Apex + Vanguard + another Light).',
+    icon: Sparkles,
+    accent: 'text-ember-gold border-ember-gold/25 bg-ember-gold/10'
   }
 ];
 

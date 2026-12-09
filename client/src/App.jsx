@@ -41,27 +41,32 @@ const ROUTE_METADATA = {
   LOBBY: {
     title: 'Mythic Territories — Elemental Turn-Based Strategy Game',
     description: 'Command elemental factions in Mythic Territories — free browser turn-based strategy. Deploy unique units, master abilities, and battle for dominion.',
-    canonical: 'https://mythic-territories.xyz/'
+    canonical: 'https://mythic-territories.xyz/',
+    robots: 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1'
   },
   GUIDE: {
     title: 'Rulebook & Unit Guide — Mythic Territories',
     description: 'Master Mythic Territories rules, unit combat stats, faction traits, movement ranges, and special abilities for Frost and Ash.',
-    canonical: 'https://mythic-territories.xyz/?page=rules'
+    canonical: 'https://mythic-territories.xyz/rules',
+    robots: 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1'
   },
   NOTES: {
     title: 'Patch Notes & Changelog — Mythic Territories',
     description: 'Official patch notes, balance adjustments, unit reworks, and feature updates for Mythic Territories.',
-    canonical: 'https://mythic-territories.xyz/?page=notes'
+    canonical: 'https://mythic-territories.xyz/notes',
+    robots: 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1'
   },
   SETTINGS: {
     title: 'Settings — Mythic Territories',
     description: 'Configure display, audio, animation, and accessibility settings for Mythic Territories.',
-    canonical: 'https://mythic-territories.xyz/?page=settings'
+    canonical: 'https://mythic-territories.xyz/?page=settings',
+    robots: 'noindex, nofollow'
   },
   GAME: {
     title: 'Battlefield — Mythic Territories',
     description: 'Active tactical match in Mythic Territories — command your elemental units and battle for dominion.',
-    canonical: 'https://mythic-territories.xyz/'
+    canonical: 'https://mythic-territories.xyz/',
+    robots: 'noindex, nofollow'
   }
 };
 
@@ -90,6 +95,42 @@ export default function App() {
   };
 
   const [view, setView] = useState(parseCurrentView);
+  const [showAudioGate, setShowAudioGate] = useState(() => {
+    return !soundEngine.isUnlocked && !soundEngine.getBgmMuted() && soundEngine.getBgmVolume() > 0;
+  });
+  const [gateFading, setGateFading] = useState(false);
+
+  const dismissAudioGate = (muteAudio = false) => {
+    if (gateFading || !showAudioGate) return;
+    if (muteAudio) {
+      soundEngine.setBgmMuted(true);
+    } else {
+      soundEngine.unlock();
+    }
+    setGateFading(true);
+    setTimeout(() => {
+      setShowAudioGate(false);
+    }, 450);
+  };
+
+  useEffect(() => {
+    if (!showAudioGate) return;
+    const onKeyDown = () => dismissAudioGate(false);
+    window.addEventListener('keydown', onKeyDown, { once: true });
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showAudioGate, gateFading]);
+
+  // Play click SFX on all menu buttons outside active gameplay
+  useEffect(() => {
+    if (typeof document === 'undefined' || view === 'GAME' || showAudioGate) return;
+    const handleMenuClick = (e) => {
+      const btn = e.target?.closest?.('button, [role="button"], a');
+      if (!btn || btn.disabled || btn.getAttribute('aria-disabled') === 'true' || btn.dataset.noSfx !== undefined) return;
+      soundEngine.playSfx('entry', 0.35);
+    };
+    document.addEventListener('click', handleMenuClick, true);
+    return () => document.removeEventListener('click', handleMenuClick, true);
+  }, [view, showAudioGate]);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -127,7 +168,7 @@ export default function App() {
     if (view === 'GAME') {
       soundEngine.stopBgm(0.6);
     } else {
-      soundEngine.playBgm('mainMenu', 0.8);
+      soundEngine.playBgm('mainMenu', 1.8);
     }
   }, [view]);
 
@@ -145,14 +186,24 @@ export default function App() {
     const ogDesc = document.querySelector('meta[property="og:description"]');
     if (ogDesc) ogDesc.setAttribute('content', meta.description);
 
+    const ogUrl = document.querySelector('meta[property="og:url"]');
+    if (ogUrl) ogUrl.setAttribute('content', meta.canonical);
+
     const twTitle = document.querySelector('meta[name="twitter:title"]');
     if (twTitle) twTitle.setAttribute('content', meta.title);
 
     const twDesc = document.querySelector('meta[name="twitter:description"]');
     if (twDesc) twDesc.setAttribute('content', meta.description);
 
+    const robotsEl = document.querySelector('meta[name="robots"]');
+    if (robotsEl && meta.robots) robotsEl.setAttribute('content', meta.robots);
+
     const canonicalEl = document.querySelector('link[rel="canonical"]');
     if (canonicalEl) canonicalEl.setAttribute('href', meta.canonical);
+
+    document.querySelectorAll('link[rel="alternate"][hreflang]').forEach((el) => {
+      el.setAttribute('href', meta.canonical);
+    });
   }, [view]);
 
   const warmRoute = (target) => {
@@ -172,13 +223,16 @@ export default function App() {
   };
 
   const navigateTo = (newView, params = {}) => {
-    const url = new URL(window.location.origin + (newView === 'LOBBY' ? '/' : window.location.pathname));
-    
-    if (newView === 'GUIDE') {
-      url.searchParams.set('page', 'rules');
-    } else if (newView === 'NOTES') {
-      url.searchParams.set('page', 'notes');
-    } else if (newView === 'SETTINGS') {
+    const pathMap = {
+      LOBBY: '/',
+      GUIDE: '/rules',
+      NOTES: '/notes',
+      SETTINGS: '/'
+    };
+    const targetPath = pathMap[newView] ?? window.location.pathname;
+    const url = new URL(window.location.origin + targetPath);
+
+    if (newView === 'SETTINGS') {
       url.searchParams.set('page', 'settings');
     } else if (newView === 'LOBBY') {
       url.search = '';
@@ -189,7 +243,11 @@ export default function App() {
 
     window.history.pushState({}, '', url.toString());
     if (newView === 'GAME' && view !== 'GAME') {
-      soundEngine.playSfx('entry');
+      if (params?.mode === 'local') {
+        soundEngine.playSfx('matchmaking');
+      } else {
+        soundEngine.playSfx('entry');
+      }
     } else if (newView === 'LOBBY' && view === 'GAME') {
       soundEngine.playSfx('exit');
     }
@@ -207,6 +265,38 @@ export default function App() {
           {view === 'SETTINGS' && <Settings navigateTo={navigateTo} />}
         </Suspense>
       </ErrorBoundary>
+
+      {showAudioGate && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Enter Mythic Territories"
+          onClick={() => dismissAudioGate(false)}
+          className={`fixed inset-0 z-[9998] flex flex-col items-center justify-center bg-slate-950/65 backdrop-blur-md cursor-pointer transition-opacity duration-500 ${
+            gateFading ? 'opacity-0 pointer-events-none' : 'opacity-100'
+          }`}
+        >
+          <div className="flex flex-col items-center text-center px-6 py-8 max-w-md">
+            <span className="h-2 w-2 rounded-full bg-amber-400 animate-ping mb-4" />
+            <h2 className="font-almendra text-3xl sm:text-4xl font-bold tracking-widest text-white uppercase drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)] mb-2">
+              Mythic Territories
+            </h2>
+            <p className="text-xs sm:text-sm uppercase tracking-[0.28em] text-amber-300/90 font-semibold animate-pulse mb-6">
+              Click anywhere or press any key to enter
+            </p>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                dismissAudioGate(true);
+              }}
+              className="text-[11px] uppercase tracking-[0.18em] text-slate-400 hover:text-slate-200 underline underline-offset-4 transition-colors cursor-pointer"
+            >
+              Enter muted
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

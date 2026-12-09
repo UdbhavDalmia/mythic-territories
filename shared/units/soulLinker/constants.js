@@ -7,10 +7,14 @@ export const SOUL_LINKER_STATS = {
   power: 3,
   stats: { hp: 8, def: 2, strength: 3, range: 2, agility: 1.8, control: 0.8 },
   ability: { name: "Fate Link", key: "FateLink" },
-  veteranAbility: null
+  veteranAbility: {
+    key: "SoulAnchor",
+    isPermanentUpgrade: true,
+    isPassive: true
+  }
 };
 
-export const SOUL_LINKER_IMAGE = "units/soul-linker.webp";
+export const SOUL_LINKER_IMAGE = "units/soulLinker.webp";
 export const SOUL_LINKER_VALUE = 700;
 export const SOUL_LINKER_ROLE = "Siphoner";
 export const SOUL_LINKER_PASSIVE_DESCRIPTION =

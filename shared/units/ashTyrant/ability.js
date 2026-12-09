@@ -4,6 +4,8 @@
  * - Passive: Death Meteor (Lethal blow save & counter-eruption)
  */
 
+import { applyAbilityDamage } from "../../combatHelpers.js";
+
 export const REIGN_OF_FIRE_VALUES = {
   cooldown: 11,
   duration: 3,
@@ -75,11 +77,11 @@ export const ReignOfFireAbility = {
           return; // Immune to damage
         }
         if (target.team !== p.team) {
-          target.currentHp = Math.max(0, Math.round(((target.currentHp || target.stats?.hp || 5) - dmg) * 10) / 10);
+          applyAbilityDamage(target, dmg, gs);
           if (target.currentHp <= 0) toRemove.push({ piece: target });
         } else {
-          // Deals 1 damage to allies caught in the radius
-          target.currentHp = Math.max(0, Math.round(((target.currentHp || target.stats?.hp || 5) - allyDmg) * 10) / 10);
+          // Deals 1 damage to allies caught in the radius (respecting shields)
+          applyAbilityDamage(target, allyDmg, gs);
           if (target.currentHp <= 0) toRemove.push({ piece: target });
 
           // Grants +2 Strength for 3 turns

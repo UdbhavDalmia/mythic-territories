@@ -287,11 +287,15 @@ export function drawParticles(ctx, gameState) {
   gameState.ashParticles = ashParticlesPool;
   gameState.battleParticles = gameState.battleParticles || [];
 
-  // 3. Battle Particles
+  // 3. Battle Particles (capped to keep frame times flat under heavy effects)
+  const MAX_BATTLE_PARTICLES = 180;
+  if (gameState.battleParticles.length > MAX_BATTLE_PARTICLES) {
+    gameState.battleParticles.splice(0, gameState.battleParticles.length - MAX_BATTLE_PARTICLES);
+  }
   for (let i = gameState.battleParticles.length - 1; i >= 0; i--) {
     const p = gameState.battleParticles[i];
     p.alpha -= 0.02;
-    if (p.alpha <= 0) {
+    if (p.alpha <= 0.03) {
       gameState.battleParticles.splice(i, 1);
       continue;
     }

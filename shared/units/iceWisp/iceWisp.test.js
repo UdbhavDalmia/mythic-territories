@@ -38,4 +38,21 @@ describe('Ice Wisp Unit Domain Tests', () => {
     assert.ok(gs.temporaryBoosts.some(b => b.pieceId === 'al1' && b.name === 'ColdFarewellStr'));
     assert.equal(gs.blizzardStorms.length, 1);
   });
+
+  it('handleColdFarewellDeath removes enemies reduced to 0 HP', () => {
+    const wisp = { id: 'w1', key: 'snowIceWisp', team: 'snow', row: 4, col: 4, currentHp: 0 };
+    const lowEnemy = { id: 'en2', key: 'ashCinderScout', team: 'ash', row: 4, col: 5, currentHp: 2 };
+    const gs = {
+      pieces: [wisp, lowEnemy],
+      temporaryBoosts: [],
+      debuffs: [],
+      blizzardStorms: [],
+      events: []
+    };
+
+    handleColdFarewellDeath(wisp, null, gs);
+
+    assert.equal(lowEnemy.currentHp, 0);
+    assert.equal(gs.pieces.some(p => p.id === 'en2'), false);
+  });
 });

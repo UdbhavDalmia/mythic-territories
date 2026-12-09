@@ -7,10 +7,12 @@ import ChevronDown from 'lucide-react/dist/esm/icons/chevron-down.js';
 import ChevronUp from 'lucide-react/dist/esm/icons/chevron-up.js';
 import Clock3 from 'lucide-react/dist/esm/icons/clock-3.js';
 import FlaskConical from 'lucide-react/dist/esm/icons/flask-conical.js';
+import Flame from 'lucide-react/dist/esm/icons/flame.js';
 import Play from 'lucide-react/dist/esm/icons/play.js';
 import RotateCcw from 'lucide-react/dist/esm/icons/rotate-ccw.js';
 import ScrollText from 'lucide-react/dist/esm/icons/scroll-text.js';
 import Shield from 'lucide-react/dist/esm/icons/shield.js';
+import Snowflake from 'lucide-react/dist/esm/icons/snowflake.js';
 import Skull from 'lucide-react/dist/esm/icons/skull.js';
 import Swords from 'lucide-react/dist/esm/icons/swords.js';
 import Trophy from 'lucide-react/dist/esm/icons/trophy.js';
@@ -51,12 +53,22 @@ import {
 } from '../services/gameTerritory.js';
 import { loadGsap } from '../services/gsap.js';
 import { getMotionPreference } from '../services/motionPreference.js';
+import useDialogFocus from '../hooks/useDialogFocus.js';
 
 export default function Game({ navigateTo }) {
   const [gameState, setGameState] = useState(null);
   const [myTeam, setMyTeam] = useState(null);
   const [imagesLoaded, setImagesLoaded] = useState(false);
   const [flashMessage, setFlashMessage] = useState(null);
+  const [bottomWarning, setBottomWarning] = useState(null);
+  const [bottomWarningExiting, setBottomWarningExiting] = useState(false);
+  const bottomWarningRef = useRef(null);
+  const bottomWarningTimerRef = useRef(null);
+  const bottomWarningExitTimerRef = useRef(null);
+
+  useEffect(() => {
+    bottomWarningRef.current = bottomWarning;
+  }, [bottomWarning]);
   const [playerCount, setPlayerCount] = useState(1);
   const [isOpponentDisconnected, setIsOpponentDisconnected] = useState(false);
   const [disconnectTimeout, setDisconnectTimeout] = useState(60);
@@ -65,7 +77,9 @@ export default function Game({ navigateTo }) {
   const [hoveredMousePos, setHoveredMousePos] = useState(null);
   const [hoveredAbilityKey, setHoveredAbilityKey] = useState(null);
   const [drawerExpanded, setDrawerExpanded] = useState(false);
-  const [isCompactLayout, setIsCompactLayout] = useState(window.innerWidth <= 1180);
+  const [isCompactLayout, setIsCompactLayout] = useState(
+    window.innerWidth <= 1180 || window.innerHeight <= 700
+  );
   const [arenaScale, setArenaScale] = useState(1);
   const [battleCountdown, setBattleCountdown] = useState(null);
   const [showGameOverModal, setShowGameOverModal] = useState(false);
@@ -73,7 +87,11 @@ export default function Game({ navigateTo }) {
   const [timers, setTimers] = useState({ snow: 600, ash: 600 });
   const gameStateRef = useRef(gameState);
   const pageRef = useRef(null);
+  const countdownDialogRef = useRef(null);
+  const disconnectDialogRef = useRef(null);
   const mousePosRef = useRef({ x: 0, y: 0 });
+  useDialogFocus(battleCountdown !== null, countdownDialogRef);
+  useDialogFocus(isOpponentDisconnected, disconnectDialogRef);
 
   useEffect(() => {
     setHoveredAbilityKey(null);
@@ -115,6 +133,8 @@ export default function Game({ navigateTo }) {
         aiWorkerRef.current.terminate();
         aiWorkerRef.current = null;
       }
+      aiRequestIdRef.current += 1;
+      aiPendingRef.current = false;
       const isWinner = gameState.winner === myTeam;
       if (isWinner) {
         triggerHaptic('victory');
@@ -178,7 +198,7 @@ export default function Game({ navigateTo }) {
 
   useEffect(() => {
     const handleResize = () => {
-      const compact = window.innerWidth <= 1180;
+      const compact = window.innerWidth <= 1180 || window.innerHeight <= 700;
       setIsCompactLayout(compact);
       if (!compact) {
         const availableH = window.innerHeight - 8;
@@ -201,6 +221,8 @@ export default function Game({ navigateTo }) {
   const lastVerifiedGsRef = useRef(null);
   const prevPlayersCountRef = useRef(1);
   const aiWorkerRef = useRef(null);
+  const aiRequestIdRef = useRef(0);
+  const aiPendingRef = useRef(false);
   const timerIntervalRef = useRef(null);
   const disconnectTimerIntervalRef = useRef(null);
   const heartbeatIntervalRef = useRef(null);
@@ -215,6 +237,49 @@ export default function Game({ navigateTo }) {
   const showFlash = (msg, type = 'neutral') => {
     setFlashMessage({ msg, type });
     setTimeout(() => setFlashMessage(null), 3000);
+  };
+
+  const dismissBottomWarning = () => {
+    if (bottomWarningTimerRef.current) {
+      clearTimeout(bottomWarningTimerRef.current);
+      bottomWarningTimerRef.current = null;
+    }
+    if (bottomWarningExitTimerRef.current) clearTimeout(bottomWarningExitTimerRef.current);
+    setBottomWarningExiting(true);
+    bottomWarningExitTimerRef.current = setTimeout(() => {
+      bottomWarningRef.current = null;
+      setBottomWarning(null);
+      setBottomWarningExiting(false);
+      bottomWarningExitTimerRef.current = null;
+    }, 260);
+  };
+
+  const showBottomWarning = (msg) => {
+    soundEngine.playSfx('invalidWarning');
+    if (bottomWarningTimerRef.current) {
+      clearTimeout(bottomWarningTimerRef.current);
+      bottomWarningTimerRef.current = null;
+    }
+    if (bottomWarningExitTimerRef.current) {
+      clearTimeout(bottomWarningExitTimerRef.current);
+      bottomWarningExitTimerRef.current = null;
+    }
+
+    const activate = () => {
+      setBottomWarningExiting(false);
+      setBottomWarning(msg);
+      bottomWarningTimerRef.current = setTimeout(dismissBottomWarning, 3000);
+    };
+
+    if (bottomWarningRef.current) {
+      setBottomWarningExiting(true);
+      bottomWarningExitTimerRef.current = setTimeout(() => {
+        bottomWarningExitTimerRef.current = null;
+        activate();
+      }, 220);
+    } else {
+      activate();
+    }
   };
 
   // 1. Load board textures first, then warm secondary effect assets without blocking play.
@@ -261,6 +326,9 @@ export default function Game({ navigateTo }) {
         leaveRoom(roomId, getOrCreatePlayerId());
       }
       if (aiWorkerRef.current) aiWorkerRef.current.terminate();
+      aiWorkerRef.current = null;
+      aiRequestIdRef.current += 1;
+      aiPendingRef.current = false;
       if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
       if (disconnectTimerIntervalRef.current) clearInterval(disconnectTimerIntervalRef.current);
     };
@@ -364,6 +432,23 @@ export default function Game({ navigateTo }) {
           gameBackgroundAsh: preloadedImagesRef.current.gameBackgroundAsh
         };
         gs.playerTeam = effectiveTeam;
+
+        // Piece selection is local UI state. Preserve it across heartbeat-only
+        // snapshots while all targeting and turn-changing state stays authoritative.
+        const localState = gameStateRef.current;
+        if (
+          gs.currentState === Logic.GameState.AWAITING_PIECE_SELECTION
+          && localState?.currentState === Logic.GameState.PIECE_SELECTED
+          && localState.currentTurn === gs.currentTurn
+          && effectiveTeam === gs.currentTurn
+          && localState.selectedPiece
+        ) {
+          const selected = gs.pieces.find(piece => piece.id === localState.selectedPiece.id);
+          if (selected) {
+            gs.selectedPiece = selected;
+            gs.currentState = Logic.GameState.PIECE_SELECTED;
+          }
+        }
 
         E.updateBoardMap(gs);
 
@@ -604,15 +689,22 @@ export default function Game({ navigateTo }) {
 
   // Web Worker AI player decision execution
   const checkAITurn = () => {
-    if (!isLocal || !vsAI || !gameState || gameState.gameOver) return;
+    const currentState = gameStateRef.current;
+    if (!isLocal || !vsAI || !currentState || currentState.gameOver || aiPendingRef.current) return;
 
     const aiTeam = myTeam === 'snow' ? 'ash' : 'snow';
-    if (gameState.currentTurn !== aiTeam) return;
+    if (currentState.currentTurn !== aiTeam) return;
 
     const worker = getOrCreateAiWorker();
+    const requestId = ++aiRequestIdRef.current;
+    aiPendingRef.current = true;
 
     worker.onmessage = (ev) => {
-      const { bestAction } = ev.data;
+      const { bestAction, requestId: responseId } = ev.data;
+      if (responseId !== aiRequestIdRef.current) return;
+      aiPendingRef.current = false;
+      const latestState = gameStateRef.current;
+      if (!latestState || latestState.gameOver || latestState.currentTurn !== aiTeam) return;
       if (bestAction) {
         if (bestAction.type === 'move') {
           processLocalAction('MOVE', {
@@ -630,17 +722,43 @@ export default function Game({ navigateTo }) {
         }
       }
     };
+    worker.onerror = () => {
+      if (requestId === aiRequestIdRef.current) aiPendingRef.current = false;
+    };
 
-    const workerState = cloneState(gameState);
+    const workerState = cloneState(currentState);
     if (workerState) {
       delete workerState.images;
       delete workerState.boardImgs;
     }
     worker.postMessage({
+      requestId,
       gameState: workerState,
       aiConfig: {}
     });
   };
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key !== 'Escape') return;
+      const gs = gameStateRef.current || gameState;
+      const myTurnNow = isLocal || gs?.currentTurn === myTeam;
+      if (!myTurnNow || gs?.gameOver) return;
+      const isTargetingState = [
+        'ABILITY_TARGETING',
+        'WALL_PLACEMENT_FIRST',
+        'WALL_PLACEMENT_SECOND',
+        'WALL_PLACEMENT_THIRD'
+      ].includes(gs?.currentState);
+      if (gs?.selectedPiece || isTargetingState) {
+        e.preventDefault();
+        triggerHaptic('light');
+        sendAction('SELECT_PIECE', { pieceId: null });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isLocal, myTeam, gameState?.gameOver]);
 
   // Helper to apply local gameplay actions
   const processLocalAction = (actionType, data) => {
@@ -669,6 +787,9 @@ export default function Game({ navigateTo }) {
             const defender = C.getPieceAt(data.r, data.c, nextState.pieces);
             if (defender && defender.team !== mp.team) {
               mp.isAnimating = true; // Trigger visual shake/lunge in Piece.jsx
+              if (!C.isRangedAttacker(mp)) {
+                mp.meleeLungeTarget = { row: defender.row, col: defender.col, sourceR: mp.row, sourceC: mp.col };
+              }
               const preview = E.previewDamage(mp, defender, nextState);
               if (preview.isFatal) {
                 // Piece dissolve trigger
@@ -789,10 +910,22 @@ export default function Game({ navigateTo }) {
 
   // Visual effects trigger hook
   const processAnimationEvents = (events, gs) => {
+    const stylizeBattleLog = (raw) => {
+      if (!raw || typeof raw !== 'string') return raw;
+      return raw
+        .replace(/\bhealed by\b/gi, 'restored by')
+        .replace(/\btook (\d+) damage\b/gi, 'suffers $1 ruinous damage')
+        .replace(/\bdealt (\d+) damage\b/gi, 'unleashes $1 damage')
+        .replace(/\bdestroyed\b/gi, 'shattered')
+        .replace(/\bdefeated\b/gi, 'vanquished')
+        .replace(/\braised a Glacial Wall!\b/gi, 'raises an unyielding Glacial Wall!')
+        .replace(/\bhas secured victory!\b/gi, 'claims dominion over the realm!');
+    };
+
     events.forEach(event => {
       switch (event.type) {
         case 'FLASH': {
-          const msg = event.message || '';
+          const msg = stylizeBattleLog(event.message || '');
           const isDirectionPrompt = /^(Wall: Select|Fate Link: Select|Select |Target )/i.test(msg);
           if (!isDirectionPrompt) {
             setEventLog(prev => {
@@ -807,21 +940,23 @@ export default function Game({ navigateTo }) {
           break;
         }
 
-        case 'BATTLE_LOG':
+        case 'BATTLE_LOG': {
+          const styledMsg = stylizeBattleLog(event.message);
           setEventLog(prev => {
             const turn = gs?.turnCount || 1;
             const team = event.team === 'snow' ? 'snow' : event.team === 'ash' ? 'ash' : 'neutral';
-            if (prev[0] && prev[0].text === event.message && prev[0].turn === turn && prev[0].team === team) {
+            if (prev[0] && prev[0].text === styledMsg && prev[0].turn === turn && prev[0].team === team) {
               return prev;
             }
-            return [{ text: event.message, turn, team }, ...prev.slice(0, 49)];
+            return [{ text: styledMsg, turn, team }, ...prev.slice(0, 49)];
           });
           break;
+        }
 
         case 'GAME_OVER':
           soundEngine.playSfx(isLocal || event.winningTeam === myTeam ? 'victory' : 'defeat');
           setEventLog(prev => [{
-            text: `GAME OVER: Team ${event.winningTeam === 'snow' ? 'FROST' : 'ASH'} has secured victory!`,
+            text: `VICTORY: House ${event.winningTeam === 'snow' ? 'FROST' : 'ASH'} claims dominion over the realm!`,
             turn: gs?.turnCount || 1,
             team: event.winningTeam === 'snow' ? 'snow' : 'ash'
           }, ...prev.slice(0, 49)]);
@@ -830,6 +965,10 @@ export default function Game({ navigateTo }) {
         case 'ANIMATION':
           // Trigger particles inside effects.js canvas systems
           playVisualParticleAnimation(event, gs);
+          break;
+
+        case 'BOTTOM_WARNING':
+          if (event.message) showBottomWarning(event.message);
           break;
 
         case 'RESET_GAME':
@@ -847,7 +986,11 @@ export default function Game({ navigateTo }) {
           gs.blizzardStorms = [];
           gs.glacialFractureAnimations = [];
           gs.aColdFarewellAnimations = [];
+          gs.fateLinks = [];
+          gs.fateLinkAnimations = [];
           gs.farewellVignette = null;
+          gs.dyingPieces = [];
+          soundEngine.stopAllLoopingSfx(0.25);
           Effects.initParticles(gs);
           resetTerritoryCache();
           break;
@@ -868,10 +1011,12 @@ export default function Game({ navigateTo }) {
       case 'GuardianSave':
         const savedPiece = gs.pieces.find(p => p.id === anim.pieceId);
         Effects.spawnGuardianSaveEffect(savedPiece, gs);
+        soundEngine.playSfx('HelpFromAbove');
         break;
       case 'SummonWisp':
         const wisp = gs.pieces.find(p => p.id === anim.wispId);
         Effects.spawnSummonWispEffect(anim.r, anim.c, wisp, gs);
+        soundEngine.playSfx('WispSummon');
         break;
       case 'LavaGlob':
         Effects.spawnLavaGlobEffect(anim.oldRow, anim.oldCol, anim.targetR, anim.targetC, gs);
@@ -890,12 +1035,86 @@ export default function Game({ navigateTo }) {
         Effects.spawnFrigidPathEffect(anim.oldRow, anim.oldCol, anim.targetR, anim.targetC, gs);
         { const casterFP = gs.pieces.find(p => p.id === anim.pieceId); if (casterFP) spawnCastAnimation(casterFP, 'FrigidPath', gs); }
         break;
+      case 'GlacialWallAnchor':
+        soundEngine.playSfx('GlacialWallAnchor');
+        break;
       case 'GlacialWall':
         Effects.spawnGlacialWallEffect(anim.r, anim.c, gs);
-        { const casterGW = gs.pieces.find(p => p.id === anim.pieceId); if (casterGW) spawnCastAnimation(casterGW, 'GlacialWall', gs); }
+        {
+          const now = Date.now();
+          if (!gs._lastGlacialWallSfx || now - gs._lastGlacialWallSfx > 250) {
+            gs._lastGlacialWallSfx = now;
+            soundEngine.playSfx('GlacialWall');
+          }
+          const casterGW = gs.pieces.find(p => p.id === anim.pieceId);
+          if (casterGW) spawnCastAnimation(casterGW, 'GlacialWall', gs);
+        }
+        break;
+      case 'IceShardsAttack':
+      case 'GlacialBoltAttack':
+      case 'MagmaBoltAttack':
+        {
+          let onImpact = null;
+          if (anim.isFatal && anim.capturedPiece) {
+            gs.dyingPieces = gs.dyingPieces || [];
+            if (!gs.dyingPieces.some(dp => dp.id === anim.capturedPiece.id)) {
+              gs.dyingPieces.push({ ...anim.capturedPiece, isDyingPreview: true });
+            }
+            const deadId = anim.capturedPiece.id;
+            const shatterColor = anim.capturedPiece.team === 'ash' ? '#ff4400' : '#00ccff';
+            onImpact = () => {
+              if (Effects.triggerShatterCapture) {
+                Effects.triggerShatterCapture(
+                  (anim.targetC + 0.5) * C.CELL_SIZE,
+                  (anim.targetR + 0.5) * C.CELL_SIZE,
+                  shatterColor
+                );
+              }
+              setGameState(prev => {
+                if (!prev?.dyingPieces?.length) return prev;
+                return {
+                  ...prev,
+                  dyingPieces: prev.dyingPieces.filter(dp => dp.id !== deadId)
+                };
+              });
+            };
+          }
+          if (anim.name === 'IceShardsAttack') {
+            Effects.spawnIceShardsAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact);
+          } else if (anim.name === 'GlacialBoltAttack') {
+            Effects.spawnGlacialBoltAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact);
+          } else {
+            Effects.spawnMagmaBoltAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact);
+          }
+          const casterRanged = gs.pieces.find(p => p.id === anim.pieceId);
+          if (casterRanged) spawnCastAnimation(casterRanged, anim.name, gs);
+        }
+        break;
+      case 'MeleeAttack':
+        {
+          const meleeAttacker = gs.pieces.find(p => p.id === anim.pieceId);
+          if (meleeAttacker) {
+            meleeAttacker.isAnimating = true;
+            meleeAttacker.meleeLungeTarget = {
+              row: anim.targetR,
+              col: anim.targetC,
+              sourceR: anim.sourceR,
+              sourceC: anim.sourceC
+            };
+          }
+          const meleeTarget = gs.pieces.find(p => Math.round(p.row) === Math.round(anim.targetR) && Math.round(p.col) === Math.round(anim.targetC));
+          if (meleeAttacker && meleeTarget) {
+            Effects.spawnBattleParticles(meleeAttacker, meleeTarget, gs);
+          }
+        }
         break;
       case 'WallShatter':
         Effects.spawnWallShatterEffect(anim.r, anim.c, gs, anim.wallType === 'obsidianPillar', anim.points);
+        if (anim.wallType === 'obsidianPillar') {
+          soundEngine.playSfx('ObsidianShatter');
+        } else {
+          soundEngine.playSfx('GlacialWallFracture');
+        }
         break;
       case 'TrapTrigger':
         const stuckPiece = gs.pieces.find(p => p.id === anim.pieceId);
@@ -903,41 +1122,104 @@ export default function Game({ navigateTo }) {
         break;
       case 'FrostfallBlessing':
         Effects.spawnFrostfallBlessingEffect(anim.targetR, anim.targetC, gs);
+        soundEngine.playSfx('FrostfallBlessing');
         { const casterFB = gs.pieces.find(p => p.id === anim.pieceId); if (casterFB) spawnCastAnimation(casterFB, 'FrostfallBlessing', gs); }
         break;
-      case 'FateLinkCast':
+      case 'FateLinkCast': {
+        const casterFL = anim.casterId ? gs.pieces.find(p => p.id === anim.casterId) : null;
         const src = gs.pieces.find(p => p.id === anim.sourceId);
         const dst = gs.pieces.find(p => p.id === anim.targetId);
-        Effects.spawnFateLinkCast(src, dst, gs);
-        if (src) spawnCastAnimation(src, 'FateLinkCast', gs);
+        Effects.spawnFateLinkCast(src, dst, gs, casterFL);
+        soundEngine.playSfx('FateLinkCast');
+        if (casterFL || src) spawnCastAnimation(casterFL || src, 'FateLinkCast', gs);
+        break;
+      }
+      case 'FateLinkMirror':
+        soundEngine.playSfx('FateLinkMirror');
+        break;
+      case 'ColdSnap':
+        soundEngine.playSfx('ColdSnap');
         break;
       case 'GlacialFracture':
         Effects.spawnGlacialFractureEffect(anim.targetR, anim.targetC, gs);
+        soundEngine.playSfx('GlacialFracture');
         { const casterGF = gs.pieces.find(p => p.id === anim.pieceId); if (casterGF) spawnCastAnimation(casterGF, 'GlacialFracture', gs); }
+        if (anim.wispId) {
+          const spawnedWisp = gs.pieces.find(p => p.id === anim.wispId);
+          if (spawnedWisp) {
+            soundEngine.playSfx('WispSummon');
+            spawnedWisp.isSummoning = true;
+            const wispId = spawnedWisp.id;
+            Effects.spawnSummonWispEffect(spawnedWisp.row, spawnedWisp.col, spawnedWisp, gs, () => {
+              setGameState(prev => {
+                if (!prev?.pieces) return prev;
+                const w = prev.pieces.find(p => p.id === wispId);
+                if (!w || !w.isSummoning) return prev;
+                return {
+                  ...prev,
+                  pieces: prev.pieces.map(p => (p.id === wispId ? { ...p, isSummoning: false } : p))
+                };
+              });
+            });
+          }
+        }
         break;
       case 'AColdFarewell':
         Effects.spawnAColdFarewellEffect(anim.r, anim.c, gs);
+        soundEngine.playSfx('AColdFarewell');
         { const casterAC = gs.pieces.find(p => p.id === anim.pieceId); if (casterAC) spawnCastAnimation(casterAC, 'AColdFarewell', gs); }
         break;
       case 'ReignOfFire':
         const tyrant = gs.pieces.find(p => p.id === anim.pieceId);
         if (tyrant) Effects.spawnReignOfFireEffect(tyrant, anim.targetR, anim.targetC, gs);
         if (tyrant) spawnCastAnimation(tyrant, 'ReignOfFire', gs);
+        soundEngine.playSfx('ReignOfFire');
         break;
       case 'DeathMeteor':
         const ashTyrant = (gs.pieces || []).find(p => p.id === anim.pieceId) || (gs.pieces || []).find(p => p.key === 'ashAshTyrant');
         if (ashTyrant) Effects.spawnDeathMeteorEffect(ashTyrant, gs, anim.originR, anim.originC, anim.targetR, anim.targetC);
         if (ashTyrant) spawnCastAnimation(ashTyrant, 'DeathMeteor', gs);
+        soundEngine.playSfx('DeathMeteor');
         break;
       case 'ShieldBreak':
         if (Effects.spawnShieldBreakEffect) Effects.spawnShieldBreakEffect(anim.r, anim.c, anim.faction, gs);
         break;
       case 'ObsidianPillarCast':
         if (Effects.spawnObsidianPillarCastEffect) Effects.spawnObsidianPillarCastEffect(anim, gs);
+        if (anim.subType === 'shield') {
+          soundEngine.playSfx('ObsidianShield');
+        } else if (anim.subType === 'knockback' || anim.subType === 'slam') {
+          soundEngine.playSfx('ObsidianAttack');
+        } else {
+          soundEngine.playSfx('ObsidianPillarCast');
+        }
         { const casterOP = gs.pieces.find(p => p.id === anim.pieceId); if (casterOP) spawnCastAnimation(casterOP, 'ObsidianPillar', gs); }
+        break;
+      case 'ObsidianShatter':
+        soundEngine.playSfx('ObsidianShatter');
+        break;
+      case 'TheReapersToll':
+        {
+          const reaper = gs.pieces.find(p => p.id === anim.pieceId);
+          if (Effects.spawnTheReapersTollEffect) Effects.spawnTheReapersTollEffect(reaper, anim.targetR, anim.targetC, gs);
+          soundEngine.playSfx('TheReapersToll');
+          if (reaper) spawnCastAnimation(reaper, 'TheReapersToll', gs);
+        }
+        break;
+      case 'AshesToAshesNormal':
+        soundEngine.playSfx('AshesToAshesNormal');
+        break;
+      case 'AshesToAshesDamage':
+        soundEngine.playSfx('AshesToAshesDamage');
         break;
     }
   };
+
+  useEffect(() => {
+    return () => {
+      soundEngine.stopAllLoopingSfx(0.25);
+    };
+  }, []);
 
   // Main input action dispatch bridge
   const sendAction = (actionType, data) => {
@@ -950,15 +1232,22 @@ export default function Game({ navigateTo }) {
     if (isLocal) {
       processLocalAction(actionType, data);
     } else {
-      // Optimistic local update for instantaneous UI feedback
       if (actionType === 'SELECT_PIECE') {
+        const currentState = gameStateRef.current?.currentState;
+        const wasTargeting = [
+          'ABILITY_TARGETING',
+          'WALL_PLACEMENT_FIRST',
+          'WALL_PLACEMENT_SECOND',
+          'WALL_PLACEMENT_THIRD'
+        ].includes(currentState);
         processLocalAction(actionType, data);
+        if (wasTargeting) {
+          dispatchGameAction(roomId, getOrCreatePlayerId(), 'CANCEL_TARGETING').catch(console.warn);
+        }
+        return;
       }
       const playerId = getOrCreatePlayerId();
-      dispatchGameAction(roomId, playerId, actionType, {
-        ...data,
-        timers: gameStateRef.current?.timers
-      }).catch(err => {
+      dispatchGameAction(roomId, playerId, actionType, data).catch(err => {
         console.warn('Action dispatch failed:', err);
       });
     }
@@ -970,6 +1259,8 @@ export default function Game({ navigateTo }) {
       aiWorkerRef.current.terminate();
       aiWorkerRef.current = null;
     }
+    aiRequestIdRef.current += 1;
+    aiPendingRef.current = false;
     setTimers({ snow: 600, ash: 600 });
     setGameState(prev => {
       if (!prev) return null;
@@ -1024,7 +1315,7 @@ export default function Game({ navigateTo }) {
     const isMyTurn = isLocal || currentGs?.currentTurn === myTeam;
     if (!isMyTurn || currentGs?.gameOver) return;
 
-    if (currentGs?.currentState === 'ABILITY_TARGETING' || currentGs?.currentState === 'WALL_PLACEMENT_FIRST' || currentGs?.currentState === 'TETHER_TARGETING' || currentGs?.currentState === 'WALL_PLACEMENT_SECOND' || currentGs?.currentState === 'WALL_PLACEMENT_THIRD') {
+    if (currentGs?.currentState === 'ABILITY_TARGETING' || currentGs?.currentState === 'WALL_PLACEMENT_FIRST' || currentGs?.currentState === 'WALL_PLACEMENT_SECOND' || currentGs?.currentState === 'WALL_PLACEMENT_THIRD') {
       triggerHaptic('ability');
       sendAction('HANDLE_CLICK', { r, c });
     } else if (currentGs?.selectedPiece) {
@@ -1047,6 +1338,7 @@ export default function Game({ navigateTo }) {
         const selCenterC = currentGs.selectedPiece.col + 0.5;
         const dist = Math.hypot(r - selCenterR, c - selCenterC);
         const maxRadius = E.getPieceMoveRadius ? E.getPieceMoveRadius(currentGs.selectedPiece, currentGs) : (currentGs.selectedPiece.agility || 2);
+        const attackRadius = E.getPieceAttackRadius ? E.getPieceAttackRadius(currentGs.selectedPiece, currentGs) : maxRadius;
 
         const validMoves = E.getValidMoves ? E.getValidMoves(currentGs.selectedPiece, currentGs) : [];
         const matchingLegalCell = validMoves.find(m => {
@@ -1055,7 +1347,7 @@ export default function Game({ navigateTo }) {
           return Math.abs(r - (mr + 0.5)) <= 0.55 && Math.abs(c - (mc + 0.5)) <= 0.55;
         });
 
-        if (dist <= maxRadius + 0.15 || matchingLegalCell) {
+        if (dist <= attackRadius + 0.15 || matchingLegalCell) {
           // Check if clicking near an enemy piece to trigger capture/combat
           const defender = currentGs.pieces.find(
             p => p.team !== currentGs.selectedPiece.team && Math.hypot((p.row + 0.5) - r, (p.col + 0.5) - c) <= 0.65
@@ -1133,11 +1425,11 @@ export default function Game({ navigateTo }) {
 
     const allowedSelectTeam = isLocal ? currentGs.currentTurn : myTeam;
     const isAllowedPiece = currentGs?.testMode || piece.team === allowedSelectTeam;
-    const isTetherTargeting = currentGs?.currentState === 'TETHER_TARGETING' || currentGs?.currentState === 'ABILITY_TARGETING';
+    const isAbilityTargeting = currentGs?.currentState === 'ABILITY_TARGETING';
 
-    if (isTetherTargeting) {
+    if (isAbilityTargeting) {
       triggerHaptic('ability');
-      sendAction('HANDLE_CLICK', { r: piece.row, c: piece.col });
+      sendAction('HANDLE_CLICK', { r: piece.row + 0.5, c: piece.col + 0.5 });
     } else if (isAllowedPiece) {
       if (currentGs?.selectedPiece?.id === piece.id) {
         triggerHaptic('light');
@@ -1149,9 +1441,11 @@ export default function Game({ navigateTo }) {
     } else if (currentGs?.selectedPiece) {
       // Initiate attack/lunge checks
       const dist = Math.hypot(piece.row - currentGs.selectedPiece.row, piece.col - currentGs.selectedPiece.col);
-      const maxRadius = E.getPieceMoveRadius ? E.getPieceMoveRadius(currentGs.selectedPiece, currentGs) : (currentGs.selectedPiece.agility || 2);
+      const attackRadius = E.getPieceAttackRadius
+        ? E.getPieceAttackRadius(currentGs.selectedPiece, currentGs)
+        : (E.getPieceMoveRadius ? E.getPieceMoveRadius(currentGs.selectedPiece, currentGs) : (currentGs.selectedPiece.agility || 2));
 
-      if (dist <= maxRadius) {
+      if (dist <= attackRadius + 0.15) {
         const los = C.hasLineOfSight(currentGs.selectedPiece.row, currentGs.selectedPiece.col, piece.row, piece.col, currentGs, {
           ignoredPieceId: currentGs.selectedPiece.id,
           targetPieceId: piece.id
@@ -1171,6 +1465,7 @@ export default function Game({ navigateTo }) {
     ? (selectedPiece.name || C.PIECE_TYPES[selectedPiece.key]?.name || 'Selected Unit')
     : '';
   const hasPrimaryAbility = !!selectedPiece?.ability && selectedPiece.ability.key !== 'Siphon';
+  const hasSecondaryAbility = !!selectedPiece?.secondaryAbilityKey && !!C.ABILITIES[selectedPiece.secondaryAbilityKey];
   const canDespawn = !!selectedPiece && selectedPiece.key === 'snowIceWisp';
   const handleLungeComplete = useCallback((pieceId) => {
     setGameState(prev => {
@@ -1179,7 +1474,10 @@ export default function Game({ navigateTo }) {
       if (!target || !target.isAnimating) return prev;
       const next = cloneState(prev);
       const nextTarget = next.pieces.find(p => p.id === pieceId);
-      if (nextTarget) nextTarget.isAnimating = false;
+      if (nextTarget) {
+        nextTarget.isAnimating = false;
+        delete nextTarget.meleeLungeTarget;
+      }
       return next;
     });
   }, []);
@@ -1219,12 +1517,19 @@ export default function Game({ navigateTo }) {
 
       {/* 5-Second Global Battle Countdown Overlay */}
       {battleCountdown !== null && (
-        <div className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-void-black/80 backdrop-blur-md pointer-events-auto transition-opacity duration-300">
+        <div
+          ref={countdownDialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="battle-countdown-title"
+          tabIndex={-1}
+          className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-void-black/80 backdrop-blur-md pointer-events-auto transition-opacity duration-300"
+        >
           <div className="flex flex-col items-center text-center p-6 sm:p-8 rounded-2xl glass-obsidian border border-ember-gold/40 shadow-[0_0_60px_rgba(245,158,11,0.35)] max-w-sm sm:max-w-md w-full mx-4">
             <span className="font-label-caps text-xs sm:text-sm tracking-[0.3em] text-ember-gold/80 uppercase mb-2">
-              ⚔️ Both Commanders Connected ⚔️
+              Both Commanders Connected
             </span>
-            <h2 className="almendra-font text-2xl sm:text-3xl font-bold tracking-widest text-pure-snow uppercase mb-4">
+            <h2 id="battle-countdown-title" className="almendra-font text-2xl sm:text-3xl font-bold tracking-widest text-pure-snow uppercase mb-4">
               {battleCountdown > 0 ? 'Battle Commences In' : 'Battle Commences!'}
             </h2>
 
@@ -1237,7 +1542,7 @@ export default function Game({ navigateTo }) {
                 </div>
               ) : (
                 <div className="px-6 py-3 rounded-xl bg-emerald-500/20 border-2 border-emerald-400 text-emerald-300 font-label-caps tracking-widest text-base sm:text-xl font-bold shadow-[0_0_30px_rgba(52,211,153,0.5)] animate-bounce">
-                  ❄️ FROST COMMANDS FIRST!
+                  FROST COMMANDS FIRST
                 </div>
               )}
             </div>
@@ -1251,7 +1556,15 @@ export default function Game({ navigateTo }) {
 
       {/* Disconnect Overlay */}
       {isOpponentDisconnected && (
-        <div id="disconnectModal" className="fixed inset-0 z-[10000] flex items-center justify-center bg-void-black/85 backdrop-blur-md p-4">
+        <div
+          id="disconnectModal"
+          ref={disconnectDialogRef}
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="disconnectMessage"
+          tabIndex={-1}
+          className="fixed inset-0 z-[10000] flex items-center justify-center bg-void-black/85 backdrop-blur-md p-4"
+        >
           <div className="w-full max-w-md glass-obsidian border border-magma-core/30 p-8 rounded-2xl text-center shadow-[0_20px_50px_rgba(0,0,0,0.8)]">
             <WifiOff className="mx-auto mb-4 h-12 w-12 text-magma-core" aria-hidden="true" />
             <div id="disconnectMessage" className="font-display-lg text-lg text-pure-snow tracking-widest mb-6 uppercase">
@@ -1272,6 +1585,8 @@ export default function Game({ navigateTo }) {
       {/* Floating Flash Toast Notification */}
       {flashMessage && (
         <div id="flashMessage" className="floating-flash-toast-container" role="status" aria-live="polite">
+          <span className="toast-chain toast-chain-left" aria-hidden="true" />
+          <span className="toast-chain toast-chain-right" aria-hidden="true" />
           <div className={`floating-flash-toast ${
             flashMessage.type === 'snow' ? 'snow' : 
             flashMessage.type === 'ash' ? 'ash' : 
@@ -1291,13 +1606,35 @@ export default function Game({ navigateTo }) {
         </div>
       )}
 
+      {/* Bottom Red Invalid Placement Warning */}
+      {bottomWarning && (
+        <div
+          id="bottomWarning"
+          className={`bottom-warning-toast-container ${bottomWarningExiting ? 'exiting' : ''}`}
+          role="alert"
+          aria-live="assertive"
+        >
+          <div className="bottom-warning-toast">
+            <AlertCircle className="flash-toast-icon" aria-hidden="true" />
+            <span className="flash-toast-text">{bottomWarning}</span>
+            <button
+              type="button"
+              className="flash-toast-close"
+              aria-label="Dismiss warning"
+              onClick={dismissBottomWarning}
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Ability / Tether Targeting Prompt Action Banner */}
       {(() => {
         const isTargeting = gameState?.currentState === 'ABILITY_TARGETING' ||
           gameState?.currentState === 'WALL_PLACEMENT_FIRST' ||
           gameState?.currentState === 'WALL_PLACEMENT_SECOND' ||
-          gameState?.currentState === 'WALL_PLACEMENT_THIRD' ||
-          gameState?.currentState === 'TETHER_TARGETING';
+          gameState?.currentState === 'WALL_PLACEMENT_THIRD';
 
         if (!isTargeting || !isMyTurn) return null;
 
@@ -1312,15 +1649,6 @@ export default function Game({ navigateTo }) {
           promptText = 'Select point 2.';
         } else if (gameState?.currentState === 'WALL_PLACEMENT_THIRD') {
           promptText = 'Select point 3.';
-        } else if (gameState?.currentState === 'TETHER_TARGETING') {
-          const mode = gameState?.abilityContext?.mode;
-          if (mode === 'resonance') {
-            promptText = gameState?.abilityContext?.allyTarget ? 'Select an enemy.' : 'Select an ally.';
-          } else if (mode === 'benevolent' || mode === 'parasitic') {
-            promptText = 'Select an ally.';
-          } else {
-            promptText = 'Select an enemy.';
-          }
         } else if (currentAbilityKey === 'FateLink') {
           if (gameState?.abilityContext?.step === 2) {
             const firstTeam = gameState?.abilityContext?.target1?.team;
@@ -1336,6 +1664,8 @@ export default function Game({ navigateTo }) {
 
         return (
           <div className="targeting-banner-wrapper" role="region" aria-label="Ability targeting active">
+            <span className="toast-chain toast-chain-left" aria-hidden="true" />
+            <span className="toast-chain toast-chain-right" aria-hidden="true" />
             <div className={`targeting-banner ${bannerTeam}`}>
               <div className="targeting-banner-left">
                 <div className="targeting-pulse-ring">
@@ -1484,7 +1814,7 @@ export default function Game({ navigateTo }) {
                   </div>
                 </div>
 
-                <div className={`ability-actions-wrapper ${selectedPiece && (hasPrimaryAbility || selectedPiece.isTrapped || canDespawn) ? 'open' : ''}`}>
+                <div className={`ability-actions-wrapper ${selectedPiece && (hasPrimaryAbility || hasSecondaryAbility || selectedPiece.isTrapped || canDespawn) ? 'open' : ''}`}>
                   <div className="ability-actions-inner">
                     {hasPrimaryAbility && !selectedPiece.isTrapped && (
                       <button
@@ -1503,6 +1833,25 @@ export default function Game({ navigateTo }) {
                       >
                         {selectedPiece.ability.name || 'Use Ability'}
                         {(selectedPiece.ability.cooldown || 0) > 0 ? ` (CD: ${selectedPiece.ability.cooldown})` : ''}
+                      </button>
+                    )}
+                    {hasSecondaryAbility && !selectedPiece.isTrapped && (
+                      <button
+                        id="secondaryAbilityBtn"
+                        className={!isMyTurn || (selectedPiece.secondaryAbilityCooldown || 0) > 0 ? 'disabled' : ''}
+                        onClick={() => {
+                          if (isMyTurn && (selectedPiece.secondaryAbilityCooldown || 0) <= 0) {
+                            setHoveredAbilityKey(null);
+                            setDrawerExpanded(false);
+                            sendAction('ABILITY', { pieceId: selectedPiece.id, abilityKey: selectedPiece.secondaryAbilityKey });
+                          }
+                        }}
+                        onMouseEnter={() => setHoveredAbilityKey(selectedPiece.secondaryAbilityKey)}
+                        onMouseLeave={() => setHoveredAbilityKey(null)}
+                        disabled={!isMyTurn || (selectedPiece.secondaryAbilityCooldown || 0) > 0}
+                      >
+                        {C.ABILITIES[selectedPiece.secondaryAbilityKey]?.name || selectedPiece.secondaryAbilityKey}
+                        {(selectedPiece.secondaryAbilityCooldown || 0) > 0 ? ` (CD: ${selectedPiece.secondaryAbilityCooldown})` : ''}
                       </button>
                     )}
                     {selectedPiece?.isTrapped && (
@@ -1546,8 +1895,8 @@ export default function Game({ navigateTo }) {
                     <span>Fallen Units</span>
                   </div>
                   <div className="fallen-units-counts">
-                    <span className="frost-count">❄ {fallenSnow.length}</span>
-                    <span className="ash-count">🔥 {fallenAsh.length}</span>
+                    <span className="frost-count"><Snowflake className="h-3 w-3" aria-hidden="true" /> {fallenSnow.length}</span>
+                    <span className="ash-count"><Flame className="h-3 w-3" aria-hidden="true" /> {fallenAsh.length}</span>
                   </div>
                 </div>
 
@@ -1638,7 +1987,7 @@ export default function Game({ navigateTo }) {
 
                 <div id="turnLabel" className={`label turn ${gameState?.currentTurn || 'snow'}`}>
                   <div className="turn-content">
-                    <div className="turn-main">
+                    <div key={turnLabel} className="turn-main">
                       <Clock3 className="turn-clock-icon" aria-hidden="true" />
                       <span>{turnLabel}</span>
                     </div>

@@ -16,37 +16,38 @@ import {
   emit,
   applyDebuff
 } from './constants.js';
+import { applyDebuffToPiece } from './combatHelpers.js';
 
 import { 
   FrostfallBlessingAbility, 
   FROSTFALL_BLESSING_VALUES, 
   HELP_FROM_ABOVE_VALUES 
-} from '@frostLord/index.js';
+} from './units/frostLord/index.js';
 import { 
   ReignOfFireAbility,
   REIGN_OF_FIRE_VALUES 
-} from '@ashTyrant/index.js';
+} from './units/ashTyrant/index.js';
 import { 
   GlacialFractureAbility,
   GLACIAL_FRACTURE_VALUES, 
   WISP_ENHANCEMENT_VALUES 
-} from '@glacialMage/index.js';
+} from './units/glacialMage/index.js';
 import { 
   FateLinkAbility,
   FATE_LINK_VALUES 
-} from '@soulLinker/index.js';
+} from './units/soulLinker/index.js';
 import { 
   ObsidianPillarAbility,
   OBSIDIAN_PILLAR_VALUES 
-} from '@magmaShaper/index.js';
+} from './units/magmaShaper/index.js';
 import { 
   TheReapersTollAbility,
   THE_REAPERS_TOLL_VALUES 
-} from '@ashReaper/index.js';
+} from './units/ashReaper/index.js';
 import { 
   A_COLD_FAREWELL_VALUES, 
   SUMMON_ICE_WISP_VALUES 
-} from '@iceWisp/index.js';
+} from './units/iceWisp/index.js';
 
 export const ABILITY_VALUES = {
   ChillingAura: { cooldown: 4, duration: 3, powerDebuff: 1 },
@@ -291,12 +292,12 @@ export const ABILITIES = {
     effect: (p, t, gs) => {
       const tp = getPieceAt(t.r, t.c, gs.pieces);
       if (tp)
-        applyDebuff(gs, {
-          pieceId: tp.id,
+        applyDebuffToPiece(tp, p.team, {
+          type: "debuffEntry",
           amount: 0,
           duration: ABILITY_VALUES.Hamstring.duration,
           name: "Hamstrung"
-        });
+        }, gs);
     }
   },
   HuntersRage: {
@@ -379,10 +380,10 @@ export const ABILITIES = {
           }
         }
       }
-      gs.markedPieces.push({
-        targetId: tp.id,
+      applyDebuffToPiece(tp, p.team, {
+        type: "marked",
         duration: ABILITY_VALUES.MarkOfCinder.duration
-      });
+      }, gs);
     }
   },
   Pummel: {
@@ -413,13 +414,17 @@ export const ABILITIES = {
         finalR = stepR;
         finalC = stepC;
         const blocker = getPieceAt(pushR, pushC, gs.pieces);
-        if (blocker && !blocker.isSteadfast) {
+        if (blocker && blocker.team !== p.team) {
+          applyDebuffToPiece(blocker, p.team, { type: "daze", duration: 2 }, gs);
+        } else if (blocker && !blocker.isSteadfast) {
           blocker.isDazed = true;
           blocker.dazedFor = 2;
         }
       } else {
         const blocker = getPieceAt(stepR, stepC, gs.pieces);
-        if (blocker && !blocker.isSteadfast) {
+        if (blocker && blocker.team !== p.team) {
+          applyDebuffToPiece(blocker, p.team, { type: "daze", duration: 2 }, gs);
+        } else if (blocker && !blocker.isSteadfast) {
           blocker.isDazed = true;
           blocker.dazedFor = 2;
         }
@@ -433,10 +438,7 @@ export const ABILITIES = {
         (tp.team === "snow" ? gs.ashTerritory : gs.snowTerritory).delete(pos);
         gs.territoryCaptureTurn[pos] = gs.turnCount;
       }
-      if (!tp.isSteadfast) {
-        tp.isDazed = true;
-        tp.dazedFor = 2;
-      }
+      applyDebuffToPiece(tp, p.team, { type: "daze", duration: 2 }, gs);
     }
   },
   ScorchedRetreat: {
@@ -534,8 +536,10 @@ export const ABILITIES = {
     effect: (p, t, gs) => {
       const tp = getPieceAt(t.r, t.c, gs.pieces);
       if (tp) {
-        tp.isDazed = true;
-        tp.dazedFor = ABILITY_VALUES.FrostStomp.duration * 2;
+        applyDebuffToPiece(tp, p.team, {
+          type: "daze",
+          duration: ABILITY_VALUES.FrostStomp.duration * 2
+        }, gs);
       }
     }
   },
@@ -596,12 +600,12 @@ export const ABILITIES = {
       );
       if (bIdx !== -1) {
         gs.temporaryBoosts.splice(bIdx, 1);
-        applyDebuff(gs, {
-          pieceId: tp.id,
+        applyDebuffToPiece(tp, p.team, {
+          type: "debuffEntry",
           amount: ABILITY_VALUES.FrostbiteCurse.powerDebuff,
           duration: ABILITY_VALUES.FrostbiteCurse.duration * 2,
           name: "FrostbiteCurse"
-        });
+        }, gs);
       }
     }
   },
@@ -615,12 +619,12 @@ export const ABILITIES = {
     effect: (p, t, gs) => {
       const tp = getPieceAt(t.r, t.c, gs.pieces);
       if (tp)
-        applyDebuff(gs, {
-          pieceId: tp.id,
+        applyDebuffToPiece(tp, p.team, {
+          type: "debuffEntry",
           amount: ABILITY_VALUES.DistractingRoar.powerDebuff,
           duration: ABILITY_VALUES.DistractingRoar.duration,
           name: "DistractingRoar"
-        });
+        }, gs);
     }
   },
   IcyShift: {
@@ -759,4 +763,3 @@ export const ABILITIES = {
   ReignOfFire: ReignOfFireAbility,
   FrostfallBlessing: FrostfallBlessingAbility
 };
-

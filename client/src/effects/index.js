@@ -17,7 +17,7 @@ export async function loadUnitEffects() {
   return unitEffectsPromise;
 }
 
-const ANIMATED_UNITS_REGEX = /Lord|Tyrant|Glacial|Prowler|Wisp|Trapper|Spitter|Yeti|Mystic|Strider|Weaver|Shaper/;
+const ANIMATED_UNITS_REGEX = /Lord|Tyrant|Glacial|Prowler|Wisp|Trapper|Spitter|Yeti|Mystic|Strider|Weaver|Shaper|Reaper/;
 
 // Preload unit effects if active units on board have custom abilities
 export function checkAndPreloadUnitEffects(gs) {
@@ -64,6 +64,12 @@ export const spawnSummonWispEffect = makeSpawnProxy('spawnSummonWispEffect');
 export const drawSummonWispAnimations = makeDrawProxy('drawSummonWispAnimations');
 export const spawnGlacialWallEffect = makeSpawnProxy('spawnGlacialWallEffect');
 export const drawGlacialWallAnimations = makeDrawProxy('drawGlacialWallAnimations');
+export const spawnIceShardsAttackEffect = makeSpawnProxy('spawnIceShardsAttackEffect');
+export const drawIceShardsAnimations = makeDrawProxy('drawIceShardsAnimations');
+export const spawnGlacialBoltAttackEffect = makeSpawnProxy('spawnGlacialBoltAttackEffect');
+export const drawGlacialBoltAnimations = makeDrawProxy('drawGlacialBoltAnimations');
+export const spawnMagmaBoltAttackEffect = makeSpawnProxy('spawnMagmaBoltAttackEffect');
+export const drawMagmaBoltAnimations = makeDrawProxy('drawMagmaBoltAnimations');
 export const spawnWallShatterEffect = makeSpawnProxy('spawnWallShatterEffect');
 export const spawnLavaGlobEffect = makeSpawnProxy('spawnLavaGlobEffect');
 export const drawLavaGlobAnimations = makeDrawProxy('drawLavaGlobAnimations');
@@ -113,3 +119,5 @@ export const spawnShieldBreakEffect = makeSpawnProxy('spawnShieldBreakEffect');
 export const drawShieldBreakAnimations = makeDrawProxy('drawShieldBreakAnimations');
 export const spawnFateLinkCast = makeSpawnProxy('spawnFateLinkCast');
 export const drawFateLinkAnimations = makeDrawProxy('drawFateLinkAnimations');
+export const spawnTheReapersTollEffect = makeSpawnProxy('spawnTheReapersTollEffect');
+export const drawTheReapersTollAnimations = makeDrawProxy('drawTheReapersTollAnimations');

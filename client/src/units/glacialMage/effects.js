@@ -81,6 +81,18 @@ export function spawnGlacialFractureEffect(row, col, gameState) {
     });
   }
 
+  // 1b. Jagged crystalline perimeter vertices (replaces plain circular border)
+  const borderPoints = [];
+  const numBorderPts = 48;
+  for (let i = 0; i < numBorderPts; i++) {
+    const a = (i / numBorderPts) * Math.PI * 2;
+    const jaggedOffset = (i % 2 === 0 ? 0.06 : -0.05) + (Math.random() - 0.5) * 0.05;
+    borderPoints.push({
+      angle: a,
+      rFactor: 1 + jaggedOffset
+    });
+  }
+
   gameState.glacialFractureAnimations.push({
     row,
     col,
@@ -93,7 +105,8 @@ export function spawnGlacialFractureEffect(row, col, gameState) {
     cracks,
     spikes,
     shards,
-    mist
+    mist,
+    borderPoints
   });
 
   // Circular shockwave in global pool
@@ -126,29 +139,47 @@ export function drawGlacialFractureAnimations(ctx, gameState) {
     const R = anim.maxRadiusPx;
     const overallProg = Math.min(anim.ticks / anim.maxTicks, 1);
 
-    // 1. Deep cryo-blue radial ground bloom + subtle glowing cyan perimeter ring
+    // 1. Deep cryo-blue radial ground bloom + jagged crystalline fracture perimeter
     const bloomAlpha = anim.ticks < 12 ? (anim.ticks / 12) : 1;
     const grad = ctx.createRadialGradient(0, 0, R * 0.1, 0, 0, R);
-    grad.addColorStop(0, `rgba(30, 64, 175, ${bloomAlpha * 0.14})`);
-    grad.addColorStop(0.65, `rgba(37, 99, 235, ${bloomAlpha * 0.18})`);
-    grad.addColorStop(0.92, `rgba(56, 189, 248, ${bloomAlpha * 0.20})`);
+    grad.addColorStop(0, `rgba(30, 64, 175, ${bloomAlpha * 0.16})`);
+    grad.addColorStop(0.65, `rgba(37, 99, 235, ${bloomAlpha * 0.20})`);
+    grad.addColorStop(0.92, `rgba(56, 189, 248, ${bloomAlpha * 0.22})`);
     grad.addColorStop(1, 'rgba(34, 211, 238, 0)');
     ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(0, 0, R, 0, Math.PI * 2);
-    ctx.fill();
 
-    // Crisp glowing cyan boundary ring (subdued intensity)
     const ringScale = anim.ticks < 10 ? 0.4 + 0.6 * Math.sin((anim.ticks / 10) * (Math.PI / 2)) : 1;
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(0, 0, R * ringScale, 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(103, 232, 249, ${bloomAlpha * 0.55})`;
-    ctx.lineWidth = 2.0;
-    ctx.shadowColor = '#22d3ee';
-    ctx.shadowBlur = 6;
-    ctx.stroke();
-    ctx.restore();
+    const pts = anim.borderPoints || [];
+    if (pts.length >= 3) {
+      ctx.beginPath();
+      pts.forEach((pt, idx) => {
+        const pr = R * ringScale * pt.rFactor;
+        const px = Math.cos(pt.angle) * pr;
+        const py = Math.sin(pt.angle) * pr;
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.closePath();
+      ctx.fill();
+
+      // Dark abyssal fissure under-stroke + glowing crystalline cyan edge
+      ctx.save();
+      ctx.strokeStyle = `rgba(12, 34, 64, ${bloomAlpha * 0.72})`;
+      ctx.lineWidth = 4.2;
+      ctx.lineJoin = 'miter';
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(125, 211, 252, ${bloomAlpha * 0.78})`;
+      ctx.lineWidth = 1.8;
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 8;
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      ctx.beginPath();
+      ctx.arc(0, 0, R * ringScale, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // 3. Crisp Frost-Fracture Web (dark fissure under-stroke + bright ice-cyan core)
     const crackProg = Math.min(anim.ticks / 12, 1);
@@ -319,6 +350,123 @@ export function drawGlacialFractureAnimations(ctx, gameState) {
     });
 
     ctx.restore();
+  }
+}
+
+/**
+ * Spawns a ranged Glacial Bolt projectile from Glacial Mage toward its target.
+ */
+export function spawnGlacialBoltAttackEffect(sourceRow, sourceCol, targetRow, targetCol, gameState, onImpact = null) {
+  gameState.glacialBoltAnimations = gameState.glacialBoltAnimations || [];
+  const startX = (sourceCol + 0.5) * C.CELL_SIZE;
+  const startY = (sourceRow + 0.5) * C.CELL_SIZE;
+  const targetX = (targetCol + 0.5) * C.CELL_SIZE;
+  const targetY = (targetRow + 0.5) * C.CELL_SIZE;
+  gameState.glacialBoltAnimations.push({
+    startX,
+    startY,
+    targetX,
+    targetY,
+    x: startX,
+    y: startY,
+    angle: Math.atan2(targetY - startY, targetX - startX),
+    ticks: 0,
+    maxTicks: 16,
+    trail: [],
+    impacted: false,
+    shards: [],
+    onImpact
+  });
+}
+
+/**
+ * Draws flying Glacial Bolt projectiles and their icy impact burst.
+ */
+export function drawGlacialBoltAnimations(ctx, gameState) {
+  if (!gameState?.glacialBoltAnimations?.length) return;
+  for (let i = gameState.glacialBoltAnimations.length - 1; i >= 0; i--) {
+    const anim = gameState.glacialBoltAnimations[i];
+    anim.ticks++;
+    if (!anim.impacted) {
+      const progress = Math.min(1, anim.ticks / anim.maxTicks);
+      const eased = 1 - Math.pow(1 - progress, 2);
+      anim.x = anim.startX + (anim.targetX - anim.startX) * eased;
+      anim.y = anim.startY + (anim.targetY - anim.startY) * eased;
+
+      if (!gameState.lowDetail) {
+        anim.trail.push({
+          x: anim.x + (Math.random() - 0.5) * 8,
+          y: anim.y + (Math.random() - 0.5) * 8,
+          size: Math.random() * 3.5 + 2,
+          alpha: 0.9
+        });
+        for (let tIdx = anim.trail.length - 1; tIdx >= 0; tIdx--) {
+          const t = anim.trail[tIdx];
+          t.alpha -= 0.08;
+          if (t.alpha <= 0) { anim.trail.splice(tIdx, 1); continue; }
+          ctx.fillStyle = `rgba(103, 232, 249, ${t.alpha})`;
+          ctx.beginPath();
+          ctx.arc(t.x, t.y, t.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.save();
+      ctx.translate(anim.x, anim.y);
+      ctx.rotate(anim.angle);
+      if (!gameState.lowDetail) {
+        ctx.shadowColor = 'rgba(56, 189, 248, 0.95)';
+        ctx.shadowBlur = 14;
+      }
+      ctx.fillStyle = '#38bdf8';
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(22, 0);
+      ctx.lineTo(-8, -9);
+      ctx.lineTo(-3, 0);
+      ctx.lineTo(-8, 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.restore();
+
+      if (anim.ticks >= anim.maxTicks) {
+        anim.impacted = true;
+        if (typeof anim.onImpact === 'function') {
+          anim.onImpact();
+          anim.onImpact = null;
+        }
+        const count = gameState.lowDetail ? 5 : 10;
+        for (let k = 0; k < count; k++) {
+          const a = Math.random() * Math.PI * 2;
+          const speed = Math.random() * 4 + 1.5;
+          anim.shards.push({
+            x: anim.targetX,
+            y: anim.targetY,
+            vx: Math.cos(a) * speed,
+            vy: Math.sin(a) * speed,
+            rot: Math.random() * Math.PI,
+            vrot: (Math.random() - 0.5) * 0.3,
+            size: Math.random() * 4.5 + 2.5,
+            alpha: 1
+          });
+        }
+        gameState.shockwaves = gameState.shockwaves || [];
+        gameState.shockwaves.push({ x: anim.targetX, y: anim.targetY, radius: 10, life: 0.85, color: '56, 189, 248' });
+      }
+    } else {
+      for (let k = anim.shards.length - 1; k >= 0; k--) {
+        const s = anim.shards[k];
+        s.x += s.vx; s.y += s.vy; s.vx *= 0.9; s.vy *= 0.9; s.rot += s.vrot; s.alpha -= 0.06;
+        if (s.alpha <= 0) { anim.shards.splice(k, 1); continue; }
+        ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot);
+        ctx.fillStyle = `rgba(186, 230, 253, ${s.alpha})`;
+        ctx.beginPath(); ctx.moveTo(0, -s.size); ctx.lineTo(s.size * 0.5, s.size); ctx.lineTo(-s.size * 0.5, s.size); ctx.closePath(); ctx.fill(); ctx.restore();
+      }
+      if (anim.shards.length === 0) gameState.glacialBoltAnimations.splice(i, 1);
+    }
   }
 }
 

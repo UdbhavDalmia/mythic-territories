@@ -161,3 +161,120 @@ export function drawObsidianPillarAnimations(ctx, gameState) {
     }
   }
 }
+
+/**
+ * Spawns a ranged Magma Bolt projectile from Magma Shaper toward its target.
+ */
+export function spawnMagmaBoltAttackEffect(sourceRow, sourceCol, targetRow, targetCol, gameState, onImpact = null) {
+  gameState.magmaBoltAnimations = gameState.magmaBoltAnimations || [];
+  const startX = (sourceCol + 0.5) * C.CELL_SIZE;
+  const startY = (sourceRow + 0.5) * C.CELL_SIZE;
+  const targetX = (targetCol + 0.5) * C.CELL_SIZE;
+  const targetY = (targetRow + 0.5) * C.CELL_SIZE;
+  gameState.magmaBoltAnimations.push({
+    startX,
+    startY,
+    targetX,
+    targetY,
+    x: startX,
+    y: startY,
+    angle: Math.atan2(targetY - startY, targetX - startX),
+    ticks: 0,
+    maxTicks: 16,
+    trail: [],
+    impacted: false,
+    shards: [],
+    onImpact
+  });
+}
+
+/**
+ * Draws flying Magma Bolt projectiles and their molten impact burst.
+ */
+export function drawMagmaBoltAnimations(ctx, gameState) {
+  if (!gameState?.magmaBoltAnimations?.length) return;
+  for (let i = gameState.magmaBoltAnimations.length - 1; i >= 0; i--) {
+    const anim = gameState.magmaBoltAnimations[i];
+    anim.ticks++;
+    if (!anim.impacted) {
+      const progress = Math.min(1, anim.ticks / anim.maxTicks);
+      const eased = 1 - Math.pow(1 - progress, 2);
+      anim.x = anim.startX + (anim.targetX - anim.startX) * eased;
+      anim.y = anim.startY + (anim.targetY - anim.startY) * eased;
+
+      if (!gameState.lowDetail) {
+        anim.trail.push({
+          x: anim.x + (Math.random() - 0.5) * 8,
+          y: anim.y + (Math.random() - 0.5) * 8,
+          size: Math.random() * 3.5 + 2,
+          alpha: 0.9
+        });
+        for (let tIdx = anim.trail.length - 1; tIdx >= 0; tIdx--) {
+          const t = anim.trail[tIdx];
+          t.alpha -= 0.08;
+          if (t.alpha <= 0) { anim.trail.splice(tIdx, 1); continue; }
+          ctx.fillStyle = `rgba(251, 146, 60, ${t.alpha})`;
+          ctx.beginPath();
+          ctx.arc(t.x, t.y, t.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.save();
+      ctx.translate(anim.x, anim.y);
+      ctx.rotate(anim.angle);
+      if (!gameState.lowDetail) {
+        ctx.shadowColor = 'rgba(249, 115, 22, 0.95)';
+        ctx.shadowBlur = 14;
+      }
+      ctx.fillStyle = '#1f2937';
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(20, 0);
+      ctx.lineTo(-8, -9);
+      ctx.lineTo(-4, 0);
+      ctx.lineTo(-8, 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.restore();
+
+      if (anim.ticks >= anim.maxTicks) {
+        anim.impacted = true;
+        if (typeof anim.onImpact === 'function') {
+          anim.onImpact();
+          anim.onImpact = null;
+        }
+        const count = gameState.lowDetail ? 5 : 10;
+        for (let k = 0; k < count; k++) {
+          const a = Math.random() * Math.PI * 2;
+          const speed = Math.random() * 4 + 1.5;
+          anim.shards.push({
+            x: anim.targetX,
+            y: anim.targetY,
+            vx: Math.cos(a) * speed,
+            vy: Math.sin(a) * speed,
+            rot: Math.random() * Math.PI,
+            vrot: (Math.random() - 0.5) * 0.3,
+            size: Math.random() * 4.5 + 2.5,
+            alpha: 1
+          });
+        }
+        gameState.shockwaves = gameState.shockwaves || [];
+        gameState.shockwaves.push({ x: anim.targetX, y: anim.targetY, radius: 10, life: 0.85, color: '249, 115, 22' });
+      }
+    } else {
+      for (let k = anim.shards.length - 1; k >= 0; k--) {
+        const s = anim.shards[k];
+        s.x += s.vx; s.y += s.vy; s.vx *= 0.9; s.vy *= 0.9; s.rot += s.vrot; s.alpha -= 0.06;
+        if (s.alpha <= 0) { anim.shards.splice(k, 1); continue; }
+        ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot);
+        ctx.fillStyle = `rgba(251, 146, 60, ${s.alpha})`;
+        ctx.beginPath(); ctx.moveTo(0, -s.size); ctx.lineTo(s.size * 0.5, s.size); ctx.lineTo(-s.size * 0.5, s.size); ctx.closePath(); ctx.fill(); ctx.restore();
+      }
+      if (anim.shards.length === 0) gameState.magmaBoltAnimations.splice(i, 1);
+    }
+  }
+}

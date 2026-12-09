@@ -229,6 +229,23 @@ function GameActionDrawer({
                             {(selectedPiece.ability.cooldown || 0) > 0 ? ` (CD: ${selectedPiece.ability.cooldown})` : ''}
                           </button>
                         )}
+                        {selectedPiece.secondaryAbilityKey && C.ABILITIES[selectedPiece.secondaryAbilityKey] && !selectedPiece.isTrapped && (
+                          <button
+                            className="ability-btn-mobile primary-action"
+                            onClick={() => {
+                              if (isMyTurn && (selectedPiece.secondaryAbilityCooldown || 0) <= 0) {
+                                sendAction('ABILITY', { pieceId: selectedPiece.id, abilityKey: selectedPiece.secondaryAbilityKey });
+                                setDrawerExpanded(false);
+                              }
+                            }}
+                            onMouseEnter={() => setHoveredAbilityKey(selectedPiece.secondaryAbilityKey)}
+                            onMouseLeave={() => setHoveredAbilityKey(null)}
+                            disabled={!isMyTurn || (selectedPiece.secondaryAbilityCooldown || 0) > 0}
+                          >
+                            {C.ABILITIES[selectedPiece.secondaryAbilityKey].name || selectedPiece.secondaryAbilityKey}
+                            {(selectedPiece.secondaryAbilityCooldown || 0) > 0 ? ` (CD: ${selectedPiece.secondaryAbilityCooldown})` : ''}
+                          </button>
+                        )}
                         {selectedPiece.isTrapped && (
                           <>
                             <button

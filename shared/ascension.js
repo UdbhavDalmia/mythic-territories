@@ -4,15 +4,195 @@
    ========================================================================== */
 import * as C from "./constants.js";
 
-function applyUpgrade(gameState, team, upgradeKey) {
+const isLeaderPiece = (p) =>
+  !p || p.key === "snowFrostLord" || p.key === "ashAshTyrant";
+
+const isWispPiece = (p) => !p || p.key === "snowIceWisp";
+
+function upsertAscensionShield(gameState, shieldData) {
+  gameState.shields = gameState.shields || [];
+  const idx = gameState.shields.findIndex(
+    (s) => s.pieceId === shieldData.pieceId && s.name === shieldData.name
+  );
+  if (idx !== -1) {
+    gameState.shields[idx] = { ...gameState.shields[idx], ...shieldData };
+  } else {
+    gameState.shields.push(shieldData);
+  }
+}
+
+export function applySiphonSurgeShield(gameState, excludedId = null) {
+  if (!gameState?.pieces) return null;
+  const frostLord = gameState.pieces.find(
+    (p) => p.key === "snowFrostLord" && (p.currentHp === undefined || p.currentHp > 0)
+  );
+  if (!frostLord) return null;
+
+  const candidates = gameState.pieces.filter((p) => {
+    if (!p || p.team !== "snow" || p.id === excludedId) return false;
+    if (isLeaderPiece(p) || isWispPiece(p)) return false;
+    if (typeof p.currentHp === "number" && p.currentHp <= 0) return false;
+    return Math.hypot(p.row - frostLord.row, p.col - frostLord.col) <= 3.05;
+  });
+
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => {
+    const aHp = a.currentHp ?? C.PIECE_TYPES[a.key]?.stats?.hp ?? 7;
+    const bHp = b.currentHp ?? C.PIECE_TYPES[b.key]?.stats?.hp ?? 7;
+    if (aHp !== bHp) return aHp - bHp;
+    return String(a.id).localeCompare(String(b.id));
+  });
+
+  const target = candidates[0];
+  upsertAscensionShield(gameState, {
+    pieceId: target.id,
+    name: "SiphonSurgeShield",
+    hp: 1,
+    maxHp: 1,
+    duration: 999,
+    permanent: true
+  });
+  return target;
+}
+
+export function ensureCrystallineArmorHolder(gameState, excludedId = null, { grantIfMissing = true } = {}) {
+  if (!gameState?.pieces) return null;
+  gameState.ascensionHolders = gameState.ascensionHolders || {};
+  const existingId = gameState.ascensionHolders.crystallineArmorId;
+  const existingOwner = existingId
+    ? gameState.pieces.find((p) => p.id === existingId && p.id !== excludedId && (p.currentHp === undefined || p.currentHp > 0))
+    : null;
+  if (existingOwner) return existingOwner;
+
+  const candidates = gameState.pieces.filter((p) => {
+    if (!p || p.team !== "snow" || p.id === excludedId) return false;
+    if (isLeaderPiece(p) || isWispPiece(p)) return false;
+    if (typeof p.currentHp === "number" && p.currentHp <= 0) return false;
+    return true;
+  });
+  if (candidates.length === 0) {
+    gameState.ascensionHolders.crystallineArmorId = null;
+    return null;
+  }
+
+  candidates.sort((a, b) => {
+    const aDef = a.def ?? C.PIECE_TYPES[a.key]?.stats?.def ?? 0;
+    const bDef = b.def ?? C.PIECE_TYPES[b.key]?.stats?.def ?? 0;
+    if (bDef !== aDef) return bDef - aDef;
+    const aHp = a.maxHp ?? C.PIECE_TYPES[a.key]?.stats?.hp ?? 0;
+    const bHp = b.maxHp ?? C.PIECE_TYPES[b.key]?.stats?.hp ?? 0;
+    if (bHp !== aHp) return bHp - aHp;
+    return String(a.id).localeCompare(String(b.id));
+  });
+
+  const holder = candidates[0];
+  gameState.ascensionHolders.crystallineArmorId = holder.id;
+  holder.turnsOutOfCombat = holder.turnsOutOfCombat || 0;
+  if (grantIfMissing) {
+    upsertAscensionShield(gameState, {
+      pieceId: holder.id,
+      name: "CrystallineArmorShield",
+      hp: 2,
+      maxHp: 2,
+      duration: 999,
+      permanent: true,
+      regenCooldown: 3
+    });
+  }
+  return holder;
+}
+
+export function ensureObsidianBulwarkHolder(gameState, excludedId = null, { grantIfMissing = true } = {}) {
+  if (!gameState?.pieces) return null;
+  gameState.ascensionHolders = gameState.ascensionHolders || {};
+  const existingId = gameState.ascensionHolders.obsidianBulwarkId;
+  const existingOwner = existingId
+    ? gameState.pieces.find((p) => p.id === existingId && p.id !== excludedId && (p.currentHp === undefined || p.currentHp > 0))
+    : null;
+  if (existingOwner) return existingOwner;
+
+  const tyrant = gameState.pieces.find(
+    (p) => p.key === "ashAshTyrant" && (p.currentHp === undefined || p.currentHp > 0)
+  );
+  const anchorR = tyrant ? tyrant.row : 4.5;
+  const anchorC = tyrant ? tyrant.col : 4.5;
+
+  const candidates = gameState.pieces.filter((p) => {
+    if (!p || p.team !== "ash" || p.id === excludedId) return false;
+    if (isLeaderPiece(p)) return false;
+    if (typeof p.currentHp === "number" && p.currentHp <= 0) return false;
+    return true;
+  });
+  if (candidates.length === 0) {
+    gameState.ascensionHolders.obsidianBulwarkId = null;
+    return null;
+  }
+
+  candidates.sort((a, b) => {
+    const distA = Math.hypot(a.row - anchorR, a.col - anchorC);
+    const distB = Math.hypot(b.row - anchorR, b.col - anchorC);
+    if (Math.abs(distA - distB) > 1e-4) return distA - distB;
+    return String(a.id).localeCompare(String(b.id));
+  });
+
+  const holder = candidates[0];
+  gameState.ascensionHolders.obsidianBulwarkId = holder.id;
+  holder.turnsOutOfCombat = holder.turnsOutOfCombat || 0;
+  if (grantIfMissing) {
+    upsertAscensionShield(gameState, {
+      pieceId: holder.id,
+      name: "ObsidianBulwarkShield",
+      hp: 1,
+      maxHp: 1,
+      duration: 999,
+      permanent: true,
+      regenCooldown: 2,
+      onBreak: "magmaShards"
+    });
+  }
+  return holder;
+}
+
+function applyUpgrade(gameState, team, upgradeKey, sacrificedPieceId = null) {
+  gameState.factionPassives = gameState.factionPassives || {
+    snow: { ascension: {}, territory: {} },
+    ash: { ascension: {}, territory: {} }
+  };
+  gameState.factionPassives[team] = gameState.factionPassives[team] || { ascension: {}, territory: {} };
+  gameState.factionPassives[team].ascension = gameState.factionPassives[team].ascension || {};
   gameState.factionPassives[team].ascension[upgradeKey] = true;
 
   const isSnow = team === "snow";
-  const pieces = gameState.pieces;
+  const pieces = gameState.pieces || [];
   const findKey = (role) =>
     pieces.find((p) => p.key === C.TEAM_PIECES[team][role]);
 
   const upgradeHandlers = {
+    // ─── Reworked Unit Ascensions ────────────────────────────────────────────
+    SiphonSurge: () => {
+      applySiphonSurgeShield(gameState, sacrificedPieceId);
+    },
+    WispShepherd: () => {
+      const lord = pieces.find((p) => p.key === "snowFrostLord");
+      if (lord) {
+        lord.secondaryAbilityKey = "SummonIceWisp";
+        lord.secondaryAbilityCooldown = 0;
+      }
+      pieces.forEach((p) => {
+        if (p.key === "snowIceWisp" && p.team === "snow" && (p.currentHp === undefined || p.currentHp > 0)) {
+          p.maxHp = (p.maxHp || 2) + 1;
+          p.currentHp = (p.currentHp || 2) + 1;
+        }
+      });
+    },
+    CrystallineArmor: () => {
+      ensureCrystallineArmorHolder(gameState, sacrificedPieceId);
+    },
+    ObsidianBulwark: () => {
+      ensureObsidianBulwarkHolder(gameState, sacrificedPieceId);
+    },
+
+    // ─── Legacy Role Ascensions ──────────────────────────────────────────────
     AcrobaticTactics: () => {
       const p = findKey("Striker");
       if (p) p.isAcrobat = true;
@@ -62,18 +242,27 @@ function applyUpgrade(gameState, team, upgradeKey) {
 
 /* ==========================================================================
    SECTION 2: ASCENSION CHOICE EXECUTION
-   Routes the player's choice (Path A or Path B) based on the sacrificed role.
+   Routes the player's choice (Path A or Path B) based on the sacrificed unit key or role.
    ========================================================================== */
 export function executeAscensionChoice(gameState, choice) {
   if (
-    !gameState.pendingAscension ||
-    gameState.factionPassives[gameState.pendingAscension.team].ascension
-      .isChosen
+    !gameState?.pendingAscension ||
+    gameState.factionPassives?.[gameState.pendingAscension.team]?.ascension
+      ?.isChosen
   )
     return false;
 
-  const { team, role } = gameState.pendingAscension;
-  const choiceMap = {
+  const { team, role, sacrificedPieceKey, sacrificedPieceId } = gameState.pendingAscension;
+
+  const unitKeyMap = {
+    snowSoulLinker: ["SiphonSurge", "ColdHarvest"],
+    snowGlacialMage: ["WispShepherd", "GlacialSpread"],
+    snowIceWeaver: ["CrystallineArmor", "PermafrostAnchor"],
+    ashAshReaper: ["ExecutionersEdge", "SoulTax"],
+    ashMagmaShaper: ["ObsidianBulwark", "VolcanicSlam"]
+  };
+
+  const roleChoiceMap = {
     Shaper: ["MasterOfCreation", "TerritorialClaim"],
     Brawler: ["UnstoppableForce", "Vengeance"],
     Skirmisher: ["LethalPrecision", "HitAndRun"],
@@ -85,11 +274,12 @@ export function executeAscensionChoice(gameState, choice) {
     Priest: ["LeadersWard", "Martyrdom"]
   };
 
-  if (!choiceMap[role]) return false;
-  const upgradeKey = choiceMap[role][choice === "PathA" ? 0 : 1];
+  const pair = (sacrificedPieceKey && unitKeyMap[sacrificedPieceKey]) || roleChoiceMap[role];
+  if (!pair) return false;
+  const upgradeKey = pair[choice === "PathA" ? 0 : 1];
   if (!upgradeKey) return false;
 
-  if (applyUpgrade(gameState, team, upgradeKey)) {
+  if (applyUpgrade(gameState, team, upgradeKey, sacrificedPieceId)) {
     gameState.factionPassives[team].ascension.isChosen = true;
     gameState.pendingAscension = null;
     return true;

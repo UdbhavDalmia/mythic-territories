@@ -739,6 +739,9 @@ function simulateMove(gameState, piece, target) {
             return tempState;
         }
         tempState.pieces = tempState.pieces.filter(p => p.id !== defender.id);
+        if (C.isRangedAttacker(simPiece)) {
+            return tempState;
+        }
     }
 
     simPiece.row = target.row;
@@ -795,7 +798,7 @@ function workerCreatePiece(r, c, key, team) {
 
 if (typeof self !== 'undefined') {
     self.onmessage = (event) => {
-        const { gameState, aiConfig: receivedConfig } = event.data;
+        const { gameState, aiConfig: receivedConfig, requestId } = event.data;
         const timeLimit = 3000;
 
         const DEFAULT_AI_CONFIG = {
@@ -856,6 +859,6 @@ if (typeof self !== 'undefined') {
         const endTime = performance.now();
 
         console.log(`Worker: AI decision took ${(endTime - startTime).toFixed(2)} ms.`);
-        self.postMessage({ bestAction });
+        self.postMessage({ bestAction, requestId });
     };
 }

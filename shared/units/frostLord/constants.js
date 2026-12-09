@@ -20,7 +20,7 @@ export const FROST_LORD_STATS = {
   veteranAbility: null
 };
 
-export const FROST_LORD_IMAGE = "units/frost-lord.webp";
+export const FROST_LORD_IMAGE = "units/frostLord.webp";
 export const FROST_LORD_VALUE = 1000;
 export const FROST_LORD_ROLE = "Tyrant"; // Leader piece in TEAM_PIECES.snow
 

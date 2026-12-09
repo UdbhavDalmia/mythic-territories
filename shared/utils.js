@@ -6,6 +6,9 @@
    ========================================================================== */
 import * as C from "./constants.js";
 import { UNIT_REGISTRY, isUnitInvulnerable, getUnitDynamicStats } from "./units/registry.js";
+import { applyShieldAbsorption, applyAbilityDamage } from "./combatHelpers.js";
+
+export { applyShieldAbsorption, applyAbilityDamage };
 
 const safe = (v, d = 0) => (typeof v === "number" ? v : d);
 
@@ -142,42 +145,82 @@ export function getEffectivePower(
    dealDamage() is the single authoritative combat resolver (no RNG).
    ========================================================================== */
 
-/**
- * Determines whether a piece is considered "strong" (elite brawlers, tanks, high-damage elites, or leaders).
- * Strong units do not gain formation bonuses from clustering or weaker units.
- */
-export function isStrongPiece(piece) {
-  if (!piece) return false;
+const SYNERGY_TIERS = {
+  // Top 3 (Apex) per faction
+  snowFrostLord: "apex",
+  snowSoulLinker: "apex",
+  snowGlacialMage: "apex",
+  ashAshTyrant: "apex",
+  ashAshReaper: "apex",
+  ashMagmaSpitter: "apex",
+  // Middle 4 (Vanguard) per faction
+  snowSoulFreeze: "vanguard",
+  snowRampagingYeti: "vanguard",
+  snowGlacialBrute: "vanguard",
+  snowIceWeaver: "vanguard",
+  ashScorchPriest: "vanguard",
+  ashBlazeboundBeast: "vanguard",
+  ashMagmaProwler: "vanguard",
+  ashMagmaShaper: "vanguard",
+  // Bottom 3 (Light) per faction
+  snowHoarfrostMystic: "light",
+  snowArcticTrapper: "light",
+  snowFrostbiteStalker: "light",
+  ashRiftForger: "light",
+  ashAshStrider: "light",
+  ashCinderScout: "light",
+  // Summons
+  snowIceWisp: "summon"
+};
+
+export function getSynergyTier(piece) {
+  if (!piece) return "light";
   if (piece.isLeader || (piece.key && (piece.key.includes("Lord") || piece.key.includes("Tyrant")))) {
-    return true;
+    return "apex";
+  }
+  if (SYNERGY_TIERS[piece.key]) {
+    return SYNERGY_TIERS[piece.key];
   }
   const typeStats = C.PIECE_TYPES[piece.key]?.stats;
   const baseHp = typeStats?.hp ?? piece.stats?.hp ?? piece.maxHp ?? 0;
   const baseStr = typeStats?.strength ?? piece.stats?.strength ?? piece.strength ?? 0;
-  return baseHp >= 10 || baseStr >= 4;
+  if (baseHp >= 10 || baseStr >= 4) return "apex";
+  if (baseHp >= 7 || baseStr >= 3) return "vanguard";
+  return "light";
 }
 
 /**
- * Determines whether a piece is considered "weaker" (non-elite minions, flankers, support).
+ * Determines whether a piece is in the Top 3 (Apex) tier.
+ * Apex units do not gain formation bonuses from grouping.
+ */
+export function isStrongPiece(piece) {
+  if (!piece) return false;
+  return getSynergyTier(piece) === "apex";
+}
+
+/**
+ * Determines whether a piece is eligible for formation synergy (Vanguard or Light, excluding Summons).
  */
 export function isWeakerPiece(piece) {
   if (!piece) return false;
-  return !isStrongPiece(piece);
+  const tier = getSynergyTier(piece);
+  return tier === "vanguard" || tier === "light";
 }
 
 /**
- * Computes formation synergy for a piece based on nearby allies and stronger anchors.
- *
- * Rules:
- * 1. Weaker units gain DEF, STR, and Control bonuses when grouped together in numbers
- *    or accompanied by stronger units.
- * 2. Weaker units also gain Voronoi territory weight multipliers and influence radius
- *    expansion to push back enemy territory and claim contested zones.
- * 3. Stronger units do NOT gain bonuses from weaker units or from grouping with weaker units
- *    (strictly asymmetric).
+ * Computes 3-tier formation synergy (Apex / Vanguard / Light, excluding Summons).
+ * Radius: 2.5 tiles.
+ * - Top 3 (Apex): 0 buffs.
+ * - Middle 4 (Vanguard): +1 STR, +1 DEF, +0.1 Control when near >=1 Apex OR >=2 other Vanguards.
+ * - Bottom 3 (Light):
+ *   - Combined Arms (>=1 Apex, >=1 Vanguard, >=1 other Light): +1 STR, +1 DEF, +0.3 Control
+ *   - Light + Vanguard (>=1 Vanguard, >=1 other Light): +1 DEF, +0.2 Control
+ *   - All 3 Lights (>=2 other Lights): +0.2 Control
  */
 export function getFormationSynergy(piece, gameState) {
+  const tier = getSynergyTier(piece);
   const neutral = {
+    tier,
     strBonus: 0,
     defBonus: 0,
     ctrlBonus: 0,
@@ -185,24 +228,26 @@ export function getFormationSynergy(piece, gameState) {
     radiusBonus: 0.0,
     allyCount: 0,
     hasStrongAlly: false,
-    isWeaker: false,
+    isWeaker: tier === "vanguard" || tier === "light",
+    label: null
   };
 
   if (!piece || !gameState?.pieces || !Array.isArray(gameState.pieces)) {
     return neutral;
   }
 
-  // Stronger units do NOT receive formation synergy boosts
-  if (!isWeakerPiece(piece)) {
+  // Apex (Top 3) and Summons receive no Formation Synergy buffs
+  if (tier === "apex" || tier === "summon") {
     return neutral;
   }
 
   const pCol = typeof piece.col === "number" ? piece.col : 0;
   const pRow = typeof piece.row === "number" ? piece.row : 0;
 
-  // Search nearby living allies within 2.5 tile radius
+  // Search nearby living non-summon allies within 2.5 tile radius
   const nearbyAllies = gameState.pieces.filter((other) => {
     if (!other || other.id === piece.id || other.team !== piece.team) return false;
+    if (getSynergyTier(other) === "summon") return false;
     if (typeof other.row !== "number" || typeof other.col !== "number") return false;
     if (other.currentHp !== undefined && other.currentHp <= 0) return false;
 
@@ -212,47 +257,86 @@ export function getFormationSynergy(piece, gameState) {
 
   const allyCount = nearbyAllies.length;
   if (allyCount === 0) {
-    return { ...neutral, isWeaker: true };
+    return neutral;
   }
 
-  const hasStrongAlly = nearbyAllies.some((other) => isStrongPiece(other));
-
-  // Stat boosts:
-  // - Defense: +1 with 1+ ally; +2 with a strong anchor or 3+ allies (max +2)
-  let defBonus = 1;
-  if (hasStrongAlly || allyCount >= 3) {
-    defBonus = 2;
+  let apexCount = 0;
+  let vanguardCount = 0;
+  let lightCount = 0;
+  for (const ally of nearbyAllies) {
+    const allyTier = getSynergyTier(ally);
+    if (allyTier === "apex") apexCount++;
+    else if (allyTier === "vanguard") vanguardCount++;
+    else if (allyTier === "light") lightCount++;
   }
 
-  // - Strength: +1 if 2+ allies (pack tactics) OR if accompanied by a strong ally (vanguard inspiration).
-  //             +2 if both in pack AND accompanied by strong ally.
-  let strBonus = 0;
-  if (allyCount >= 2 && hasStrongAlly) {
-    strBonus = 2;
-  } else if (allyCount >= 2 || hasStrongAlly) {
-    strBonus = 1;
+  const hasStrongAlly = apexCount >= 1;
+
+  if (tier === "vanguard") {
+    if (apexCount >= 1 || vanguardCount >= 2) {
+      return {
+        tier,
+        strBonus: 1,
+        defBonus: 1,
+        ctrlBonus: 0.1,
+        weightMult: 1.15,
+        radiusBonus: 0.15,
+        allyCount,
+        hasStrongAlly,
+        isWeaker: true,
+        label: apexCount >= 1 ? "Apex Escort" : "Vanguard Phalanx"
+      };
+    }
+    return { ...neutral, allyCount, hasStrongAlly };
   }
 
-  // - Control: +0.15 per ally, +0.25 if strong ally present (capped at +0.6)
-  const ctrlBonus = Math.min(0.6, (0.15 * allyCount) + (hasStrongAlly ? 0.25 : 0.0));
+  // Bottom 3 (Light) — "min 1 light" does NOT count self
+  if (apexCount >= 1 && vanguardCount >= 1 && lightCount >= 1) {
+    return {
+      tier,
+      strBonus: 1,
+      defBonus: 1,
+      ctrlBonus: 0.3,
+      weightMult: 1.25,
+      radiusBonus: 0.25,
+      allyCount,
+      hasStrongAlly: true,
+      isWeaker: true,
+      label: "Combined Arms"
+    };
+  }
 
-  // - Voronoi territory boosts:
-  // Push weight multiplier (repels opposing Voronoi radical bisectors without breaking cell clipping)
-  const weightMult = Math.min(1.35, 1.0 + (0.08 * allyCount) + (hasStrongAlly ? 0.12 : 0.0));
+  if (vanguardCount >= 1 && lightCount >= 1) {
+    return {
+      tier,
+      strBonus: 0,
+      defBonus: 1,
+      ctrlBonus: 0.2,
+      weightMult: 1.18,
+      radiusBonus: 0.18,
+      allyCount,
+      hasStrongAlly: false,
+      isWeaker: true,
+      label: "Vanguard Support"
+    };
+  }
 
-  // - Influence radius bonus (natural territorial reach in neutral/open space)
-  const radiusBonus = Math.min(0.4, (0.1 * allyCount) + (hasStrongAlly ? 0.15 : 0.0));
+  if (lightCount >= 2) {
+    return {
+      tier,
+      strBonus: 0,
+      defBonus: 0,
+      ctrlBonus: 0.2,
+      weightMult: 1.15,
+      radiusBonus: 0.15,
+      allyCount,
+      hasStrongAlly: false,
+      isWeaker: true,
+      label: "Light Pack"
+    };
+  }
 
-  return {
-    strBonus,
-    defBonus,
-    ctrlBonus: Number(ctrlBonus.toFixed(2)),
-    weightMult: Number(weightMult.toFixed(2)),
-    radiusBonus: Number(radiusBonus.toFixed(2)),
-    allyCount,
-    hasStrongAlly,
-    isWeaker: true,
-  };
+  return { ...neutral, allyCount, hasStrongAlly };
 }
 
 /**
@@ -371,6 +455,30 @@ export function getEffectiveDefense(piece, gameState) {
         def += safe(b.amount);
     });
 
+  // Ice Weaver Veteran (Glacial Fortress): +1 Defense while a Glacial Wall is active
+  if (
+    piece.key === "snowIceWeaver" &&
+    (piece.isVeteran || piece.ability?.isVeteranFortress) &&
+    (gameState?.glacialWalls || []).some((w) => w.type === "glacialArc" && (w.duration === undefined || w.duration > 0))
+  ) {
+    def += 1;
+  }
+
+  // Magma Shaper Passive (Obsidian Bastion): Grants nearby allies (Rad 1.5) +1 Defense
+  if (gameState?.pieces && piece.team === "ash") {
+    const hasNearbyMagmaShaper = gameState.pieces.some(
+      (other) =>
+        other &&
+        other.id !== piece.id &&
+        other.team === "ash" &&
+        other.key === "ashMagmaShaper" &&
+        (other.currentHp === undefined || other.currentHp > 0) &&
+        !other.isTrapped &&
+        Math.hypot(other.row - piece.row, other.col - piece.col) <= 1.55
+    );
+    if (hasNearbyMagmaShaper) def += 1;
+  }
+
   // Unstable Ground on own tile reduces effective defense
   if (
     (gameState?.unstableGrounds || []).some(
@@ -417,6 +525,11 @@ export function getEffectiveControl(piece, gameState) {
     }
   }
 
+  // Glacial Spread Ascension: +0.3 Territory Control for Snow units
+  if (gameState?.factionPassives?.[piece.team]?.ascension?.GlacialSpread) {
+    ctrl += 0.3;
+  }
+
   // Apply AColdFarewell Control Lock debuffs
   if (gameState && gameState.debuffs) {
     const lock = gameState.debuffs.find(d => d.pieceId === piece.id && d.name === "ColdFarewellControlLock");
@@ -425,7 +538,18 @@ export function getEffectiveControl(piece, gameState) {
     }
   }
 
-  return Math.max(0, ctrl);
+  return Math.max(0, Math.round(ctrl * 100) / 100);
+}
+
+function shouldIgnoreDefenseExecutionersEdge(attacker, defender, gameState) {
+  if (!attacker || !defender || !gameState?.factionPassives?.[attacker.team]?.ascension?.ExecutionersEdge) {
+    return false;
+  }
+  const baseStr = C.PIECE_TYPES[attacker.key]?.stats?.strength ?? attacker.strength ?? 1;
+  if (baseStr !== 1 && baseStr !== 2) return false;
+  const maxHp = defender.maxHp ?? C.PIECE_TYPES[defender.key]?.stats?.hp ?? 5;
+  const defHp = typeof defender.currentHp === "number" ? defender.currentHp : maxHp;
+  return defHp <= maxHp * 0.5;
 }
 
 /**
@@ -438,7 +562,8 @@ export function dealDamage(attacker, defender, gameState) {
   if (!attacker || !defender) return 0;
 
   const str = Math.round(getEffectiveStrength(attacker, gameState, defender));
-  const def = Math.round(getEffectiveDefense(defender, gameState));
+  const ignoreDef = shouldIgnoreDefenseExecutionersEdge(attacker, defender, gameState);
+  const def = ignoreDef ? 0 : Math.round(getEffectiveDefense(defender, gameState));
   const dmg = Math.max(1, str - def);
 
   // Guard against missing stat (pieces from old serialized states)
@@ -448,6 +573,9 @@ export function dealDamage(attacker, defender, gameState) {
     defender.currentHp = fallbackHp;
   }
 
+  attacker.turnsOutOfCombat = 0;
+  defender.turnsOutOfCombat = 0;
+
   let actualDmg = Math.min(defender.currentHp, dmg);
   if (isUnitInvulnerable(defender, gameState)) {
     actualDmg = 0;
@@ -456,31 +584,9 @@ export function dealDamage(attacker, defender, gameState) {
   // Passives triggering on Lethal Strike are now handled centrally in handlePieceCapture 
   // via applyAoeLethalPassives so they trigger identically across movement and AoE.
 
-  // Check if defender has a shield
-  const shieldIdx = (gameState.shields || []).findIndex(s => s.pieceId === defender.id);
-  if (shieldIdx !== -1 && actualDmg > 0) {
-    const shield = gameState.shields[shieldIdx];
-    if (shield.name === 'ObsidianPillarShield') {
-      const hp = typeof shield.hp === 'number' ? shield.hp : 2;
-      const absorbed = Math.min(actualDmg, hp);
-      shield.hp = hp - absorbed;
-      actualDmg = Math.max(0, actualDmg - absorbed);
-      if (shield.hp <= 0) {
-        gameState.shields.splice(shieldIdx, 1); // consume the shield
-        // Spawn Magma Shards trap terrain
-        gameState.specialTerrains = gameState.specialTerrains || [];
-        gameState.specialTerrains.push({
-          row: defender.row,
-          col: defender.col,
-          type: 'magmaShards',
-          duration: 2,
-          age: 0
-        });
-      }
-    } else {
-      actualDmg = Math.max(0, actualDmg - 1);
-      gameState.shields.splice(shieldIdx, 1); // consume the shield
-    }
+  if (actualDmg > 0) {
+    const shieldRes = applyShieldAbsorption(defender, actualDmg, gameState, { mutate: true });
+    actualDmg = shieldRes.remainingDmg;
   }
 
   defender.currentHp = Math.max(0, Math.round((defender.currentHp - actualDmg) * 10) / 10);
@@ -493,11 +599,18 @@ export function dealDamage(attacker, defender, gameState) {
     gameState.fateLinks.forEach(fl => {
       if (fl.sourceId === defender.id) {
         const boundEnemy = gameState.pieces.find(p => p.id === fl.targetId);
-        if (boundEnemy) {
+        if (boundEnemy && !isUnitInvulnerable(boundEnemy, gameState)) {
           boundEnemy.currentHp = Math.max(0, Math.round((boundEnemy.currentHp - actualDmg) * 10) / 10);
           if (Math.abs(boundEnemy.currentHp - Math.round(boundEnemy.currentHp)) < 1e-4) {
             boundEnemy.currentHp = Math.round(boundEnemy.currentHp);
           }
+          gameState.events = gameState.events || [];
+          gameState.events.push({
+            type: "ANIMATION",
+            name: "FateLinkMirror",
+            sourceId: defender.id,
+            targetId: boundEnemy.id
+          });
           // Note: if boundEnemy.currentHp <= 0, handlePieceCapture will fire
           // from isCaptureSuccessful's caller and Cold Snap will trigger there.
         }
@@ -561,20 +674,10 @@ export function previewDamage(attacker, defender, gameState) {
     return { dmg: 0, isFatal: false };
   }
   const str = Math.round(getEffectiveStrength(attacker, gameState, defender));
-  const def = Math.round(getEffectiveDefense(defender, gameState));
+  const ignoreDef = shouldIgnoreDefenseExecutionersEdge(attacker, defender, gameState);
+  const def = ignoreDef ? 0 : Math.round(getEffectiveDefense(defender, gameState));
   const dmg = Math.max(1, str - def);
-  let actualDmg = dmg;
-  const shieldIdx = (gameState.shields || []).findIndex(s => s.pieceId === defender.id);
-  if (shieldIdx !== -1) {
-    const shield = gameState.shields[shieldIdx];
-    if (shield.name === 'ObsidianPillarShield') {
-      const hp = typeof shield.hp === 'number' ? shield.hp : 2;
-      const absorbed = Math.min(actualDmg, hp);
-      actualDmg = Math.max(0, actualDmg - absorbed);
-    } else {
-      actualDmg = Math.max(0, actualDmg - 1);
-    }
-  }
+  const { remainingDmg: actualDmg } = applyShieldAbsorption(defender, dmg, gameState, { mutate: false });
 
   const defHp =
     typeof defender.currentHp === "number"
@@ -596,6 +699,11 @@ export function getEffectiveAgility(piece, gameState) {
     agi += dynamicStats.agilityBonus;
   }
 
+  // Glacial Spread Ascension: +0.2 Agility for Snow units
+  if (gameState?.factionPassives?.[piece.team]?.ascension?.GlacialSpread) {
+    agi += 0.2;
+  }
+
   // Apply AColdFarewell debuffs
   if (gameState && gameState.debuffs) {
     const debuff = gameState.debuffs.find(d => d.pieceId === piece.id && d.name === "ColdFarewellAgi");
@@ -604,7 +712,7 @@ export function getEffectiveAgility(piece, gameState) {
     }
   }
 
-  return Math.max(0, agi);
+  return Math.max(0, Math.round(agi * 100) / 100);
 }
 
 /**
@@ -623,6 +731,17 @@ export function getPieceMoveRadius(piece, gameState) {
   }
 
   return getEffectiveAgility(piece, gameState);
+}
+
+/**
+ * Returns a piece's attack reach in grid units.
+ * Ranged attackers use the greater of their movement radius and weapon range.
+ */
+export function getPieceAttackRadius(piece, gameState) {
+  const moveRadius = getPieceMoveRadius(piece, gameState);
+  if (!piece || !C.isRangedAttacker(piece)) return moveRadius;
+  const baseRange = typeof piece.range === "number" ? piece.range : (C.PIECE_TYPES[piece.key]?.stats?.range || 2);
+  return Math.max(moveRadius, baseRange);
 }
 
 export function getValidMoves(piece, gameState) {
@@ -740,6 +859,31 @@ export function getValidMoves(piece, gameState) {
         }
       }
     }
+  }
+
+  // Ranged attackers can also target enemies within their weapon attack radius with clear LOS
+  if (C.isRangedAttacker(piece)) {
+    const attackRadius = getPieceAttackRadius(piece, gameState);
+    (gameState.pieces || []).forEach((target) => {
+      if (!target || target.team === piece.team) return;
+      if (typeof target.currentHp === "number" && target.currentHp <= 0) return;
+      const dist = Math.hypot(target.row - piece.row, target.col - piece.col);
+      if (dist > attackRadius + 0.15) return;
+      const preview = previewDamage(piece, target, gameState);
+      if (preview.dmg <= 0) return;
+      const los = C.hasLineOfSight(piece.row, piece.col, target.row, target.col, gameState, {
+        ignoredPieceId: piece.id,
+        targetPieceId: target.id
+      });
+      if (los.hasLos) {
+        const tr = Math.round(target.row);
+        const tc = Math.round(target.col);
+        const key = `${tr},${tc}`;
+        if (!normalMovesMap.has(key)) {
+          normalMovesMap.set(key, { row: tr, col: tc });
+        }
+      }
+    });
   }
 
   // Add the normal BFS moves

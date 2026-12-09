@@ -197,7 +197,7 @@ export function useLobbyMatchmaking({
   const handleJoinSpecificRoom = async (rawCode) => {
     const code = (rawCode || '').trim().toUpperCase();
     if (!isValidRoomCode(code)) {
-      alert('Please enter a valid realm code (e.g. FROST-402).');
+      alert('Please enter a valid realm code (e.g. FROST-K7M4-Q9PX).');
       return;
     }
 
@@ -326,13 +326,10 @@ export function useLobbyMatchmaking({
 
   const handleHostRealm = async () => {
     triggerHaptic('medium');
-    let codeToUse = hostIsPublic ? hostAutoCode : (hostCustomCode || '').trim().toUpperCase();
-
-    if (!hostIsPublic) {
-      if (!isValidRoomCode(codeToUse)) {
-        alert('Invalid Custom Code. Must follow format (e.g. FROST-402).');
-        return;
-      }
+    const codeToUse = hostAutoCode;
+    if (!isValidRoomCode(codeToUse)) {
+      alert('A secure realm code is still being generated. Please try again.');
+      return;
     }
 
     setIsHosting(true);

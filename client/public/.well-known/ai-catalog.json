@@ -34,7 +34,7 @@
       "identifier": "urn:air:mythic-territories.xyz:game:rules",
       "displayName": "Mythic Territories Rules & Unit Guide",
       "type": "text/html",
-      "url": "https://mythic-territories.xyz/?page=rules",
+      "url": "https://mythic-territories.xyz/rules",
       "description": "Complete rules, turn structure, combat calculations, and unit stats for Frost and Ash factions.",
       "tags": [
         "rules",
@@ -57,7 +57,7 @@
       "identifier": "urn:air:mythic-territories.xyz:game:notes",
       "displayName": "Mythic Territories Patch Notes",
       "type": "text/html",
-      "url": "https://mythic-territories.xyz/?page=notes",
+      "url": "https://mythic-territories.xyz/notes",
       "description": "Changelog and release notes detailing balance patches, unit tweaks, and new features.",
       "tags": [
         "changelog",

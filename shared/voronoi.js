@@ -10,7 +10,7 @@
  * the Sutherland-Hodgman convex polygon clipping algorithm.
  */
 
-import { getFormationSynergy } from "./utils.js";
+import { getFormationSynergy, getEffectiveControl, getEffectiveStrength } from "./utils.js";
 
 export const MAP_BOUNDS = {
   minX: 0,
@@ -24,10 +24,12 @@ export const MAP_BOUNDS = {
  * When uncontested, a unit commands a natural aura of this radius.
  * When contested with enemy units, the Power Diagram bisector partitions the overlap.
  */
-export function getPieceInfluenceRadius(piece, synergy = null) {
+export function getPieceInfluenceRadius(piece, synergy = null, gameState = null) {
   if (!piece) return 1.4;
   const power = Number(piece.power) || 2;
-  const control = Number(piece.stats?.control ?? piece.control) || 0.1;
+  const control = gameState
+    ? getEffectiveControl(piece, gameState)
+    : Number(piece.stats?.control ?? piece.control) || 0.1;
   const isLeader = piece.key && (piece.key.includes('Lord') || piece.key.includes('Tyrant'));
   
   // Base territorial influence radius in board units (tiles)
@@ -60,11 +62,15 @@ export function createBoundedPolygon(cx, cy, radius, numSides = 16, bounds = MAP
 /**
  * Computes the baseline territorial weight for a piece.
  */
-export function getPieceTerritoryWeight(piece, synergy = null) {
+export function getPieceTerritoryWeight(piece, synergy = null, gameState = null) {
   if (!piece) return 1.0;
   const power = Number(piece.power) || 2;
-  const control = Number(piece.stats?.control ?? piece.control) || 0.1;
-  const strength = Number(piece.strength ?? piece.stats?.strength) || 2;
+  const control = gameState
+    ? getEffectiveControl(piece, gameState)
+    : Number(piece.stats?.control ?? piece.control) || 0.1;
+  const strength = gameState
+    ? getEffectiveStrength(piece, gameState)
+    : Number(piece.strength ?? piece.stats?.strength) || 2;
   const isLeader = piece.key && (piece.key.includes('Lord') || piece.key.includes('Tyrant'));
   
   // Weight in normalized [0, 10] space (where tile spacing is 1.0)
@@ -163,7 +169,7 @@ export function getPolygonCentroid(poly) {
  * @param {Object} bounds - Bounding box { minX, minY, maxX, maxY }
  * @returns {Object} { cells, frostArea, ashArea, frostShare, ashShare, frontlines }
  */
-export function computePowerDiagram(pieces = [], bounds = MAP_BOUNDS) {
+export function computePowerDiagram(pieces = [], bounds = MAP_BOUNDS, gameState = null) {
   const activePieces = pieces.filter(
     (p) => p && typeof p.col === 'number' && typeof p.row === 'number' && (p.currentHp === undefined || p.currentHp > 0)
   );
@@ -174,8 +180,8 @@ export function computePowerDiagram(pieces = [], bounds = MAP_BOUNDS) {
     const x = p.col + 0.5;
     const y = p.row + 0.5;
     const synergy = getFormationSynergy(p, { pieces: activePieces });
-    const weight = getPieceTerritoryWeight(p, synergy);
-    const radius = getPieceInfluenceRadius(p, synergy);
+    const weight = getPieceTerritoryWeight(p, synergy, gameState);
+    const radius = getPieceInfluenceRadius(p, synergy, gameState);
     const isLeader = p.isLeader || (p.key && (p.key.includes('Lord') || p.key.includes('Tyrant')));
     const numSides = isLeader ? 24 : 16;
     const basePoly = createBoundedPolygon(x, y, radius, numSides, bounds);

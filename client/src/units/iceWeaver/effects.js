@@ -168,4 +168,159 @@ export function spawnWallShatterEffect(row, col, gameState, isObsidian = false, 
   });
 }
 
+/**
+ * Spawns an Ice Shards ranged attack projectile from Ice Weaver toward its target.
+ */
+export function spawnIceShardsAttackEffect(sourceRow, sourceCol, targetRow, targetCol, gameState, onImpact = null) {
+  gameState.iceShardsAnimations = gameState.iceShardsAnimations || [];
+  const startX = (sourceCol + 0.5) * C.CELL_SIZE;
+  const startY = (sourceRow + 0.5) * C.CELL_SIZE;
+  const targetX = (targetCol + 0.5) * C.CELL_SIZE;
+  const targetY = (targetRow + 0.5) * C.CELL_SIZE;
+  const angle = Math.atan2(targetY - startY, targetX - startX);
+
+  gameState.iceShardsAnimations.push({
+    startX,
+    startY,
+    targetX,
+    targetY,
+    x: startX,
+    y: startY,
+    angle,
+    ticks: 0,
+    maxTicks: 16,
+    trail: [],
+    impacted: false,
+    shards: [],
+    onImpact
+  });
+}
+
+/**
+ * Draws flying Ice Shards projectiles and their impact frost burst.
+ */
+export function drawIceShardsAnimations(ctx, gameState) {
+  if (!gameState?.iceShardsAnimations?.length) return;
+  const img = gameState.images?.iceShardsProjectile;
+  const imgReady = img && img.complete && img.naturalWidth > 0;
+
+  for (let i = gameState.iceShardsAnimations.length - 1; i >= 0; i--) {
+    const anim = gameState.iceShardsAnimations[i];
+    anim.ticks++;
+
+    if (!anim.impacted) {
+      const progress = Math.min(1, anim.ticks / anim.maxTicks);
+      const eased = 1 - Math.pow(1 - progress, 2);
+      anim.x = anim.startX + (anim.targetX - anim.startX) * eased;
+      anim.y = anim.startY + (anim.targetY - anim.startY) * eased;
+
+      if (!gameState.lowDetail) {
+        anim.trail.push({
+          x: anim.x + (Math.random() - 0.5) * 10,
+          y: anim.y + (Math.random() - 0.5) * 10,
+          size: Math.random() * 3.5 + 1.5,
+          alpha: 0.85
+        });
+        for (let tIdx = anim.trail.length - 1; tIdx >= 0; tIdx--) {
+          const t = anim.trail[tIdx];
+          t.alpha -= 0.08;
+          if (t.alpha <= 0) {
+            anim.trail.splice(tIdx, 1);
+            continue;
+          }
+          ctx.fillStyle = `rgba(125, 211, 252, ${t.alpha})`;
+          ctx.beginPath();
+          ctx.arc(t.x, t.y, t.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.save();
+      ctx.translate(anim.x, anim.y);
+      ctx.rotate(anim.angle);
+      if (imgReady) {
+        const spriteSize = C.CELL_SIZE * 0.85;
+        if (!gameState.lowDetail) {
+          ctx.shadowColor = 'rgba(56, 189, 248, 0.85)';
+          ctx.shadowBlur = 12;
+        }
+        ctx.drawImage(img, -spriteSize / 2, -spriteSize / 2, spriteSize, spriteSize);
+        ctx.shadowBlur = 0;
+      } else {
+        ctx.fillStyle = '#38bdf8';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(16, 0);
+        ctx.lineTo(-10, -8);
+        ctx.lineTo(-6, 0);
+        ctx.lineTo(-10, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      if (anim.ticks >= anim.maxTicks) {
+        anim.impacted = true;
+        if (typeof anim.onImpact === 'function') {
+          anim.onImpact();
+          anim.onImpact = null;
+        }
+        const count = gameState.lowDetail ? 6 : 12;
+        for (let k = 0; k < count; k++) {
+          const a = Math.random() * Math.PI * 2;
+          const speed = Math.random() * 4.5 + 1.5;
+          anim.shards.push({
+            x: anim.targetX,
+            y: anim.targetY,
+            vx: Math.cos(a) * speed,
+            vy: Math.sin(a) * speed,
+            rot: Math.random() * Math.PI,
+            vrot: (Math.random() - 0.5) * 0.3,
+            size: Math.random() * 5 + 3,
+            alpha: 1
+          });
+        }
+        gameState.shockwaves = gameState.shockwaves || [];
+        gameState.shockwaves.push({
+          x: anim.targetX,
+          y: anim.targetY,
+          radius: 10,
+          life: 0.9,
+          color: '56, 189, 248'
+        });
+      }
+    } else {
+      for (let k = anim.shards.length - 1; k >= 0; k--) {
+        const s = anim.shards[k];
+        s.x += s.vx;
+        s.y += s.vy;
+        s.vx *= 0.9;
+        s.vy *= 0.9;
+        s.rot += s.vrot;
+        s.alpha -= 0.06;
+        if (s.alpha <= 0) {
+          anim.shards.splice(k, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.rotate(s.rot);
+        ctx.fillStyle = `rgba(125, 211, 252, ${s.alpha})`;
+        ctx.beginPath();
+        ctx.moveTo(0, -s.size);
+        ctx.lineTo(s.size * 0.5, s.size);
+        ctx.lineTo(-s.size * 0.5, s.size);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      if (anim.shards.length === 0) {
+        gameState.iceShardsAnimations.splice(i, 1);
+      }
+    }
+  }
+}
+
 

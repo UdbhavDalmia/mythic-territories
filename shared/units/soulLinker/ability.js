@@ -10,7 +10,7 @@ export const FATE_LINK_VALUES = {
 };
 
 function getPieceAt(r, c, pieces = []) {
-  return pieces.find(p => p.row === r && p.col === c) || null;
+  return pieces.find(p => Math.hypot(p.row - r, p.col - c) < 0.7) || null;
 }
 
 function emit(gs, event) {
@@ -29,22 +29,24 @@ export const FateLinkAbility = {
   targetType: "special",
   specialTargeting: (p, t, gs) => {
     const tp = getPieceAt(t.r, t.c, gs.pieces);
+    if (!tp || tp.id === p.id) return false;
     if (gs.abilityContext && gs.abilityContext.abilityKey === 'FateLink' && gs.abilityContext.step === 1) {
-      return tp && tp.team === p.team;
+      return true;
     }
-    return tp && tp.team !== p.team;
+    return tp.team !== p.team;
   },
   effect: (p, t, gs) => {
     const target2 = getPieceAt(t.r, t.c, gs.pieces);
     const target1 = t.target1 ? gs.pieces.find(pc => pc.id === t.target1.id) : null;
     if (target1 && target2) {
+      const duration = FATE_LINK_VALUES.duration + (p?.isVeteran || p?.isVeteranSoulAnchor ? 1 : 0);
       gs.fateLinks = gs.fateLinks || [];
       gs.fateLinks.push({
         sourceId: target1.id,
         targetId: target2.id,
-        duration: FATE_LINK_VALUES.duration
+        duration
       });
-      emit(gs, { type: "ANIMATION", name: "FateLinkCast", sourceId: target1.id, targetId: target2.id });
+      emit(gs, { type: "ANIMATION", name: "FateLinkCast", casterId: p.id, sourceId: target1.id, targetId: target2.id });
     }
   }
 };

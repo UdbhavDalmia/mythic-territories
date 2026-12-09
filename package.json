@@ -3,6 +3,10 @@
   "version": "2.0.0",
   "description": "Elemental turn-based tactical strategy game built with React and serverless Firebase Firestore multiplayer.",
   "type": "module",
+  "main": "server/functions.js",
+  "engines": {
+    "node": "22"
+  },
   "scripts": {
     "dev": "npm run --prefix client dev",
     "build": "npm --prefix client install && npm --prefix client run build",
@@ -11,6 +15,11 @@
     "deploy:hosting": "firebase deploy --only hosting",
     "deploy:rules": "firebase deploy --only firestore:rules",
     "test": "node --import ./test/helpers/registerHooks.js --test 'test/**/*.test.js' 'shared/units/**/*.test.js'",
+    "test:coverage": "rm -rf coverage && mkdir -p coverage/v8 && NODE_V8_COVERAGE=coverage/v8 node --import ./test/helpers/registerHooks.js --experimental-test-coverage --test-coverage-include='shared/**/*.js' --test-coverage-include='server/gameState.js' --test-coverage-include='client/src/utils/gameStateClone.js' --test-coverage-include='client/src/services/roomCode.js' --test-coverage-include='client/src/services/gameTerritory.js' --test-coverage-include='client/src/services/spriteAnimator.js' --test-coverage-include='client/src/services/haptics.js' --test-coverage-lines=70 --test-coverage-branches=65 --test-coverage-functions=55 --test 'test/**/*.test.js' 'shared/units/**/*.test.js' | tee coverage/summary.txt",
+    "test:e2e": "playwright test --project=desktop-chromium --project=mobile-chromium --project=short-landscape",
+    "test:a11y": "playwright test test/e2e/accessibility.spec.js --project=desktop-chromium --project=mobile-chromium",
+    "test:profile": "playwright test test/e2e/mobile-performance.profile.spec.js --project=mobile-profile",
+    "bundle:check": "node client/scripts/check-bundle-budgets.js",
     "test:units": "node --import ./test/helpers/registerHooks.js --test 'shared/units/**/*.test.js'",
     "test:integration": "node --import ./test/helpers/registerHooks.js --test 'test/integration/**/*.test.js'",
     "test:core": "node --import ./test/helpers/registerHooks.js --test 'test/unit/**/*.test.js'"
@@ -25,5 +34,13 @@
     "vite"
   ],
   "author": "Mythic Territories",
-  "license": "ISC"
+  "license": "ISC",
+  "dependencies": {
+    "firebase-admin": "14.6.0",
+    "firebase-functions": "7.4.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.11.1",
+    "@playwright/test": "^1.58.2"
+  }
 }

@@ -10,6 +10,8 @@ const firebaseConfig = {
 let appInstance = null;
 let dbInstance = null;
 let authInstance = null;
+let functionsInstance = null;
+let appCheckInstance = null;
 let appPromise = null;
 let dbPromise = null;
 let authPromiseInit = null;
@@ -20,10 +22,39 @@ async function getFirebaseApp() {
     appPromise = (async () => {
       const { initializeApp, getApps, getApp } = await import('firebase/app');
       appInstance = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+      const siteKey = import.meta.env.VITE_FIREBASE_APPCHECK_SITE_KEY;
+      if (siteKey && !appCheckInstance) {
+        const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import('firebase/app-check');
+        appCheckInstance = initializeAppCheck(appInstance, {
+          provider: new ReCaptchaEnterpriseProvider(siteKey),
+          isTokenAutoRefreshEnabled: true
+        });
+      }
       return appInstance;
     })();
   }
   return appPromise;
+}
+
+export async function getCloudFunctions() {
+  if (functionsInstance) return functionsInstance;
+  const [app, { getFunctions }] = await Promise.all([
+    getFirebaseApp(),
+    import('firebase/functions')
+  ]);
+  functionsInstance = getFunctions(app, 'us-central1');
+  return functionsInstance;
+}
+
+export async function callRoomCommand(payload) {
+  await getAuthUser();
+  const [functions, { httpsCallable }] = await Promise.all([
+    getCloudFunctions(),
+    import('firebase/functions')
+  ]);
+  const callable = httpsCallable(functions, 'roomCommand');
+  const result = await callable(payload);
+  return result.data;
 }
 
 export async function getDb() {

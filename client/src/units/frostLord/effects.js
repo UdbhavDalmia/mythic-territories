@@ -1,5 +1,6 @@
 import * as C from '@shared/constants.js';
 import { getPieceVisualState } from '../../effects/units/helpers.js';
+import { soundEngine } from '../../sounds/soundEngine.js';
 
 export function spawnFrostfallBlessingEffect(r, c, gameState) {
   // Just add a shockwave when cast
@@ -30,11 +31,18 @@ export function drawFrostfallBlessingAnimations(ctx, gameState) {
     gameState.knownFrostfallBlessings = [];
     gameState.frostfallBlessings = [];
     gameState.frostVignette = null;
+    soundEngine.stopLoopingSfx('FrostfallBlizzard', 0.35);
     return;
   }
   if (!gameState.frostfallShards) gameState.frostfallShards = [];
   if (!gameState.dyingFrostfallBlessings) gameState.dyingFrostfallBlessings = [];
   if (!gameState.knownFrostfallBlessings) gameState.knownFrostfallBlessings = [];
+
+  if ((gameState.frostfallBlessings || []).length > 0) {
+    soundEngine.startLoopingSfx('FrostfallBlizzard', 0.45, 0.5);
+  } else {
+    soundEngine.stopLoopingSfx('FrostfallBlizzard', 0.6);
+  }
 
   // Detect terminated blessings and trigger shatter sequence
   const currentIds = (gameState.frostfallBlessings || []).map(b => `${b.r},${b.c}`);

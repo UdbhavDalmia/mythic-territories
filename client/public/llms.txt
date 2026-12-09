@@ -9,8 +9,8 @@ Mythic Territories is a competitive, grid-based tactical strategy game built for
 ## Key Pages
 
 - [Home / Lobby](https://mythic-territories.xyz/) — Start a local match, play vs AI, or create/join an online room
-- [Rulebook & Unit Stats](https://mythic-territories.xyz/?page=rules) — Complete game rules, turn phases, combat formulas, unit stats, and strategy guide
-- [Patch Notes & Changelog](https://mythic-territories.xyz/?page=notes) — Balance adjustments, unit reworks, and feature updates
+- [Rulebook & Unit Stats](https://mythic-territories.xyz/rules) — Complete game rules, turn phases, combat formulas, unit stats, and strategy guide
+- [Patch Notes & Changelog](https://mythic-territories.xyz/notes) — Balance adjustments, unit reworks, and feature updates
 - [AI Resource Catalog](https://mythic-territories.xyz/.well-known/ai-catalog.json) — ARD capability manifest for AI agents
 - [Sitemap](https://mythic-territories.xyz/sitemap.xml) — XML sitemap indexing all public pages
 

@@ -257,12 +257,16 @@ describe('Integration: Multiplayer Networking, Serialization & Room Codes', () =
   // Room Code Utilities (roomCode.js)
   // =========================================================================
   describe('Room Code Generation, Validation & Formatting', () => {
-    test('generateRoomCode generates valid realm codes in format (FROST|EMBER)-DDD', async () => {
+    test('generateRoomCode generates valid high-entropy realm codes', async () => {
       const { generateRoomCode, isValidRoomCode } = await import(path.resolve(rootDir, 'client/src/services/roomCode.js'));
       for (let i = 0; i < 20; i++) {
         const code = generateRoomCode();
         assert.ok(isValidRoomCode(code), `Generated code ${code} must be valid according to isValidRoomCode`);
-        assert.match(code, /^(FROST|EMBER)-\d{3}$/, `Code must match (FROST|EMBER)-DDD regex: ${code}`);
+        assert.match(
+          code,
+          /^(FROST|EMBER)-[A-HJ-KM-NP-Z2-9]{4}-[A-HJ-KM-NP-Z2-9]{4}$/,
+          `Code must use the readable eight-character invite format: ${code}`
+        );
       }
     });
 

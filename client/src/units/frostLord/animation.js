@@ -6,7 +6,7 @@
 export const FROST_LORD_ANIMATION_CONFIG = {
   // Sprite configuration (for future sprite sheet animations)
   sprite: {
-    portrait: "/units/frost-lord.webp",
+    portrait: "/units/frostLord.webp",
     walkSheet: null, // Ready for future walk sprite strip
     frames: 1,
     frameRate: 140, // ms per frame

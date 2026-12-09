@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import Zap from 'lucide-react/dist/esm/icons/zap.js';
 import Swords from 'lucide-react/dist/esm/icons/swords.js';
+import Snowflake from 'lucide-react/dist/esm/icons/snowflake.js';
+import Flame from 'lucide-react/dist/esm/icons/flame.js';
 import KeyRound from 'lucide-react/dist/esm/icons/key-round.js';
 import Loader2 from 'lucide-react/dist/esm/icons/loader-2.js';
 import RefreshCw from 'lucide-react/dist/esm/icons/refresh-cw.js';
@@ -16,6 +18,7 @@ import RotateCcw from 'lucide-react/dist/esm/icons/rotate-ccw.js';
 import Radio from 'lucide-react/dist/esm/icons/radio.js';
 import X from 'lucide-react/dist/esm/icons/x.js';
 import { isValidRoomCode } from '../../services/roomCode.js';
+import useDialogFocus from '../../hooks/useDialogFocus.js';
 
 const formatTimeAgo = (ts) => {
   if (!ts) return 'Just now';
@@ -52,11 +55,18 @@ function MultiplayerModal({
   handleJoinSpecificRoom,
   openRooms
 }) {
+  const panelRef = useRef(null);
+  useDialogFocus(showMultiplayer && !showModes && !mpPanel, mpOverlayRef);
+  useDialogFocus(Boolean(mpPanel), panelRef);
   if (!showMultiplayer) return null;
 
   return (
             <div
           ref={mpOverlayRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="multiplayer-title"
+          tabIndex={-1}
           className={`fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 ${showModes && showMultiplayer
             ? 'bg-transparent backdrop-blur-none pointer-events-none overflow-hidden'
             : 'bg-void-black/80 backdrop-blur-md overflow-y-auto'
@@ -66,13 +76,17 @@ function MultiplayerModal({
             if (e.target === mpOverlayRef.current && !isTransitioningRef.current) handleCloseMp();
           }}
         >
-          <div className="modal-content w-full max-w-5xl my-auto py-6">
+          <div
+            className="modal-content w-full max-w-5xl my-auto py-6"
+            aria-hidden={Boolean(mpPanel)}
+            inert={mpPanel ? true : undefined}
+          >
             <div className="flex flex-col items-center">
 
               {/* Header */}
               <div className="mb-7 md:mb-10 text-center">
                 <p className="mb-2 font-label-caps text-[10px] tracking-[0.3em] text-on-surface-variant">Online PvP</p>
-                <h2 className="almendra-font text-xl sm:text-2xl md:text-3xl text-ember-gold tracking-widest uppercase font-bold">
+                <h2 id="multiplayer-title" className="almendra-font text-xl sm:text-2xl md:text-3xl text-ember-gold tracking-widest uppercase font-bold">
                   Multiplayer Realm
                 </h2>
               </div>
@@ -157,7 +171,7 @@ function MultiplayerModal({
               {/* Back button */}
               <button
                 ref={mpBackRef}
-                className="mt-8 md:mt-14 text-on-surface-variant hover:text-ember-gold transition-colors flex items-center gap-2 group cursor-pointer font-label-caps tracking-widest text-xs sm:text-sm"
+                className="mt-5 sm:mt-8 md:mt-14 min-h-11 px-3 text-on-surface-variant hover:text-ember-gold transition-colors flex items-center gap-2 group cursor-pointer font-label-caps tracking-widest text-xs sm:text-sm"
                 onClick={handleMpToModes}
               >
                 <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5 back-arrow-icon" aria-hidden="true" />
@@ -170,25 +184,30 @@ function MultiplayerModal({
           {/* Modal Overlay for Host Realm / Join Realm */}
           {mpPanel && (
             <div
-              className="fixed inset-0 z-[60] flex items-center justify-center bg-void-black/80 backdrop-blur-md p-4 sm:p-6"
+              ref={panelRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby={`${mpPanel}-realm-title`}
+              tabIndex={-1}
+              className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-void-black/80 backdrop-blur-md p-4 sm:p-6"
               onClick={(e) => {
                 if (e.target === e.currentTarget) setMpPanel(null);
               }}
             >
               {/* Host Realm Dialog */}
               {mpPanel === 'host' && (
-                <div className="w-full max-w-sm sm:max-w-md glass-obsidian border border-ice-light/35 rounded-lg p-5 sm:p-6 flex flex-col gap-4 shadow-2xl modal-pop-in relative">
+                <div className="w-full max-w-sm sm:max-w-md my-auto glass-obsidian border border-ice-light/35 rounded-lg p-5 sm:p-6 flex flex-col gap-4 shadow-2xl modal-pop-in relative">
                   {/* Header */}
                   <div className="flex items-center justify-between border-b border-outline/15 pb-3">
                     <div className="flex items-center gap-2">
                       <PlusCircle className="h-4 w-4 text-ice-light" />
-                      <span className="font-label-caps text-xs sm:text-sm text-pure-snow tracking-wider font-bold">Host Realm</span>
+                      <span id="host-realm-title" className="font-label-caps text-xs sm:text-sm text-pure-snow tracking-wider font-bold">Host Realm</span>
                     </div>
                     <button
                       type="button"
                       onClick={() => setMpPanel(null)}
-                      className="p-1 rounded text-on-surface-variant hover:text-pure-snow hover:bg-white/10 transition-colors cursor-pointer flex items-center justify-center"
-                      title="Close"
+                      className="min-h-11 min-w-11 rounded text-on-surface-variant hover:text-pure-snow hover:bg-white/10 transition-colors cursor-pointer flex items-center justify-center"
+                      aria-label="Close host realm dialog"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -201,7 +220,7 @@ function MultiplayerModal({
                       <button
                         type="button"
                         onClick={handleRerollCode}
-                        className="flex items-center gap-1 text-[10px] sm:text-[11px] font-label-caps text-ember-gold/80 hover:text-ember-gold transition-colors cursor-pointer"
+                        className="min-h-10 px-2 flex items-center gap-1 text-[10px] sm:text-[11px] font-label-caps text-ember-gold/80 hover:text-ember-gold transition-colors cursor-pointer"
                         title="Roll a new realm code"
                       >
                         <RotateCcw className="h-3 w-3" />
@@ -218,11 +237,12 @@ function MultiplayerModal({
                   {/* Visibility Segmented Toggle */}
                   <div className="flex flex-col gap-1.5">
                     <span className="font-label-caps text-[10px] sm:text-[11px] text-on-surface-variant tracking-wider uppercase">Realm Visibility</span>
-                    <div className="flex bg-void-black/70 p-1 rounded-md border border-outline/25">
+                    <div role="group" aria-label="Realm visibility" className="flex bg-void-black/70 p-1 rounded-md border border-outline/25">
                       <button
                         type="button"
                         onClick={() => setHostIsPublic(true)}
-                        className={`flex-1 py-2 px-3 rounded text-xs font-label-caps tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${hostIsPublic
+                        aria-pressed={hostIsPublic}
+                        className={`flex-1 min-h-11 py-2 px-3 rounded text-xs font-label-caps tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${hostIsPublic
                           ? 'bg-ember-gold/20 text-ember-gold border border-ember-gold/40 shadow-sm font-bold'
                           : 'text-on-surface-variant hover:text-pure-snow'
                           }`}
@@ -233,7 +253,8 @@ function MultiplayerModal({
                       <button
                         type="button"
                         onClick={() => setHostIsPublic(false)}
-                        className={`flex-1 py-2 px-3 rounded text-xs font-label-caps tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${!hostIsPublic
+                        aria-pressed={!hostIsPublic}
+                        className={`flex-1 min-h-11 py-2 px-3 rounded text-xs font-label-caps tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${!hostIsPublic
                           ? 'bg-ember-gold/20 text-ember-gold border border-ember-gold/40 shadow-sm font-bold'
                           : 'text-on-surface-variant hover:text-pure-snow'
                           }`}
@@ -258,18 +279,18 @@ function MultiplayerModal({
 
               {/* Join Realm Dialog */}
               {mpPanel === 'join' && (
-                <div className="w-full max-w-sm sm:max-w-md glass-obsidian border border-magma-core/35 rounded-lg p-5 sm:p-6 flex flex-col gap-4 shadow-2xl modal-pop-in relative">
+                <div className="w-full max-w-sm sm:max-w-md my-auto glass-obsidian border border-magma-core/35 rounded-lg p-5 sm:p-6 flex flex-col gap-4 shadow-2xl modal-pop-in relative">
                   {/* Header */}
                   <div className="flex items-center justify-between border-b border-outline/15 pb-3">
                     <div className="flex items-center gap-2">
                       <Lock className="h-4 w-4 text-magma-core" />
-                      <span className="font-label-caps text-xs sm:text-sm text-pure-snow tracking-wider font-bold">Join Realm</span>
+                      <span id="join-realm-title" className="font-label-caps text-xs sm:text-sm text-pure-snow tracking-wider font-bold">Join Realm</span>
                     </div>
                     <button
                       type="button"
                       onClick={() => setMpPanel(null)}
-                      className="p-1 rounded text-on-surface-variant hover:text-pure-snow hover:bg-white/10 transition-colors cursor-pointer flex items-center justify-center"
-                      title="Close"
+                      className="min-h-11 min-w-11 rounded text-on-surface-variant hover:text-pure-snow hover:bg-white/10 transition-colors cursor-pointer flex items-center justify-center"
+                      aria-label="Close join realm dialog"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -282,7 +303,7 @@ function MultiplayerModal({
                       <button
                         type="button"
                         onClick={handlePasteCode}
-                        className="flex items-center gap-1 text-[10px] sm:text-[11px] font-label-caps text-ember-gold/80 hover:text-ember-gold transition-colors cursor-pointer"
+                        className="min-h-10 px-2 flex items-center gap-1 text-[10px] sm:text-[11px] font-label-caps text-ember-gold/80 hover:text-ember-gold transition-colors cursor-pointer"
                         title="Paste from clipboard"
                       >
                         <Copy className="h-3 w-3" />
@@ -291,15 +312,16 @@ function MultiplayerModal({
                     </div>
                     <input
                       type="text"
-                      maxLength={9}
+                      maxLength={15}
                       value={roomCode}
                       onChange={handleRoomCodeChange}
-                      placeholder="FROST-402"
+                      placeholder="FROST-K7M4-Q9PX"
                       className="w-full bg-void-black/90 border border-outline/25 focus:border-ember-gold text-center text-xl sm:text-2xl tracking-[0.25em] py-2.5 sm:py-3 rounded-md font-mono font-bold text-ember-gold outline-none uppercase shadow-inner placeholder:text-on-surface-variant/25 transition-colors"
                       onKeyDown={(e) => { if (e.key === 'Enter' && isValidRoomCode(roomCode)) handleJoinSpecificRoom(roomCode); }}
                       autoComplete="off"
                       spellCheck="false"
                       autoFocus
+                      aria-label="Realm code"
                     />
                   </div>
 
@@ -332,14 +354,20 @@ function MultiplayerModal({
                             className="flex items-center justify-between p-2 rounded-md border border-outline/20 bg-void-black/70 hover:border-ember-gold/40 transition-all gap-3"
                           >
                             <div className="flex items-center gap-2">
-                              <span className="text-xs">{r.hostFaction === 'snow' ? '❄️' : r.hostFaction === 'ash' ? '🔥' : '⚔️'}</span>
+                              {r.hostFaction === 'snow' ? (
+                                <Snowflake className="h-3.5 w-3.5 text-ice-light" aria-hidden="true" />
+                              ) : r.hostFaction === 'ash' ? (
+                                <Flame className="h-3.5 w-3.5 text-magma-core" aria-hidden="true" />
+                              ) : (
+                                <Swords className="h-3.5 w-3.5 text-ember-gold" aria-hidden="true" />
+                              )}
                               <span className="font-mono text-xs font-bold text-pure-snow tracking-wider">{r.id}</span>
                               <span className="text-[10px] text-on-surface-variant">&bull; {formatTimeAgo(r.createdAt)}</span>
                             </div>
                             <button
                               type="button"
                               onClick={() => handleJoinSpecificRoom(r.id)}
-                              className="px-2.5 py-1 bg-ember-gold/15 hover:bg-ember-gold/30 border border-ember-gold/40 text-ember-gold font-bold text-[10px] tracking-wider rounded transition-all active:scale-95 cursor-pointer font-label-caps"
+                              className="min-h-10 px-3 py-1 bg-ember-gold/15 hover:bg-ember-gold/30 border border-ember-gold/40 text-ember-gold font-bold text-[10px] tracking-wider rounded transition-all active:scale-95 cursor-pointer font-label-caps"
                             >
                               JOIN
                             </button>

@@ -29,7 +29,7 @@ if (fs.existsSync(indexPath)) {
   let html = fs.readFileSync(indexPath, 'utf8');
   html = html.replace(
     /<link rel="stylesheet" crossorigin href="(\/assets\/index-[^"]+\.css)">/,
-    '<link rel="preload" as="style" href="$1" crossorigin><link rel="stylesheet" href="$1" crossorigin media="print" onload="this.media=\'all\'"><noscript><link rel="stylesheet" href="$1" crossorigin></noscript>'
+    '<link rel="preload" as="style" href="$1" crossorigin><link id="mt-async-css" rel="stylesheet" href="$1" crossorigin media="print"><noscript><link rel="stylesheet" href="$1" crossorigin></noscript><script>(function(){var l=document.getElementById(\'mt-async-css\');if(!l)return;if(l.sheet){l.media=\'all\';return;}l.addEventListener(\'load\',function(){l.media=\'all\';});})();</script>'
   );
   // Match entry module script tag and add modulepreload hint immediately before it to eliminate critical request chain warning
   html = html.replace(
@@ -38,6 +38,40 @@ if (fs.existsSync(indexPath)) {
   );
   fs.writeFileSync(indexPath, html);
   console.log('  ✓ Optimized dist/index.html: Made CSS non-render-blocking & entry JS async');
+
+  const STATIC_ROUTES = [
+    {
+      dir: 'rules',
+      url: 'https://mythic-territories.xyz/rules',
+      title: 'Rulebook & Unit Guide — Mythic Territories',
+      description: 'Master Mythic Territories rules, unit combat stats, faction traits, movement ranges, and special abilities for Frost and Ash.'
+    },
+    {
+      dir: 'notes',
+      url: 'https://mythic-territories.xyz/notes',
+      title: 'Patch Notes & Changelog — Mythic Territories',
+      description: 'Official patch notes, balance adjustments, unit reworks, and feature updates for Mythic Territories.'
+    }
+  ];
+
+  for (const route of STATIC_ROUTES) {
+    let routeHtml = html
+      .replace(/<title>[^<]*<\/title>/, `<title>${route.title}</title>`)
+      .replace(/(<meta\s+name="description"\s+content=")[^"]*(")/s, `$1${route.description}$2`)
+      .replace(/(<link\s+rel="canonical"\s+href=")[^"]*(")/, `$1${route.url}$2`)
+      .replace(/(<link\s+rel="alternate"\s+hreflang="x-default"\s+href=")[^"]*(")/, `$1${route.url}$2`)
+      .replace(/(<link\s+rel="alternate"\s+hreflang="en"\s+href=")[^"]*(")/, `$1${route.url}$2`)
+      .replace(/(<meta\s+property="og:title"\s+content=")[^"]*(")/, `$1${route.title}$2`)
+      .replace(/(<meta\s+property="og:description"\s+content=")[^"]*(")/s, `$1${route.description}$2`)
+      .replace(/(<meta\s+property="og:url"\s+content=")[^"]*(")/, `$1${route.url}$2`)
+      .replace(/(<meta\s+name="twitter:title"\s+content=")[^"]*(")/, `$1${route.title}$2`)
+      .replace(/(<meta\s+name="twitter:description"\s+content=")[^"]*(")/s, `$1${route.description}$2`);
+
+    const routeDir = path.join(DIST_DIR, route.dir);
+    fs.mkdirSync(routeDir, { recursive: true });
+    fs.writeFileSync(path.join(routeDir, 'index.html'), routeHtml);
+    console.log(`  ✓ Generated static SEO shell: dist/${route.dir}/index.html`);
+  }
 }
 
 const files = getAllFiles(DIST_DIR);

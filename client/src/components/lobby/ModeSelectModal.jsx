@@ -3,6 +3,7 @@ import Users from 'lucide-react/dist/esm/icons/users.js';
 import Globe2 from 'lucide-react/dist/esm/icons/globe-2.js';
 import Bot from 'lucide-react/dist/esm/icons/bot.js';
 import ArrowLeft from 'lucide-react/dist/esm/icons/arrow-left.js';
+import useDialogFocus from '../../hooks/useDialogFocus.js';
 
 function ModeSelectModal({
   showModes,
@@ -18,22 +19,27 @@ function ModeSelectModal({
   handleCardMouseLeave,
   navigateTo
 }) {
+  useDialogFocus(showModes && !showMultiplayer, modesOverlayRef);
   if (!showModes) return null;
 
   return (
     <div
       ref={modesOverlayRef}
-      className={`fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-void-black/80 backdrop-blur-md ${showModes && showMultiplayer ? 'pointer-events-none' : ''}`}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="mode-select-title"
+      tabIndex={-1}
+      className={`fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 sm:p-6 bg-void-black/80 backdrop-blur-md ${showModes && showMultiplayer ? 'pointer-events-none' : ''}`}
       style={{ opacity: 0 }}
       onClick={(e) => {
         if (e.target === modesOverlayRef.current && !isTransitioningRef.current) handleCloseModes();
       }}
     >
-      <div className="modal-content w-full max-w-5xl my-auto py-6">
+      <div className="modal-content w-full max-w-5xl my-auto py-2 sm:py-6">
         <div className="flex flex-col items-center">
-          <div className="mb-7 md:mb-10 text-center">
+          <div className="mb-4 sm:mb-7 md:mb-10 text-center">
             <p className="mb-2 font-label-caps text-[10px] tracking-[0.3em] text-on-surface-variant">Enter the conflict</p>
-            <h2 className="almendra-font text-xl sm:text-2xl md:text-3xl text-ember-gold tracking-widest uppercase font-bold">
+            <h2 id="mode-select-title" className="almendra-font text-xl sm:text-2xl md:text-3xl text-ember-gold tracking-widest uppercase font-bold">
               Select Game Mode
             </h2>
           </div>
@@ -44,6 +50,7 @@ function ModeSelectModal({
               ref={el => modeCardsRef.current[0] = el}
               className="card-frost glass-obsidian border border-outline/20 p-4 sm:p-6 md:p-8 rounded-xl flex flex-row md:flex-col items-center text-left md:text-center justify-start md:justify-center gap-4 sm:gap-6 group w-full cursor-pointer"
               style={{ opacity: 0 }}
+              data-no-sfx
               onClick={() => navigateTo('GAME', { mode: 'local' })}
               onMouseMove={handleCardMouseMove}
               onMouseLeave={handleCardMouseLeave}
@@ -100,7 +107,7 @@ function ModeSelectModal({
 
           <button
             ref={modesBackRef}
-            className="mt-8 md:mt-14 text-on-surface-variant hover:text-ember-gold transition-colors flex items-center gap-2 group cursor-pointer font-label-caps tracking-widest text-xs sm:text-sm"
+            className="mt-5 sm:mt-8 md:mt-14 min-h-11 px-3 text-on-surface-variant hover:text-ember-gold transition-colors flex items-center gap-2 group cursor-pointer font-label-caps tracking-widest text-xs sm:text-sm"
             onClick={handleCloseModes}
           >
             <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5 back-arrow-icon" aria-hidden="true" />

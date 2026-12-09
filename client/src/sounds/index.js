@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { soundEngine } from './soundEngine.js';
+import './unitSounds.js';
 
 export { soundEngine };
 export default soundEngine;

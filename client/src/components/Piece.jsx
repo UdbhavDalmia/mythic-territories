@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { loadGsap } from '../services/gsap.js';
 import { IMAGES, PIECE_TYPES } from '@shared/constants.js';
 import { getEffectivePower } from '@shared/utils.js';
+import Shield from 'lucide-react/dist/esm/icons/shield.js';
 
 let cachedGsap = null;
 const getGsap = () => {
@@ -30,6 +31,7 @@ function Piece({
   const getPieceInitialHp = (p) => typeof p.currentHp === 'number' ? p.currentHp : (p.maxHp || PIECE_TYPES[p.key]?.stats?.hp || 5);
   const prevCoords = useRef({ row: piece.row, col: piece.col });
   const prevHp = useRef(getPieceInitialHp(piece));
+  const handledMeteorOriginRef = useRef(null);
   
   const [damageTexts, setDamageTexts] = useState([]);
 
@@ -54,8 +56,10 @@ function Piece({
   // Faction themes
   const isSnow = piece.team === 'snow';
 
-  // 1. Initial pop-in summon animation on inner element
+  // 1. Initial pop-in summon animation (or delayed reveal after tornado summon)
+  const prevIsSummoning = useRef(!!piece.isSummoning);
   useEffect(() => {
+    if (piece.isDyingPreview || piece.isSummoning) return;
     if (innerRef.current) {
       getGsap().then(gsap => {
         if (innerRef.current) {
@@ -67,6 +71,20 @@ function Piece({
       });
     }
   }, []);
+
+  useEffect(() => {
+    if (prevIsSummoning.current && !piece.isSummoning && innerRef.current) {
+      getGsap().then(gsap => {
+        if (innerRef.current) {
+          gsap.fromTo(innerRef.current,
+            { scale: 0.35, opacity: 0 },
+            { scale: 1, opacity: 1, duration: 0.45, ease: "back.out(1.6)" }
+          );
+        }
+      });
+    }
+    prevIsSummoning.current = !!piece.isSummoning;
+  }, [piece.isSummoning]);
 
   // 2. Cell Glide Movement Animation strictly on pieceRef left/top
   useEffect(() => {
@@ -85,7 +103,8 @@ function Piece({
     // Check if position actually changed
     const moved = prevCoords.current.row !== piece.row || prevCoords.current.col !== piece.col;
     
-    if (piece.deathMeteorOrigin) {
+    if (piece.deathMeteorOrigin && handledMeteorOriginRef.current !== piece.deathMeteorOrigin) {
+      handledMeteorOriginRef.current = piece.deathMeteorOrigin;
       const origR = piece.deathMeteorOrigin.row;
       const origC = piece.deathMeteorOrigin.col;
       let originLeft = origC * 10;
@@ -107,23 +126,25 @@ function Piece({
           top: `${targetTop}%`,
           delay: 0.75,
           duration: 0.35,
-          ease: "power2.out",
-          onComplete: () => {
-            delete piece.deathMeteorOrigin;
-          }
+          ease: "power2.out"
         });
       });
       prevCoords.current = { row: piece.row, col: piece.col };
     } else if (moved) {
       getGsap().then(gsap => {
         if (!pieceRef.current) return;
-        // Animate movement from previous position
+        // Animate movement from previous position with subtle step-lift
         gsap.to(pieceRef.current, {
           left: `${targetLeft}%`,
           top: `${targetTop}%`,
-          duration: 0.35,
-          ease: "power2.out"
+          duration: 0.38,
+          ease: "power3.out"
         });
+        if (innerRef.current && !piece.meleeLungeTarget) {
+          gsap.timeline()
+            .to(innerRef.current, { scale: 1.07, duration: 0.16, ease: "power1.out" })
+            .to(innerRef.current, { scale: 1.0, duration: 0.22, ease: "power2.out" });
+        }
       });
       prevCoords.current = { row: piece.row, col: piece.col };
     } else {
@@ -173,21 +194,66 @@ function Piece({
   useEffect(() => {
     if (piece.isPhasing || piece.isAnimating) {
       if (innerRef.current) {
+        const lungeTarget = piece.meleeLungeTarget;
+        const isLocalTeamAsh = isAsh !== undefined ? isAsh : gameState?.playerTeam === 'ash';
         getGsap().then(gsap => {
           if (!innerRef.current) return;
           const timeline = gsap.timeline();
-          timeline.to(innerRef.current, {
-            scale: 1.15,
-            duration: 0.12,
-            ease: "power1.in"
-          }).to(innerRef.current, {
-            scale: 1.0,
-            duration: 0.2,
-            ease: "power2.out",
-            onComplete: () => {
-              if (onLungeComplete) onLungeComplete(piece.id);
-            }
-          });
+          if (lungeTarget && typeof lungeTarget.row === 'number' && typeof lungeTarget.col === 'number') {
+            const srcR = typeof lungeTarget.sourceR === 'number' ? lungeTarget.sourceR : piece.row;
+            const srcC = typeof lungeTarget.sourceC === 'number' ? lungeTarget.sourceC : piece.col;
+            const rawDx = lungeTarget.col - srcC;
+            const rawDy = lungeTarget.row - srcR;
+            const dx = isLocalTeamAsh ? -rawDx : rawDx;
+            const dy = isLocalTeamAsh ? -rawDy : rawDy;
+            const cellDist = Math.hypot(dx, dy);
+            const didMoveToTarget = Math.hypot(piece.row - srcR, piece.col - srcC) > 0.2;
+            const len = cellDist;
+            const ux = len > 0.01 ? dx / len : 0;
+            const uy = len > 0.01 ? dy / len : -1;
+            const cellPx = pieceRef.current?.offsetWidth || 64;
+            const lungeDist = didMoveToTarget ? cellPx * 0.25 : Math.max(0.55, cellDist - 0.35) * cellPx;
+            const recoilDist = cellPx * 0.18;
+
+            timeline
+              .to(innerRef.current, {
+                x: ux * lungeDist,
+                y: uy * lungeDist,
+                scale: 1.12,
+                duration: 0.13,
+                ease: "power2.in"
+              })
+              .to(innerRef.current, {
+                x: -ux * recoilDist,
+                y: -uy * recoilDist,
+                scale: 0.96,
+                duration: 0.13,
+                ease: "power1.out"
+              })
+              .to(innerRef.current, {
+                x: 0,
+                y: 0,
+                scale: 1.0,
+                duration: 0.14,
+                ease: "power2.out",
+                onComplete: () => {
+                  if (onLungeComplete) onLungeComplete(piece.id);
+                }
+              });
+          } else {
+            timeline.to(innerRef.current, {
+              scale: 1.15,
+              duration: 0.12,
+              ease: "power1.in"
+            }).to(innerRef.current, {
+              scale: 1.0,
+              duration: 0.2,
+              ease: "power2.out",
+              onComplete: () => {
+                if (onLungeComplete) onLungeComplete(piece.id);
+              }
+            });
+          }
         });
       }
     }
@@ -228,7 +294,9 @@ function Piece({
   return (
     <div 
       ref={pieceRef}
-      className="absolute w-[10%] h-[10%] z-20 flex items-center justify-center cursor-pointer select-none"
+      aria-hidden="true"
+      style={{ opacity: piece.isSummoning ? 0 : 1 }}
+      className={`absolute w-[10%] h-[10%] ${piece.isAnimating ? 'z-40' : 'z-20'} flex items-center justify-center ${piece.isSummoning ? 'pointer-events-none' : 'cursor-pointer'} select-none transition-opacity duration-200`}
       onClick={(e) => {
         e.stopPropagation();
         if (onClickRef.current) onClickRef.current(piece);
@@ -368,7 +436,9 @@ function Piece({
       {/* Inner Visual Container for clean rendering and transformations */}
       <div 
         ref={innerRef}
-        className={`relative w-full h-full flex items-center justify-center ${idleClass}`}
+        className={`relative w-full h-full flex items-center justify-center transition-all duration-500 ease-out ${
+          piece.isSummoning ? 'opacity-0 scale-50' : 'opacity-100 scale-100'
+        } ${idleClass}`}
       >
         {/* Unit Face Portrait Image */}
         <img 
@@ -396,7 +466,7 @@ function Piece({
                 className="absolute -top-1 -left-1 z-30 px-1 py-0.5 rounded-full bg-purple-950/90 border border-purple-400/80 text-[9px] font-bold text-purple-200 flex items-center gap-0.5 shadow-[0_0_8px_rgba(168,85,247,0.8)] pointer-events-none"
                 title={`Obsidian Shield: ${activeShield.hp !== undefined ? activeShield.hp : 2} HP`}
               >
-                <span>🛡️</span>
+                <Shield className="h-2.5 w-2.5" aria-hidden="true" />
                 <span>{activeShield.hp !== undefined ? activeShield.hp : 2}</span>
               </div>
             )}
@@ -475,6 +545,8 @@ export default React.memo(Piece, (prev, next) => {
       p1.hasPriestsWard !== p2.hasPriestsWard ||
       p1.hasPermanentAegis !== p2.hasPermanentAegis ||
       p1.isAnimating !== p2.isAnimating ||
+      p1.isSummoning !== p2.isSummoning ||
+      p1.meleeLungeTarget !== p2.meleeLungeTarget ||
       p1.isPhasing !== p2.isPhasing ||
       p1.shrineBoost !== p2.shrineBoost ||
       p1.anchorBoost !== p2.anchorBoost ||
@@ -486,14 +558,17 @@ export default React.memo(Piece, (prev, next) => {
   }
 
   // Check if status shields for this specific piece changed
-  const prevShield = (prev.gameState?.shields || []).find(s => s.pieceId === prev.piece.id);
-  const nextShield = (next.gameState?.shields || []).find(s => s.pieceId === next.piece.id);
-  if (
-    prevShield?.duration !== nextShield?.duration ||
-    prevShield?.name !== nextShield?.name ||
-    prevShield?.hp !== nextShield?.hp
-  ) {
-    return false;
+  const prevShields = (prev.gameState?.shields || []).filter(s => s.pieceId === prev.piece.id);
+  const nextShields = (next.gameState?.shields || []).filter(s => s.pieceId === next.piece.id);
+  if (prevShields.length !== nextShields.length) return false;
+  for (let i = 0; i < prevShields.length; i++) {
+    if (
+      prevShields[i]?.duration !== nextShields[i]?.duration ||
+      prevShields[i]?.name !== nextShields[i]?.name ||
+      prevShields[i]?.hp !== nextShields[i]?.hp
+    ) {
+      return false;
+    }
   }
 
   // Check if effective power changed for badge display

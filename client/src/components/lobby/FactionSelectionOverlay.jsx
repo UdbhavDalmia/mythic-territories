@@ -12,6 +12,10 @@ import ArrowLeft from 'lucide-react/dist/esm/icons/arrow-left.js';
 import Shield from 'lucide-react/dist/esm/icons/shield.js';
 import ChevronRight from 'lucide-react/dist/esm/icons/chevron-right.js';
 import Lock from 'lucide-react/dist/esm/icons/lock.js';
+import Flame from 'lucide-react/dist/esm/icons/flame.js';
+import Snowflake from 'lucide-react/dist/esm/icons/snowflake.js';
+import Swords from 'lucide-react/dist/esm/icons/swords.js';
+import useDialogFocus from '../../hooks/useDialogFocus.js';
 
 function FactionSelectionOverlay({
   showFactionSelection,
@@ -32,11 +36,16 @@ function FactionSelectionOverlay({
   snowBtnState,
   ashBtnState
 }) {
+  useDialogFocus(showFactionSelection, factionOverlayRef);
   if (!showFactionSelection) return null;
 
   return (
             <div
           ref={factionOverlayRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="faction-select-title"
+          tabIndex={-1}
           className="fixed inset-0 z-50 flex flex-col items-center justify-start pt-1 sm:pt-2 md:pt-3 pb-2 px-2 sm:px-4 md:px-6 bg-void-black/92 backdrop-blur-xl overflow-y-auto"
           style={{ opacity: 0 }}
         >
@@ -46,11 +55,11 @@ function FactionSelectionOverlay({
               {/* Header */}
               <div className="flex flex-col items-center text-center mb-1 sm:mb-1.5">
                 <div className="flex items-center gap-1.5 text-ember-gold/70 text-[8px] sm:text-[9px] font-label-caps tracking-[0.25em] uppercase">
-                  <span>⚔️</span>
+                  <Swords className="h-3 w-3" aria-hidden="true" />
                   <span>CLASH OF REALMS</span>
-                  <span>⚔️</span>
+                  <Swords className="h-3 w-3" aria-hidden="true" />
                 </div>
-                <h2 className="almendra-font text-lg sm:text-2xl md:text-3xl text-ember-gold tracking-widest uppercase font-bold drop-shadow-[0_2px_14px_rgba(245,158,11,0.4)]">
+                <h2 id="faction-select-title" className="almendra-font text-lg sm:text-2xl md:text-3xl text-ember-gold tracking-widest uppercase font-bold drop-shadow-[0_2px_14px_rgba(245,158,11,0.4)]">
                   CHOOSE YOUR FACTION
                 </h2>
                 <p className="text-on-surface-variant font-label-caps text-[8px] sm:text-[10px] tracking-[0.18em] uppercase opacity-75 mt-0">
@@ -70,7 +79,7 @@ function FactionSelectionOverlay({
                     </strong>
                     <button
                       type="button"
-                      className="ml-1 px-2 py-0.5 text-[9px] sm:text-[10px] bg-ember-gold/15 hover:bg-ember-gold/30 border border-ember-gold/40 text-ember-gold hover:text-pure-snow rounded-lg cursor-pointer transition-all active:scale-95 font-label-caps flex items-center gap-1 shadow-sm"
+                      className="ml-1 min-h-10 px-3 text-[9px] sm:text-[10px] bg-ember-gold/15 hover:bg-ember-gold/30 border border-ember-gold/40 text-ember-gold hover:text-pure-snow rounded-lg cursor-pointer transition-all active:scale-95 font-label-caps flex items-center gap-1 shadow-sm"
                       onClick={() => handleCopyInviteLink(currentRoomId)}
                       title="Copy Realm Invite Link"
                     >
@@ -100,7 +109,7 @@ function FactionSelectionOverlay({
               <div className="flex md:hidden flex-col gap-2.5 w-full max-w-lg my-1">
                 {/* Mobile Frost Card */}
                 <div
-                  className={`card-frost card-no-tilt glass-obsidian border rounded-2xl overflow-hidden flex flex-row items-center p-2.5 gap-2.5 transition-all duration-300 cursor-pointer ${snowBtnState.status === 'mine'
+                  className={`card-frost card-no-tilt glass-obsidian border rounded-2xl overflow-hidden flex flex-row items-center p-2.5 gap-2.5 transition-all duration-300 ${snowBtnState.status === 'mine'
                     ? 'border-emerald-400/80 ring-2 ring-emerald-400/50 shadow-[0_0_25px_rgba(52,211,153,0.3)]'
                     : snowBtnState.status === 'occupied'
                       ? 'border-outline/20 opacity-55 grayscale-[35%]'
@@ -108,7 +117,6 @@ function FactionSelectionOverlay({
                         ? 'border-ice-light ring-2 ring-ice-light/35 bg-sky-950/30'
                         : 'border-ice-light/30 bg-sky-950/20'
                     }`}
-                  onClick={() => !snowBtnState.disabled && handleSelectFaction('snow')}
                 >
                   <div className="w-24 sm:w-28 h-36 sm:h-40 flex-shrink-0 flex items-center justify-center border-r border-ice-light/20 pr-1 relative">
                     <FactionBanner faction="frost" idPrefix="lobby-frost-m" className="h-full w-auto" />
@@ -116,7 +124,7 @@ function FactionSelectionOverlay({
                   <div className="flex-1 flex flex-col justify-between h-full py-0.5 gap-1.5">
                     <div>
                       <div className="flex items-center gap-1.5 mb-0.5">
-                        <span className="text-sm">❄</span>
+                        <Snowflake className="h-4 w-4 text-ice-light" aria-hidden="true" />
                         <h3 className="text-sm sm:text-base text-ice-light tracking-widest uppercase almendra-font font-bold">
                           FROST DOMAIN
                         </h3>
@@ -148,7 +156,7 @@ function FactionSelectionOverlay({
 
                 {/* Mobile Ash Card */}
                 <div
-                  className={`card-fire card-no-tilt glass-obsidian border rounded-2xl overflow-hidden flex flex-row items-center p-2.5 gap-2.5 transition-all duration-300 cursor-pointer ${ashBtnState.status === 'mine'
+                  className={`card-fire card-no-tilt glass-obsidian border rounded-2xl overflow-hidden flex flex-row items-center p-2.5 gap-2.5 transition-all duration-300 ${ashBtnState.status === 'mine'
                     ? 'border-emerald-400/80 ring-2 ring-emerald-400/50 shadow-[0_0_25px_rgba(52,211,153,0.3)]'
                     : ashBtnState.status === 'occupied'
                       ? 'border-outline/20 opacity-55 grayscale-[35%]'
@@ -156,7 +164,6 @@ function FactionSelectionOverlay({
                         ? 'border-magma-core ring-2 ring-magma-core/35 bg-rose-950/30'
                         : 'border-magma-core/30 bg-rose-950/20'
                     }`}
-                  onClick={() => !ashBtnState.disabled && handleSelectFaction('ash')}
                 >
                   <div className="w-24 sm:w-28 h-36 sm:h-40 flex-shrink-0 flex items-center justify-center border-r border-magma-core/20 pr-1 relative">
                     <FactionBanner faction="ash" idPrefix="lobby-ash-m" className="h-full w-auto" />
@@ -164,7 +171,7 @@ function FactionSelectionOverlay({
                   <div className="flex-1 flex flex-col justify-between h-full py-0.5 gap-1.5">
                     <div>
                       <div className="flex items-center gap-1.5 mb-0.5">
-                        <span className="text-sm">🔥</span>
+                        <Flame className="h-4 w-4 text-magma-core" aria-hidden="true" />
                         <h3 className="text-sm sm:text-base text-magma-core tracking-widest uppercase almendra-font font-bold">
                           ASH DOMAIN
                         </h3>
@@ -201,7 +208,7 @@ function FactionSelectionOverlay({
                 {/* LEFT: FROST HERALDIC BANNER PILLAR (SEAMLESSLY CONNECTED AT TOP) */}
                 <div
                   ref={snowCardRef}
-                  className={`glass-obsidian border-t border-b border-l border-r-0 rounded-l-2xl rounded-r-none overflow-hidden flex flex-col items-center justify-center relative p-3 w-56 lg:w-64 xl:w-72 h-full flex-shrink-0 cursor-pointer transition-all duration-300 z-10 ${snowBtnState.status === 'mine'
+                  className={`glass-obsidian border-t border-b border-l border-r-0 rounded-l-2xl rounded-r-none overflow-hidden flex flex-col items-center justify-center relative p-3 w-56 lg:w-64 xl:w-72 h-full flex-shrink-0 transition-all duration-300 z-10 ${snowBtnState.status === 'mine'
                     ? 'border-emerald-400/80 shadow-[0_0_30px_rgba(52,211,153,0.3)] bg-sky-950/30'
                     : snowBtnState.status === 'occupied'
                       ? 'border-outline/20 opacity-55 grayscale-[35%]'
@@ -212,7 +219,6 @@ function FactionSelectionOverlay({
                   style={{ opacity: 0 }}
                   onMouseEnter={() => setHoveredFaction('snow')}
                   onMouseLeave={() => setHoveredFaction(null)}
-                  onClick={() => !snowBtnState.disabled && handleSelectFaction('snow')}
                 >
                   {/* Atmospheric Radial Aura */}
                   <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_rgba(56,189,248,0.28)_0%,_transparent_75%)] pointer-events-none" />
@@ -253,7 +259,7 @@ function FactionSelectionOverlay({
 
                   {/* TOP HALF: SNOW REGION (FLUSH OVERLAP BY 1PX, ZERO DIVIDING LINE) */}
                   <div
-                    className={`glass-obsidian border-t border-b border-r border-l-0 rounded-r-2xl rounded-l-none -ml-[1px] mr-6 lg:mr-8 p-4 lg:p-5 flex flex-col justify-between transition-all duration-300 cursor-pointer h-[180px] lg:h-[195px] ${snowBtnState.status === 'mine'
+                    className={`glass-obsidian border-t border-b border-r border-l-0 rounded-r-2xl rounded-l-none -ml-[1px] mr-6 lg:mr-8 p-4 lg:p-5 flex flex-col justify-between transition-all duration-300 h-[180px] lg:h-[195px] ${snowBtnState.status === 'mine'
                       ? 'border-emerald-400/80 shadow-[0_0_30px_rgba(52,211,153,0.3)] bg-sky-950/30'
                       : snowBtnState.status === 'occupied'
                         ? 'border-outline/20 opacity-55 grayscale-[35%]'
@@ -263,11 +269,10 @@ function FactionSelectionOverlay({
                       }`}
                     onMouseEnter={() => setHoveredFaction('snow')}
                     onMouseLeave={() => setHoveredFaction(null)}
-                    onClick={() => !snowBtnState.disabled && handleSelectFaction('snow')}
                   >
                     <div>
                       <div className="flex items-center gap-2 mb-1.5">
-                        <span className="text-base sm:text-lg">❄</span>
+                        <Snowflake className="h-5 w-5 text-ice-light" aria-hidden="true" />
                         <h3 className="text-lg sm:text-xl md:text-2xl text-ice-light tracking-widest uppercase almendra-font font-bold drop-shadow-[0_0_12px_rgba(56,189,248,0.45)]">
                           FROST DOMAIN
                         </h3>
@@ -301,7 +306,7 @@ function FactionSelectionOverlay({
 
                   {/* BOTTOM HALF: ASH REGION (FLUSH OVERLAP BY 1PX, ZERO DIVIDING LINE) */}
                   <div
-                    className={`glass-obsidian border-t border-b border-l border-r-0 rounded-l-2xl rounded-r-none ml-6 lg:ml-8 -mr-[1px] p-4 lg:p-5 flex flex-col justify-between transition-all duration-300 cursor-pointer h-[180px] lg:h-[195px] ${ashBtnState.status === 'mine'
+                    className={`glass-obsidian border-t border-b border-l border-r-0 rounded-l-2xl rounded-r-none ml-6 lg:ml-8 -mr-[1px] p-4 lg:p-5 flex flex-col justify-between transition-all duration-300 h-[180px] lg:h-[195px] ${ashBtnState.status === 'mine'
                       ? 'border-emerald-400/80 shadow-[0_0_30px_rgba(52,211,153,0.3)] bg-rose-950/30'
                       : ashBtnState.status === 'occupied'
                         ? 'border-outline/20 opacity-55 grayscale-[35%]'
@@ -311,11 +316,10 @@ function FactionSelectionOverlay({
                       }`}
                     onMouseEnter={() => setHoveredFaction('ash')}
                     onMouseLeave={() => setHoveredFaction(null)}
-                    onClick={() => !ashBtnState.disabled && handleSelectFaction('ash')}
                   >
                     <div>
                       <div className="flex items-center gap-2 mb-1.5">
-                        <span className="text-base sm:text-lg">🔥</span>
+                        <Flame className="h-5 w-5 text-magma-core" aria-hidden="true" />
                         <h3 className="text-lg sm:text-xl md:text-2xl text-magma-core tracking-widest uppercase almendra-font font-bold drop-shadow-[0_0_12px_rgba(239,68,68,0.45)]">
                           ASH DOMAIN
                         </h3>
@@ -352,7 +356,7 @@ function FactionSelectionOverlay({
                 {/* RIGHT: ASH HERALDIC BANNER PILLAR (SEAMLESSLY CONNECTED AT BOTTOM) */}
                 <div
                   ref={ashCardRef}
-                  className={`glass-obsidian border-t border-b border-r border-l-0 rounded-r-2xl rounded-l-none overflow-hidden flex flex-col items-center justify-center relative p-3 w-56 lg:w-64 xl:w-72 h-full flex-shrink-0 cursor-pointer transition-all duration-300 z-10 ${ashBtnState.status === 'mine'
+                  className={`glass-obsidian border-t border-b border-r border-l-0 rounded-r-2xl rounded-l-none overflow-hidden flex flex-col items-center justify-center relative p-3 w-56 lg:w-64 xl:w-72 h-full flex-shrink-0 transition-all duration-300 z-10 ${ashBtnState.status === 'mine'
                     ? 'border-emerald-400/80 shadow-[0_0_30px_rgba(52,211,153,0.3)] bg-rose-950/30'
                     : ashBtnState.status === 'occupied'
                       ? 'border-outline/20 opacity-55 grayscale-[35%]'
@@ -363,7 +367,6 @@ function FactionSelectionOverlay({
                   style={{ opacity: 0 }}
                   onMouseEnter={() => setHoveredFaction('ash')}
                   onMouseLeave={() => setHoveredFaction(null)}
-                  onClick={() => !ashBtnState.disabled && handleSelectFaction('ash')}
                 >
                   {/* Atmospheric Radial Aura */}
                   <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_rgba(239,68,68,0.28)_0%,_transparent_75%)] pointer-events-none" />

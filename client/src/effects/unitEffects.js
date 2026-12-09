@@ -19,5 +19,6 @@ export * from '@ashTyrantClient/effects.js';
 export * from '@glacialMageClient/effects.js';
 export * from '@soulLinkerClient/effects.js';
 export * from '@magmaShaperClient/effects.js';
+export * from '@ashReaperClient/effects.js';
 export * from '@iceWispClient/effects.js';
 export * from '@iceWeaverClient/effects.js';

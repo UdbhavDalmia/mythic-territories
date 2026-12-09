@@ -3,6 +3,8 @@
  * - Active: Obsidian Pillar (Wall creation, Ally shield, or Enemy knockback)
  */
 
+import { applyAbilityDamage, applyDebuffToPiece } from "../../combatHelpers.js";
+
 export const OBSIDIAN_PILLAR_VALUES = {
   range: 2,
   duration: 2,
@@ -76,11 +78,12 @@ export const ObsidianPillarAbility = {
     if (tp.team === p.team) {
       gs.shields = gs.shields || [];
       const existingIdx = gs.shields.findIndex((s) => s.pieceId === tp.id);
+      const shieldHp = (OBSIDIAN_PILLAR_VALUES.shieldHp || 2) + ((p.isVeteran || p.isVeteranVolcanicBastion) ? 1 : 0);
       const shieldData = {
         pieceId: tp.id,
         duration: OBSIDIAN_PILLAR_VALUES.shieldDuration || 2,
-        hp: OBSIDIAN_PILLAR_VALUES.shieldHp || 2,
-        maxHp: OBSIDIAN_PILLAR_VALUES.shieldHp || 2,
+        hp: shieldHp,
+        maxHp: shieldHp,
         name: "ObsidianPillarShield"
       };
       if (existingIdx !== -1) {
@@ -104,9 +107,7 @@ export const ObsidianPillarAbility = {
       const dmg = OBSIDIAN_PILLAR_VALUES.damage || 1;
       tp.power = Math.max(0, tp.power - dmg);
       if (typeof tp.currentHp === "number") {
-        if (!(tp.key === 'snowFrostLord' && tp.hasHelpFromAboveActive)) {
-          tp.currentHp = Math.max(0, Math.round((tp.currentHp - dmg) * 10) / 10);
-        }
+        applyAbilityDamage(tp, dmg, gs);
       }
 
       const dr = tp.row - p.row;
@@ -164,13 +165,12 @@ export const ObsidianPillarAbility = {
         if (gs.snowTerritory) gs.snowTerritory.delete(pillarPos);
         if (gs.territoryCaptureTurn) gs.territoryCaptureTurn[pillarPos] = gs.turnCount;
       } else {
-        if (!tp.isSteadfast) {
-          tp.isDazed = true;
-          tp.dazedFor = Math.max(tp.dazedFor || 0, 2);
-        }
+        applyDebuffToPiece(tp, p.team, { type: "daze", duration: 2 }, gs);
 
         const blocker = getPieceAt(destR, destC, gs.pieces);
-        if (blocker && !blocker.isSteadfast) {
+        if (blocker && blocker.team !== p.team) {
+          applyDebuffToPiece(blocker, p.team, { type: "daze", duration: 2 }, gs);
+        } else if (blocker && !blocker.isSteadfast) {
           blocker.isDazed = true;
           blocker.dazedFor = Math.max(blocker.dazedFor || 0, 2);
         }

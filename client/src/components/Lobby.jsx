@@ -796,7 +796,7 @@ export default function Lobby({ navigateTo, onWarm }) {
   }, [showFactionSelection]);
 
   return (
-    <div ref={pageRef} className="relative h-screen h-[100dvh] max-h-screen max-h-[100dvh] flex flex-col justify-between overflow-hidden bg-void-black text-on-surface select-none font-body-md">
+    <div ref={pageRef} className="relative min-h-screen min-h-[100dvh] flex flex-col justify-between overflow-x-hidden overflow-y-auto bg-void-black text-on-surface select-none font-body-md">
 
       {/* Background */}
       <div
@@ -825,6 +825,11 @@ export default function Lobby({ navigateTo, onWarm }) {
       </div>
 
       {/* ── SCREEN 1: MAIN MENU HERO & FOOTER ── */}
+      <div
+        className="relative z-10 flex min-h-0 flex-1 flex-col"
+        aria-hidden={showModes || showMultiplayer || showFactionSelection}
+        inert={showModes || showMultiplayer || showFactionSelection ? true : undefined}
+      >
       <LobbyHero
         recoverableSession={recoverableSession}
         handleResumeSession={handleResumeSession}
@@ -841,6 +846,7 @@ export default function Lobby({ navigateTo, onWarm }) {
         handleNavigate={handleNavigate}
         onWarm={onWarm}
       />
+      </div>
 
       {/* ── MODALS ── */}
       {(showModes || showMultiplayer) && (

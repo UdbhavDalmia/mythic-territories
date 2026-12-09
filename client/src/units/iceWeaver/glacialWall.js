@@ -63,7 +63,7 @@ export function drawGlacialWallArcs(ctx, currentGs, CS) {
         mx /= mLen;
         my /= mLen;
         const dot = mx * n1x + my * n1y;
-        const miterDist = Math.min(halfW * 1.85, halfW / Math.max(0.35, dot));
+        const miterDist = Math.min(halfW * 1.45, halfW / Math.max(0.5, dot));
         left.push({ x: pts[1].x + mx * miterDist, y: pts[1].y + my * miterDist, nx: mx, ny: my });
         right.push({ x: pts[1].x - mx * miterDist, y: pts[1].y - my * miterDist });
       }

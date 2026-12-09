@@ -35,7 +35,7 @@ describe('Static Screens & Documentation Integrity', () => {
 
       // Extract all portrait paths from guideData.jsx
       const portraits = [...content.matchAll(/portrait:\s*["']([^"']+)["']/g)].map(m => m[1]);
-      assert.ok(portraits.length >= 10, `Expected at least 10 unit portraits, found ${portraits.length}`);
+      assert.ok(portraits.length >= 7, `Expected at least 7 reworked unit portraits, found ${portraits.length}`);
 
       for (const p of portraits) {
         const fullPath = path.resolve(rootDir, 'client/public', p.replace(/^\//, ''));

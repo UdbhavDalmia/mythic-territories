@@ -20,15 +20,15 @@ function LobbyHero({
   };
 
   return (
-    <main className="relative z-10 w-full flex-grow flex flex-col items-center justify-center px-4 py-4 sm:py-6 text-center overflow-hidden">
+    <main className="relative z-10 w-full flex-grow flex flex-col items-center justify-center px-4 py-6 text-center">
       <RecoverableSessionBanner
         recoverableSession={recoverableSession}
         handleResumeSession={handleResumeSession}
         handleAbandonSession={handleAbandonSession}
       />
 
-      <div className="flex flex-col items-center mb-6 sm:mb-8 text-center">
-        <div className="mb-5 flex items-center gap-3 font-label-caps text-[10px] sm:text-xs tracking-[0.3em] text-on-surface-variant">
+      <div className="flex flex-col items-center mb-4 sm:mb-8 text-center">
+        <div className="mb-3 sm:mb-5 flex items-center gap-3 font-label-caps text-[10px] sm:text-xs tracking-[0.3em] text-on-surface-variant">
           <span className="h-px w-8 bg-ice-light/50" />
           <Swords className="h-3.5 w-3.5 text-ember-gold" aria-hidden="true" />
           Frost versus Ash
@@ -51,7 +51,7 @@ function LobbyHero({
         </h1>
         <p
           ref={subtitleRef}
-          className="home-subtitle mt-5 max-w-2xl text-base sm:text-xl md:text-2xl leading-relaxed text-slate-200/90"
+          className="home-subtitle mt-3 sm:mt-5 max-w-2xl text-sm sm:text-xl md:text-2xl leading-relaxed text-slate-200/90"
         >
           Command{' '}
           <span className="home-subtitle-frost">

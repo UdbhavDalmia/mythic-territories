@@ -24,7 +24,7 @@ export function isValidWallPoint(row, col, gs, rows, cols) {
 }
 
 export function executeGlacialWallPlacement(rawRow, rawCol, gs, deps) {
-  const { C, GameState, isState, setCurrentState, flash, deselectPiece, emit, updateBoardMap } = deps;
+  const { C, GameState, isState, setCurrentState, flash, deselectPiece, emit, updateBoardMap, onInvalidPlacement } = deps;
   const row = Math.max(0, Math.min(C.ROWS - 1, rawRow - 0.5));
   const col = Math.max(0, Math.min(C.COLS - 1, rawCol - 0.5));
   const piece = gs.selectedPiece;
@@ -36,9 +36,13 @@ export function executeGlacialWallPlacement(rawRow, rawCol, gs, deps) {
     const hasLos = C.hasLineOfSight(piece.row, piece.col, row, col, gs, { ignoredPieceId: piece.id }).hasLos;
     if (inRange && hasLos && isValidWallPoint(row, col, gs, C.ROWS, C.COLS)) {
       gs.wallPoints = [{ row, col }];
+      gs.invalidAbilityAttempts = 0;
       setCurrentState(GameState.WALL_PLACEMENT_SECOND, gs);
+      emit(gs, { type: "ANIMATION", name: "GlacialWallAnchor", r: row, c: col, pieceId: piece.id });
       flash("Wall: Select point 2.", piece.team, gs);
     } else {
+      const reason = inRange && !hasLos ? "Wall placement blocked by obstacle." : "Invalid wall point.";
+      if (onInvalidPlacement) return onInvalidPlacement(reason);
       if (inRange && !hasLos) flash("Wall placement blocked by obstacle.", piece.team, gs);
       deselectPiece(gs);
       gs.wallPoints = [];
@@ -48,12 +52,16 @@ export function executeGlacialWallPlacement(rawRow, rawCol, gs, deps) {
 
   if (isState(GameState.WALL_PLACEMENT_SECOND, gs)) {
     const p1 = gs.wallPoints[0];
-    const inRange = p1 && Math.hypot(row - p1.row, col - p1.col) <= 1.5;
+    const dist12 = p1 ? Math.hypot(row - p1.row, col - p1.col) : 0;
+    const inRange = p1 && dist12 >= 0.35 && dist12 <= 1.5;
     if (inRange && isValidWallPoint(row, col, gs, C.ROWS, C.COLS)) {
       gs.wallPoints.push({ row, col });
+      gs.invalidAbilityAttempts = 0;
       setCurrentState(GameState.WALL_PLACEMENT_THIRD, gs);
+      emit(gs, { type: "ANIMATION", name: "GlacialWallAnchor", r: row, c: col, pieceId: piece.id });
       flash("Wall: Select point 3.", piece.team, gs);
     } else {
+      if (onInvalidPlacement) return onInvalidPlacement("Invalid wall point.");
       flash("Wall cancelled.", piece.team, gs);
       deselectPiece(gs);
       gs.wallPoints = [];
@@ -61,10 +69,13 @@ export function executeGlacialWallPlacement(rawRow, rawCol, gs, deps) {
     return false;
   }
 
+  const p1 = gs.wallPoints[0];
   const p2 = gs.wallPoints[1];
-  const inRange = p2 && Math.hypot(row - p2.row, col - p2.col) <= 1.5;
+  const dist23 = p2 ? Math.hypot(row - p2.row, col - p2.col) : 0;
+  const inRange = p2 && dist23 >= 0.35 && dist23 <= 1.5;
+  const validAngle = !!(p1 && p2 && ((p2.row - p1.row) * (row - p2.row) + (p2.col - p1.col) * (col - p2.col)) >= 0);
 
-  if (inRange && isValidWallPoint(row, col, gs, C.ROWS, C.COLS)) {
+  if (inRange && validAngle && isValidWallPoint(row, col, gs, C.ROWS, C.COLS)) {
     gs.wallPoints.push({ row, col });
     const [pt1, pt2, pt3] = gs.wallPoints;
     gs.glacialWalls.push({
@@ -85,12 +96,13 @@ export function executeGlacialWallPlacement(rawRow, rawCol, gs, deps) {
 
     const boardPiece = (gs.pieces || []).find((p) => p.id === piece.id) || piece;
     if (boardPiece.ability) {
-      boardPiece.ability.cooldown = isVeteranFortress
-        ? C.ABILITY_VALUES.GlacialFortress.cooldown
-        : C.ABILITIES.GlacialWall.cooldown;
+      boardPiece.ability.cooldown = C.ABILITIES.GlacialWall.cooldown;
     }
     flash("Ice Weaver raised a Glacial Wall!", piece.team, gs);
   } else {
+    if (onInvalidPlacement) {
+      return onInvalidPlacement(!validAngle ? "Wall angle too sharp." : "Invalid wall point.");
+    }
     flash("Wall cancelled.", piece.team, gs);
   }
 

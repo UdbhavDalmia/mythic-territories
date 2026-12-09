@@ -44,7 +44,7 @@ export function calculateDynamicTerritoryAreas(gs) {
 
   // Ensure gs.voronoiData is populated
   if (!gs.voronoiData) {
-    gs.voronoiData = computePowerDiagram(gs.pieces);
+    gs.voronoiData = computePowerDiagram(gs.pieces, undefined, gs);
   }
 
   // Fast return if cached pieces and cached voronoiData match

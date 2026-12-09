@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useMemo } from 'react';
+import React, { useEffect, useRef, useMemo, useState } from 'react';
 import Piece from './Piece.jsx';
 import * as C from '@shared/constants.js';
 import * as Effects from '@/effects';
+import Snowflake from 'lucide-react/dist/esm/icons/snowflake.js';
 import { getValidMoves, getPieceMoveRadius } from '@shared/utils.js';
 import { computePowerDiagram, isPointInPolygon } from '@shared/voronoi.js';
 import {
@@ -32,6 +33,8 @@ function Board({
   const terrCacheKeyRef = useRef('');
   const gradCacheRef = useRef(new Map());
   const lastBgDrawRef = useRef(0);
+  const hadActiveFracturesRef = useRef(false);
+  const [keyboardIndex, setKeyboardIndex] = useState(0);
 
   const playerTeam = gameState?.playerTeam || myTeam || 'snow';
   const isAsh = playerTeam === 'ash';
@@ -72,8 +75,12 @@ function Board({
 
     // Background canvas context (territory trails + special terrain, drawn BEHIND pieces)
     const animationLoop = (time) => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        requestRef.current = null;
+        return;
+      }
       const currentGs = gameStateRef.current;
-      if (!currentGs || (typeof document !== 'undefined' && document.hidden)) {
+      if (!currentGs) {
         requestRef.current = requestAnimationFrame(animationLoop);
         return;
       }
@@ -95,16 +102,37 @@ function Board({
         const piecesKey = currentGs?._piecesKey || (currentGs ? (currentGs._piecesKey = pieces
           .map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.power},${p.isVeteran ? 1 : 0}`)
           .join('|')) : '');
-        const terrainKey = (currentGs.specialTerrains || []).map(t => `${t.type}:${t.row},${t.col}`).join(';');
+        let terrainKey = '';
+        const st = currentGs.specialTerrains;
+        if (st && st.length > 0) {
+          for (let ti = 0; ti < st.length; ti++) {
+            const t = st[ti];
+            terrainKey += (ti > 0 ? ';' : '') + t.type + ':' + t.row + ',' + t.col;
+          }
+        }
         const newKey = `${piecesKey}_${currentGs?.gameStarted ? 1 : 0}_${terrainKey}`;
+        const hasActiveFractures = !!(currentGs.glacialFractureAnimations && currentGs.glacialFractureAnimations.length > 0);
+        const fracturesJustEnded = hadActiveFracturesRef.current && !hasActiveFractures;
+        hadActiveFracturesRef.current = hasActiveFractures;
+
         const hasDynamicGround = (currentGs.deathMeteors && currentGs.deathMeteors.length > 0) ||
-          (currentGs.specialTerrains && currentGs.specialTerrains.some(t => t.type === 'crater'));
-        const bgNeedsSync = newKey !== terrCacheKeyRef.current || !terrCacheCanvasRef.current;
-        const bgPulseDue = hasDynamicGround && (time - lastBgDrawRef.current >= 50);
+          (currentGs.specialTerrains && currentGs.specialTerrains.some(t => t.type === 'crater')) ||
+          hasActiveFractures;
+        const bgNeedsSync = newKey !== terrCacheKeyRef.current || !terrCacheCanvasRef.current || fracturesJustEnded;
+        const bgPulseDue = hasDynamicGround && (time - lastBgDrawRef.current >= 16);
         if (bgNeedsSync || bgPulseDue) {
           lastBgDrawRef.current = time;
           bgCtx.clearRect(0, 0, C.CANVAS_SIZE, C.CANVAS_SIZE);
           renderTerritoryLayer(bgCtx, currentGs, isAshLocal, CS, terrCacheCanvasRef, terrCacheKeyRef, gradCacheRef.current);
+          if (hasActiveFractures && Effects.drawGlacialFractureAnimations) {
+            bgCtx.save();
+            if (isAshLocal) {
+              bgCtx.translate(C.CANVAS_SIZE, C.CANVAS_SIZE);
+              bgCtx.rotate(Math.PI);
+            }
+            Effects.drawGlacialFractureAnimations(bgCtx, currentGs);
+            bgCtx.restore();
+          }
         }
       }
 
@@ -137,7 +165,20 @@ function Board({
 
     requestRef.current = requestAnimationFrame(animationLoop);
 
+    const handleVisibilityChange = () => {
+      if (!document.hidden && !requestRef.current) {
+        lastAnimTime.current = performance.now();
+        requestRef.current = requestAnimationFrame(animationLoop);
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+
     return () => {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
       if (requestRef.current) {
         cancelAnimationFrame(requestRef.current);
       }
@@ -155,6 +196,24 @@ function Board({
     return { r: visualRow, c: visualCol };
   };
 
+  const focusedCellDescription = useMemo(() => {
+    if (!gameState) return '';
+    const { r, c } = getCellCoords(keyboardIndex);
+    const piece = gameState.pieces?.find((candidate) =>
+      Math.floor(candidate.row) === r && Math.floor(candidate.col) === c
+    );
+    if (!piece) return `Row ${r + 1}, column ${c + 1}, empty.`;
+    const info = C.PIECE_TYPES[piece.key] || {};
+    const ability = piece.ability?.name || C.ABILITIES[piece.ability?.key]?.name;
+    return [
+      `Row ${r + 1}, column ${c + 1}.`,
+      `${info.name || piece.name || 'Unit'}, ${piece.team}.`,
+      `Health ${piece.currentHp ?? piece.hp ?? 0} of ${piece.maxHp ?? info.hp ?? piece.hp ?? 0}.`,
+      `Power ${piece.power ?? info.power ?? 0}.`,
+      ability ? `Ability: ${ability}.` : ''
+    ].filter(Boolean).join(' ');
+  }, [gameState, isAsh, keyboardIndex]);
+
   // Render grid cells (memoized to eliminate redundant 100-cell VDOM allocations)
   const memoizedCells = useMemo(() => {
     if (!gameState) return null;
@@ -162,6 +221,10 @@ function Board({
     const voidSet = new Set((gameState?.voidSquares || []).map(v => `${v.row},${v.col}`));
     const wallSet = new Set((gameState?.glacialWalls || []).map(w => `${w.row},${w.col}`));
     const craterSet = new Set((gameState?.specialTerrains || []).filter(st => st.type === 'crater').map(st => `${Math.round(st.row)},${Math.round(st.col)}`));
+    const pieceAt = new Map((gameState?.pieces || []).map(piece => [
+      `${Math.floor(piece.row)},${Math.floor(piece.col)}`,
+      piece
+    ]));
 
     for (let i = 0; i < 100; i++) {
       const { r, c } = getCellCoords(i);
@@ -170,8 +233,7 @@ function Board({
       const isVoid = voidSet.has(posKey);
       const isWall = wallSet.has(posKey);
       const hasCrater = craterSet.has(posKey);
-
-
+      const occupant = pieceAt.get(posKey);
 
       const wallObj = isWall ? (gameState?.glacialWalls || []).find(w => w.row === r && w.col === c) : null;
       const isObsidian = wallObj && wallObj.type === 'obsidianPillar';
@@ -201,8 +263,12 @@ function Board({
       cells.push(
         <div
           key={i}
+          id={`board-cell-${i}`}
+          role="gridcell"
+          aria-label={`Row ${r + 1}, column ${c + 1}${occupant ? `, ${C.PIECE_TYPES[occupant.key]?.name || 'unit'}, ${occupant.team}` : ''}`}
+          aria-selected={keyboardIndex === i}
           style={cellStyle}
-          className={`relative w-full aspect-square flex items-center justify-center pointer-events-none ${cellClass}`}
+          className={`relative w-full aspect-square flex items-center justify-center pointer-events-none ${keyboardIndex === i ? 'outline outline-2 outline-offset-[-2px] outline-ember-gold/90' : ''} ${cellClass}`}
         >
           {/* Wall Visualization: Obsidian Pillar or Ice Wall */}
           {isWall && wallObj && (
@@ -221,7 +287,7 @@ function Board({
               ) : (
                 <>
                   <div className="w-full h-full rounded border border-cyan-300/40 bg-cyan-500/20 backdrop-blur-[1px] flex items-center justify-center shadow-[0_0_8px_rgba(6,182,212,0.4)]">
-                    <span className="text-cyan-200 text-xs font-mono select-none">❄</span>
+                    <Snowflake className="h-3 w-3 text-cyan-200" aria-hidden="true" />
                   </div>
                   <div className="absolute bottom-1 right-1 bg-cyan-950/90 text-cyan-200 border border-cyan-400/70 rounded-full w-4 h-4 flex items-center justify-center text-[10px] font-bold shadow pointer-events-none">
                     {wallObj.duration}
@@ -246,7 +312,8 @@ function Board({
     gameState?.snowTerritory,
     gameState?.ashTerritory,
     gameState?.abilityContext,
-    isAsh
+    isAsh,
+    keyboardIndex
   ]);
 
   // Render SVG Paths representing active Fate Links / tethers
@@ -256,24 +323,6 @@ function Board({
     const lines = [];
     const toPctX = (col) => (isAsh ? 95 - col * 10 : col * 10 + 5);
     const toPctY = (row) => (isAsh ? 95 - row * 10 : row * 10 + 5);
-
-    (gameState.fateLinks || []).forEach((fl, idx) => {
-      const src = gameState.pieces.find(p => p.id === fl.sourceId);
-      const dst = gameState.pieces.find(p => p.id === fl.targetId);
-      if (!src || !dst) return;
-      lines.push(
-        <g key={`fatelink-${fl.sourceId}-${fl.targetId}-${idx}`}>
-          <line
-            x1={`${toPctX(src.col)}%`} y1={`${toPctY(src.row)}%`}
-            x2={`${toPctX(dst.col)}%`} y2={`${toPctY(dst.row)}%`}
-            stroke="#c084fc"
-            strokeWidth={2.5}
-            strokeDasharray="6 4"
-            style={{ filter: 'drop-shadow(0 0 4px #c084fc)' }}
-          />
-        </g>
-      );
-    });
 
     // Legacy piece tethers (if any)
     gameState.pieces.forEach(piece => {
@@ -344,11 +393,38 @@ const handlePointerLeave = () => {
   mousePosRef.current.active = false;
 };
 
+const handleKeyDown = (event) => {
+  let next = keyboardIndex;
+  if (event.key === 'ArrowLeft') next = Math.max(0, keyboardIndex - 1);
+  else if (event.key === 'ArrowRight') next = Math.min(99, keyboardIndex + 1);
+  else if (event.key === 'ArrowUp') next = Math.max(0, keyboardIndex - 10);
+  else if (event.key === 'ArrowDown') next = Math.min(99, keyboardIndex + 10);
+  else if (event.key === 'Home') next = Math.floor(keyboardIndex / 10) * 10;
+  else if (event.key === 'End') next = Math.floor(keyboardIndex / 10) * 10 + 9;
+  else if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    const { r, c } = getCellCoords(keyboardIndex);
+    (onCellClick || onBoardClick)?.(r + 0.5, c + 0.5);
+    return;
+  } else {
+    return;
+  }
+  event.preventDefault();
+  setKeyboardIndex(next);
+};
+
 return (
+  <>
   <div
     id="gameBoard"
+    role="grid"
+    tabIndex={0}
+    aria-label="Battlefield. Use arrow keys to move between cells and Enter or Space to act."
+    aria-activedescendant={`board-cell-${keyboardIndex}`}
+    aria-describedby="board-focused-cell-details"
     className="relative select-none overflow-hidden"
     onClick={handleBoardContainerClick}
+    onKeyDown={handleKeyDown}
     onPointerMove={handlePointerMove}
     onPointerLeave={handlePointerLeave}
     style={{
@@ -360,7 +436,11 @@ return (
   >
     {/* 1. Grid Cells Layer */}
     <div className="absolute inset-0 grid grid-cols-10 grid-rows-10 z-0">
-      {memoizedCells}
+      {Array.from({ length: 10 }, (_, row) => (
+        <div key={row} role="row" className="contents">
+          {memoizedCells?.slice(row * 10, row * 10 + 10)}
+        </div>
+      ))}
     </div>
 
     {/* 1b. Background Canvas Layer for territory trails (renders UNDER pieces) */}
@@ -400,7 +480,22 @@ return (
         />
       );
     })}
+    {gameState?.dyingPieces && gameState.dyingPieces.map(piece => {
+      return (
+        <Piece
+          key={`dying-${piece.id}`}
+          piece={piece}
+          gameState={gameState}
+          isAsh={isAsh}
+          isSelected={false}
+        />
+      );
+    })}
   </div>
+  <p id="board-focused-cell-details" className="sr-only" aria-live="polite">
+    {focusedCellDescription}
+  </p>
+  </>
 );
 }
 

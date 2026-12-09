@@ -1,6 +1,6 @@
 import * as C from '@shared/constants.js';
 import { computePowerDiagram, isPointInPolygon } from '@shared/voronoi.js';
-import { getValidMoves, getPieceMoveRadius } from '@shared/utils.js';
+import { getValidMoves, getPieceMoveRadius, getPieceAttackRadius } from '@shared/utils.js';
 import { drawGlacialWallArcs } from '@iceWeaverClient/glacialWall.js';
 import * as Effects from '@/effects';
 import { drawCastAnimations } from '../services/spriteAnimator.js';
@@ -45,6 +45,41 @@ export function isPointInTeamTerritory(px, py, cells, CS) {
 export const craterCache = new Map();
 let lastRecordedCS = null;
 
+const ambientSpriteCache = {};
+function getAmbientParticleSprite(kind, coreColor, glowColor) {
+  if (typeof document === 'undefined') return null;
+  if (ambientSpriteCache[kind]) return ambientSpriteCache[kind];
+  const size = 24;
+  const half = size / 2;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const sCtx = c.getContext('2d');
+  if (!sCtx) return null;
+  const grad = sCtx.createRadialGradient(half, half, 0, half, half, half);
+  grad.addColorStop(0, coreColor);
+  grad.addColorStop(0.38, glowColor);
+  grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  sCtx.fillStyle = grad;
+  sCtx.fillRect(0, 0, size, size);
+  ambientSpriteCache[kind] = c;
+  return c;
+}
+
+const reticleGradCache = new Map();
+function getCachedRadialGrad(ctx, key, x0, y0, r0, x1, y1, r1, stops) {
+  let grad = reticleGradCache.get(key);
+  if (!grad) {
+    grad = ctx.createRadialGradient(x0, y0, r0, x1, y1, r1);
+    for (let i = 0; i < stops.length; i++) {
+      grad.addColorStop(stops[i][0], stops[i][1]);
+    }
+    if (reticleGradCache.size > 64) reticleGradCache.clear();
+    reticleGradCache.set(key, grad);
+  }
+  return grad;
+}
+
 export function clearCraterCache() {
   craterCache.clear();
 }
@@ -84,8 +119,16 @@ export function renderTerritoryLayer(bgCtx, currentGs, isAshLocal, arg4, arg5, a
         const piecesKey = currentGs?._piecesKey || (currentGs ? (currentGs._piecesKey = pieces
           .map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.power},${p.isVeteran ? 1 : 0}`)
           .join('|')) : '');
-        // Cache key tracks piece configuration and game start without forcing cache invalidation on idle turn switches
-        const newKey = `${piecesKey}_${currentGs?.gameStarted ? 1 : 0}`;
+        let terrainKey = '';
+        const st = currentGs?.specialTerrains;
+        if (st && st.length > 0) {
+          for (let ti = 0; ti < st.length; ti++) {
+            const t = st[ti];
+            terrainKey += (ti > 0 ? ';' : '') + t.type + ':' + t.row + ',' + t.col;
+          }
+        }
+        // Cache key tracks piece configuration, game start, and terrain without forcing cache invalidation on idle turn switches
+        const newKey = `${piecesKey}_${currentGs?.gameStarted ? 1 : 0}_${terrainKey}`;
 
         if (newKey !== terrKeyRef.current || !terrCacheRef.current) {
           terrKeyRef.current = newKey;
@@ -98,7 +141,7 @@ export function renderTerritoryLayer(bgCtx, currentGs, isAshLocal, arg4, arg5, a
             const tCtx = terrCacheRef.current.getContext('2d');
             tCtx.clearRect(0, 0, C.CANVAS_SIZE, C.CANVAS_SIZE);
 
-            const voronoi = currentGs?.voronoiData || computePowerDiagram(pieces);
+            const voronoi = currentGs?.voronoiData || computePowerDiagram(pieces, undefined, currentGs);
             if (currentGs) currentGs.voronoiData = voronoi;
 
             // 1. Draw each unit's bounded territorial influence with seamless organic elemental blending
@@ -398,10 +441,21 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
           ctx.fillStyle = 'rgba(56, 189, 248, 0.18)';
           ctx.strokeStyle = 'rgba(125, 211, 252, 0.9)';
           ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(ax, ay, radiusPx, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
+          if (currentGs.currentState === 'WALL_PLACEMENT_THIRD' && pts[0] && pts[1]) {
+            const theta = Math.atan2(pts[1].row - pts[0].row, pts[1].col - pts[0].col);
+            const minR = 0.35 * CS;
+            ctx.beginPath();
+            ctx.arc(ax, ay, radiusPx, theta - Math.PI / 2, theta + Math.PI / 2);
+            ctx.arc(ax, ay, minR, theta + Math.PI / 2, theta - Math.PI / 2, true);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          } else {
+            ctx.beginPath();
+            ctx.arc(ax, ay, radiusPx, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
 
           if (pts.length > 0) {
             ctx.strokeStyle = 'rgba(224, 247, 255, 0.9)';
@@ -428,13 +482,14 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
       }
 
       // Draw Selected Piece Movement: Highlight possible move region, and highlight final spot a bit
-      if (currentGs.selectedPiece && currentGs.currentState !== 'ABILITY_TARGETING' && currentGs.currentState !== 'TETHER_TARGETING' && currentGs.currentState !== 'WALL_PLACEMENT_FIRST' && currentGs.currentState !== 'WALL_PLACEMENT_SECOND' && currentGs.currentState !== 'WALL_PLACEMENT_THIRD') {
+      if (currentGs.selectedPiece && currentGs.currentState !== 'ABILITY_TARGETING' && currentGs.currentState !== 'WALL_PLACEMENT_FIRST' && currentGs.currentState !== 'WALL_PLACEMENT_SECOND' && currentGs.currentState !== 'WALL_PLACEMENT_THIRD') {
         const selP = currentGs.selectedPiece;
         const selCenterC = selP.col + 0.5;
         const selCenterR = selP.row + 0.5;
         const selCx = selCenterC * CS;
         const selCy = selCenterR * CS;
         const maxRadius = (typeof getPieceMoveRadius === 'function') ? getPieceMoveRadius(selP, currentGs) : (selP.agility || 2);
+        const attackRadius = (typeof getPieceAttackRadius === 'function') ? getPieceAttackRadius(selP, currentGs) : maxRadius;
         const moveRadiusPx = getAnimatedReticleRadius(selP.id, maxRadius * CS);
         const isSnow = selP.team === 'snow';
         const primaryColor = isSnow ? 'rgba(56, 189, 248, ' : 'rgba(249, 115, 22, ';
@@ -491,18 +546,31 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
         });
 
         // 1. Highlight the possible move region (Darkened, atmospheric combat aura)
-        const moveGrad = ctx.createRadialGradient(selCx, selCy, moveRadiusPx * 0.25, selCx, selCy, moveRadiusPx);
-        if (isSnow) {
-          moveGrad.addColorStop(0, 'rgba(3, 20, 36, 0.0)');
-          moveGrad.addColorStop(0.5, 'rgba(3, 40, 68, 0.16)');
-          moveGrad.addColorStop(0.8, 'rgba(7, 72, 115, 0.30)');
-          moveGrad.addColorStop(1, 'rgba(14, 116, 175, 0.44)');
-        } else {
-          moveGrad.addColorStop(0, 'rgba(30, 8, 4, 0.0)');
-          moveGrad.addColorStop(0.5, 'rgba(68, 16, 8, 0.16)');
-          moveGrad.addColorStop(0.8, 'rgba(120, 24, 10, 0.30)');
-          moveGrad.addColorStop(1, 'rgba(185, 38, 14, 0.44)');
-        }
+        const moveStops = isSnow
+          ? [
+              [0, 'rgba(3, 20, 36, 0.0)'],
+              [0.5, 'rgba(3, 40, 68, 0.16)'],
+              [0.8, 'rgba(7, 72, 115, 0.30)'],
+              [1, 'rgba(14, 116, 175, 0.44)']
+            ]
+          : [
+              [0, 'rgba(30, 8, 4, 0.0)'],
+              [0.5, 'rgba(68, 16, 8, 0.16)'],
+              [0.8, 'rgba(120, 24, 10, 0.30)'],
+              [1, 'rgba(185, 38, 14, 0.44)']
+            ];
+        const moveGradKey = `move:${isSnow ? 's' : 'a'}:${Math.round(selCx)}:${Math.round(selCy)}:${Math.round(moveRadiusPx)}`;
+        const moveGrad = getCachedRadialGrad(
+          ctx,
+          moveGradKey,
+          selCx,
+          selCy,
+          moveRadiusPx * 0.25,
+          selCx,
+          selCy,
+          moveRadiusPx,
+          moveStops
+        );
 
         ctx.fillStyle = moveGrad;
         ctx.beginPath();
@@ -517,6 +585,28 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
         ctx.beginPath();
         ctx.arc(selCx, selCy, moveRadiusPx, 0, Math.PI * 2);
         ctx.stroke();
+
+        // 1b. Ranged Attackers: Draw outer Damage / Attack Range ring distinct from Movement Range
+        if (attackRadius > maxRadius + 0.05) {
+          const attackRadiusPx = getAnimatedReticleRadius(`${selP.id}_atk`, attackRadius * CS);
+          ctx.save();
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.05)';
+          ctx.beginPath();
+          ctx.arc(selCx, selCy, attackRadiusPx, 0, Math.PI * 2);
+          ctx.arc(selCx, selCy, moveRadiusPx, 0, Math.PI * 2, true);
+          ctx.fill();
+
+          ctx.setLineDash([8, 6]);
+          ctx.strokeStyle = 'rgba(248, 113, 113, 0.78)';
+          ctx.lineWidth = 1.75;
+          ctx.shadowColor = 'rgba(239, 68, 68, 0.5)';
+          ctx.shadowBlur = 6;
+          ctx.beginPath();
+          ctx.arc(selCx, selCy, attackRadiusPx, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
 
         // 1b. Cut out covered / blocked shadow areas directly behind obstacles and draw line-of-sight borders
         if (obstacles.length > 0 || wallSegments.length > 0) {
@@ -613,15 +703,17 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
             targetPieceId: mouseTargetPiece?.id || null
           });
 
-          if (mouseDist <= maxRadius + 0.15 && losToMouse.hasLos) {
+          // Check if hovering near an enemy piece to attack (uses attackRadius for ranged attackers)
+          const nearbyEnemy = (mouseDist <= attackRadius + 0.15 && losToMouse.hasLos)
+            ? (currentGs.pieces || []).find(
+                p => p.team !== selP.team && Math.hypot((p.row + 0.5) - mouseR, (p.col + 0.5) - mouseC) <= 0.65
+              )
+            : null;
+
+          if (nearbyEnemy || (mouseDist <= maxRadius + 0.15 && losToMouse.hasLos)) {
             // Exact canvas coordinates matching mouse position directly (zero offset)
             const mCx = mouseC * CS;
             const mCy = mouseR * CS;
-
-            // Check if hovering near an enemy piece to attack
-            const nearbyEnemy = (currentGs.pieces || []).find(
-              p => p.team !== selP.team && Math.hypot((p.row + 0.5) - mouseR, (p.col + 0.5) - mouseC) <= 0.65
-            );
 
             if (nearbyEnemy) {
               const enCx = (nearbyEnemy.col + 0.5) * CS;
@@ -862,6 +954,30 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
               ctx.stroke();
             }
             ctx.restore();
+
+            if (!isValidTarget) {
+              const reason = isVisionBlocked ? 'Blocked' : 'Out of range';
+              ctx.save();
+              ctx.font = '600 10.5px Inter, system-ui, sans-serif';
+              const textW = ctx.measureText(reason).width;
+              const pillW = textW + 14;
+              const pillH = 20;
+              const boardPx = 10 * CS;
+              const px = Math.max(6, Math.min(boardPx - pillW - 6, mCx + 12));
+              const py = Math.max(6, Math.min(boardPx - pillH - 6, mCy - 26));
+              ctx.fillStyle = 'rgba(69, 10, 10, 0.88)';
+              ctx.strokeStyle = 'rgba(248, 113, 113, 0.72)';
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.roundRect(px, py, pillW, pillH, 6);
+              ctx.fill();
+              ctx.stroke();
+              ctx.fillStyle = '#fecaca';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(reason, px + pillW / 2, py + pillH / 2 + 0.5);
+              ctx.restore();
+            }
 
             if (isVisionBlocked) {
               ctx.save();
@@ -1231,62 +1347,78 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
       if (Effects.drawTrapTriggerAnimations) Effects.drawTrapTriggerAnimations(currentGs);
       if (Effects.drawFrigidPathAnimations) Effects.drawFrigidPathAnimations(currentGs);
       if (Effects.drawGlacialWallAnimations) Effects.drawGlacialWallAnimations(currentGs);
+      if (Effects.drawIceShardsAnimations) Effects.drawIceShardsAnimations(currentGs);
+      if (Effects.drawGlacialBoltAnimations) Effects.drawGlacialBoltAnimations(currentGs);
+      if (Effects.drawMagmaBoltAnimations) Effects.drawMagmaBoltAnimations(currentGs);
       if (Effects.drawPummelKnockbackAnimations) Effects.drawPummelKnockbackAnimations(currentGs);
       if (Effects.drawVentAnimations) Effects.drawVentAnimations(currentGs);
-      if (Effects.drawGlacialFractureAnimations) Effects.drawGlacialFractureAnimations(currentGs);
       if (Effects.drawAColdFarewellAnimations) Effects.drawAColdFarewellAnimations(currentGs);
       if (Effects.drawObsidianPillarAnimations) Effects.drawObsidianPillarAnimations(currentGs);
+      if (Effects.drawTheReapersTollAnimations) Effects.drawTheReapersTollAnimations(currentGs);
 
-      // Draw persistent Blizzard Storms (4-turn healing and swirling frost aura from A Cold Farewell)
+      // Track Blizzard Storms to provide smooth spawn-in and resolve/fade-out transitions
+      if (!currentGs.gameStarted) {
+        currentGs.knownBlizzardStorms = [];
+        currentGs.dyingBlizzardStorms = [];
+      } else {
+        if (!currentGs.knownBlizzardStorms) currentGs.knownBlizzardStorms = [];
+        if (!currentGs.dyingBlizzardStorms) currentGs.dyingBlizzardStorms = [];
+        const activeStormKeys = (currentGs.blizzardStorms || []).map(s => `${s.r},${s.c}`);
+        currentGs.knownBlizzardStorms.forEach(known => {
+          if (!activeStormKeys.includes(`${known.r},${known.c}`)) {
+            currentGs.dyingBlizzardStorms.push({ ...known, fadeLife: 1.0 });
+          }
+        });
+        currentGs.knownBlizzardStorms = (currentGs.blizzardStorms || []).map(s => ({ ...s }));
+      }
+
+      const drawSingleBlizzardStorm = (storm, sIdx, alphaScale, scaleFactor) => {
+        const sCx = (storm.c + 0.5) * CS;
+        const sCy = (storm.r + 0.5) * CS;
+        const sRadiusPx = (storm.radius || 1.5) * CS * scaleFactor;
+        const animTime = performance.now() * 0.002;
+        if (sRadiusPx <= 2 || alphaScale <= 0.01) return;
+
+        ctx.save();
+        ctx.globalAlpha = alphaScale;
+        // Subtle floating white shines only (no rotating circle or background)
+        for (let sp = 0; sp < 6; sp++) {
+          const spAngle = animTime * 0.8 + (sp * Math.PI / 3) + sIdx;
+          const spDist = sRadiusPx * (0.28 + 0.45 * Math.sin(animTime + sp));
+          const spX = sCx + Math.cos(spAngle) * spDist;
+          const spY = sCy + Math.sin(spAngle) * spDist;
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+          ctx.beginPath();
+          ctx.arc(spX, spY, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+          ctx.beginPath();
+          ctx.arc(spX, spY, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      };
+
+      // Draw active Blizzard Storms with smooth spawn-in transition
       if (currentGs.blizzardStorms && currentGs.blizzardStorms.length > 0) {
         currentGs.blizzardStorms.forEach((storm, sIdx) => {
-          const sCx = (storm.c + 0.5) * CS;
-          const sCy = (storm.r + 0.5) * CS;
-          const sRadiusPx = (storm.radius || 1.5) * CS;
-          const animTime = performance.now() * 0.002;
-
-          ctx.save();
-          // Swirling frost mist radial gradient
-          const stormGrad = ctx.createRadialGradient(sCx, sCy, 0, sCx, sCy, sRadiusPx);
-          const pulse = Math.sin(animTime * 1.5 + sIdx) * 0.08;
-          stormGrad.addColorStop(0, `rgba(186, 230, 253, ${0.28 + pulse})`);
-          stormGrad.addColorStop(0.65, `rgba(56, 189, 248, ${0.12 + pulse * 0.5})`);
-          stormGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-          ctx.fillStyle = stormGrad;
-          ctx.beginPath();
-          ctx.arc(sCx, sCy, sRadiusPx, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Rotating dashed crystalline border with cyan glow
-          ctx.save();
-          ctx.translate(sCx, sCy);
-          ctx.rotate(animTime * 0.4);
-          ctx.strokeStyle = 'rgba(186, 230, 253, 0.7)';
-          ctx.lineWidth = 1.8;
-          ctx.setLineDash([8, 8]);
-          ctx.shadowColor = 'rgba(56, 189, 248, 0.8)';
-          ctx.shadowBlur = 8;
-          ctx.beginPath();
-          ctx.arc(0, 0, sRadiusPx, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-
-          // Floating healing ice sparkles
-          for (let sp = 0; sp < 6; sp++) {
-            const spAngle = animTime * 0.8 + (sp * Math.PI / 3);
-            const spDist = sRadiusPx * (0.3 + 0.45 * Math.sin(animTime + sp));
-            const spX = sCx + Math.cos(spAngle) * spDist;
-            const spY = sCy + Math.sin(spAngle) * spDist;
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-            ctx.shadowColor = '#38bdf8';
-            ctx.shadowBlur = 6;
-            ctx.beginPath();
-            ctx.arc(spX, spY, 2, 0, Math.PI * 2);
-            ctx.fill();
-          }
-
-          ctx.restore();
+          storm._spawnProgress = Math.min(1, (storm._spawnProgress || 0) + 0.06);
+          const eased = 1 - Math.pow(1 - storm._spawnProgress, 3);
+          drawSingleBlizzardStorm(storm, sIdx, eased, 0.45 + 0.55 * eased);
         });
+      }
+
+      // Draw resolving/fading Blizzard Storms when expired
+      if (currentGs.dyingBlizzardStorms && currentGs.dyingBlizzardStorms.length > 0) {
+        for (let d = currentGs.dyingBlizzardStorms.length - 1; d >= 0; d--) {
+          const ds = currentGs.dyingBlizzardStorms[d];
+          ds.fadeLife -= 0.035;
+          if (ds.fadeLife <= 0) {
+            currentGs.dyingBlizzardStorms.splice(d, 1);
+            continue;
+          }
+          drawSingleBlizzardStorm(ds, d, ds.fadeLife, 1 + (1 - ds.fadeLife) * 0.12);
+        }
       }
 
       // Track known remnants to detect expiration and trigger smooth thawing exit transition
@@ -1599,6 +1731,9 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
           ctx.restore();
         }
 
+        const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
+        const snowSprite = getAmbientParticleSprite('snow', 'rgba(240, 249, 255, 1)', 'rgba(186, 230, 253, 0.55)');
+
         // 1. Ambient Snow across Map (Full intensity in Frost territory, lessened intensity in rest of map)
         const snowCells = voronoi._snowCells || (voronoi._snowCells = (voronoi.cells || []).filter(c => c.team === 'snow' && c.polygon && c.polygon.length >= 3));
         ctx.save();
@@ -1626,34 +1761,42 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
             maxLife: 230,
             sway: Math.random() * Math.PI * 2,
             swaySpeed: Math.random() * 0.025 + 0.015,
-            intensity: inTerritorySpawn ? 1.0 : 0.25
+            intensity: inTerritorySpawn ? 1.0 : 0.25,
+            inZone: inTerritorySpawn,
+            _tick: Math.floor(Math.random() * 6)
           });
         }
 
-        ctx.shadowColor = 'rgba(186, 230, 253, 0.6)';
-
         for (let i = ambientSnowRef.current.length - 1; i >= 0; i--) {
           const flake = ambientSnowRef.current[i];
-          flake.y += flake.vy;
-          flake.sway += flake.swaySpeed;
-          flake.x += flake.vx + Math.sin(flake.sway) * 0.28;
-          flake.life--;
+          flake.y += flake.vy * dtScale;
+          flake.sway += flake.swaySpeed * dtScale;
+          flake.x += (flake.vx + Math.sin(flake.sway) * 0.28) * dtScale;
+          flake.life -= dtScale;
 
-          // Check if currently inside Frost occupied territory
-          const inFrost = isPointInTeamTerritory(flake.x, flake.y, snowCells, CS);
+          // Throttle territory polygon check to every 6th frame per particle
+          flake._tick = ((flake._tick || 0) + 1) % 6;
+          if (flake._tick === 0) {
+            flake.inZone = isPointInTeamTerritory(flake.x, flake.y, snowCells, CS);
+          }
+          const inFrost = flake.inZone;
           const targetIntensity = inFrost ? 1.0 : 0.25;
-          flake.intensity = flake.intensity !== undefined ? flake.intensity + (targetIntensity - flake.intensity) * 0.12 : targetIntensity;
+          flake.intensity = flake.intensity !== undefined ? flake.intensity + (targetIntensity - flake.intensity) * 0.12 * dtScale : targetIntensity;
 
           const fadeIn = Math.min(1, (flake.maxLife - flake.life) / 25);
           const fadeOut = Math.min(1, flake.life / 25);
-          const a = flake.baseAlpha * fadeIn * fadeOut * flake.intensity;
+          const a = Math.max(0, Math.min(1, flake.baseAlpha * fadeIn * fadeOut * flake.intensity));
 
-          // Only incur shadow blur compositing for prominent visible flakes in Frost territory (Optimization 8)
-          ctx.shadowBlur = (inFrost && a >= 0.15) ? 3 : 0;
-          ctx.fillStyle = `rgba(224, 242, 254, ${a})`;
-          ctx.beginPath();
-          ctx.arc(flake.x, flake.y, flake.size * (inFrost ? 1.0 : 0.85), 0, Math.PI * 2);
-          ctx.fill();
+          if (snowSprite) {
+            const drawR = flake.size * (inFrost ? 3.2 : 2.5);
+            ctx.globalAlpha = a;
+            ctx.drawImage(snowSprite, flake.x - drawR, flake.y - drawR, drawR * 2, drawR * 2);
+          } else {
+            ctx.fillStyle = `rgba(224, 242, 254, ${a})`;
+            ctx.beginPath();
+            ctx.arc(flake.x, flake.y, flake.size * (inFrost ? 1.0 : 0.85), 0, Math.PI * 2);
+            ctx.fill();
+          }
 
           if (flake.life <= 0 || flake.y > C.CANVAS_SIZE || flake.x < 0 || flake.x > C.CANVAS_SIZE) {
             ambientSnowRef.current.splice(i, 1);
@@ -1663,6 +1806,8 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
 
         // 3. Ambient Flickering Embers across Map (Full intensity in Ash territory, lessened intensity in rest of map)
         const ashCells = voronoi._ashCells || (voronoi._ashCells = (voronoi.cells || []).filter(c => c.team === 'ash' && c.polygon && c.polygon.length >= 3));
+        const emberOrangeSprite = getAmbientParticleSprite('emberOrange', 'rgba(255, 110, 40, 1)', 'rgba(255, 80, 20, 0.55)');
+        const emberGoldSprite = getAmbientParticleSprite('emberGold', 'rgba(255, 200, 60, 1)', 'rgba(255, 175, 35, 0.55)');
         ctx.save();
         while (ambientEmbersRef.current.length < 28) {
           const inTerritorySpawn = ashCells.length > 0 && Math.random() < 0.65;
@@ -1677,6 +1822,7 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
             ex = Math.random() * C.CANVAS_SIZE;
             ey = Math.random() * C.CANVAS_SIZE * 0.85 + 20;
           }
+          const isOrange = Math.random() > 0.45;
           ambientEmbersRef.current.push({
             x: ex,
             y: ey,
@@ -1688,34 +1834,45 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
             maxLife: 210,
             flickerSpeed: Math.random() * 0.08 + 0.05,
             seed: Math.random() * 10,
-            color: Math.random() > 0.45 ? '255, 80, 20' : '255, 175, 35',
-            intensity: inTerritorySpawn ? 1.0 : 0.25
+            isOrange,
+            color: isOrange ? '255, 80, 20' : '255, 175, 35',
+            intensity: inTerritorySpawn ? 1.0 : 0.25,
+            inZone: inTerritorySpawn,
+            _tick: Math.floor(Math.random() * 6)
           });
         }
 
         for (let i = ambientEmbersRef.current.length - 1; i >= 0; i--) {
           const ember = ambientEmbersRef.current[i];
-          ember.y += ember.vy;
-          ember.x += ember.vx;
-          ember.life--;
+          ember.y += ember.vy * dtScale;
+          ember.x += ember.vx * dtScale;
+          ember.life -= dtScale;
 
-          // Check if currently inside Ash occupied territory
-          const inAsh = isPointInTeamTerritory(ember.x, ember.y, ashCells, CS);
+          // Throttle territory polygon check to every 6th frame per particle
+          ember._tick = ((ember._tick || 0) + 1) % 6;
+          if (ember._tick === 0) {
+            ember.inZone = isPointInTeamTerritory(ember.x, ember.y, ashCells, CS);
+          }
+          const inAsh = ember.inZone;
           const targetIntensity = inAsh ? 1.0 : 0.25;
-          ember.intensity = ember.intensity !== undefined ? ember.intensity + (targetIntensity - ember.intensity) * 0.12 : targetIntensity;
+          ember.intensity = ember.intensity !== undefined ? ember.intensity + (targetIntensity - ember.intensity) * 0.12 * dtScale : targetIntensity;
 
           const fadeIn = Math.min(1, (ember.maxLife - ember.life) / 20);
           const fadeOut = Math.min(1, ember.life / 20);
           const flick = 0.55 + 0.45 * Math.sin(now * ember.flickerSpeed + ember.seed);
-          const a = ember.baseAlpha * fadeIn * fadeOut * Math.max(0.15, flick) * ember.intensity;
+          const a = Math.max(0, Math.min(1, ember.baseAlpha * fadeIn * fadeOut * Math.max(0.15, flick) * ember.intensity));
 
-          ctx.fillStyle = `rgba(${ember.color}, ${a})`;
-          ctx.shadowColor = `rgba(${ember.color}, ${inAsh ? 0.75 : 0.25})`;
-          // Only incur shadow blur compositing for prominent visible embers in Ash territory (Optimization 8)
-          ctx.shadowBlur = (inAsh && a >= 0.15) ? 4 : 0;
-          ctx.beginPath();
-          ctx.arc(ember.x, ember.y, ember.size * (inAsh ? 1.0 : 0.85), 0, Math.PI * 2);
-          ctx.fill();
+          const emberSprite = ember.isOrange ? emberOrangeSprite : emberGoldSprite;
+          if (emberSprite) {
+            const drawR = ember.size * (inAsh ? 3.4 : 2.5);
+            ctx.globalAlpha = a;
+            ctx.drawImage(emberSprite, ember.x - drawR, ember.y - drawR, drawR * 2, drawR * 2);
+          } else {
+            ctx.fillStyle = `rgba(${ember.color}, ${a})`;
+            ctx.beginPath();
+            ctx.arc(ember.x, ember.y, ember.size * (inAsh ? 1.0 : 0.85), 0, Math.PI * 2);
+            ctx.fill();
+          }
 
           if (ember.life <= 0 || ember.y < 0 || ember.x < 0 || ember.x > C.CANVAS_SIZE) {
             ambientEmbersRef.current.splice(i, 1);

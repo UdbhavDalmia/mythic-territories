@@ -10,27 +10,42 @@ export function formatTime(seconds) {
 
 export function cloneGameState(gs) {
   if (!gs) return null;
-  return {
-    ...gs,
-    pieces: gs.pieces ? gs.pieces.map(p => ({
-      ...p,
-      ability: p.ability ? { ...p.ability } : undefined,
-      veteranAbility: p.veteranAbility ? { ...p.veteranAbility } : undefined
-    })) : [],
-    frostfallBlessings: gs.frostfallBlessings?.length ? gs.frostfallBlessings.map(b => ({ ...b })) : [],
-    spikeRains: gs.spikeRains?.length ? gs.spikeRains.map(s => ({ ...s })) : [],
-    reignOfFires: gs.reignOfFires?.length ? gs.reignOfFires.map(r => ({ ...r })) : [],
-    shields: gs.shields?.length ? gs.shields.map(s => ({ ...s })) : [],
-    debuffs: gs.debuffs?.length ? gs.debuffs.map(d => ({ ...d })) : [],
-    temporaryBoosts: gs.temporaryBoosts?.length ? gs.temporaryBoosts.map(b => ({ ...b })) : [],
-    specialTerrains: gs.specialTerrains?.length ? gs.specialTerrains.map(t => ({ ...t })) : [],
-    unstableGrounds: gs.unstableGrounds?.length ? gs.unstableGrounds.map(u => ({ ...u })) : [],
-    glacialWalls: gs.glacialWalls?.length ? gs.glacialWalls.map(w => ({ ...w, points: w.points ? w.points.map(p => ({ ...p })) : undefined })) : [],
-    glacialFractureZones: gs.glacialFractureZones?.length ? gs.glacialFractureZones.map(z => ({ ...z })) : [],
-    wallPoints: gs.wallPoints?.length ? gs.wallPoints.map(p => ({ ...p })) : [],
-    deathMeteors: gs.deathMeteors?.length ? gs.deathMeteors.map(m => ({ ...m })) : [],
-    events: gs.events?.length ? [...gs.events] : [],
-    snowTerritory: Array.isArray(gs.snowTerritory) ? gs.snowTerritory : (gs.snowTerritory ? Array.from(gs.snowTerritory) : []),
-    ashTerritory: Array.isArray(gs.ashTerritory) ? gs.ashTerritory : (gs.ashTerritory ? Array.from(gs.ashTerritory) : [])
+  const seen = new WeakMap();
+  const clone = (value) => {
+    if (value === null || typeof value !== 'object') return value;
+    if (typeof Element !== 'undefined' && value instanceof Element) return value;
+    if (typeof ImageBitmap !== 'undefined' && value instanceof ImageBitmap) return value;
+    if (seen.has(value)) return seen.get(value);
+    if (value instanceof Date) return new Date(value.getTime());
+    if (value instanceof Set) {
+      const result = new Set();
+      seen.set(value, result);
+      value.forEach((item) => result.add(clone(item)));
+      return result;
+    }
+    if (value instanceof Map) {
+      const result = new Map();
+      seen.set(value, result);
+      value.forEach((item, key) => result.set(clone(key), clone(item)));
+      return result;
+    }
+
+    const result = Array.isArray(value)
+      ? []
+      : Object.create(Object.getPrototypeOf(value));
+    seen.set(value, result);
+    for (const key of Reflect.ownKeys(value)) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor) continue;
+      if ('value' in descriptor) descriptor.value = clone(descriptor.value);
+      Object.defineProperty(result, key, descriptor);
+    }
+    return result;
   };
+
+  const cloned = clone(gs);
+  // Browser image dictionaries are immutable runtime assets and should not be duplicated.
+  if (gs.images) cloned.images = gs.images;
+  if (gs.boardImgs) cloned.boardImgs = gs.boardImgs;
+  return cloned;
 }

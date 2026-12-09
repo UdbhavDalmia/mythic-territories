@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import DOMPurify from 'dompurify';
 import * as C from '@shared/constants.js';
 import * as E from '@shared/utils.js';
 
@@ -50,8 +51,8 @@ export function generatePieceInfoHtml(piece, gameState) {
     const effCtrl = E.getEffectiveControl ? E.getEffectiveControl(piece, gameState) : (piece.control ?? s?.control ?? 0.1);
     const rng = piece.range ?? s?.range ?? 1;
     info += `<div style="font-size:11px;color:#aac;margin-bottom:4px;display:flex;gap:6px;flex-wrap:wrap;">`;
-    info += `<span title="Strength">⚔${formatHp(effStr)}</span>`;
-    info += `<span title="Defense">🛡${formatHp(effDef)}</span>`;
+    info += `<span title="Strength">Power ${formatHp(effStr)}</span>`;
+    info += `<span title="Defense">Defense ${formatHp(effDef)}</span>`;
     info += `<span title="Range">🎯${formatHp(rng)}</span>`;
     info += `<span title="Agility">💨${formatHp(effAgi)}</span>`;
     info += `<span title="Control">🌐${formatHp(effCtrl)}</span>`;
@@ -94,14 +95,21 @@ export function generatePieceInfoHtml(piece, gameState) {
     statuses.push(`Divine Shield (Lethal damage negated - ${tLeft}t)`);
   }
 
-  const activeShield = (gameState?.shields || []).find(s => s.pieceId === piece.id);
-  if (activeShield) {
-    if (activeShield.name === 'ObsidianPillarShield') {
-      const sHp = activeShield.hp !== undefined ? activeShield.hp : 2;
-      statuses.push(`Obsidian Shield: ${sHp} HP (${activeShield.duration} turns)`);
-    } else {
-      statuses.push(`Frost Shield (${activeShield.duration} turns)`);
-    }
+  const SHIELD_LABELS = {
+    ObsidianPillarShield: 'Obsidian Shield',
+    ObsidianBulwarkShield: 'Obsidian Bulwark',
+    CrystallineArmorShield: 'Crystalline Armor',
+    ColdHarvestShield: 'Cold Harvest Shield',
+    SiphonSurgeShield: 'Siphon Surge Shield',
+    FrostShield: 'Frost Shield'
+  };
+  const pieceShields = (gameState?.shields || []).filter(s => s.pieceId === piece.id);
+  for (const s of pieceShields) {
+    const label = SHIELD_LABELS[s.name] || 'Shield';
+    const defaultHp = s.name === 'ObsidianPillarShield' ? 2 : 1;
+    const sHp = typeof s.hp === 'number' ? s.hp : defaultHp;
+    const durText = s.permanent ? 'Permanent' : `${s.duration} turns`;
+    statuses.push(`${label}: ${sHp} HP (${durText})`);
   }
 
   const synergy = E.getFormationSynergy ? E.getFormationSynergy(piece, gameState) : null;
@@ -110,7 +118,7 @@ export function generatePieceInfoHtml(piece, gameState) {
     if (synergy.defBonus > 0) details.push(`+${synergy.defBonus} DEF`);
     if (synergy.strBonus > 0) details.push(`+${synergy.strBonus} STR`);
     if (synergy.ctrlBonus > 0) details.push(`+${synergy.ctrlBonus} Ctrl`);
-    const label = synergy.hasStrongAlly ? 'Vanguard Escort' : 'Squad Formation';
+    const label = synergy.label || (synergy.hasStrongAlly ? 'Apex Escort' : 'Squad Formation');
     statuses.push(`${label} (${details.join(', ')})`);
   }
 
@@ -162,13 +170,13 @@ export function generatePieceInfoHtml(piece, gameState) {
       const rawHpMax = piece.maxHp != null ? piece.maxHp : rawHpNow;
       const hpMax = formatHp(rawHpMax);
       let predHtml = `<div id="tacticalPredictor">`;
-      predHtml += `<div>⚔ ${C.PIECE_TYPES[sel.key]?.name || sel.key} → ${C.PIECE_TYPES[piece.key]?.name || piece.key}</div>`;
+      predHtml += `<div>Attack: ${C.PIECE_TYPES[sel.key]?.name || sel.key} → ${C.PIECE_TYPES[piece.key]?.name || piece.key}</div>`;
       predHtml += `<div>HP: ${hpNow}/${hpMax} &nbsp;|&nbsp; `;
       predHtml += `DMG: <span class="pred-dmg">-${formatHp(preview.dmg)}</span></div>`;
       if (piece.hasDeathMeteorInvincibility) {
-        predHtml += `<div style="color:#facc15;font-weight:bold;margin-top:2px;">🛡 METEOR SHIELD — LETHAL NEGATED</div>`;
+        predHtml += `<div style="color:#facc15;font-weight:bold;margin-top:2px;">METEOR SHIELD — LETHAL NEGATED</div>`;
       } else if (piece.hasHelpFromAboveActive) {
-        predHtml += `<div style="color:#38bdf8;font-weight:bold;margin-top:2px;">🛡 DIVINE SHIELD — LETHAL NEGATED</div>`;
+        predHtml += `<div style="color:#38bdf8;font-weight:bold;margin-top:2px;">DIVINE SHIELD — LETHAL NEGATED</div>`;
       } else if (preview.isFatal) {
         predHtml += `<div class="pred-fatal" style="color:#EF4444;font-weight:bold;margin-top:2px;">☠ LETHAL STRIKE</div>`;
       } else {
@@ -288,7 +296,10 @@ function PieceTooltip({ hoveredPiece, gameState, initialMousePos }) {
 
   if (!hoveredPiece || gameState?.gameOver) return null;
 
-  const html = generatePieceInfoHtml(hoveredPiece, gameState);
+  const html = DOMPurify.sanitize(generatePieceInfoHtml(hoveredPiece, gameState), {
+    ALLOWED_TAGS: ['b', 'br', 'div', 'span'],
+    ALLOWED_ATTR: ['class', 'id', 'style', 'title']
+  });
 
   return (
     <div

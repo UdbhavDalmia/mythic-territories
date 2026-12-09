@@ -4,6 +4,8 @@
  * - Passive: Frost Duo (Wisps boost Strength, Agility, and Control)
  */
 
+import { applyAbilityDamage } from "../../combatHelpers.js";
+
 export const GLACIAL_FRACTURE_VALUES = {
   cooldown: 9,
   range: 2.5,
@@ -44,7 +46,7 @@ export function executeGlacialFracture(piece, target, gameStateLocal, createPiec
       }
       if (Math.hypot(p.row - target.r, p.col - target.c) <= rad + 0.45) {
         enemiesCaught.push(p);
-        p.currentHp = Math.max(0, Math.round((p.currentHp - GLACIAL_FRACTURE_VALUES.damage) * 10) / 10);
+        applyAbilityDamage(p, GLACIAL_FRACTURE_VALUES.damage, gameStateLocal);
       }
     }
   });
@@ -126,6 +128,15 @@ export function executeGlacialFracture(piece, target, gameStateLocal, createPiec
     }
     const newWisp = createPiece(bestTile.r, bestTile.c, "snowIceWisp", piece.team, gameStateLocal);
     newWisp.power = isPower1 ? 1 : 0;
+    if (piece.isVeteran || piece.isVeteranWispEnhancement) {
+      newWisp.maxHp = (newWisp.maxHp || 2) + 1;
+      newWisp.currentHp = newWisp.maxHp;
+      newWisp.def = (newWisp.def ?? 1) + 1;
+    }
+    if (gameStateLocal.factionPassives?.[piece.team]?.ascension?.WispShepherd) {
+      newWisp.maxHp = (newWisp.maxHp || 2) + 1;
+      newWisp.currentHp = newWisp.maxHp;
+    }
     gameStateLocal.pieces.push(newWisp);
     emitFn(gameStateLocal, { type: "ANIMATION", name: "GlacialFracture", targetR: target.r, targetC: target.c, wispId: newWisp.id });
   } else {

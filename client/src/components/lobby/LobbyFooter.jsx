@@ -22,7 +22,7 @@ function LobbyFooter({
     <footer className="relative z-10 w-full flex flex-col items-center px-6 md:px-12 py-6 bg-gradient-to-t from-void-black via-void-black/80 to-transparent gap-5 font-label-caps">
       <nav ref={footerLinksRef} aria-label="Game resources" className="flex flex-wrap justify-center gap-2 sm:gap-3 items-center">
         <a
-          href="/?page=notes"
+          href="/notes"
           className="home-resource-link relative"
           onClick={(e) => { e.preventDefault(); handleNavigate('NOTES'); }}
           onMouseEnter={() => onWarm?.('NOTES')}
@@ -40,7 +40,7 @@ function LobbyFooter({
           )}
         </a>
         <a
-          href="/?page=rules"
+          href="/rules"
           className="home-resource-link"
           onClick={(e) => { e.preventDefault(); handleNavigate('GUIDE'); }}
           onMouseEnter={() => onWarm?.('GUIDE')}

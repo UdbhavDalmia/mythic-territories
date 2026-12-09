@@ -10,7 +10,7 @@ export const ASH_TYRANT_STATS = {
   veteranAbility: null
 };
 
-export const ASH_TYRANT_IMAGE = "units/ash-tyrant.webp";
+export const ASH_TYRANT_IMAGE = "units/ashTyrant.webp";
 export const ASH_TYRANT_VALUE = 1000;
 export const ASH_TYRANT_ROLE = "Tyrant";
 export const ASH_TYRANT_PASSIVE_DESCRIPTION =

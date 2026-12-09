@@ -16,6 +16,15 @@ export const TILE_TYPES = {
 };
 export const Teams = { ASH: "ash", SNOW: "snow" };
 export const BOOST_NAMES = {};
+export const RANGED_ATTACKER_KEYS = new Set([
+  "snowGlacialMage",
+  "snowIceWeaver",
+  "ashMagmaShaper"
+]);
+export const isRangedAttacker = (pieceOrKey) => {
+  const key = typeof pieceOrKey === "string" ? pieceOrKey : pieceOrKey?.key;
+  return RANGED_ATTACKER_KEYS.has(key);
+};
 
 /* ==========================================================================
    SECTION 2: ASSET REGISTRIES
@@ -24,29 +33,30 @@ export const BOOST_NAMES = {};
    ========================================================================== */
 export const BOARD_IMAGE_KEYS = ["gameBackgroundSnow", "gameBackgroundAsh"];
 export const IMAGES = {
-  ashAshStrider: "units/blaze-runner.webp",
+  ashAshStrider: "units/blazeRunner.webp",
   ashAshTyrant: UNIT_REGISTRY.ashAshTyrant.image,
-  ashBlazeboundBeast: "units/hell-hound.webp",
-  ashCinderScout: "units/cinder-scout.webp",
-  ashMagmaProwler: "units/magma-prowler.webp",
-  ashMagmaSpitter: "units/magma-spitter.webp",
+  ashBlazeboundBeast: "units/hellHound.webp",
+  ashCinderScout: "units/cinderScout.webp",
+  ashMagmaProwler: "units/magmaProwler.webp",
+  ashMagmaSpitter: "units/magmaSpitter.webp",
   ashMagmaShaper: UNIT_REGISTRY.ashMagmaShaper.image,
-  ashRiftForger: "units/rift-forger.webp",
+  ashRiftForger: "units/riftForger.webp",
   ashAshReaper: UNIT_REGISTRY.ashAshReaper.image,
-  ashScorchPriest: "units/scorch-priest.webp",
+  ashScorchPriest: "units/scorchPriest.webp",
   gameBackgroundAsh: "images/bg-game2.webp",
   gameBackgroundSnow: "images/bg-game.webp",
+  iceShardsProjectile: "images/iceShardsProjectile.webp",
   obsidianPillar: "images/obsidian-pillar.webp",
-  snowArcticTrapper: "units/arctic-trapper.webp",
+  snowArcticTrapper: "units/arcticTrapper.webp",
   snowGlacialMage: UNIT_REGISTRY.snowGlacialMage.image,
   snowFrostLord: UNIT_REGISTRY.snowFrostLord.image,
-  snowFrostbiteStalker: "units/snow-wolf.webp",
-  snowGlacialBrute: "units/glacial-brute.webp",
-  snowHoarfrostMystic: "units/hoarfrost-mystic.webp",
+  snowFrostbiteStalker: "units/snowWolf.webp",
+  snowGlacialBrute: "units/glacialBrute.webp",
+  snowHoarfrostMystic: "units/hoarfrostMystic.webp",
   snowIceWeaver: UNIT_REGISTRY.snowIceWeaver.image,
   snowIceWisp: UNIT_REGISTRY.snowIceWisp.image,
   snowRampagingYeti: "units/yeti.webp",
-  snowSoulFreeze: "units/soul-freeze.webp",
+  snowSoulFreeze: "units/soulFreeze.webp",
   snowSoulLinker: UNIT_REGISTRY.snowSoulLinker.image
 };
 
@@ -548,6 +558,84 @@ export const SHAPES = {
 };
 
 export const ASCENSION_CHOICES = {
+  // ─── Reworked Unit-Keyed Ascensions (Non-Leaders) ─────────────────────────
+  snowSoulLinker: {
+    unitName: "Soul Linker",
+    A: {
+      name: "Siphon Surge",
+      team: {
+        snow: "Lowest-HP Snow ally (excluding Frost Lord) within Range 3 of Frost Lord gains a Frost Shield, refreshing whenever an enemy dies within Range 3 of Frost Lord."
+      },
+      key: "SiphonSurge"
+    },
+    B: {
+      name: "Cold Harvest",
+      passive: "Faction Passive: When an enemy unit dies, 1 random non-Leader, non-Wisp Snow teammate gains a 3-HP absorb shield.",
+      key: "ColdHarvest"
+    }
+  },
+  snowGlacialMage: {
+    unitName: "Glacial Mage",
+    A: {
+      name: "Wisp Shepherd",
+      team: {
+        snow: "Frost Lord gains Summon Ice Wisp, and all Ice Wisps gain +1 HP and +0.5 explosion radius on A Cold Farewell."
+      },
+      key: "WispShepherd"
+    },
+    B: {
+      name: "Glacial Spread",
+      passive: "Faction Passive: All Snow units permanently gain +0.2 Agility and +0.3 Territory Control.",
+      key: "GlacialSpread"
+    }
+  },
+  snowIceWeaver: {
+    unitName: "Ice Weaver",
+    A: {
+      name: "Crystalline Armor",
+      team: {
+        snow: "The highest-priority Snow ally after Frost Lord gains a 2-HP absorb shield that regenerates after 3 turns out of combat."
+      },
+      key: "CrystallineArmor"
+    },
+    B: {
+      name: "Permafrost Anchor",
+      passive: "Faction Passive: All Snow units gain a 10% chance to resist Ash team debuffs.",
+      key: "PermafrostAnchor"
+    }
+  },
+  ashAshReaper: {
+    unitName: "Ash Reaper",
+    A: {
+      name: "Executioner's Edge",
+      team: {
+        ash: "All Ash units with base Strength 1 or 2 ignore enemy Defense when attacking targets at 50% or less max HP."
+      },
+      key: "ExecutionersEdge"
+    },
+    B: {
+      name: "Soul Tax",
+      passive: "Faction Passive: Enemies debuffed by Ash immediately take 1 unavoidable damage in all cases.",
+      key: "SoulTax"
+    }
+  },
+  ashMagmaShaper: {
+    unitName: "Magma Shaper",
+    A: {
+      name: "Obsidian Bulwark",
+      team: {
+        ash: "The nearest surviving Ash ally (excluding Ash Tyrant) gains a 1-HP absorb shield that regenerates after 2 turns out of combat and drops Magma Shards on break."
+      },
+      key: "ObsidianBulwark"
+    },
+    B: {
+      name: "Volcanic Slam",
+      passive: "Faction Passive: Whenever an Ash unit moves at least 2 tiles and attacks, it has a 50% chance to Daze the target for 1 turn.",
+      key: "VolcanicSlam"
+    }
+  },
+
+  // ─── Legacy Role-Keyed Ascensions (For Non-Reworked Units) ────────────────
   Shaper: {
     A: {
       name: "Master of Creation",

@@ -44,6 +44,18 @@ export default function Guide({ navigateTo }) {
   const pageRef = useRef(null);
   const tabNavRef = useRef(null);
   const tabRefs = useRef({});
+  const [tabPillStyle, setTabPillStyle] = useState({ left: 0, width: 0, ready: false });
+
+  useEffect(() => {
+    const updateTabPill = () => {
+      const btn = tabRefs.current[activeTab];
+      if (!btn) return;
+      setTabPillStyle({ left: btn.offsetLeft, width: btn.offsetWidth, ready: true });
+    };
+    updateTabPill();
+    window.addEventListener('resize', updateTabPill);
+    return () => window.removeEventListener('resize', updateTabPill);
+  }, [activeTab]);
   const searchResults = useMemo(() => {
     const terms = searchQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (!terms.length) return [];
@@ -177,13 +189,14 @@ export default function Guide({ navigateTo }) {
         {/* Navigation */}
         <header className="sticky top-0 w-full z-50 bg-slate-900/80 backdrop-blur-md border-b border-slate-700/60 shadow-[0_4px_20px_rgba(0,0,0,0.3)]">
           <div className="flex justify-between items-center w-full px-4 md:px-12 py-3.5 max-w-6xl mx-auto">
-            <button
-              onClick={() => handleNavigate('LOBBY')}
+            <a
+              href="/"
+              onClick={(e) => { e.preventDefault(); handleNavigate('LOBBY'); }}
               className="group flex items-center gap-2 text-sm text-slate-300 hover:text-white transition-colors cursor-pointer"
             >
               <ArrowLeft className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-1" />
               <span>Back</span>
-            </button>
+            </a>
             <span className="text-xs uppercase tracking-widest text-slate-400 font-semibold">Rulebook</span>
           </div>
 
@@ -254,8 +267,15 @@ export default function Guide({ navigateTo }) {
             <nav
               ref={tabNavRef}
               aria-label="Rulebook sections"
-              className="flex items-center gap-2 overflow-x-auto scrollbar-hide py-1 px-1 sm:justify-center scroll-smooth"
+              className="relative flex items-center gap-2 overflow-x-auto scrollbar-hide py-1 px-1 sm:justify-center scroll-smooth"
             >
+              {tabPillStyle.ready && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1 bottom-1 rounded-lg bg-amber-400/10 border border-amber-400/30 shadow-sm transition-[left,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  style={{ left: tabPillStyle.left, width: tabPillStyle.width }}
+                />
+              )}
               {RULEBOOK_TABS.map((tab) => {
                 const Icon = tab.icon;
                 const selected = activeTab === tab.id;
@@ -263,9 +283,9 @@ export default function Guide({ navigateTo }) {
                   <button
                     key={tab.id}
                     ref={(element) => { tabRefs.current[tab.id] = element; }}
-                    className={`relative shrink-0 whitespace-nowrap flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-medium transition-all duration-150 cursor-pointer rounded-lg ${selected
-                      ? 'text-amber-400 font-semibold bg-amber-400/10 border border-amber-400/30 shadow-sm'
-                      : 'text-slate-400 hover:text-white hover:bg-slate-800/60 border border-transparent'
+                    className={`relative z-10 shrink-0 whitespace-nowrap flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-medium transition-colors duration-200 cursor-pointer rounded-lg ${selected
+                      ? 'text-amber-400 font-semibold'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
                       }`}
                     onClick={() => {
                       setActiveTab(tab.id);
@@ -580,25 +600,6 @@ export default function Guide({ navigateTo }) {
                   a permanent Ascension. Choose between <span className="text-amber-400 font-semibold">Option A</span> (targeted unit upgrade) or{' '}
                   <span className="text-emerald-400 font-semibold">Option B</span> (faction-wide passive buff).
                 </p>
-
-                {/* Clean Segmented Filter */}
-                <div className="mt-6 inline-flex rounded-lg bg-slate-800/80 p-1 border border-slate-700/60">
-                  <button
-                    className={`px-4 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer ${ascFaction === 'both' ? 'bg-amber-400 text-slate-950 font-semibold shadow-sm' : 'text-slate-300 hover:text-white'
-                      }`}
-                    onClick={() => setAscFaction('both')}
-                  >All Roles</button>
-                  <button
-                    className={`px-4 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer ${ascFaction === 'snow' ? 'bg-cyan-400 text-slate-950 font-semibold shadow-sm' : 'text-slate-300 hover:text-white'
-                      }`}
-                    onClick={() => setAscFaction('snow')}
-                  >Frost</button>
-                  <button
-                    className={`px-4 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer ${ascFaction === 'ash' ? 'bg-rose-500 text-white font-semibold shadow-sm' : 'text-slate-300 hover:text-white'
-                      }`}
-                    onClick={() => setAscFaction('ash')}
-                  >Ash</button>
-                </div>
               </div>
 
               {/* Roles List - Clean Line-Separated Entries */}
@@ -608,11 +609,15 @@ export default function Guide({ navigateTo }) {
                     <div className="flex items-center justify-between gap-4 mb-3">
                       <h2 className="text-lg font-semibold text-white tracking-wide">{r.role}</h2>
                       <div className="flex gap-3 text-xs">
-                        {(ascFaction === 'snow' || ascFaction === 'both') && (
-                          <span className="text-cyan-300">❄ {r.snow}</span>
+                        {r.faction === 'snow' && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-400/10 border border-cyan-400/25 text-cyan-300 font-medium">
+                            <Snowflake className="h-3.5 w-3.5" aria-hidden="true" /> Snow
+                          </span>
                         )}
-                        {(ascFaction === 'ash' || ascFaction === 'both') && (
-                          <span className="text-rose-400">🔥 {r.ash}</span>
+                        {r.faction === 'ash' && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-400/10 border border-rose-400/25 text-rose-400 font-medium">
+                            <Flame className="h-3.5 w-3.5" aria-hidden="true" /> Ash
+                          </span>
                         )}
                       </div>
                     </div>
@@ -646,7 +651,7 @@ export default function Guide({ navigateTo }) {
 
           {/* ═══════════════════════════ UNITS TAB ═══════════════════════════ */}
           {activeTab === 'UNITS' && (
-            <div className="space-y-12 animate-[fadeIn_0.3s_ease-out]">
+            <div key={activeFaction} className="space-y-12 guide-panel-enter">
               <div className="border-b border-slate-800 pb-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
                 <div>
                   <div className={`flex items-center gap-2 mb-2 ${activeFaction === 'snow' ? 'text-cyan-400' : 'text-rose-400'}`}>
@@ -664,11 +669,21 @@ export default function Guide({ navigateTo }) {
                 </div>
 
                 {/* Faction Segmented Selector */}
-                <div className="inline-flex rounded-lg bg-slate-800/80 p-1 border border-slate-700/60 self-start md:self-auto shrink-0">
-                  <button
-                    className={`flex items-center gap-1.5 px-4 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer ${
+                <div role="radiogroup" aria-label="Unit faction" className="relative inline-grid grid-cols-2 rounded-lg bg-slate-800/80 p-1 border border-slate-700/60 self-start md:self-auto shrink-0">
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-md shadow-sm transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                       activeFaction === 'snow'
-                        ? 'bg-cyan-400 text-slate-950 font-semibold shadow-sm'
+                        ? 'translate-x-0 bg-cyan-400'
+                        : 'translate-x-full bg-rose-500'
+                    }`}
+                  />
+                  <button
+                    role="radio"
+                    aria-checked={activeFaction === 'snow'}
+                    className={`relative z-10 min-h-11 flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-md text-xs font-medium transition-colors duration-200 cursor-pointer ${
+                      activeFaction === 'snow'
+                        ? 'text-slate-950 font-semibold'
                         : 'text-slate-300 hover:text-white'
                     }`}
                     onClick={() => setActiveFaction('snow')}
@@ -677,9 +692,11 @@ export default function Guide({ navigateTo }) {
                     <span>Frost Host</span>
                   </button>
                   <button
-                    className={`flex items-center gap-1.5 px-4 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer ${
+                    role="radio"
+                    aria-checked={activeFaction === 'ash'}
+                    className={`relative z-10 min-h-11 flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-md text-xs font-medium transition-colors duration-200 cursor-pointer ${
                       activeFaction === 'ash'
-                        ? 'bg-rose-500 text-white font-semibold shadow-sm'
+                        ? 'text-white font-semibold'
                         : 'text-slate-300 hover:text-white'
                     }`}
                     onClick={() => setActiveFaction('ash')}
@@ -766,20 +783,22 @@ export default function Guide({ navigateTo }) {
           <div className="max-w-5xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
             <span>Mythic Territories</span>
             <div className="flex gap-6">
-              <button
-                onClick={() => handleNavigate('GUIDE')}
+              <a
+                href="/rules"
+                onClick={(e) => { e.preventDefault(); handleNavigate('GUIDE'); }}
                 className="text-amber-400 transition-colors cursor-pointer flex items-center gap-1.5 font-medium"
               >
                 <BookOpen className="h-3.5 w-3.5" />
                 <span>Rules</span>
-              </button>
-              <button
-                onClick={() => handleNavigate('NOTES')}
+              </a>
+              <a
+                href="/notes"
+                onClick={(e) => { e.preventDefault(); handleNavigate('NOTES'); }}
                 className="hover:text-slate-200 transition-colors cursor-pointer flex items-center gap-1.5"
               >
                 <ScrollText className="h-3.5 w-3.5" />
                 <span>Updates</span>
-              </button>
+              </a>
               <button
                 onClick={() => handleNavigate('SETTINGS')}
                 className="hover:text-slate-200 transition-colors cursor-pointer flex items-center gap-1.5"

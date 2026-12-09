@@ -16,7 +16,16 @@ export default function Settings({ navigateTo }) {
   const pageRef = useRef(null);
   const [motionMode, setMotionMode] = useState(getMotionPreference);
   const [hapticsEnabled, setHapticsEnabledState] = useState(getHapticsEnabled);
-  const { bgmVolume, bgmMuted, setBgmVolume, toggleBgmMute } = useSoundSettings();
+  const {
+    bgmVolume,
+    bgmMuted,
+    setBgmVolume,
+    toggleBgmMute,
+    sfxVolume,
+    sfxMuted,
+    setSfxVolume,
+    toggleSfxMute
+  } = useSoundSettings();
 
   useLayoutEffect(() => {
     let active = true;
@@ -121,7 +130,7 @@ export default function Settings({ navigateTo }) {
         </header>
 
       {/* Main Content */}
-      <main className="relative z-10 flex-1 max-w-2xl w-full mx-auto px-6 py-6 sm:py-8 flex flex-col justify-center overflow-hidden">
+      <main className="relative z-10 flex-1 max-w-2xl w-full mx-auto px-6 py-6 sm:py-8 flex flex-col justify-center overflow-y-auto">
         {/* Cinematic Page Heading */}
         <div className="mb-6 sm:mb-8">
           <div className="flex items-center gap-2 mb-2">
@@ -137,12 +146,12 @@ export default function Settings({ navigateTo }) {
           {/* Row 1: Animations */}
           <div className="py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <div className="text-base text-white font-medium">Animations</div>
+              <div id="animations-label" className="text-base text-white font-medium">Animations</div>
               <div className="text-xs text-slate-300 mt-0.5">Control particle effects, screen shakes, and motion.</div>
             </div>
 
             {/* Segmented Control with animated sliding pill (On on left, Reduced on right) */}
-            <div className="relative inline-flex rounded-lg bg-slate-800/80 p-1 border border-slate-700/60 self-start sm:self-auto shrink-0 select-none">
+            <div role="radiogroup" aria-labelledby="animations-label" className="relative inline-flex rounded-lg bg-slate-800/80 p-1 border border-slate-700/60 self-start sm:self-auto shrink-0 select-none">
               {/* Sliding background indicator pill */}
               <div
                 className={`absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-md transition-all duration-300 ease-out pointer-events-none shadow-sm ${
@@ -154,8 +163,10 @@ export default function Settings({ navigateTo }) {
 
               <button
                 type="button"
+                role="radio"
+                aria-checked={motionMode === 'full'}
                 onClick={() => handleSelectMotion('full')}
-                className={`relative z-10 w-20 py-1.5 text-xs font-semibold rounded-md transition-colors duration-200 cursor-pointer text-center ${
+                className={`relative z-10 min-h-11 w-20 py-1.5 text-xs font-semibold rounded-md transition-colors duration-200 cursor-pointer text-center ${
                   motionMode === 'full' ? 'text-slate-950' : 'text-slate-300 hover:text-white'
                 }`}
               >
@@ -163,8 +174,10 @@ export default function Settings({ navigateTo }) {
               </button>
               <button
                 type="button"
+                role="radio"
+                aria-checked={motionMode === 'reduced'}
                 onClick={() => handleSelectMotion('reduced')}
-                className={`relative z-10 w-20 py-1.5 text-xs font-semibold rounded-md transition-colors duration-200 cursor-pointer text-center ${
+                className={`relative z-10 min-h-11 w-20 py-1.5 text-xs font-semibold rounded-md transition-colors duration-200 cursor-pointer text-center ${
                   motionMode === 'reduced' ? 'text-slate-950' : 'text-slate-300 hover:text-white'
                 }`}
               >
@@ -176,7 +189,7 @@ export default function Settings({ navigateTo }) {
           {/* Row 2: Vibration */}
           <div className="py-6 flex items-center justify-between gap-4">
             <div>
-              <div className="text-base text-white font-medium">Vibration</div>
+              <div id="vibration-label" className="text-base text-white font-medium">Vibration</div>
               <div className="text-xs text-slate-300 mt-0.5">Haptic feedback on moves and attacks on mobile.</div>
             </div>
 
@@ -185,16 +198,22 @@ export default function Settings({ navigateTo }) {
               type="button"
               role="switch"
               aria-checked={hapticsEnabled}
+              aria-labelledby="vibration-label"
               onClick={handleToggleHaptics}
-              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full p-0.5 transition-colors duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                hapticsEnabled ? 'bg-amber-400' : 'bg-slate-700'
-              }`}
+              className="relative inline-flex h-11 w-14 shrink-0 cursor-pointer items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
             >
               <span
-                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform duration-200 ease-in-out ${
-                  hapticsEnabled ? 'translate-x-5' : 'translate-x-0'
+                aria-hidden="true"
+                className={`pointer-events-none relative inline-flex h-6 w-11 rounded-full p-0.5 transition-colors duration-200 ease-in-out ${
+                  hapticsEnabled ? 'bg-amber-400' : 'bg-slate-700'
                 }`}
-              />
+              >
+                <span
+                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform duration-200 ease-in-out ${
+                    hapticsEnabled ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </span>
             </button>
           </div>
 
@@ -217,7 +236,7 @@ export default function Settings({ navigateTo }) {
                   toggleBgmMute();
                   if (hapticsEnabled) triggerHaptic('light');
                 }}
-                className={`p-2 rounded-lg border transition-colors cursor-pointer ${
+                className={`min-h-11 min-w-11 p-2 rounded-lg border transition-colors cursor-pointer ${
                   bgmMuted
                     ? 'border-red-500/50 bg-red-950/30 text-red-400 hover:bg-red-900/40'
                     : 'border-slate-700/60 bg-slate-800/80 text-amber-400 hover:text-amber-300 hover:border-amber-400/50'
@@ -248,6 +267,61 @@ export default function Settings({ navigateTo }) {
                   }}
                   className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-amber-400 focus:outline-none"
                   aria-label="Music volume slider"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Row 4: Sound Effects Volume */}
+          <div className="py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div className="text-base text-white font-medium flex items-center gap-2">
+                <span>Sound Effects</span>
+                <span className="text-xs text-amber-400 font-mono">
+                  {sfxMuted ? 'Muted' : `${Math.round(sfxVolume * 100)}%`}
+                </span>
+              </div>
+              <div className="text-xs text-slate-300 mt-0.5">Combat abilities, projectiles, and ambient effects.</div>
+            </div>
+
+            <div className="flex items-center gap-3 w-full sm:w-56 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  toggleSfxMute();
+                  if (hapticsEnabled) triggerHaptic('light');
+                }}
+                className={`min-h-11 min-w-11 p-2 rounded-lg border transition-colors cursor-pointer ${
+                  sfxMuted
+                    ? 'border-red-500/50 bg-red-950/30 text-red-400 hover:bg-red-900/40'
+                    : 'border-slate-700/60 bg-slate-800/80 text-amber-400 hover:text-amber-300 hover:border-amber-400/50'
+                }`}
+                title={sfxMuted ? 'Unmute sound effects' : 'Mute sound effects'}
+                aria-label={sfxMuted ? 'Unmute sound effects' : 'Mute sound effects'}
+              >
+                {sfxMuted || sfxVolume === 0 ? (
+                  <VolumeX className="h-4 w-4" />
+                ) : (
+                  <Volume2 className="h-4 w-4" />
+                )}
+              </button>
+
+              <div className="relative flex-1 flex items-center">
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.01"
+                  value={sfxMuted ? 0 : sfxVolume}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    if (sfxMuted && val > 0) {
+                      toggleSfxMute();
+                    }
+                    setSfxVolume(val);
+                  }}
+                  className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-amber-400 focus:outline-none"
+                  aria-label="Sound effects volume slider"
                 />
               </div>
             </div>

@@ -5,7 +5,7 @@ export const GLACIAL_MAGE_STATS = {
   key: "snowGlacialMage",
   name: "Glacial Mage",
   power: 5,
-  stats: { hp: 7, def: 2, strength: 2, range: 2.5, agility: 1.4, control: 1.2 },
+  stats: { hp: 7, def: 2, strength: 2, range: 3.5, agility: 1.4, control: 1.2 },
   ability: { name: "Glacial Fracture", key: "GlacialFracture" },
   veteranAbility: {
     key: "WispEnhancement",
@@ -14,7 +14,7 @@ export const GLACIAL_MAGE_STATS = {
   }
 };
 
-export const GLACIAL_MAGE_IMAGE = "units/cryomancer.webp";
+export const GLACIAL_MAGE_IMAGE = "units/glacialMage.webp";
 export const GLACIAL_MAGE_VALUE = 500;
 export const GLACIAL_MAGE_ROLE = "Mage";
 export const GLACIAL_MAGE_PASSIVE_DESCRIPTION =

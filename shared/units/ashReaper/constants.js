@@ -7,10 +7,14 @@ export const ASH_REAPER_STATS = {
   power: 3,
   stats: { hp: 8, def: 2, strength: 3, range: 2, agility: 1.8, control: 0.8 },
   ability: { name: "The Reaper's Toll", key: "TheReapersToll" },
-  veteranAbility: null
+  veteranAbility: {
+    key: "RelentlessHarvest",
+    isPermanentUpgrade: true,
+    isPassive: true
+  }
 };
 
-export const ASH_REAPER_IMAGE = "units/ash-reaper.webp";
+export const ASH_REAPER_IMAGE = "units/ashReaper.webp";
 export const ASH_REAPER_VALUE = 700;
 export const ASH_REAPER_ROLE = "Siphoner";
 export const ASH_REAPER_PASSIVE_DESCRIPTION =

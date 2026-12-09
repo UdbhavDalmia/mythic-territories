@@ -216,13 +216,14 @@ export default function Notes({ navigateTo }) {
         {/* Top Header matching Settings */}
         <header className="w-full border-b border-slate-700/60 bg-slate-900/80 backdrop-blur-md sticky top-0 z-40">
           <div className="max-w-2xl lg:max-w-4xl xl:max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
-            <button
-              onClick={() => handleNavigate('LOBBY')}
+            <a
+              href="/"
+              onClick={(e) => { e.preventDefault(); handleNavigate('LOBBY'); }}
               className="group flex items-center gap-2 text-sm text-slate-300 hover:text-white transition-colors cursor-pointer"
             >
               <ArrowLeft className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-1" />
               <span>Back</span>
-            </button>
+            </a>
             <span className="text-xs uppercase tracking-widest text-slate-400 font-semibold">Changelog</span>
           </div>
         </header>
@@ -340,20 +341,22 @@ export default function Notes({ navigateTo }) {
         <div className="max-w-2xl lg:max-w-4xl xl:max-w-5xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <span>Mythic Territories</span>
           <div className="flex gap-6">
-            <button
-              onClick={() => handleNavigate('GUIDE')}
+            <a
+              href="/rules"
+              onClick={(e) => { e.preventDefault(); handleNavigate('GUIDE'); }}
               className="hover:text-slate-200 transition-colors cursor-pointer flex items-center gap-1.5"
             >
               <BookOpen className="h-3.5 w-3.5" />
               <span>Rules</span>
-            </button>
-            <button
-              onClick={() => handleNavigate('NOTES')}
+            </a>
+            <a
+              href="/notes"
+              onClick={(e) => { e.preventDefault(); handleNavigate('NOTES'); }}
               className="text-amber-400 transition-colors cursor-pointer flex items-center gap-1.5 font-medium"
             >
               <ScrollText className="h-3.5 w-3.5" />
               <span>Updates</span>
-            </button>
+            </a>
             <button
               onClick={() => handleNavigate('SETTINGS')}
               className="hover:text-slate-200 transition-colors cursor-pointer flex items-center gap-1.5"

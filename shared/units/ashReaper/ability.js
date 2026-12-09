@@ -3,6 +3,8 @@
  * - Active: The Reaper's Toll (Stat Steal)
  */
 
+import { applyDebuffToPiece } from "../../combatHelpers.js";
+
 export const THE_REAPERS_TOLL_VALUES = {
   cooldown: 7,
   range: 3,
@@ -10,7 +12,7 @@ export const THE_REAPERS_TOLL_VALUES = {
 };
 
 function getPieceAt(r, c, pieces = []) {
-  return pieces.find(p => p.row === r && p.col === c) || null;
+  return pieces.find(p => Math.hypot(p.row - r, p.col - c) < 0.7) || null;
 }
 
 /**
@@ -26,8 +28,10 @@ export const TheReapersTollAbility = {
   effect: (p, t, gs) => {
     const tp = getPieceAt(t.r, t.c, gs.pieces);
     if (tp) {
+      const landed = applyDebuffToPiece(tp, p.team, { type: "statSteal" }, gs);
+      if (!landed) return;
       const defSteal = 1;
-      const agiSteal = 0.4;
+      const agiSteal = (p.isVeteran || p.isVeteranRelentlessHarvest) ? 0.6 : 0.4;
       gs.TheReapersTolls = gs.TheReapersTolls || [];
       gs.TheReapersTolls.push({
         harvesterId: p.id,

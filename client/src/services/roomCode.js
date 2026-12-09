@@ -6,11 +6,15 @@ export const REALM_WORDS = [
 
 export const INACTIVITY_TIMEOUT_MS = 90 * 1000; // 90s without heartbeat = inactive
 export const LOBBY_WAIT_TIMEOUT_MS = 3 * 60 * 1000; // 3 minutes max wait for opponent in lobby
+const INVITE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 export function generateRoomCode() {
   const word = REALM_WORDS[Math.floor(Math.random() * REALM_WORDS.length)];
-  const num = Math.floor(100 + Math.random() * 900);
-  return `${word}-${num}`;
+  const random = new Uint32Array(8);
+  if (globalThis.crypto?.getRandomValues) crypto.getRandomValues(random);
+  else for (let i = 0; i < random.length; i++) random[i] = Math.floor(Math.random() * 0x100000000);
+  const suffix = Array.from(random, value => INVITE_ALPHABET[value % INVITE_ALPHABET.length]).join('');
+  return `${word}-${suffix.slice(0, 4)}-${suffix.slice(4)}`;
 }
 
 export function formatRoomCodeInput(raw, prev = '') {
@@ -33,16 +37,18 @@ export function formatRoomCodeInput(raw, prev = '') {
   const cleaned = val.replace(/-/g, '');
   const letterMatch = cleaned.match(/^[A-Z]+/);
   const letters = letterMatch ? letterMatch[0].slice(0, 5) : '';
-  const digits = cleaned.slice(letters.length).replace(/[^0-9]/g, '').slice(0, 3); // exactly 3 digits
+  const suffix = cleaned.slice(letters.length).replace(/[^A-Z0-9]/g, '').slice(0, 8);
 
-  if (!letters) return digits;
+  if (!letters) return suffix;
 
-  const hasDigits = digits.length > 0;
+  const hasSuffix = suffix.length > 0;
   const userTypedHyphen = val.includes('-');
 
-  // Auto-insert hyphen if digits are present, user typed a hyphen, or 5-letter faction word is completed
-  if (hasDigits || userTypedHyphen || letters.length === 5) {
-    return digits.length > 0 ? `${letters}-${digits}` : `${letters}-`;
+  if (hasSuffix || userTypedHyphen || letters.length === 5) {
+    if (!suffix) return `${letters}-`;
+    return suffix.length > 4
+      ? `${letters}-${suffix.slice(0, 4)}-${suffix.slice(4)}`
+      : `${letters}-${suffix}`;
   }
 
   return letters;
@@ -51,7 +57,7 @@ export function formatRoomCodeInput(raw, prev = '') {
 export function isValidRoomCode(code) {
   if (!code) return false;
   const upper = code.trim().toUpperCase();
-  return /^(FROST|EMBER)-\d{3}$/.test(upper);
+  return /^(FROST|EMBER)-(?:\d{3}|[A-HJ-KM-NP-Z2-9]{4}-[A-HJ-KM-NP-Z2-9]{4})$/.test(upper);
 }
 
 export function getOrCreatePlayerId() {

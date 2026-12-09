@@ -1,12 +1,16 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import * as C from '@shared/constants.js';
+import useDialogFocus from '../hooks/useDialogFocus.js';
 
 function AscensionModal({ gameState, sendAction, isLocal = true, myTeam = null }) {
+  const dialogRef = useRef(null);
   const pending = gameState?.pendingAscension;
+  useDialogFocus(Boolean(pending), dialogRef);
   if (!pending) return null;
 
-  const roleChoices = C.ASCENSION_CHOICES[pending.role];
+  const roleChoices = C.ASCENSION_CHOICES[pending.sacrificedPieceKey] || C.ASCENSION_CHOICES[pending.role];
   const choices = roleChoices ? [roleChoices.A, roleChoices.B].filter(Boolean) : [];
+  const headerTitle = roleChoices?.unitName || pending.role;
   const isSnow = pending.team === 'snow';
   const canChoose = isLocal || !myTeam || pending.team === myTeam;
 
@@ -17,13 +21,20 @@ function AscensionModal({ gameState, sendAction, isLocal = true, myTeam = null }
   const textTheme = isSnow ? 'text-ice-light' : 'text-magma-core';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-void-black/85 backdrop-blur-sm p-4">
-      <div className={`border-2 rounded-xl max-w-xl w-full p-6 sm:p-8 space-y-6 shadow-2xl animate-[fadeIn_0.3s_ease-out] ${overlayBg}`}>
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ascension-title"
+      tabIndex={-1}
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-void-black/85 backdrop-blur-sm p-4"
+    >
+      <div className={`border-2 rounded-xl max-w-xl w-full my-auto p-6 sm:p-8 space-y-6 shadow-2xl animate-[fadeIn_0.3s_ease-out] ${overlayBg}`}>
         
         <header className="text-center space-y-1">
           <p className="font-label-caps text-[10px] sm:text-xs tracking-widest text-ember-gold font-bold">PRIMAL ASCENSION UNLOCKED</p>
-          <h2 className="font-almendra text-2xl sm:text-3xl text-white font-bold leading-tight">
-            {pending.role.toUpperCase()} ASCENSION
+          <h2 id="ascension-title" className="font-almendra text-2xl sm:text-3xl text-white font-bold leading-tight">
+            {headerTitle.toUpperCase()} ASCENSION
           </h2>
           {!canChoose && (
             <p className="text-xs text-on-surface-variant">Opponent is choosing their Ascension path...</p>

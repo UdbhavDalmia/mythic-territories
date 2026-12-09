@@ -1,0 +1,6 @@
+{
+  "installOn": [
+    "client/package.json",
+    "client/package-lock.json"
+  ]
+}
