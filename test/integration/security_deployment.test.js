@@ -67,18 +67,22 @@ describe('Integration: Firebase security boundaries', () => {
     }
   });
 
-  test('App Check enforcement is parameterized rather than hard-coded', () => {
-    const source = read('server/functions.js');
-    assert.match(source, /defineBoolean\('ENFORCE_APP_CHECK'/);
-    assert.match(source, /default: false/);
-    assert.match(source, /enforceAppCheck: ENFORCE_APP_CHECK/);
+  test('Vercel endpoints enforce Firebase JWT auth, origin allowlist, and CRON_SECRET', () => {
+    const roomApi = read('api/roomCommand.js');
+    assert.match(roomApi, /jwtVerify/);
+    assert.match(roomApi, /ALLOWED_ORIGINS/);
+    assert.match(roomApi, /Access-Control-Allow-Origin/);
+    const cronApi = read('api/cleanupStaleRooms.js');
+    assert.match(cronApi, /CRON_SECRET/);
+    assert.match(cronApi, /timingSafeEqual/);
   });
 });
 
 describe('Integration: hosting and offline delivery policy', () => {
-  test('Firebase uses the pinned Node runtime and configured Firestore rules', () => {
+  test('Project uses the pinned Node engine and configured Firestore rules', () => {
+    const pkg = JSON.parse(read('package.json'));
     const config = JSON.parse(read('firebase.json'));
-    assert.equal(config.functions.runtime, 'nodejs22');
+    assert.equal(pkg.engines.node, '>=24.0.0');
     assert.equal(config.firestore.rules, 'firestore.rules');
     assert.equal(config.hosting.public, 'client/dist');
   });

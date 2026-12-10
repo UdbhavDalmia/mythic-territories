@@ -5,7 +5,7 @@
   "type": "module",
   "main": "server/functions.js",
   "engines": {
-    "node": "22"
+    "node": ">=24.0.0"
   },
   "scripts": {
     "dev": "npm run --prefix client dev",
@@ -37,7 +37,7 @@
   "license": "ISC",
   "dependencies": {
     "firebase-admin": "14.6.0",
-    "firebase-functions": "7.4.0"
+    "jose": "^6.3.1"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.11.1",

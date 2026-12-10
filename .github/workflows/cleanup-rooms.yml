@@ -1,0 +1,15 @@
+name: Cleanup Stale Rooms
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger stale room cleanup
+        run: |
+          curl -fsS -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            https://mythic-territories.vercel.app/api/cleanupStaleRooms

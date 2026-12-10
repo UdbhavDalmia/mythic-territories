@@ -1,11 +1,29 @@
-function setCors(res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+const ALLOWED_ORIGINS = new Set([
+  'https://mythicterritories.web.app',
+  'https://mythic-territories-game.firebaseapp.com',
+  'https://mythic-territories-game.web.app',
+  'https://mythic-territories.xyz',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173'
+]);
+
+function setCors(req, res) {
+  const origin = req.headers?.origin;
+  res.setHeader('Vary', 'Origin');
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    return true;
+  }
+  return !origin;
 }
 
 export default async function handler(req, res) {
-  setCors(res);
+  const originAllowed = setCors(req, res);
+  if (!originAllowed) {
+    return res.status(403).json({ error: { message: 'Origin not allowed.' } });
+  }
   if (req.method === 'OPTIONS') {
     return res.status(204).end();
   }

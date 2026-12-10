@@ -102,12 +102,12 @@ describe('Integration: Cross-Feature Interactions', () => {
     }
   });
 
-  test('T3-07 (F1+F15): Lucide deep imports combined with Vite build settings (es2020, esbuild minification)', async () => {
+  test('T3-07 (F1+F15): Lucide named imports combined with Vite build settings (es2020, esbuild minification)', async () => {
     const config = (await import(path.resolve(rootDir, 'client/vite.config.js'))).default;
     assert.strictEqual(config.build?.target, 'es2020');
     assert.strictEqual(config.build?.minify, 'esbuild');
-    const iconModule = await import(path.resolve(rootDir, 'client/node_modules/lucide-react/dist/esm/icons/swords.js'));
-    assert.ok(iconModule.default);
+    const { Swords } = await import(path.resolve(rootDir, 'client/node_modules/lucide-react/dist/esm/lucide-react.mjs'));
+    assert.ok(Swords);
   });
 
   test('T3-08 (F7+F8): Multiplayer chunk splitting with lazy Firebase dynamic import', async () => {
@@ -154,9 +154,9 @@ describe('Integration: Cross-Feature Interactions', () => {
     assert.ok(fontHeader, 'Firebase headers must cover /fonts/** referenced by index.html');
   });
 
-  test('T3-13 (F1+F11): Lucide deep imports and dynamic GSAP in Lobby and Info components', () => {
+  test('T3-13 (F1+F11): Lucide named imports and dynamic GSAP in Lobby and Info components', () => {
     const guideContent = fs.readFileSync(path.resolve(rootDir, 'client/src/components/Guide.jsx'), 'utf8');
-    assert.strictEqual(guideContent.includes("from 'lucide-react'"), false);
+    assert.ok(guideContent.includes('from "lucide-react"') || guideContent.includes("from 'lucide-react'"));
     assert.strictEqual(guideContent.includes("^import gsap from 'gsap'"), false);
     assert.ok(guideContent.includes('loadGsap'));
   });
