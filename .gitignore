@@ -65,3 +65,6 @@ Thumbs.db
 *.bak
 *.tmp
 .firebase
+.vercel
+/public/
+*-firebase-adminsdk-*.json
