@@ -242,7 +242,7 @@ export function ReleaseCard({ patch, expanded, onToggle, onViewRules, featured =
       className={`scroll-mt-24 group transition-all duration-300 ${targeted ? 'ring-1 ring-amber-400/50 rounded-xl px-4 -mx-4 bg-amber-400/5 shadow-[0_0_20px_rgba(245,158,11,0.1)]' : ''}`}
     >
       <button
-        className="w-full py-5 text-left focus:outline-none cursor-pointer flex items-start justify-between gap-4"
+        className="w-full py-5 text-left focus:outline-hidden cursor-pointer flex items-start justify-between gap-4"
         onClick={onToggle}
         aria-expanded={expanded}
         aria-controls={`${versionId(patch.version)}-changes`}

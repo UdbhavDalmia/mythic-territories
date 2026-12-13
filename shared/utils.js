@@ -807,7 +807,7 @@ export function getPieceAttackRadius(piece, gameState) {
 }
 
 export function getValidMoves(piece, gameState) {
-  if (!piece || piece.stuck > 0 || piece.isDazed || piece.isTrapped) return [];
+  if (!piece || piece.stuck > 0 || (piece.dazedFor ?? 0) > 0 || (piece.isDazed && piece.dazedFor === undefined) || piece.isTrapped) return [];
   const moves = [],
     boardMap = gameState.pieces || [],
     debuffs = gameState.debuffs || [];

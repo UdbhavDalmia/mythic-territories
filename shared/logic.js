@@ -109,7 +109,7 @@ export function checkSpecialTerrains(p, r, c, gs = gameState) {
       emit(gs, { type: "ANIMATION", name: "TrapTrigger", r: Math.round(r), c: Math.round(c), pieceId: p.id });
     } else if (trap.type === "icyGround" && p.team !== "snow") {
       p.isDazed = true;
-      p.dazedFor = Math.max(p.dazedFor || 0, 3);
+      p.dazedFor = Math.max(p.dazedFor || 0, 2);
       flash(`${C.PIECE_TYPES[p.key].name} slipped on Ice!`, "neutral", gs);
       gs.specialTerrains.splice(trapIndex, 1);
     } else if (trap.type === "beacon" && p.team !== "snow") {
@@ -338,7 +338,7 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
 // ============================================================================
 export function activateAbility(piece, unleashCostOrKey = 0, gs = gameState) {
   if (!piece) return false;
-  if ((piece.stuck || 0) > 0 || piece.isDazed) {
+  if ((piece.stuck || 0) > 0 || (piece.dazedFor ?? 0) > 0 || (piece.isDazed && piece.dazedFor === undefined)) {
     flash(
       "This unit cannot use abilities while stuck or dazed.",
       piece.team,
@@ -795,7 +795,8 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
   if (
     gs.gameOver ||
     !piece ||
-    piece.isDazed ||
+    (piece.dazedFor ?? 0) > 0 ||
+    (piece.isDazed && piece.dazedFor === undefined) ||
     (piece.stuck || 0) > 0 ||
     piece.isTrapped ||
     piece.team !== gs.currentTurn
@@ -1520,7 +1521,7 @@ export function executeRelease(piece, gs = gameState) {
   );
   piece.power = Math.max(0, piece.power - 1);
   piece.isDazed = true;
-  piece.dazedFor = 3;
+  piece.dazedFor = 2;
   piece.isTrapped = false;
   resetShrine(gs);
   deselectPiece(gs);
@@ -1657,9 +1658,16 @@ export function consumeCore(piece, r, c, gs = gameState) {
 // ============================================================================
 // TURN MANAGEMENT & GAME LOOP
 // ============================================================================
+function syncDazedFlag(p) {
+  if (!p) return;
+  p.dazedFor = Math.max(0, Number(p.dazedFor) || 0);
+  p.isDazed = p.dazedFor > 0;
+}
+
 function startOfTurnUpkeep(team, gs = gameState) {
   if (!gs || !gs.pieces) return;
   gs.pieces.forEach((p) => {
+    syncDazedFlag(p);
     if (p.isSteadfast && !p.hasPermanentSteadfast) {
       const hardenedIce = (gs.debuffs || []).find(
         (d) => d.pieceId === p.id && d.name === "HardenedIce"
@@ -1726,7 +1734,7 @@ function endOfTurnUpkeep(gs = gameState) {
   // Synchronize boolean state to the numeric duration for all pieces. This avoids
   // cases where UI/logic disagree about whether a piece is dazed after a turn flip.
   gs.pieces.forEach((p) => {
-    p.isDazed = (p.dazedFor && p.dazedFor > 0) || false;
+    syncDazedFlag(p);
   });
 
   const aliveIds = new Set(gs.pieces.map((p) => p.id));

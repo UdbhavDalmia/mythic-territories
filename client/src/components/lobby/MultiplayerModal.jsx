@@ -243,7 +243,7 @@ function MultiplayerModal({
                         onClick={() => setHostIsPublic(true)}
                         aria-pressed={hostIsPublic}
                         className={`flex-1 min-h-11 py-2 px-3 rounded text-xs font-label-caps tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${hostIsPublic
-                          ? 'bg-ember-gold/20 text-ember-gold border border-ember-gold/40 shadow-sm font-bold'
+                          ? 'bg-ember-gold/20 text-ember-gold border border-ember-gold/40 shadow-xs font-bold'
                           : 'text-on-surface-variant hover:text-pure-snow'
                           }`}
                       >
@@ -255,7 +255,7 @@ function MultiplayerModal({
                         onClick={() => setHostIsPublic(false)}
                         aria-pressed={!hostIsPublic}
                         className={`flex-1 min-h-11 py-2 px-3 rounded text-xs font-label-caps tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${!hostIsPublic
-                          ? 'bg-ember-gold/20 text-ember-gold border border-ember-gold/40 shadow-sm font-bold'
+                          ? 'bg-ember-gold/20 text-ember-gold border border-ember-gold/40 shadow-xs font-bold'
                           : 'text-on-surface-variant hover:text-pure-snow'
                           }`}
                       >
@@ -316,7 +316,7 @@ function MultiplayerModal({
                       value={roomCode}
                       onChange={handleRoomCodeChange}
                       placeholder="FROST-K7M4-Q9PX"
-                      className="w-full bg-void-black/90 border border-outline/25 focus:border-ember-gold text-center text-xl sm:text-2xl tracking-[0.25em] py-2.5 sm:py-3 rounded-md font-mono font-bold text-ember-gold outline-none uppercase shadow-inner placeholder:text-on-surface-variant/25 transition-colors"
+                      className="w-full bg-void-black/90 border border-outline/25 focus:border-ember-gold text-center text-xl sm:text-2xl tracking-[0.25em] py-2.5 sm:py-3 rounded-md font-mono font-bold text-ember-gold outline-hidden uppercase shadow-inner placeholder:text-on-surface-variant/25 transition-colors"
                       onKeyDown={(e) => { if (e.key === 'Enter' && isValidRoomCode(roomCode)) handleJoinSpecificRoom(roomCode); }}
                       autoComplete="off"
                       spellCheck="false"

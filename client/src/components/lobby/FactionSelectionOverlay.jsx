@@ -79,7 +79,7 @@ function FactionSelectionOverlay({
                     </strong>
                     <button
                       type="button"
-                      className="ml-1 min-h-10 px-3 text-[9px] sm:text-[10px] bg-ember-gold/15 hover:bg-ember-gold/30 border border-ember-gold/40 text-ember-gold hover:text-pure-snow rounded-lg cursor-pointer transition-all active:scale-95 font-label-caps flex items-center gap-1 shadow-sm"
+                      className="ml-1 min-h-10 px-3 text-[9px] sm:text-[10px] bg-ember-gold/15 hover:bg-ember-gold/30 border border-ember-gold/40 text-ember-gold hover:text-pure-snow rounded-lg cursor-pointer transition-all active:scale-95 font-label-caps flex items-center gap-1 shadow-xs"
                       onClick={() => handleCopyInviteLink(currentRoomId)}
                       title="Copy Realm Invite Link"
                     >
@@ -89,7 +89,7 @@ function FactionSelectionOverlay({
                   </div>
 
                   {/* Opponent Status Pill */}
-                  <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-xl bg-void-black/70 border border-outline/20 backdrop-blur-sm text-[9px] sm:text-[11px] font-label-caps tracking-wider shadow-inner">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-xl bg-void-black/70 border border-outline/20 backdrop-blur-xs text-[9px] sm:text-[11px] font-label-caps tracking-wider shadow-inner">
                     <span className={`inline-block h-1.5 w-1.5 sm:h-2 sm:w-2 rounded-full ${playersList.length >= 2 ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-amber-400 animate-pulse'}`} />
                     <span className={playersList.length >= 2 ? 'text-emerald-400 font-semibold' : 'text-on-surface-variant flex items-center gap-1.5'}>
                       {playersList.length >= 2 ? (
@@ -118,7 +118,7 @@ function FactionSelectionOverlay({
                         : 'border-ice-light/30 bg-sky-950/20'
                     }`}
                 >
-                  <div className="w-24 sm:w-28 h-36 sm:h-40 flex-shrink-0 flex items-center justify-center border-r border-ice-light/20 pr-1 relative">
+                  <div className="w-24 sm:w-28 h-36 sm:h-40 shrink-0 flex items-center justify-center border-r border-ice-light/20 pr-1 relative">
                     <FactionBanner faction="frost" idPrefix="lobby-frost-m" className="h-full w-auto" />
                   </div>
                   <div className="flex-1 flex flex-col justify-between h-full py-0.5 gap-1.5">
@@ -165,7 +165,7 @@ function FactionSelectionOverlay({
                         : 'border-magma-core/30 bg-rose-950/20'
                     }`}
                 >
-                  <div className="w-24 sm:w-28 h-36 sm:h-40 flex-shrink-0 flex items-center justify-center border-r border-magma-core/20 pr-1 relative">
+                  <div className="w-24 sm:w-28 h-36 sm:h-40 shrink-0 flex items-center justify-center border-r border-magma-core/20 pr-1 relative">
                     <FactionBanner faction="ash" idPrefix="lobby-ash-m" className="h-full w-auto" />
                   </div>
                   <div className="flex-1 flex flex-col justify-between h-full py-0.5 gap-1.5">
@@ -208,7 +208,7 @@ function FactionSelectionOverlay({
                 {/* LEFT: FROST HERALDIC BANNER PILLAR (SEAMLESSLY CONNECTED AT TOP) */}
                 <div
                   ref={snowCardRef}
-                  className={`glass-obsidian border-t border-b border-l border-r-0 rounded-l-2xl rounded-r-none overflow-hidden flex flex-col items-center justify-center relative p-3 w-56 lg:w-64 xl:w-72 h-full flex-shrink-0 transition-all duration-300 z-10 ${snowBtnState.status === 'mine'
+                  className={`glass-obsidian border-t border-b border-l border-r-0 rounded-l-2xl rounded-r-none overflow-hidden flex flex-col items-center justify-center relative p-3 w-56 lg:w-64 xl:w-72 h-full shrink-0 transition-all duration-300 z-10 ${snowBtnState.status === 'mine'
                     ? 'border-emerald-400/80 shadow-[0_0_30px_rgba(52,211,153,0.3)] bg-sky-950/30'
                     : snowBtnState.status === 'occupied'
                       ? 'border-outline/20 opacity-55 grayscale-[35%]'
@@ -356,7 +356,7 @@ function FactionSelectionOverlay({
                 {/* RIGHT: ASH HERALDIC BANNER PILLAR (SEAMLESSLY CONNECTED AT BOTTOM) */}
                 <div
                   ref={ashCardRef}
-                  className={`glass-obsidian border-t border-b border-r border-l-0 rounded-r-2xl rounded-l-none overflow-hidden flex flex-col items-center justify-center relative p-3 w-56 lg:w-64 xl:w-72 h-full flex-shrink-0 transition-all duration-300 z-10 ${ashBtnState.status === 'mine'
+                  className={`glass-obsidian border-t border-b border-r border-l-0 rounded-r-2xl rounded-l-none overflow-hidden flex flex-col items-center justify-center relative p-3 w-56 lg:w-64 xl:w-72 h-full shrink-0 transition-all duration-300 z-10 ${ashBtnState.status === 'mine'
                     ? 'border-emerald-400/80 shadow-[0_0_30px_rgba(52,211,153,0.3)] bg-rose-950/30'
                     : ashBtnState.status === 'occupied'
                       ? 'border-outline/20 opacity-55 grayscale-[35%]'

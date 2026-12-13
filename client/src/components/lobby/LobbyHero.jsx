@@ -20,7 +20,7 @@ function LobbyHero({
   };
 
   return (
-    <main className="relative z-10 w-full flex-grow flex flex-col items-center justify-center px-4 py-6 text-center">
+    <main className="relative z-10 w-full grow flex flex-col items-center justify-center px-4 py-6 text-center">
       <RecoverableSessionBanner
         recoverableSession={recoverableSession}
         handleResumeSession={handleResumeSession}
@@ -67,7 +67,7 @@ function LobbyHero({
       <div className="relative flex flex-col items-center">
         <button
           ref={playBtnRef}
-          className="home-play-button min-w-56 px-10 py-4 glass-obsidian transition-all duration-300 active:scale-95 group rounded-xl border border-ember-gold/40 hover:border-ember-gold/80 flex items-center justify-center gap-4 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember-gold focus-visible:ring-offset-4 focus-visible:ring-offset-void-black"
+          className="home-play-button min-w-56 px-10 py-4 glass-obsidian transition-all duration-300 active:scale-95 group rounded-xl border border-ember-gold/40 hover:border-ember-gold/80 flex items-center justify-center gap-4 cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ember-gold focus-visible:ring-offset-4 focus-visible:ring-offset-void-black"
           onMouseEnter={prewarmLobbyFlow}
           onTouchStart={prewarmLobbyFlow}
           onFocus={prewarmLobbyFlow}

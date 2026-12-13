@@ -502,7 +502,7 @@ function Piece({
         )}
 
         {/* HP Bar */}
-        <div className="absolute bottom-1 left-[15%] right-[15%] h-[5px] bg-black/80 rounded-sm overflow-hidden z-30 border border-white/10 shadow-inner">
+        <div className="absolute bottom-1 left-[15%] right-[15%] h-[5px] bg-black/80 rounded-xs overflow-hidden z-30 border border-white/10 shadow-inner">
           <div 
             className="h-full transition-all duration-300 ease-out" 
             style={{ 
@@ -518,12 +518,12 @@ function Piece({
 
         {/* Stuck/Dazed/Trapped Indicators */}
         {((piece.stuck || 0) > 0 || piece.isStuck) && (
-          <div className="absolute top-0 left-0 z-30 w-5 h-5 rounded-full bg-blue-500/80 border border-white/40 flex items-center justify-center text-[10px] text-white shadow-sm animate-bounce" title="Stuck">
+          <div className="absolute top-0 left-0 z-30 w-5 h-5 rounded-full bg-blue-500/80 border border-white/40 flex items-center justify-center text-[10px] text-white shadow-xs animate-bounce" title="Stuck">
             ⛓
           </div>
         )}
-        {piece.isDazed && !((piece.stuck || 0) > 0 || piece.isStuck) && (
-          <div className="absolute top-0 left-0 z-30 w-5 h-5 rounded-full bg-amber-500/85 border border-white/40 flex items-center justify-center text-[10px] text-slate-950 font-bold shadow-sm" title="Dazed">
+        {((piece.dazedFor ?? 0) > 0 || (piece.isDazed && piece.dazedFor === undefined)) && !((piece.stuck || 0) > 0 || piece.isStuck) && (
+          <div className="absolute top-0 left-0 z-30 w-5 h-5 rounded-full bg-amber-500/85 border border-white/40 flex items-center justify-center text-[10px] text-slate-950 font-bold shadow-xs" title="Dazed">
             ✦
           </div>
         )}

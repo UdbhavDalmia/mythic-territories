@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useState, useEffect } from 'react';
+import { flushSync } from 'react-dom';
 import Lobby from './components/Lobby.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { soundEngine } from '@sounds';
@@ -132,11 +133,26 @@ export default function App() {
     return () => document.removeEventListener('click', handleMenuClick, true);
   }, [view, showAudioGate]);
 
+  const transitionView = (nextView) => {
+    const prefersReduced =
+      typeof document !== 'undefined' &&
+      (document.documentElement.classList.contains('reduced-motion') ||
+        window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+
+    if (typeof document !== 'undefined' && typeof document.startViewTransition === 'function' && !prefersReduced) {
+      document.startViewTransition(() => {
+        flushSync(() => setView(nextView));
+      });
+    } else {
+      setView(nextView);
+    }
+  };
+
   useEffect(() => {
     const handlePopState = () => {
       const v = parseCurrentView();
       if (v !== 'LOBBY') loadSecondaryFonts();
-      setView(v);
+      transitionView(v);
     };
     window.addEventListener('popstate', handlePopState);
 
@@ -251,7 +267,7 @@ export default function App() {
     } else if (newView === 'LOBBY' && view === 'GAME') {
       soundEngine.playSfx('exit');
     }
-    setView(newView);
+    transitionView(newView);
   };
 
   return (

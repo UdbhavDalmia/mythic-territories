@@ -154,7 +154,7 @@ export default function Settings({ navigateTo }) {
             <div role="radiogroup" aria-labelledby="animations-label" className="relative inline-flex rounded-lg bg-slate-800/80 p-1 border border-slate-700/60 self-start sm:self-auto shrink-0 select-none">
               {/* Sliding background indicator pill */}
               <div
-                className={`absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-md transition-all duration-300 ease-out pointer-events-none shadow-sm ${
+                className={`absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-md transition-all duration-300 ease-out pointer-events-none shadow-xs ${
                   motionMode === 'reduced'
                     ? 'left-[calc(50%)] bg-slate-200'
                     : 'left-1 bg-amber-400'
@@ -200,7 +200,7 @@ export default function Settings({ navigateTo }) {
               aria-checked={hapticsEnabled}
               aria-labelledby="vibration-label"
               onClick={handleToggleHaptics}
-              className="relative inline-flex h-11 w-14 shrink-0 cursor-pointer items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              className="relative inline-flex h-11 w-14 shrink-0 cursor-pointer items-center justify-center rounded-full focus:outline-hidden focus-visible:ring-2 focus-visible:ring-amber-400"
             >
               <span
                 aria-hidden="true"
@@ -265,7 +265,7 @@ export default function Settings({ navigateTo }) {
                     }
                     setBgmVolume(val);
                   }}
-                  className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-amber-400 focus:outline-none"
+                  className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-amber-400 focus:outline-hidden"
                   aria-label="Music volume slider"
                 />
               </div>
@@ -320,7 +320,7 @@ export default function Settings({ navigateTo }) {
                     }
                     setSfxVolume(val);
                   }}
-                  className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-amber-400 focus:outline-none"
+                  className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-amber-400 focus:outline-hidden"
                   aria-label="Sound effects volume slider"
                 />
               </div>
@@ -330,7 +330,7 @@ export default function Settings({ navigateTo }) {
       </main>
 
       {/* Minimal Footer */}
-      <footer className="relative z-10 w-full border-t border-slate-800/80 bg-slate-900/60 backdrop-blur-sm py-4 sm:py-6 text-xs text-slate-400 shrink-0">
+      <footer className="relative z-10 w-full border-t border-slate-800/80 bg-slate-900/60 backdrop-blur-xs py-4 sm:py-6 text-xs text-slate-400 shrink-0">
         <div className="max-w-2xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <span>Mythic Territories</span>
           <div className="flex gap-6">

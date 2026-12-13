@@ -94,7 +94,8 @@ export function generatePieceInfoHtml(piece, gameState) {
 
   const statuses = [];
   if (piece.stuck > 0) statuses.push(`Stuck (${piece.stuck} turns)`);
-  if (piece.isDazed) statuses.push('Dazed');
+  if ((piece.dazedFor ?? 0) > 0) statuses.push(`Dazed (${piece.dazedFor}t)`);
+  else if (piece.isDazed && piece.dazedFor === undefined) statuses.push('Dazed');
   if (piece.hasPriestsWard || piece.hasDefensiveWard) statuses.push("Priest's Ward (Blocks Ability)");
   if (piece.hasPermanentAegis) statuses.push('Permanent Aegis');
   if (piece.isTrapped) statuses.push('Trapped by Shrine');

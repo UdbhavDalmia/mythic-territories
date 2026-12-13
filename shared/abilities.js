@@ -527,7 +527,7 @@ export const ABILITIES = {
       if (tp) {
         applyDebuffToPiece(tp, p.team, {
           type: "daze",
-          duration: ABILITY_VALUES.FrostStomp.duration * 2
+          duration: ABILITY_VALUES.FrostStomp.duration
         }, gs);
       }
     }

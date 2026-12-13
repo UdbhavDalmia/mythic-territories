@@ -27,7 +27,7 @@ function AscensionModal({ gameState, sendAction, isLocal = true, myTeam = null }
       aria-modal="true"
       aria-labelledby="ascension-title"
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-void-black/85 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-void-black/85 backdrop-blur-xs p-4"
     >
       <div className={`border-2 rounded-xl max-w-xl w-full my-auto p-6 sm:p-8 space-y-6 shadow-2xl animate-[fadeIn_0.3s_ease-out] ${overlayBg}`}>
         

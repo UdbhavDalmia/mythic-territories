@@ -356,7 +356,7 @@ class SoundEngine {
     Object.entries(tracksMap).forEach(([key, cfg]) => this.registerSfxTrack(key, cfg));
   }
 
-  async playSfx(sfxKey, volumeScale = 1.0) {
+  async playSfx(sfxKey, volumeScale = 1.0, options = {}) {
     if (this.sfxMuted || this.sfxVolume <= 0) return;
     const ctx = this._getAudioContext();
     if (!ctx) return;
@@ -374,7 +374,7 @@ class SoundEngine {
       }
     }
     if (!buffer || this.sfxMuted || this.sfxVolume <= 0) return;
-    this._playBuffer(buffer, this.sfxGain, volumeScale);
+    this._playBuffer(buffer, this.sfxGain, volumeScale, options);
   }
 
   async startLoopingSfx(sfxKey, volumeScale = 0.5, fadeInSec = 0.45) {
@@ -455,18 +455,37 @@ class SoundEngine {
     this._notify();
   }
 
-  _playBuffer(buffer, gainNode, volumeScale) {
+  _playBuffer(buffer, gainNode, volumeScale, options = {}) {
     const ctx = this._getAudioContext();
     if (!ctx) return;
     const source = ctx.createBufferSource();
     source.buffer = buffer;
+
+    const baseRate = Number.isFinite(options.playbackRate) ? options.playbackRate : 1;
+    const jitter = Number.isFinite(options.pitchJitter) ? Math.max(0, Math.min(options.pitchJitter, 0.25)) : 0;
+    if (baseRate !== 1 || jitter > 0) {
+      const delta = jitter > 0 ? (Math.random() * 2 - 1) * jitter : 0;
+      source.playbackRate.value = Math.max(0.5, Math.min(2, baseRate + delta));
+    }
+
     const playGain = ctx.createGain();
     const now = ctx.currentTime;
     const base = gainNode && gainNode === this.sfxGain ? 1 : this._getEffectiveSfxVolume();
     const targetVol = Math.min(Math.max(base * volumeScale, 0), 1);
     playGain.gain.setValueAtTime(targetVol, now);
-    source.connect(playGain);
-    playGain.connect(gainNode);
+
+    const pan = Number.isFinite(options.pan) ? Math.max(-1, Math.min(1, options.pan)) : 0;
+    if (pan !== 0 && typeof ctx.createStereoPanner === 'function') {
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(pan, now);
+      source.connect(playGain);
+      playGain.connect(panner);
+      panner.connect(gainNode);
+    } else {
+      source.connect(playGain);
+      playGain.connect(gainNode);
+    }
+
     source.start(0);
   }
 

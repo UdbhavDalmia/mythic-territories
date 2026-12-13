@@ -190,7 +190,7 @@ export default function Guide({ navigateTo }) {
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder="Search rules, statuses, units, or abilities…"
-                className="h-10 w-full rounded-lg border border-slate-700/80 bg-slate-800/80 py-2 pl-10 pr-20 text-xs sm:text-sm text-slate-100 outline-none transition-colors placeholder:text-slate-400 focus:border-amber-400/70 focus:ring-1 focus:ring-amber-400/40"
+                className="h-10 w-full rounded-lg border border-slate-700/80 bg-slate-800/80 py-2 pl-10 pr-20 text-xs sm:text-sm text-slate-100 outline-hidden transition-colors placeholder:text-slate-400 focus:border-amber-400/70 focus:ring-1 focus:ring-amber-400/40"
                 aria-label="Search rules, statuses, units, or abilities"
               />
               {searchQuery && (
@@ -242,7 +242,7 @@ export default function Guide({ navigateTo }) {
         </header>
 
         {/* Main Content */}
-        <main className="relative z-10 flex-grow pt-8 pb-20 px-4 md:px-8 max-w-5xl mx-auto w-full">
+        <main className="relative z-10 grow pt-8 pb-20 px-4 md:px-8 max-w-5xl mx-auto w-full">
           {/* Horizontal Slider Tab Navigation (No Line Wrapping) */}
           <div className="mb-8 w-full border-b border-slate-700/60 pb-3">
             <nav
@@ -253,7 +253,7 @@ export default function Guide({ navigateTo }) {
               {tabPillStyle.ready && (
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-1 bottom-1 rounded-lg bg-amber-400/10 border border-amber-400/30 shadow-sm transition-[left,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  className="pointer-events-none absolute top-1 bottom-1 rounded-lg bg-amber-400/10 border border-amber-400/30 shadow-xs transition-[left,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                   style={{ left: tabPillStyle.left, width: tabPillStyle.width }}
                 />
               )}
@@ -658,7 +658,7 @@ export default function Guide({ navigateTo }) {
                 <div role="radiogroup" aria-label="Unit faction" className="relative inline-grid grid-cols-2 rounded-lg bg-slate-800/80 p-1 border border-slate-700/60 self-start md:self-auto shrink-0">
                   <span
                     aria-hidden="true"
-                    className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-md shadow-sm transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-md shadow-xs transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                       activeFaction === 'snow'
                         ? 'translate-x-0 bg-cyan-400'
                         : 'translate-x-full bg-rose-500'

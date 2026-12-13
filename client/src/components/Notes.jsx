@@ -332,7 +332,7 @@ export default function Notes({ navigateTo }) {
       </main>
 
       {/* Minimal Footer matching Settings */}
-      <footer className="relative z-10 w-full border-t border-slate-800/80 bg-slate-900/60 backdrop-blur-sm py-6 text-xs text-slate-400">
+      <footer className="relative z-10 w-full border-t border-slate-800/80 bg-slate-900/60 backdrop-blur-xs py-6 text-xs text-slate-400">
         <div className="max-w-2xl lg:max-w-4xl xl:max-w-5xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <span>Mythic Territories</span>
           <div className="flex gap-6">

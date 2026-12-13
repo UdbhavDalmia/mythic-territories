@@ -1,8 +1,44 @@
 import * as C from '@shared/constants.js';
 
+const STOMP_MASS_PROFILES = {
+  // Heavy / hulking units: low aerial lift, fast drop
+  snowGlacialBrute: { liftPx: 9, durationRatio: 0.48, tiltDeg: 2 },
+  snowYeti: { liftPx: 10, durationRatio: 0.50, tiltDeg: 2 },
+  ashBlazeboundBeast: { liftPx: 11, durationRatio: 0.52, tiltDeg: 3 },
+  snowFrostLord: { liftPx: 12, durationRatio: 0.54, tiltDeg: 3 },
+  ashTyrant: { liftPx: 12, durationRatio: 0.54, tiltDeg: 3 },
+  // Medium-heavy units
+  ashMagmaShaper: { liftPx: 15, durationRatio: 0.60, tiltDeg: 4 },
+  snowIceWeaver: { liftPx: 15, durationRatio: 0.60, tiltDeg: 4 },
+  // Light / agile / ethereal units: high aerial launch, longer hang-time
+  ashReaper: { liftPx: 26, durationRatio: 0.74, tiltDeg: 7 },
+  ashAshStrider: { liftPx: 26, durationRatio: 0.74, tiltDeg: 7 },
+  ashCinderScout: { liftPx: 26, durationRatio: 0.74, tiltDeg: 7 },
+  snowArcticTrapper: { liftPx: 25, durationRatio: 0.72, tiltDeg: 6 },
+  snowFrostbiteStalker: { liftPx: 25, durationRatio: 0.72, tiltDeg: 6 },
+  ashSoulLinker: { liftPx: 24, durationRatio: 0.72, tiltDeg: 6 },
+  ashSoulFreeze: { liftPx: 24, durationRatio: 0.72, tiltDeg: 6 },
+  snowIceWisp: { liftPx: 32, durationRatio: 0.80, tiltDeg: 10 }
+};
+
+function getGroundStompLiftProfile(piece, dist) {
+  const base = STOMP_MASS_PROFILES[piece?.key] || (() => {
+    const hp = piece?.maxHp || C.PIECE_TYPES[piece?.key]?.stats?.hp || 8;
+    if (hp >= 11) return { liftPx: 11, durationRatio: 0.52, tiltDeg: 3 };
+    if (hp <= 6) return { liftPx: 25, durationRatio: 0.72, tiltDeg: 7 };
+    return { liftPx: 18, durationRatio: 0.65, tiltDeg: 5 };
+  })();
+  const distFactor = Math.max(0.75, 1 - Math.min(dist, 1.6) * 0.14);
+  return {
+    liftPx: Math.round(base.liftPx * distFactor),
+    durationRatio: base.durationRatio,
+    tiltDeg: base.tiltDeg * (Math.random() < 0.5 ? -1 : 1)
+  };
+}
+
 /**
  * Spawns a ground-stomp shockwave, ground disturbance, particle burst,
- * and lifts nearby pieces into the air before dropping them back down.
+ * and lifts nearby pieces into the air based on unit mass before dropping them back down.
  */
 export function spawnGroundStompEffect(targetRow, targetCol, gameState) {
   if (!gameState) return;
@@ -36,9 +72,15 @@ export function spawnGroundStompEffect(targetRow, targetCol, gameState) {
       color: palette[Math.floor(Math.random() * palette.length)]
     };
   });
-  const liftedPieces = (gameState.pieces || []).filter(
-    (p) => p && Math.hypot(p.row - targetRow, p.col - targetCol) <= 1.6
-  );
+  const liftedPieces = (gameState.pieces || [])
+    .filter((p) => p && Math.hypot(p.row - targetRow, p.col - targetCol) <= 1.6)
+    .map((p) => {
+      const dist = Math.hypot(p.row - targetRow, p.col - targetCol);
+      return {
+        id: p.id,
+        ...getGroundStompLiftProfile(p, dist)
+      };
+    });
 
   gameState.groundStompAnimations.push({
     x: (targetCol + 0.5) * C.CELL_SIZE,
@@ -61,12 +103,20 @@ export function drawGroundStompAnimations(ctx, gameState) {
     const t = anim.progress;
     const alpha = 1 - t;
 
-    // Smoothly lift nearby pieces into the air and drop them back down at 60fps
-    const liftT = Math.min(1, t / 0.65);
-    const liftY = liftT >= 1 ? 0 : -Math.sin(liftT * Math.PI) * 18;
+    // Smoothly lift nearby pieces into the air based on their visual mass and drop them back down
     for (const p of anim.liftedPieces || []) {
       const el = document.querySelector(`[data-piece-id="${p.id}"]`);
-      if (el) el.style.transform = liftT >= 1 ? '' : `translateY(${liftY}px)`;
+      if (!el) continue;
+      const liftT = Math.min(1, t / (p.durationRatio || 0.65));
+      if (liftT >= 1) {
+        el.style.transform = '';
+      } else {
+        const arc = Math.sin(liftT * Math.PI);
+        const liftY = -arc * (p.liftPx || 18);
+        const scale = 1 + arc * 0.08;
+        const tilt = arc * (p.tiltDeg || 0);
+        el.style.transform = `translateY(${liftY.toFixed(1)}px) scale(${scale.toFixed(3)}) rotate(${tilt.toFixed(1)}deg)`;
+      }
     }
 
     // Board/camera ground shake during early impact
