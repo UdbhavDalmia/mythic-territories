@@ -176,9 +176,10 @@ export function spawnCastAnimation(caster, abilityKey, gameState) {
  * @param {object} gameState
  * @param {number} CS – cell size in pixels
  */
-export function drawCastAnimations(ctx, gameState, CS) {
+export function drawCastAnimations(ctx, gameState, CS, dt = 16.67) {
   if (!ctx || !gameState || !gameState.castAnimations) return;
 
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
   const now = performance.now();
 
   for (let i = gameState.castAnimations.length - 1; i >= 0; i--) {
@@ -188,25 +189,31 @@ export function drawCastAnimations(ctx, gameState, CS) {
       continue;
     }
 
-    const frame = anim.sequence[anim.frameIndex];
+    let frame = anim.sequence[anim.frameIndex];
     if (!frame) {
       anim.done = true;
       continue;
     }
 
-    // Advance tick
-    anim.frameTick++;
-    if (anim.frameTick >= frame.ticks) {
-      anim.frameTick = 0;
+    // Advance tick normalized to 60fps baseline
+    anim.frameTick += dtScale;
+    while (frame && anim.frameTick >= frame.ticks) {
+      anim.frameTick -= frame.ticks;
       anim.frameIndex++;
       if (anim.frameIndex >= anim.sequence.length) {
         anim.done = true;
-        continue;
+        frame = null;
+        break;
       }
+      frame = anim.sequence[anim.frameIndex];
+    }
+    if (anim.done || !frame) {
+      gameState.castAnimations.splice(i, 1);
+      continue;
     }
 
     // Interpolation within frame: 0..1
-    const t = frame.ticks > 1 ? anim.frameTick / (frame.ticks - 1) : 1;
+    const t = frame.ticks > 1 ? Math.min(1, anim.frameTick / (frame.ticks - 1)) : 1;
 
     const cx = (anim.casterCol + 0.5) * CS;
     const cy = (anim.casterRow + 0.5) * CS;

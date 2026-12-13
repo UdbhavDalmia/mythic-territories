@@ -20,16 +20,17 @@ export function getEffectsCtx() {
   return effectsCtx;
 }
 
-export const drawAttackTexts = gs => Particles.drawAttackTexts(ctx, gs);
+export const drawAttackTexts = (gs, dt) => Particles.drawAttackTexts(ctx, gs, dt);
 export const drawGroundEffectParticles = gs => Terrain.drawGroundEffectParticles(ctx, gs);
-export const drawMarkOfCinderSparks = gs => Particles.drawMarkOfCinderSparks(ctx, gs);
-export const drawParticles = gs => Particles.drawParticles(ctx, gs);
-export const drawProjectiles = gs => Particles.drawProjectiles(ctx, gs);
+export const drawMarkOfCinderSparks = (gs, dt) => Particles.drawMarkOfCinderSparks(ctx, gs, dt);
+export const drawParticles = (gs, dt) => Particles.drawParticles(ctx, gs, dt);
+export const drawProjectiles = (gs, dt) => Particles.drawProjectiles(ctx, gs, dt);
 
-export const drawShockwaves = gs => Particles.drawShockwaves(ctx, gs);
+export const drawShockwaves = (gs, dt) => Particles.drawShockwaves(ctx, gs, dt);
+export const initParticles = gs => Particles.initParticles(gs);
 export const spawnBattleParticles = (...a) => Particles.spawnBattleParticles(...a);
-export const drawShrineEffects = gs => Shrine.drawShrineEffects(ctx, gs);
-export const drawShrineOverloadEffects = gs => Shrine.drawShrineOverloadEffects(ctx, gs);
+export const drawShrineEffects = (gs, dt) => Shrine.drawShrineEffects(ctx, gs, dt);
+export const drawShrineOverloadEffects = (gs, dt) => Shrine.drawShrineOverloadEffects(ctx, gs, dt);
 export const updateShrineParticles = (charge, gs) => Shrine.updateShrineParticles(charge, gs);
 
 export function triggerShatterCapture(x, y, color) {
@@ -64,13 +65,14 @@ export function drawStatusIcons(ctxParam, piece, x, y) {
   }
 }
 
-export function updateEffects() {
+export function updateEffects(dt = 16.67) {
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
   for (let i = legacyParticles.length - 1; i >= 0; i--) {
     const p = legacyParticles[i];
-    p.x += p.vx;
-    p.y += p.vy;
-    p.life -= 0.02;
-    p.rotation += p.vr;
+    p.x += p.vx * dtScale;
+    p.y += p.vy * dtScale;
+    p.life -= 0.02 * dtScale;
+    p.rotation += p.vr * dtScale;
     if (p.life <= 0) legacyParticles.splice(i, 1);
   }
 }

@@ -1,4 +1,5 @@
 import * as Core from './core.js';
+import { clearShrineEffects } from './shrineEffects.js';
 
 // Re-export all core systems
 export * from './core.js';
@@ -9,10 +10,15 @@ let unitEffectsPromise = null;
 export async function loadUnitEffects() {
   if (unitEffectsModule) return unitEffectsModule;
   if (!unitEffectsPromise) {
-    unitEffectsPromise = import('./unitEffects.js').then(m => {
-      unitEffectsModule = m;
-      return m;
-    });
+    unitEffectsPromise = import('./unitEffects.js')
+      .then(m => {
+        unitEffectsModule = m;
+        return m;
+      })
+      .catch(() => {
+        unitEffectsPromise = null;
+        return null;
+      });
   }
   return unitEffectsPromise;
 }
@@ -24,12 +30,14 @@ export function checkAndPreloadUnitEffects(gs) {
   if (unitEffectsModule || !gs?.pieces) return;
   const hasAnimatedUnits = gs.pieces.some(p => ANIMATED_UNITS_REGEX.test(p?.key || ''));
   if (hasAnimatedUnits) {
-    loadUnitEffects();
+    loadUnitEffects().catch(() => null);
   }
 }
 
-// Intercept initParticles to trigger checkAndPreload
+// Intercept initParticles to reset pools cleanly and trigger checkAndPreload
 export const initParticles = gs => {
+  Core.initParticles(gs);
+  clearShrineEffects();
   checkAndPreloadUnitEffects(gs);
 };
 
@@ -38,24 +46,28 @@ const makeSpawnProxy = (fnName) => (...args) => {
   if (unitEffectsModule && unitEffectsModule[fnName]) {
     return unitEffectsModule[fnName](...args);
   }
-  loadUnitEffects().then(m => {
-    if (m[fnName]) m[fnName](...args);
-  });
+  loadUnitEffects()
+    .then(m => {
+      if (m && m[fnName]) m[fnName](...args);
+    })
+    .catch(() => null);
 };
 
-const makeDrawProxy = (fnName) => (first, second) => {
-  let c, gs;
-  if (second !== undefined) {
+const makeDrawProxy = (fnName) => (first, second, third) => {
+  let c, gs, dt;
+  if (typeof second === 'object' && second !== null) {
     c = first;
     gs = second;
+    dt = third;
   } else {
     c = Core.getCtx();
     gs = first;
+    dt = second;
   }
   if (unitEffectsModule && unitEffectsModule[fnName]) {
-    return unitEffectsModule[fnName](c, gs);
+    return unitEffectsModule[fnName](c, gs, dt);
   }
-  loadUnitEffects();
+  loadUnitEffects().catch(() => null);
 };
 
 export const spawnFrenziedDashEffect = makeSpawnProxy('spawnFrenziedDashEffect');
@@ -66,6 +78,14 @@ export const spawnGlacialWallEffect = makeSpawnProxy('spawnGlacialWallEffect');
 export const drawGlacialWallAnimations = makeDrawProxy('drawGlacialWallAnimations');
 export const spawnIceShardsAttackEffect = makeSpawnProxy('spawnIceShardsAttackEffect');
 export const drawIceShardsAnimations = makeDrawProxy('drawIceShardsAnimations');
+export const spawnFrostArrowAttackEffect = makeSpawnProxy('spawnFrostArrowAttackEffect');
+export const drawFrostArrowAnimations = makeDrawProxy('drawFrostArrowAnimations');
+export const spawnGroundStompEffect = makeSpawnProxy('spawnGroundStompEffect');
+export const drawGroundStompAnimations = makeDrawProxy('drawGroundStompAnimations');
+export const spawnRimehookEffect = makeSpawnProxy('spawnRimehookEffect');
+export const drawRimehookAnimations = makeDrawProxy('drawRimehookAnimations');
+export const spawnFrostShowerEffect = makeSpawnProxy('spawnFrostShowerEffect');
+export const drawFrostShowerAnimations = makeDrawProxy('drawFrostShowerAnimations');
 export const spawnGlacialBoltAttackEffect = makeSpawnProxy('spawnGlacialBoltAttackEffect');
 export const drawGlacialBoltAnimations = makeDrawProxy('drawGlacialBoltAnimations');
 export const spawnMagmaBoltAttackEffect = makeSpawnProxy('spawnMagmaBoltAttackEffect');
@@ -109,11 +129,11 @@ export const spawnDeathMeteorEffect = makeSpawnProxy('spawnDeathMeteorEffect');
 export const drawDeathMeteorAnimations = makeDrawProxy('drawDeathMeteorAnimations');
 export const drawDeathMeteorShield = (ctxParam, piece, gs) => {
   if (unitEffectsModule?.drawDeathMeteorShield) return unitEffectsModule.drawDeathMeteorShield(ctxParam, piece, gs);
-  loadUnitEffects();
+  loadUnitEffects().catch(() => null);
 };
 export const drawFrostLordShield = (ctxParam, piece, gs) => {
   if (unitEffectsModule?.drawFrostLordShield) return unitEffectsModule.drawFrostLordShield(ctxParam, piece, gs);
-  loadUnitEffects();
+  loadUnitEffects().catch(() => null);
 };
 export const spawnShieldBreakEffect = makeSpawnProxy('spawnShieldBreakEffect');
 export const drawShieldBreakAnimations = makeDrawProxy('drawShieldBreakAnimations');

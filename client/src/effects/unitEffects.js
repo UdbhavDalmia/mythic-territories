@@ -22,3 +22,6 @@ export * from '@magmaShaperClient/effects.js';
 export * from '@ashReaperClient/effects.js';
 export * from '@iceWispClient/effects.js';
 export * from '@iceWeaverClient/effects.js';
+export * from '@yetiClient/effects.js';
+export * from '@glacialBruteClient/effects.js';
+export * from '@soulFreezeClient/effects.js';

@@ -191,6 +191,59 @@ function applyUpgrade(gameState, team, upgradeKey, sacrificedPieceId = null) {
     ObsidianBulwark: () => {
       ensureObsidianBulwarkHolder(gameState, sacrificedPieceId);
     },
+    AvalancheVanguard: () => {
+      gameState.pieces.forEach((p) => {
+        if (!p || p.team !== "snow" || p.id === sacrificedPieceId) return;
+        if (typeof p.currentHp === "number" && p.currentHp <= 0) return;
+        const baseRange = p.range ?? C.PIECE_TYPES[p.key]?.stats?.range ?? 1;
+        if (p.key === "snowFrostLord" || baseRange <= 1.5) {
+          const baseHp = p.maxHp ?? C.PIECE_TYPES[p.key]?.stats?.hp ?? 7;
+          p.maxHp = baseHp + 1;
+          p.currentHp = (p.currentHp ?? baseHp) + 1;
+          const baseStr = p.strength ?? C.PIECE_TYPES[p.key]?.stats?.strength ?? 1;
+          p.strength = Math.round((baseStr + 0.5) * 10) / 10;
+        }
+      });
+    },
+    BrittleImpact: () => {
+      gameState.factionPassives = gameState.factionPassives || { snow: { ascension: {} }, ash: { ascension: {} } };
+      gameState.factionPassives.snow.ascension.brittleImpact = true;
+    },
+    FrostforgedArmor: () => {
+      const candidates = (gameState.pieces || []).filter(
+        (p) => p && p.team === "snow" && p.id !== sacrificedPieceId && (p.currentHp === undefined || p.currentHp > 0)
+      );
+      candidates.sort((a, b) => {
+        const aDef = a.def ?? C.PIECE_TYPES[a.key]?.stats?.def ?? 0;
+        const bDef = b.def ?? C.PIECE_TYPES[b.key]?.stats?.def ?? 0;
+        if (aDef !== bDef) return aDef - bDef;
+        return String(a.id).localeCompare(String(b.id));
+      });
+      for (const ally of candidates.slice(0, 2)) {
+        const baseDef = ally.def ?? C.PIECE_TYPES[ally.key]?.stats?.def ?? 0;
+        ally.def = baseDef + 1;
+      }
+    },
+    ShatteredGuard: () => {
+      gameState.factionPassives = gameState.factionPassives || { snow: { ascension: {} }, ash: { ascension: {} } };
+      gameState.factionPassives.snow.ascension.shatteredGuard = true;
+    },
+    TailwindOfWinter: () => {
+      (gameState.pieces || []).forEach((p) => {
+        if (!p || p.team !== "snow" || p.id === sacrificedPieceId || p.key === "snowFrostLord") return;
+        if (typeof p.currentHp === "number" && p.currentHp <= 0) return;
+        const baseRange = p.range ?? C.PIECE_TYPES[p.key]?.stats?.range ?? 1;
+        if (baseRange >= 2.5) {
+          const baseAgi = p.agility ?? C.PIECE_TYPES[p.key]?.stats?.agility ?? 1;
+          p.agility = Math.round((baseAgi + 0.3) * 10) / 10;
+          p.range = Math.round((baseRange + 0.5) * 10) / 10;
+        }
+      });
+    },
+    BitingCrosswind: () => {
+      gameState.factionPassives = gameState.factionPassives || { snow: { ascension: {} }, ash: { ascension: {} } };
+      gameState.factionPassives.snow.ascension.bitingCrosswind = true;
+    },
 
     // ─── Legacy Role Ascensions ──────────────────────────────────────────────
     AcrobaticTactics: () => {
@@ -259,7 +312,10 @@ export function executeAscensionChoice(gameState, choice) {
     snowGlacialMage: ["WispShepherd", "GlacialSpread"],
     snowIceWeaver: ["CrystallineArmor", "PermafrostAnchor"],
     ashAshReaper: ["ExecutionersEdge", "SoulTax"],
-    ashMagmaShaper: ["ObsidianBulwark", "VolcanicSlam"]
+    ashMagmaShaper: ["ObsidianBulwark", "VolcanicSlam"],
+    snowYeti: ["AvalancheVanguard", "BrittleImpact"],
+    snowGlacialBrute: ["FrostforgedArmor", "ShatteredGuard"],
+    snowSoulFreeze: ["TailwindOfWinter", "BitingCrosswind"]
   };
 
   const roleChoiceMap = {

@@ -16,7 +16,7 @@ import {
   emit,
   applyDebuff
 } from './constants.js';
-import { applyDebuffToPiece } from './combatHelpers.js';
+import { applyAbilityDamage, applyDebuffToPiece, getPushbackDistance } from './combatHelpers.js';
 
 import { 
   FrostfallBlessingAbility, 
@@ -46,8 +46,21 @@ import {
 } from './units/ashReaper/index.js';
 import { 
   A_COLD_FAREWELL_VALUES, 
-  SUMMON_ICE_WISP_VALUES 
+  SUMMON_ICE_WISP_VALUES,
+  SummonIceWispAbility
 } from './units/iceWisp/index.js';
+import {
+  GroundStompAbility,
+  GROUND_STOMP_VALUES
+} from './units/yeti/index.js';
+import {
+  RimehookAbility,
+  RIMEHOOK_VALUES
+} from './units/glacialBrute/index.js';
+import {
+  FrostShowerAbility,
+  FROST_SHOWER_VALUES
+} from './units/soulFreeze/index.js';
 
 export const ABILITY_VALUES = {
   ChillingAura: { cooldown: 4, duration: 3, powerDebuff: 1 },
@@ -92,7 +105,10 @@ export const ABILITY_VALUES = {
   FateLink: FATE_LINK_VALUES,
   TheReapersToll: THE_REAPERS_TOLL_VALUES,
   ReignOfFire: REIGN_OF_FIRE_VALUES,
-  FrostfallBlessing: FROSTFALL_BLESSING_VALUES
+  FrostfallBlessing: FROSTFALL_BLESSING_VALUES,
+  GroundStomp: GROUND_STOMP_VALUES,
+  Rimehook: RIMEHOOK_VALUES,
+  FrostShower: FROST_SHOWER_VALUES
 };
 
 const glacialWallTargeting = (p, t, gs) => {
@@ -110,7 +126,8 @@ const unstableGroundEffect = (p, t, gs) => {
     row: t.r,
     col: t.c,
     duration: ABILITY_VALUES.UnstableGround.duration,
-    creator: p
+    creator: p,
+    creatorTeam: p.team
   });
   if (!p.ability?.isVeteranForge) return;
   let placedCount = 0;
@@ -350,13 +367,7 @@ export const ABILITIES = {
     effect: (p, t, gs) => {
       const tp = getPieceAt(t.r, t.c, gs.pieces);
       if (tp) {
-        const dmg = ABILITY_VALUES.LavaGlob.damage;
-        tp.power = Math.max(0, tp.power - dmg);
-        if (typeof tp.currentHp === "number") {
-          if (!(tp.key === 'snowFrostLord' && tp.hasHelpFromAboveActive)) {
-            tp.currentHp = Math.max(0, Math.round((tp.currentHp - dmg) * 10) / 10);
-          }
-        }
+        applyAbilityDamage(tp, ABILITY_VALUES.LavaGlob.damage, gs);
       }
     }
   },
@@ -372,13 +383,7 @@ export const ABILITIES = {
       const tp = getPieceAt(t.r, t.c, gs.pieces);
       if (!tp) return;
       if (p.isElementalHarmony) {
-        const dmg = ABILITY_VALUES.LavaGlob.damage;
-        tp.power = Math.max(0, tp.power - dmg);
-        if (typeof tp.currentHp === "number") {
-          if (!(tp.key === 'snowFrostLord' && tp.hasHelpFromAboveActive)) {
-            tp.currentHp = Math.max(0, Math.round((tp.currentHp - dmg) * 10) / 10);
-          }
-        }
+        applyAbilityDamage(tp, ABILITY_VALUES.LavaGlob.damage, gs);
       }
       applyDebuffToPiece(tp, p.team, {
         type: "marked",
@@ -396,10 +401,13 @@ export const ABILITIES = {
     effect: (p, t, gs) => {
       const tp = getPieceAt(t.r, t.c, gs.pieces);
       if (!tp) return;
-      const pushR = t.r + (t.r - p.row) * 2,
-        pushC = t.c + (t.c - p.col) * 2,
-        stepR = t.r + (t.r - p.row),
-        stepC = t.c + (t.c - p.col);
+      const pushDist = getPushbackDistance(tp, 2, gs);
+      const dR = t.r - p.row;
+      const dC = t.c - p.col;
+      const pushR = t.r + dR * 2,
+        pushC = t.c + dC * 2,
+        stepR = t.r + dR,
+        stepC = t.c + dC;
       const isValid = (r, c) =>
         inBounds(r, c) &&
         !getPieceAt(r, c, gs.pieces) &&
@@ -407,20 +415,22 @@ export const ABILITIES = {
         !(gs.voidSquares || []).some((v) => v.row === r && v.col === c);
       let finalR = tp.row,
         finalC = tp.col;
-      if (isValid(stepR, stepC) && isValid(pushR, pushC)) {
+      if (pushDist >= 2 && isValid(stepR, stepC) && isValid(pushR, pushC)) {
         finalR = pushR;
         finalC = pushC;
-      } else if (isValid(stepR, stepC)) {
+      } else if (pushDist >= 1 && isValid(stepR, stepC)) {
         finalR = stepR;
         finalC = stepC;
-        const blocker = getPieceAt(pushR, pushC, gs.pieces);
-        if (blocker && blocker.team !== p.team) {
-          applyDebuffToPiece(blocker, p.team, { type: "daze", duration: 2 }, gs);
-        } else if (blocker && !blocker.isSteadfast) {
-          blocker.isDazed = true;
-          blocker.dazedFor = 2;
+        if (pushDist >= 2) {
+          const blocker = getPieceAt(pushR, pushC, gs.pieces);
+          if (blocker && blocker.team !== p.team) {
+            applyDebuffToPiece(blocker, p.team, { type: "daze", duration: 2 }, gs);
+          } else if (blocker && !blocker.isSteadfast) {
+            blocker.isDazed = true;
+            blocker.dazedFor = 2;
+          }
         }
-      } else {
+      } else if (pushDist >= 1) {
         const blocker = getPieceAt(stepR, stepC, gs.pieces);
         if (blocker && blocker.team !== p.team) {
           applyDebuffToPiece(blocker, p.team, { type: "daze", duration: 2 }, gs);
@@ -495,28 +505,7 @@ export const ABILITIES = {
     }
   },
   GlacialFracture: GlacialFractureAbility,
-  SummonIceWisp: {
-    name: "Summon Ice Wisp",
-    cooldown: ABILITY_VALUES.SummonIceWisp.cooldown,
-    range: ABILITY_VALUES.SummonIceWisp.range,
-    targetType: "empty",
-    canBeBlocked: false,
-    requiresTargeting: true,
-    effect: (p, t, gs, createPiece) => {
-      const wisp = createPiece(t.r, t.c, "snowIceWisp", "snow");
-      wisp.power = Math.max(
-        gs.factionPassives?.snow?.ascension?.wispPower || 0,
-        p.isVeteranWispEnhancement
-          ? ABILITY_VALUES.WispEnhancement.powerBoost
-          : 0
-      );
-      gs.pieces.push(wisp);
-      const pos = `${t.r},${t.c}`;
-      gs.snowTerritory.add(pos);
-      gs.ashTerritory.delete(pos);
-      gs.territoryCaptureTurn[pos] = gs.turnCount;
-    }
-  },
+  SummonIceWisp: SummonIceWispAbility,
   UnstableGround: {
     name: "Unstable Ground",
     cooldown: ABILITY_VALUES.UnstableGround.cooldown,
@@ -561,15 +550,6 @@ export const ABILITIES = {
         });
       }
     }
-  },
-  GlacialFortress: {
-    name: "Glacial Wall (Fortress)",
-    cooldown: ABILITY_VALUES.GlacialFortress.cooldown,
-    requiresTargeting: true,
-    range: 1,
-    targetType: "special",
-    specialTargeting: glacialWallTargeting,
-    effect: () => { }
   },
   GlacialBeacon: {
     name: "Glacial Beacon",
@@ -691,13 +671,7 @@ export const ABILITIES = {
     effect: (p, t, gs) => {
       const tp = getPieceAt(t.r, t.c, gs.pieces);
       if (tp) {
-        const dmg = ABILITY_VALUES.VolatileCinder.damage;
-        tp.power = Math.max(0, tp.power - dmg);
-        if (typeof tp.currentHp === "number") {
-          if (!(tp.key === 'snowFrostLord' && tp.hasHelpFromAboveActive)) {
-            tp.currentHp = Math.max(0, Math.round((tp.currentHp - dmg) * 10) / 10);
-          }
-        }
+        applyAbilityDamage(tp, ABILITY_VALUES.VolatileCinder.damage, gs);
       }
     }
   },
@@ -709,10 +683,10 @@ export const ABILITIES = {
     targetType: "special",
     specialTargeting: (p, t, gs) =>
       gs.unstableGrounds.some(
-        (g) =>
-          g.row === t.r &&
-          g.col === t.c &&
-          (g.isBurningGround || g.creator?.team === p.team)
+        (g) => {
+          const creatorTeam = g.creatorTeam || g.creator?.team || gs.pieces?.find((pc) => pc.id === g.creator)?.team;
+          return g.row === t.r && g.col === t.c && (g.isBurningGround || creatorTeam === p.team);
+        }
       ),
     effect: (p, t, gs) => {
       const gr = gs.unstableGrounds.find((g) => g.row === t.r && g.col === t.c);
@@ -722,12 +696,7 @@ export const ABILITIES = {
         for (let dc = -1; dc <= 1; dc++) {
           const tp = getPieceAt(t.r + dr, t.c + dc, gs.pieces);
           if (tp) {
-            tp.power = Math.max(0, tp.power - dmg);
-            if (typeof tp.currentHp === "number") {
-              if (!(tp.key === 'snowFrostLord' && tp.hasHelpFromAboveActive)) {
-                tp.currentHp = Math.max(0, Math.round((tp.currentHp - dmg) * 10) / 10);
-              }
-            }
+            applyAbilityDamage(tp, dmg, gs);
           }
         }
       gs.unstableGrounds = gs.unstableGrounds.filter((g) => g !== gr);
@@ -761,5 +730,8 @@ export const ABILITIES = {
   FateLink: FateLinkAbility,
   TheReapersToll: TheReapersTollAbility,
   ReignOfFire: ReignOfFireAbility,
-  FrostfallBlessing: FrostfallBlessingAbility
+  FrostfallBlessing: FrostfallBlessingAbility,
+  GroundStomp: GroundStompAbility,
+  Rimehook: RimehookAbility,
+  FrostShower: FrostShowerAbility
 };

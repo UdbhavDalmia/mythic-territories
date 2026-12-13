@@ -11,6 +11,9 @@ import { ICE_WEAVER_SOUND_TRACKS } from '../units/iceWeaver/sounds.js';
 import { ICE_WISP_SOUND_TRACKS } from '../units/iceWisp/sounds.js';
 import { ASH_REAPER_SOUND_TRACKS } from '../units/ashReaper/sounds.js';
 import { MAGMA_SHAPER_SOUND_TRACKS } from '../units/magmaShaper/sounds.js';
+import { YETI_SOUNDS } from '../units/yeti/sounds.js';
+import { GLACIAL_BRUTE_SOUNDS } from '../units/glacialBrute/sounds.js';
+import { SOUL_FREEZE_SOUNDS } from '../units/soulFreeze/sounds.js';
 
 export const UNIT_SOUND_TRACKS = {
   ...ASH_TYRANT_SOUND_TRACKS,
@@ -21,6 +24,9 @@ export const UNIT_SOUND_TRACKS = {
   ...ICE_WISP_SOUND_TRACKS,
   ...ASH_REAPER_SOUND_TRACKS,
   ...MAGMA_SHAPER_SOUND_TRACKS,
+  ...YETI_SOUNDS,
+  ...GLACIAL_BRUTE_SOUNDS,
+  ...SOUL_FREEZE_SOUNDS,
 };
 
 soundEngine.registerSfxTracks({

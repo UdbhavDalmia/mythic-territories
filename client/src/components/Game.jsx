@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { soundEngine } from '@sounds';
 import { formatTime, cloneGameState as cloneState } from '../utils/gameStateClone.js';
 import '@/styles/game.css';
@@ -22,8 +22,8 @@ import { X } from "lucide-react";
 import { Crosshair } from "lucide-react";
 import { AlertCircle } from "lucide-react";
 import Board from './Board.jsx';
-import AscensionModal from './AscensionModal.jsx';
-import VictoryScreen from './VictoryScreen.jsx';
+const AscensionModal = lazy(() => import('./AscensionModal.jsx'));
+const VictoryScreen = lazy(() => import('./VictoryScreen.jsx'));
 import PieceTooltip from './game/PieceTooltip.jsx';
 import GameActionDrawer from './game/GameActionDrawer.jsx';
 import { triggerHaptic } from '../services/haptics.js';
@@ -73,7 +73,7 @@ export default function Game({ navigateTo }) {
   const [isOpponentDisconnected, setIsOpponentDisconnected] = useState(false);
   const [disconnectTimeout, setDisconnectTimeout] = useState(60);
   const [eventLog, setEventLog] = useState([]);
-  const [hoveredPiece, setHoveredPiece] = useState(null);
+  const [hoveredPieceSnapshot, setHoveredPiece] = useState(null);
   const [hoveredMousePos, setHoveredMousePos] = useState(null);
   const [hoveredAbilityKey, setHoveredAbilityKey] = useState(null);
   const [drawerExpanded, setDrawerExpanded] = useState(false);
@@ -82,12 +82,23 @@ export default function Game({ navigateTo }) {
   );
   const [arenaScale, setArenaScale] = useState(1);
   const [battleCountdown, setBattleCountdown] = useState(null);
+  const battleCountdownRef = useRef(null);
   const [showGameOverModal, setShowGameOverModal] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [timers, setTimers] = useState({ snow: 600, ash: 600 });
   const gameStateRef = useRef(gameState);
   const pageRef = useRef(null);
   const countdownDialogRef = useRef(null);
+  const roomMoveIndexRef = useRef(0);
+  const roomTurnStartedAtRef = useRef(null);
+  const baseTurnTimersRef = useRef({ snow: 600, ash: 600 });
+  const lastTimeoutSentAtRef = useRef(0);
+  const flashTimerRef = useRef(null);
+
+  const hoveredPiece = useMemo(() => {
+    if (!hoveredPieceSnapshot) return null;
+    return gameState?.pieces?.find(p => p.id === hoveredPieceSnapshot.id) || null;
+  }, [hoveredPieceSnapshot, gameState?.pieces]);
   const disconnectDialogRef = useRef(null);
   const mousePosRef = useRef({ x: 0, y: 0 });
   useDialogFocus(battleCountdown !== null, countdownDialogRef);
@@ -154,6 +165,10 @@ export default function Game({ navigateTo }) {
       setModalVisible(false);
     }
   }, [gameState?.gameOver, myTeam]);
+
+  useEffect(() => {
+    battleCountdownRef.current = battleCountdown;
+  }, [battleCountdown]);
 
   useEffect(() => {
     gameStateRef.current = gameState;
@@ -236,7 +251,11 @@ export default function Game({ navigateTo }) {
   // Toast/Flash messages
   const showFlash = (msg, type = 'neutral') => {
     setFlashMessage({ msg, type });
-    setTimeout(() => setFlashMessage(null), 3000);
+    if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = setTimeout(() => {
+      flashTimerRef.current = null;
+      setFlashMessage(null);
+    }, 3000);
   };
 
   const dismissBottomWarning = () => {
@@ -322,9 +341,9 @@ export default function Game({ navigateTo }) {
         roomUnsubRef.current();
         roomUnsubRef.current = null;
       }
-      if (roomId) {
-        leaveRoom(roomId, getOrCreatePlayerId());
-      }
+      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+      if (bottomWarningTimerRef.current) clearTimeout(bottomWarningTimerRef.current);
+      if (bottomWarningExitTimerRef.current) clearTimeout(bottomWarningExitTimerRef.current);
       if (aiWorkerRef.current) aiWorkerRef.current.terminate();
       aiWorkerRef.current = null;
       aiRequestIdRef.current += 1;
@@ -364,12 +383,9 @@ export default function Game({ navigateTo }) {
 
       gs.playerTeam = params.get('team') || 'snow';
       E.updateBoardMap(gs);
-      setGameState(cloneState(gs));
-
-      // If AI goes first
-      if (vsAI && gs.currentTurn !== (params.get('team') || 'snow')) {
-        setTimeout(checkAITurn, 200);
-      }
+      const initialClone = cloneState(gs);
+      gameStateRef.current = initialClone;
+      setGameState(initialClone);
     } else {
       // Cloud Firestore Online Multiplayer Setup
       const assignedTeam = params.get('team') || 'snow';
@@ -403,6 +419,13 @@ export default function Game({ navigateTo }) {
 
         const gs = roomData.gameState;
         if (!gs) return;
+        roomMoveIndexRef.current = roomData.moveIndex ?? 0;
+        roomTurnStartedAtRef.current = roomData.turnStartedAt || null;
+        baseTurnTimersRef.current = {
+          snow: gs.timers?.snow ?? 600,
+          ash: gs.timers?.ash ?? 600
+        };
+        lastTimeoutSentAtRef.current = 0;
 
         // Anti-Cheat Peer Move Verification
         if (roomData.lastAction && lastVerifiedGsRef.current) {
@@ -534,6 +557,10 @@ export default function Game({ navigateTo }) {
     }
 
     let lastTick = Date.now();
+    const localTimers = {
+      snow: gameStateRef.current?.timers?.snow ?? 600,
+      ash: gameStateRef.current?.timers?.ash ?? 600
+    };
 
     timerIntervalRef.current = setInterval(() => {
       const now = Date.now();
@@ -546,35 +573,48 @@ export default function Game({ navigateTo }) {
       if (!gs || gs.gameOver || !gs.gameStarted) return;
 
       // Hold turn timers during pre-battle countdown
-      if (gs.battleStartTime && Date.now() < gs.battleStartTime) {
-        lastTick = Date.now();
+      if (gs.battleStartTime && now < gs.battleStartTime) {
+        lastTick = now;
         return;
       }
 
       const turn = gs.currentTurn || 'snow';
-      if (!gs.timers) gs.timers = { snow: 600, ash: 600 };
-
-      if (gs.timers[turn] > 0) {
-        gs.timers[turn] = Math.max(0, gs.timers[turn] - 1);
-        setTimers({ snow: gs.timers.snow, ash: gs.timers.ash });
+      let remaining = 0;
+      if (isLocal) {
+        localTimers[turn] = Math.max(0, localTimers[turn] - deltaSec);
+        localTimers[turn === 'snow' ? 'ash' : 'snow'] = gs.timers?.[turn === 'snow' ? 'ash' : 'snow'] ?? localTimers[turn === 'snow' ? 'ash' : 'snow'];
+        remaining = localTimers[turn];
+        gs.timers = { ...(gs.timers || { snow: 600, ash: 600 }), [turn]: remaining };
+        setTimers({ snow: localTimers.snow, ash: localTimers.ash });
       } else {
-        // Timeout trigger
+        const baseTimers = baseTurnTimersRef.current || { snow: 600, ash: 600 };
+        const turnElapsed = roomTurnStartedAtRef.current ? Math.max(0, (now - roomTurnStartedAtRef.current) / 1000) : 0;
+        remaining = Math.max(0, Math.round((baseTimers[turn] - turnElapsed) * 1000) / 1000);
+        setTimers({
+          snow: turn === 'snow' ? remaining : baseTimers.snow,
+          ash: turn === 'ash' ? remaining : baseTimers.ash
+        });
+      }
+
+      if (remaining <= 0) {
         if (isLocal) {
-          setGameState(prev => {
-            if (!prev) return null;
-            const updated = cloneState(prev);
-            Logic.initGameState(updated);
-            Logic.endGame(turn === 'snow' ? 'ash' : 'snow', updated);
-            const newGs = Logic.getGameState(updated);
-            newGs.images = preloadedImagesRef.current;
-            newGs.boardImgs = {
-              gameBackgroundSnow: preloadedImagesRef.current.gameBackgroundSnow,
-              gameBackgroundAsh: preloadedImagesRef.current.gameBackgroundAsh
-            };
-            return cloneState(newGs);
-          });
-        } else {
-          dispatchGameAction(roomId, getOrCreatePlayerId(), 'TIMEOUT', { team: turn }).catch(console.warn);
+          const prev = gameStateRef.current;
+          if (!prev || prev.gameOver) return;
+          const updated = cloneState(prev);
+          Logic.initGameState(updated);
+          Logic.endGame(turn === 'snow' ? 'ash' : 'snow', updated);
+          const newGs = Logic.getGameState(updated);
+          newGs.images = preloadedImagesRef.current;
+          newGs.boardImgs = {
+            gameBackgroundSnow: preloadedImagesRef.current.gameBackgroundSnow,
+            gameBackgroundAsh: preloadedImagesRef.current.gameBackgroundAsh
+          };
+          const finishedClone = cloneState(newGs);
+          gameStateRef.current = finishedClone;
+          setGameState(finishedClone);
+        } else if (now - lastTimeoutSentAtRef.current >= 3000) {
+          lastTimeoutSentAtRef.current = now;
+          dispatchGameAction(roomId, getOrCreatePlayerId(), 'TIMEOUT', { team: turn }, roomMoveIndexRef.current).catch(() => {});
         }
       }
     }, 1000);
@@ -760,152 +800,158 @@ export default function Game({ navigateTo }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isLocal, myTeam, gameState?.gameOver]);
 
-  // Helper to apply local gameplay actions
+  // Helper to apply local gameplay actions (keeps state transitions pure and runs side effects once outside updater)
   const processLocalAction = (actionType, data) => {
-    setGameState(prev => {
-      if (!prev) return null;
+    const prev = gameStateRef.current;
+    if (!prev) return;
 
-      const nextState = cloneState(prev);
-      nextState.events = [];
+    const nextState = cloneState(prev);
+    nextState.events = [];
 
-      // Load standard Logic engine with current state
-      Logic.initGameState(nextState);
+    // Load standard Logic engine with current state
+    Logic.initGameState(nextState);
 
-      // 1. Process damage animations & lunges
-      let turnEnded = false;
-      const find = (id) => nextState.pieces.find(x => x.id === id);
+    // 1. Process damage animations & lunges
+    let turnEnded = false;
+    const find = (id) => nextState.pieces.find(x => x.id === id);
 
-      switch (actionType) {
-        case 'SELECT_PIECE':
-          const p = find(data.pieceId);
-          if (p) Logic.selectPiece(p, nextState); else Logic.deselectPiece(nextState);
-          break;
-
-        case 'MOVE':
-          const mp = find(data.pieceId);
-          if (mp) {
-            const defender = C.getPieceAt(data.r, data.c, nextState.pieces);
-            if (defender && defender.team !== mp.team) {
-              mp.isAnimating = true; // Trigger visual shake/lunge in Piece.jsx
-              if (!C.isRangedAttacker(mp)) {
-                mp.meleeLungeTarget = { row: defender.row, col: defender.col, sourceR: mp.row, sourceC: mp.col };
-              }
-              const preview = E.previewDamage(mp, defender, nextState);
-              if (preview.isFatal) {
-                // Piece dissolve trigger
-                defender.fadeAlpha = 1.0;
-                defender.isFading = true;
-              }
-            }
-            turnEnded = Logic.movePiece(mp, data.r, data.c, data.isHighway, nextState);
-          }
-          break;
-
-        case 'ABILITY':
-          const cp = find(data.pieceId);
-          if (cp) {
-            if (data.target) {
-              cp.isAnimating = true; // Trigger cast pulse lunge
-              turnEnded = Logic.executeAbility(cp, data.target, data.abilityKey, nextState);
-            } else {
-              turnEnded = Logic.activateAbility(cp, data.abilityKey || data.unleashCostOrKey || 0, nextState);
-            }
-          }
-          break;
-
-        case 'HANDLE_CLICK':
-          turnEnded = Logic.handleAbilityClick(data.r, data.c, nextState);
-          break;
-
-        case 'SWITCH_TURN':
-          turnEnded = true;
-          break;
-
-        case 'ASCENSION_CHOICE':
-          turnEnded = Logic.executeAscensionChoice(data.choice, nextState);
-          break;
-
-        case 'CANCEL_ASCENSION':
-          Logic.cancelAscensionChoice(nextState);
-          break;
-
-        case 'SACRIFICE':
-          turnEnded = Logic.executeSacrifice(find(data.pieceId), nextState);
-          break;
-
-        case 'RELEASE':
-          turnEnded = Logic.executeRelease(find(data.pieceId), nextState);
-          break;
-
-        case 'DESPAWN':
-          Logic.despawnPiece(find(data.pieceId), nextState);
-          turnEnded = true;
-          break;
-
-        case 'TIMEOUT':
-          Logic.endGame(data.team === 'snow' ? 'ash' : 'snow', nextState);
-          break;
-
-        case 'TOGGLE_TEST_MODE':
-          nextState.testMode = data.enabled;
-          if (nextState.testMode) {
-            if (!nextState.originalPieces) {
-              nextState.originalPieces = JSON.parse(JSON.stringify(nextState.pieces));
-            }
-            const testKeys = Object.keys(C.UNIT_REGISTRY || {});
-            nextState.pieces = nextState.pieces.filter(x => testKeys.includes(x.key));
-            delete nextState._piecesKey;
-            Logic.updateVoronoiState(nextState);
-          } else {
-            if (nextState.originalPieces) {
-              nextState.pieces = JSON.parse(JSON.stringify(nextState.originalPieces));
-              delete nextState.originalPieces;
-            }
-            delete nextState._piecesKey;
-            Logic.updateVoronoiState(nextState);
-            nextState.glacialRemnants = [];
-            nextState.knownGlacialRemnants = [];
-            nextState.dyingGlacialRemnants = [];
-            nextState.blizzardStorms = [];
-            nextState.glacialFractureAnimations = [];
-            nextState.aColdFarewellAnimations = [];
-            nextState.farewellVignette = null;
-          }
-          break;
+    switch (actionType) {
+      case 'SELECT_PIECE': {
+        const p = find(data.pieceId);
+        if (p) Logic.selectPiece(p, nextState); else Logic.deselectPiece(nextState);
+        break;
       }
 
-      E.updateBoardMap(nextState);
-
-      if (turnEnded && !nextState.gameOver) {
-        const ascensionTriggered = Logic.checkAscensionReady(nextState);
-        if (!ascensionTriggered) {
-          Logic.switchTurn(nextState);
+      case 'MOVE': {
+        const mp = find(data.pieceId);
+        if (mp) {
+          const defender = C.getPieceAt(data.r, data.c, nextState.pieces);
+          if (defender && defender.team !== mp.team) {
+            mp.isAnimating = true; // Trigger visual shake/lunge in Piece.jsx
+            if (!C.isRangedAttacker(mp)) {
+              mp.meleeLungeTarget = { row: defender.row, col: defender.col, sourceR: mp.row, sourceC: mp.col };
+            }
+            const preview = E.previewDamage(mp, defender, nextState);
+            if (preview.isFatal) {
+              // Piece dissolve trigger
+              defender.fadeAlpha = 1.0;
+              defender.isFading = true;
+            }
+          }
+          turnEnded = Logic.movePiece(mp, data.r, data.c, data.isHighway, nextState);
         }
+        break;
       }
 
-      // Sync and retrieve updated state from logic engine
-      const finalState = Logic.getGameState(nextState);
-
-      // Keep preloaded image assets intact
-      finalState.images = preloadedImagesRef.current;
-      finalState.boardImgs = {
-        gameBackgroundSnow: preloadedImagesRef.current.gameBackgroundSnow,
-        gameBackgroundAsh: preloadedImagesRef.current.gameBackgroundAsh
-      };
-      finalState.playerTeam = myTeam;
-
-      // Handle visual animation ticks
-      if (nextState.events && nextState.events.length > 0) {
-        processAnimationEvents(nextState.events, finalState);
+      case 'ABILITY': {
+        const cp = find(data.pieceId);
+        if (cp) {
+          if (data.target) {
+            cp.isAnimating = true; // Trigger cast pulse lunge
+            turnEnded = Logic.executeAbility(cp, data.target, data.abilityKey, nextState);
+          } else {
+            turnEnded = Logic.activateAbility(cp, data.abilityKey || data.unleashCostOrKey || 0, nextState);
+          }
+        }
+        break;
       }
 
-      // Check if AI turn scheduled
-      if (vsAI && finalState.currentTurn !== myTeam && !finalState.gameOver) {
-        setTimeout(checkAITurn, 500);
-      }
+      case 'HANDLE_CLICK':
+        turnEnded = Logic.handleAbilityClick(data.r, data.c, nextState);
+        break;
 
-      return cloneState(finalState);
-    });
+      case 'SWITCH_TURN':
+        turnEnded = true;
+        break;
+
+      case 'ASCENSION_CHOICE':
+        turnEnded = Logic.executeAscensionChoice(data.choice, nextState);
+        break;
+
+      case 'CANCEL_ASCENSION':
+        Logic.cancelAscensionChoice(nextState);
+        break;
+
+      case 'SACRIFICE':
+        turnEnded = Logic.executeSacrifice(find(data.pieceId), nextState);
+        break;
+
+      case 'RELEASE':
+        turnEnded = Logic.executeRelease(find(data.pieceId), nextState);
+        break;
+
+      case 'DESPAWN':
+        Logic.despawnPiece(find(data.pieceId), nextState);
+        turnEnded = true;
+        break;
+
+      case 'TIMEOUT':
+        Logic.endGame(data.team === 'snow' ? 'ash' : 'snow', nextState);
+        break;
+
+      case 'TOGGLE_TEST_MODE':
+        nextState.testMode = data.enabled;
+        if (nextState.testMode) {
+          if (!nextState.originalPieces) {
+            nextState.originalPieces = JSON.parse(JSON.stringify(nextState.pieces));
+          }
+          const testKeys = Object.keys(C.UNIT_REGISTRY || {});
+          nextState.pieces = nextState.pieces.filter(x => testKeys.includes(x.key));
+          delete nextState._piecesKey;
+          delete nextState._voronoiKey;
+          Logic.updateVoronoiState(nextState);
+        } else {
+          if (nextState.originalPieces) {
+            nextState.pieces = JSON.parse(JSON.stringify(nextState.originalPieces));
+            delete nextState.originalPieces;
+          }
+          delete nextState._piecesKey;
+          delete nextState._voronoiKey;
+          Logic.updateVoronoiState(nextState);
+          nextState.glacialRemnants = [];
+          nextState.knownGlacialRemnants = [];
+          nextState.dyingGlacialRemnants = [];
+          nextState.blizzardStorms = [];
+          nextState.glacialFractureAnimations = [];
+          nextState.aColdFarewellAnimations = [];
+          nextState.farewellVignette = null;
+        }
+        break;
+    }
+
+    E.updateBoardMap(nextState);
+
+    if (turnEnded && !nextState.gameOver) {
+      const ascensionTriggered = Logic.checkAscensionReady(nextState);
+      if (!ascensionTriggered) {
+        Logic.switchTurn(nextState);
+      }
+    }
+
+    // Sync and retrieve updated state from logic engine
+    const finalState = Logic.getGameState(nextState);
+
+    // Keep preloaded image assets intact
+    finalState.images = preloadedImagesRef.current;
+    finalState.boardImgs = {
+      gameBackgroundSnow: preloadedImagesRef.current.gameBackgroundSnow,
+      gameBackgroundAsh: preloadedImagesRef.current.gameBackgroundAsh
+    };
+    finalState.playerTeam = myTeam;
+
+    // Handle visual animation ticks once synchronously
+    if (nextState.events && nextState.events.length > 0) {
+      processAnimationEvents(nextState.events, finalState);
+    }
+
+    const committedState = cloneState(finalState);
+    gameStateRef.current = committedState;
+    setGameState(committedState);
+
+    // Check if AI turn scheduled
+    if (vsAI && finalState.gameStarted && finalState.currentTurn !== myTeam && !finalState.gameOver) {
+      setTimeout(checkAITurn, 500);
+    }
   };
 
   // Visual effects trigger hook
@@ -1051,6 +1097,7 @@ export default function Game({ navigateTo }) {
         }
         break;
       case 'IceShardsAttack':
+      case 'FrostArrowAttack':
       case 'GlacialBoltAttack':
       case 'MagmaBoltAttack':
         {
@@ -1081,6 +1128,8 @@ export default function Game({ navigateTo }) {
           }
           if (anim.name === 'IceShardsAttack') {
             Effects.spawnIceShardsAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact);
+          } else if (anim.name === 'FrostArrowAttack') {
+            Effects.spawnFrostArrowAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact);
           } else if (anim.name === 'GlacialBoltAttack') {
             Effects.spawnGlacialBoltAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact);
           } else {
@@ -1088,6 +1137,21 @@ export default function Game({ navigateTo }) {
           }
           const casterRanged = gs.pieces.find(p => p.id === anim.pieceId);
           if (casterRanged) spawnCastAnimation(casterRanged, anim.name, gs);
+        }
+        break;
+      case 'GroundStomp':
+        if (Effects.spawnGroundStompEffect) {
+          Effects.spawnGroundStompEffect(anim.targetR, anim.targetC, gs);
+        }
+        break;
+      case 'Rimehook':
+        if (Effects.spawnRimehookEffect) {
+          Effects.spawnRimehookEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs);
+        }
+        break;
+      case 'FrostShower':
+        if (Effects.spawnFrostShowerEffect) {
+          Effects.spawnFrostShowerEffect(anim.targetR, anim.targetC, gs);
         }
         break;
       case 'MeleeAttack':
@@ -1125,6 +1189,7 @@ export default function Game({ navigateTo }) {
         soundEngine.playSfx('FrostfallBlessing');
         { const casterFB = gs.pieces.find(p => p.id === anim.pieceId); if (casterFB) spawnCastAnimation(casterFB, 'FrostfallBlessing', gs); }
         break;
+      case 'FateLink':
       case 'FateLinkCast': {
         const casterFL = anim.casterId ? gs.pieces.find(p => p.id === anim.casterId) : null;
         const src = gs.pieces.find(p => p.id === anim.sourceId);
@@ -1148,13 +1213,12 @@ export default function Game({ navigateTo }) {
           const spawnedWisp = gs.pieces.find(p => p.id === anim.wispId);
           if (spawnedWisp) {
             soundEngine.playSfx('WispSummon');
-            spawnedWisp.isSummoning = true;
             const wispId = spawnedWisp.id;
             Effects.spawnSummonWispEffect(spawnedWisp.row, spawnedWisp.col, spawnedWisp, gs, () => {
               setGameState(prev => {
                 if (!prev?.pieces) return prev;
                 const w = prev.pieces.find(p => p.id === wispId);
-                if (!w || !w.isSummoning) return prev;
+                if (!w) return prev;
                 return {
                   ...prev,
                   pieces: prev.pieces.map(p => (p.id === wispId ? { ...p, isSummoning: false } : p))
@@ -1222,8 +1286,14 @@ export default function Game({ navigateTo }) {
   }, []);
 
   // Main input action dispatch bridge
+  const isCountdownActive = (gs) => {
+    const cd = battleCountdownRef.current;
+    if (cd !== null && cd > 0) return true;
+    return !!(gs?.battleStartTime && Date.now() < gs.battleStartTime);
+  };
+
   const sendAction = (actionType, data) => {
-    if (battleCountdown !== null && battleCountdown > 0) return;
+    if (isCountdownActive(gameStateRef.current)) return;
     if (['ABILITY', 'HANDLE_CLICK'].includes(actionType)) {
       triggerHaptic('ability');
     } else if (['SACRIFICE', 'RELEASE', 'ASCENSION_CHOICE'].includes(actionType)) {
@@ -1242,12 +1312,12 @@ export default function Game({ navigateTo }) {
         ].includes(currentState);
         processLocalAction(actionType, data);
         if (wasTargeting) {
-          dispatchGameAction(roomId, getOrCreatePlayerId(), 'CANCEL_TARGETING').catch(console.warn);
+          dispatchGameAction(roomId, getOrCreatePlayerId(), 'CANCEL_TARGETING', {}, roomMoveIndexRef.current).catch(console.warn);
         }
         return;
       }
       const playerId = getOrCreatePlayerId();
-      dispatchGameAction(roomId, playerId, actionType, data).catch(err => {
+      dispatchGameAction(roomId, playerId, actionType, data, roomMoveIndexRef.current).catch(err => {
         console.warn('Action dispatch failed:', err);
       });
     }
@@ -1262,50 +1332,57 @@ export default function Game({ navigateTo }) {
     aiRequestIdRef.current += 1;
     aiPendingRef.current = false;
     setTimers({ snow: 600, ash: 600 });
-    setGameState(prev => {
-      if (!prev) return null;
-      const gs = cloneState(prev);
-      if (!gs.gameStarted) {
-        gs.gameStarted = true;
-        gs.timers = { snow: 600, ash: 600 };
-      } else {
-        Logic.initGameState(gs);
-        Logic.initGame(gs);
-        const nextGs = Logic.getGameState(gs);
-        if (nextGs.testMode) {
-          const freshFullGame = Logic.initGame({});
-          nextGs.originalPieces = JSON.parse(JSON.stringify(freshFullGame.pieces));
-        }
-        nextGs.images = preloadedImagesRef.current;
-        nextGs.boardImgs = {
-          gameBackgroundSnow: preloadedImagesRef.current.gameBackgroundSnow,
-          gameBackgroundAsh: preloadedImagesRef.current.gameBackgroundAsh
-        };
-        nextGs.playerTeam = myTeam;
-        nextGs.gameStarted = false;
-        nextGs.timers = { snow: 600, ash: 600 };
-        nextGs.frostfallBlessings = [];
-        nextGs.knownFrostfallBlessings = [];
-        nextGs.dyingFrostfallBlessings = [];
-        nextGs.frostfallShards = [];
-        nextGs.frostVignette = null;
-        nextGs.deathMeteors = [];
-        nextGs.deathMeteorAnimations = [];
-        nextGs.glacialRemnants = [];
-        nextGs.knownGlacialRemnants = [];
-        nextGs.dyingGlacialRemnants = [];
-        nextGs.blizzardStorms = [];
-        nextGs.glacialFractureAnimations = [];
-        nextGs.aColdFarewellAnimations = [];
-        nextGs.farewellVignette = null;
-        Effects.initParticles(nextGs);
-        resetTerritoryCache();
-        E.updateBoardMap(nextGs);
-        setEventLog([]);
-        return cloneState(nextGs);
+    const prev = gameStateRef.current;
+    if (!prev) return;
+    const gs = cloneState(prev);
+    const startingNow = !gs.gameStarted;
+    if (startingNow) {
+      gs.gameStarted = true;
+      gs.timers = { snow: 600, ash: 600 };
+      const committed = cloneState(gs);
+      gameStateRef.current = committed;
+      setGameState(committed);
+      if (vsAI && committed.currentTurn !== myTeam && !committed.gameOver) {
+        setTimeout(checkAITurn, 200);
       }
-      return gs;
-    });
+    } else {
+      Logic.initGameState(gs);
+      Logic.initGame(gs);
+      const nextGs = Logic.getGameState(gs);
+      if (nextGs.testMode) {
+        const freshFullGame = Logic.initGame({});
+        nextGs.originalPieces = JSON.parse(JSON.stringify(freshFullGame.pieces));
+      }
+      nextGs.images = preloadedImagesRef.current;
+      nextGs.boardImgs = {
+        gameBackgroundSnow: preloadedImagesRef.current.gameBackgroundSnow,
+        gameBackgroundAsh: preloadedImagesRef.current.gameBackgroundAsh
+      };
+      nextGs.playerTeam = myTeam;
+      nextGs.gameStarted = false;
+      nextGs.timers = { snow: 600, ash: 600 };
+      nextGs.frostfallBlessings = [];
+      nextGs.knownFrostfallBlessings = [];
+      nextGs.dyingFrostfallBlessings = [];
+      nextGs.frostfallShards = [];
+      nextGs.frostVignette = null;
+      nextGs.deathMeteors = [];
+      nextGs.deathMeteorAnimations = [];
+      nextGs.glacialRemnants = [];
+      nextGs.knownGlacialRemnants = [];
+      nextGs.dyingGlacialRemnants = [];
+      nextGs.blizzardStorms = [];
+      nextGs.glacialFractureAnimations = [];
+      nextGs.aColdFarewellAnimations = [];
+      nextGs.farewellVignette = null;
+      Effects.initParticles(nextGs);
+      resetTerritoryCache();
+      E.updateBoardMap(nextGs);
+      setEventLog([]);
+      const committed = cloneState(nextGs);
+      gameStateRef.current = committed;
+      setGameState(committed);
+    }
   };
 
   // Board clicking routers
@@ -1418,8 +1495,8 @@ export default function Game({ navigateTo }) {
   };
 
   const handlePieceClick = (piece) => {
-    if (battleCountdown !== null && battleCountdown > 0) return;
     const currentGs = gameStateRef.current || gameState;
+    if (isCountdownActive(currentGs)) return;
     const isMyTurn = isLocal || currentGs?.currentTurn === myTeam;
     if (!isMyTurn || currentGs?.gameOver) return;
 
@@ -1579,7 +1656,9 @@ export default function Game({ navigateTo }) {
 
       {/* Ascension Modal */}
       {gameState?.pendingAscension && (
-        <AscensionModal gameState={gameState} sendAction={sendAction} isLocal={isLocal} myTeam={myTeam} />
+        <Suspense fallback={null}>
+          <AscensionModal gameState={gameState} sendAction={sendAction} isLocal={isLocal} myTeam={myTeam} />
+        </Suspense>
       )}
 
       {/* Floating Flash Toast Notification */}
@@ -1701,17 +1780,19 @@ export default function Game({ navigateTo }) {
         const loserShare = isWinnerSnow ? voronoi.ashShare : voronoi.frostShare;
 
         return (
-          <VictoryScreen
-            team={isWinnerSnow ? 'frost' : 'ash'}
-            isLocal={isLocal}
-            myTeam={myTeam}
-            modalVisible={modalVisible}
-            winnerShare={winnerShare}
-            loserShare={loserShare}
-            neutralShare={voronoi.neutralShare || 0}
-            onPlayAgain={handleStartReset}
-            onMainMenu={handleExitToLobby}
-          />
+          <Suspense fallback={null}>
+            <VictoryScreen
+              team={isWinnerSnow ? 'frost' : 'ash'}
+              isLocal={isLocal}
+              myTeam={myTeam}
+              modalVisible={modalVisible}
+              winnerShare={winnerShare}
+              loserShare={loserShare}
+              neutralShare={voronoi.neutralShare || 0}
+              onPlayAgain={handleStartReset}
+              onMainMenu={handleExitToLobby}
+            />
+          </Suspense>
         );
       })()}
 

@@ -98,6 +98,8 @@ export default function Notes({ navigateTo }) {
         { opacity: 0, y: 15 },
         { opacity: 1, y: 0, duration: 0.4, ease: 'power2.out', clearProps: 'transform' }
       );
+    }).catch(() => {
+      if (active && pageRef.current) pageRef.current.style.opacity = '1';
     });
     return () => {
       active = false;
@@ -145,7 +147,7 @@ export default function Notes({ navigateTo }) {
       } else {
         navigateTo(dest);
       }
-    });
+    }).catch(() => navigateTo(dest));
   };
 
   const openVersion = (version, archived = false) => {
@@ -169,13 +171,6 @@ export default function Notes({ navigateTo }) {
       url.searchParams.set('page', 'notes');
       url.searchParams.set('version', version);
       window.history.replaceState({}, '', url);
-
-      setTimeout(() => {
-        document.getElementById(versionId(version))?.scrollIntoView({
-          behavior: (getMotionPreference() === 'reduced' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth',
-          block: 'start'
-        });
-      }, 50);
     }
   };
 

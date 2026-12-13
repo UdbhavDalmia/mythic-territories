@@ -12,17 +12,25 @@ import * as C from '../shared/constants.js';
 import * as E from '../shared/utils.js';
 import { parseGameState, serializeGameState } from './gameState.js';
 
-if (!getApps().length) {
-  if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
-    throw new Error('FIREBASE_SERVICE_ACCOUNT env var is not set');
+let dbInstance = null;
+function getDb() {
+  if (!dbInstance) {
+    if (!getApps().length) {
+      if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
+        throw new Error('FIREBASE_SERVICE_ACCOUNT env var is not set');
+      }
+      const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+      initializeApp({ credential: cert(serviceAccount) });
+    } else {
+      getApp();
+    }
+    dbInstance = getFirestore();
   }
-  const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
-  initializeApp({ credential: cert(serviceAccount) });
-} else {
-  getApp();
+  return dbInstance;
 }
-
-const db = getFirestore();
+if (process.env.FIREBASE_SERVICE_ACCOUNT && !getApps().length) {
+  getDb();
+}
 const ROOM_WORDS = ['FROST', 'EMBER'];
 const INVITE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const VALID_CODE = /^(FROST|EMBER)-(?:\d{3}|[A-HJ-KM-NP-Z2-9]{4}-[A-HJ-KM-NP-Z2-9]{4})$/;
@@ -110,7 +118,7 @@ function publicSummary(room) {
 }
 
 function writeSummary(transaction, room) {
-  const ref = db.collection('roomSummaries').doc(room.id);
+  const ref = getDb().collection('roomSummaries').doc(room.id);
   if (room.status === 'WAITING' && room.isPublic !== false && room.players?.length === 1) {
     transaction.set(ref, publicSummary(room));
   } else {
@@ -132,9 +140,9 @@ async function createRoom(uid, input) {
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const roomId = customCode || generateRoomCode();
-    const roomRef = db.collection('rooms').doc(roomId);
+    const roomRef = getDb().collection('rooms').doc(roomId);
     try {
-      const room = await db.runTransaction(async (transaction) => {
+      const room = await getDb().runTransaction(async (transaction) => {
         const snapshot = await transaction.get(roomRef);
         if (snapshot.exists) {
           if (customCode) throw new HttpsError('already-exists', 'That realm code is already in use.');
@@ -174,8 +182,8 @@ async function createRoom(uid, input) {
 async function joinRoom(uid, input) {
   const roomId = normalizeCode(input.roomId);
   const playerId = normalizePlayerId(input.playerId, uid);
-  const roomRef = db.collection('rooms').doc(roomId);
-  return db.runTransaction(async (transaction) => {
+  const roomRef = getDb().collection('rooms').doc(roomId);
+  return getDb().runTransaction(async (transaction) => {
     const snapshot = await transaction.get(roomRef);
     if (!snapshot.exists) throw new HttpsError('not-found', 'Realm not found.');
     const room = snapshot.data();
@@ -219,7 +227,7 @@ async function joinRoom(uid, input) {
 }
 
 async function quickMatch(uid, input) {
-  const summaries = await db.collection('roomSummaries')
+  const summaries = await getDb().collection('roomSummaries')
     .where('status', '==', 'WAITING')
     .where('isPublic', '==', true)
     .limit(25)
@@ -246,8 +254,8 @@ async function selectFaction(uid, input) {
   if (!VALID_FACTIONS.has(input.faction)) {
     throw new HttpsError('invalid-argument', 'Invalid faction.');
   }
-  const roomRef = db.collection('rooms').doc(roomId);
-  return db.runTransaction(async (transaction) => {
+  const roomRef = getDb().collection('rooms').doc(roomId);
+  return getDb().runTransaction(async (transaction) => {
     const snapshot = await transaction.get(roomRef);
     if (!snapshot.exists) throw new HttpsError('not-found', 'Realm not found.');
     const room = snapshot.data();
@@ -309,17 +317,23 @@ async function dispatchAction(uid, input) {
   if (!ALLOWED_ACTIONS.has(actionType)) {
     throw new HttpsError('invalid-argument', 'Unsupported game action.');
   }
-  const roomRef = db.collection('rooms').doc(roomId);
-  return db.runTransaction(async (transaction) => {
+  const roomRef = getDb().collection('rooms').doc(roomId);
+  return getDb().runTransaction(async (transaction) => {
     const snapshot = await transaction.get(roomRef);
     if (!snapshot.exists) throw new HttpsError('not-found', 'Realm not found.');
     const room = snapshot.data();
     const player = assertParticipant(room, uid);
     if (room.status !== 'PLAYING') throw new HttpsError('failed-precondition', 'Match is not active.');
+    if (input.expectedMoveIndex != null && Number(input.expectedMoveIndex) !== (room.moveIndex || 0)) {
+      throw new HttpsError('aborted', 'Match state changed; please retry.');
+    }
     const state = parseGameState(room.gameState);
     if (!state) throw new HttpsError('data-loss', 'Game state is unavailable.');
 
     const now = Date.now();
+    if (state.battleStartTime && now < state.battleStartTime && actionType !== 'TIMEOUT') {
+      throw new HttpsError('failed-precondition', 'Battle countdown is still active.');
+    }
     applyServerClock(room, state, now);
     if (actionType === 'TIMEOUT') {
       const victim = state.currentTurn;
@@ -334,9 +348,10 @@ async function dispatchAction(uid, input) {
       const coordsOk = (value) => value && Number.isFinite(Number(value.r))
         && Number.isFinite(Number(value.c)) && C.inBounds(Number(value.r), Number(value.c));
       const piece = state.pieces.find((candidate) => candidate.id === data.pieceId);
+      const isPieceAlive = (candidate) => candidate && (typeof candidate.currentHp !== 'number' || candidate.currentHp > 0);
 
       if (actionType === 'MOVE') {
-        if (!coordsOk(data) || !piece || piece.team !== player.team) {
+        if (!coordsOk(data) || !isPieceAlive(piece) || piece.team !== player.team) {
           throw new HttpsError('invalid-argument', 'Invalid move.');
         }
         const legal = E.getValidMoves(piece, state).some((move) => {
@@ -362,15 +377,54 @@ async function dispatchAction(uid, input) {
             break;
           case 'MOVE':
             turnEnded = Logic.movePiece(piece, Number(data.r), Number(data.c), !!data.isHighway, state);
+            if (!turnEnded && state.gameOver !== true && !state.pendingAscension) {
+              throw new HttpsError('failed-precondition', 'Move could not be executed.');
+            }
             break;
           case 'ABILITY': {
-            if (piece?.team !== player.team) throw new HttpsError('permission-denied', 'Invalid caster.');
-            const secondary = data.abilityKey && piece.secondaryAbilityKey === data.abilityKey;
+            if (!isPieceAlive(piece) || piece.team !== player.team) {
+              throw new HttpsError('permission-denied', 'Invalid caster.');
+            }
+            if ((piece.stuck || 0) > 0 || piece.isDazed) {
+              throw new HttpsError('failed-precondition', 'This unit cannot use abilities while stuck or dazed.');
+            }
+            const ownedPrimary = piece.ability?.key || piece.ability?.name;
+            const ownedSecondary = piece.secondaryAbilityKey || null;
+            const ownedVeteran = piece.isVeteran ? (piece.veteranAbility?.key || null) : null;
+            const requestedKey = data.abilityKey || ownedPrimary;
+            const isOwned = requestedKey && (
+              requestedKey === ownedPrimary ||
+              requestedKey === ownedSecondary ||
+              requestedKey === ownedVeteran ||
+              (ownedVeteran === 'GlacialFortress' && requestedKey === 'GlacialWall')
+            );
+            if (!isOwned || !C.ABILITIES[requestedKey]) {
+              throw new HttpsError('permission-denied', 'Unit does not own this ability.');
+            }
+            const secondary = ownedSecondary && requestedKey === ownedSecondary;
             const cooldown = secondary ? piece.secondaryAbilityCooldown || 0 : piece.ability?.cooldown || 0;
             if (cooldown > 0) throw new HttpsError('failed-precondition', 'Ability is on cooldown.');
-            turnEnded = data.target
-              ? Logic.executeAbility(piece, data.target, data.abilityKey, state)
-              : Logic.activateAbility(piece, data.abilityKey || 0, state);
+
+            if (data.target) {
+              const abilityDef = C.ABILITIES[requestedKey];
+              if (!abilityDef.requiresTargeting) {
+                turnEnded = Logic.executeAbility(piece, null, requestedKey, state);
+              } else if (requestedKey === 'FateLink' || requestedKey === 'GlacialWall') {
+                throw new HttpsError('invalid-argument', 'Multi-step abilities must use interactive targeting.');
+              } else {
+                Logic.activateAbility(piece, requestedKey, state);
+                turnEnded = Logic.handleAbilityClick(Number(data.target.r) + 0.5, Number(data.target.c) + 0.5, state);
+                if (!turnEnded) {
+                  throw new HttpsError('permission-denied', 'Invalid or blocked ability target.');
+                }
+              }
+            } else {
+              const prevState = state.currentState;
+              turnEnded = Logic.activateAbility(piece, requestedKey, state);
+              if (!turnEnded && state.currentState === prevState) {
+                throw new HttpsError('failed-precondition', 'Ability could not be activated.');
+              }
+            }
             break;
           }
           case 'HANDLE_CLICK':
@@ -378,21 +432,31 @@ async function dispatchAction(uid, input) {
             break;
           case 'ASCENSION_CHOICE':
             turnEnded = Logic.executeAscensionChoice(data.choice, state);
+            if (!turnEnded) throw new HttpsError('invalid-argument', 'Invalid ascension choice.');
             break;
           case 'CANCEL_ASCENSION':
             Logic.cancelAscensionChoice(state);
             break;
           case 'SACRIFICE':
-            if (piece?.team === player.team) turnEnded = Logic.executeSacrifice(piece, state);
+            if (!isPieceAlive(piece) || piece.team !== player.team) {
+              throw new HttpsError('permission-denied', 'Invalid sacrifice target.');
+            }
+            turnEnded = Logic.executeSacrifice(piece, state);
+            if (!turnEnded) throw new HttpsError('failed-precondition', 'Unit cannot be sacrificed.');
             break;
           case 'RELEASE':
-            if (piece?.team === player.team) turnEnded = Logic.executeRelease(piece, state);
+            if (!isPieceAlive(piece) || piece.team !== player.team) {
+              throw new HttpsError('permission-denied', 'Invalid release target.');
+            }
+            turnEnded = Logic.executeRelease(piece, state);
+            if (!turnEnded) throw new HttpsError('failed-precondition', 'Unit cannot be released.');
             break;
           case 'DESPAWN':
-            if (piece?.team === player.team) {
-              Logic.despawnPiece(piece, state);
-              turnEnded = true;
+            if (!isPieceAlive(piece) || piece.team !== player.team) {
+              throw new HttpsError('permission-denied', 'Invalid despawn target.');
             }
+            Logic.despawnPiece(piece, state);
+            turnEnded = true;
             break;
           default:
             break;
@@ -443,13 +507,15 @@ async function dispatchAction(uid, input) {
 
 async function leaveRoom(uid, input) {
   const roomId = normalizeCode(input.roomId);
-  const roomRef = db.collection('rooms').doc(roomId);
-  return db.runTransaction(async (transaction) => {
+  const roomRef = getDb().collection('rooms').doc(roomId);
+  return getDb().runTransaction(async (transaction) => {
     const snapshot = await transaction.get(roomRef);
     if (!snapshot.exists) return { success: true };
     const room = snapshot.data();
-    assertParticipant(room, uid);
     const departing = assertParticipant(room, uid);
+    if (room.status === 'FINISHED' || room.status === 'DISBANDED') {
+      return { success: true };
+    }
     const players = room.players.filter((player) => player.uid !== uid);
     const disband = players.length === 0 || (room.status === 'WAITING' && room.hostUid === uid);
     const forfeit = room.status === 'PLAYING' && players.length === 1 && players[0].team;
@@ -460,11 +526,14 @@ async function leaveRoom(uid, input) {
       Logic.withGameState(state, () => Logic.endGame(players[0].team, state));
       gameState = serializeGameState(state);
     }
+    const preservedUids = status === 'FINISHED'
+      ? (room.playerUids || room.players.map((player) => player.uid))
+      : players.map((player) => player.uid);
     const nextRoom = {
       ...room,
       players,
       playerIds: players.map((player) => player.id),
-      playerUids: players.map((player) => player.uid),
+      playerUids: preservedUids,
       status,
       gameState,
       disbandReason: forfeit
@@ -490,8 +559,8 @@ async function leaveRoom(uid, input) {
 
 async function heartbeat(uid, input) {
   const roomId = normalizeCode(input.roomId);
-  const roomRef = db.collection('rooms').doc(roomId);
-  return db.runTransaction(async (transaction) => {
+  const roomRef = getDb().collection('rooms').doc(roomId);
+  return getDb().runTransaction(async (transaction) => {
     const snapshot = await transaction.get(roomRef);
     if (!snapshot.exists) return { success: false };
     const room = snapshot.data();
@@ -507,12 +576,12 @@ async function heartbeat(uid, input) {
 
 async function disbandRoom(uid, input) {
   const roomId = normalizeCode(input.roomId);
-  const roomRef = db.collection('rooms').doc(roomId);
-  return db.runTransaction(async (transaction) => {
+  const roomRef = getDb().collection('rooms').doc(roomId);
+  return getDb().runTransaction(async (transaction) => {
     const snapshot = await transaction.get(roomRef);
     if (!snapshot.exists) return { success: true };
     const room = snapshot.data();
-    const participant = playerForUid(room, uid);
+    assertParticipant(room, uid);
     const now = Date.now();
     const allPlayersStale = (room.players || []).every((player) => (
       now - (player.lastSeen || room.updatedAt || room.createdAt || 0) > INACTIVITY_TIMEOUT_MS
@@ -522,9 +591,6 @@ async function disbandRoom(uid, input) {
     const waitingHost = room.status === 'WAITING' && room.hostUid === uid;
     if (!waitingHost && !allPlayersStale && !waitingExpired) {
       throw new HttpsError('permission-denied', 'This realm can only be disbanded by its waiting host.');
-    }
-    if (!participant && !allPlayersStale && !waitingExpired) {
-      throw new HttpsError('permission-denied', 'You are not a participant in this realm.');
     }
     const nextRoom = {
       ...room,
@@ -546,7 +612,7 @@ async function disbandRoom(uid, input) {
 
 async function checkStatus(uid, input) {
   const roomId = normalizeCode(input.roomId);
-  const snapshot = await db.collection('rooms').doc(roomId).get();
+  const snapshot = await getDb().collection('rooms').doc(roomId).get();
   if (!snapshot.exists) return { exists: false, active: false };
   const room = snapshot.data();
   const player = playerForUid(room, uid);
@@ -577,55 +643,68 @@ export async function handleRoomCommand(uid, input) {
 }
 
 export async function runCleanupStaleRooms() {
-  const snapshot = await db.collection('rooms')
-      .where('status', 'in', ['WAITING', 'PLAYING'])
-      .limit(250)
-      .get();
-    const now = Date.now();
+  const firestore = getDb();
+  const baseQuery = firestore.collection('rooms')
+    .where('status', 'in', ['WAITING', 'PLAYING']);
+  let lastDoc = null;
+  const now = Date.now();
 
-    for (const document of snapshot.docs) {
-      const roomRef = document.ref;
-      await db.runTransaction(async (transaction) => {
-        const current = await transaction.get(roomRef);
-        if (!current.exists) return;
-        const room = current.data();
-        if (!['WAITING', 'PLAYING'].includes(room.status)) return;
-        const players = room.players || [];
-        const active = players.filter((player) => (
-          now - (player.lastSeen || room.updatedAt || room.createdAt || 0) <= INACTIVITY_TIMEOUT_MS
-        ));
-        const waitingExpired = room.status === 'WAITING'
-          && now - (room.createdAt || 0) > LOBBY_WAIT_TIMEOUT_MS;
-        const playingAbandoned = room.status === 'PLAYING' && active.length === 0;
-        const disconnected = room.status === 'PLAYING' && players.length === 2 && active.length === 1;
-        if (!waitingExpired && !playingAbandoned && !disconnected) return;
+  for (let page = 0; page < 5; page += 1) {
+    let queryRef = baseQuery.limit(100);
+    if (lastDoc) queryRef = queryRef.startAfter(lastDoc);
+    const snapshot = await queryRef.get();
+    if (snapshot.empty) break;
 
-        let status = 'DISBANDED';
-        let gameState = room.gameState;
-        let disbandReason = waitingExpired ? 'WAIT_TIMEOUT' : 'INACTIVITY';
-        if (disconnected && active[0]?.team) {
-          const state = parseGameState(room.gameState);
-          Logic.withGameState(state, () => Logic.endGame(active[0].team, state));
-          gameState = serializeGameState(state);
-          status = 'FINISHED';
-          disbandReason = 'OPPONENT_DISCONNECTED';
-        }
-        const nextRoom = {
-          ...room,
-          status,
-          gameState,
-          disbandReason,
-          updatedAt: now,
-          expireAt: roomTtl(status)
-        };
-        transaction.update(roomRef, {
-          status,
-          gameState,
-          disbandReason,
-          updatedAt: now,
-          expireAt: nextRoom.expireAt
+    for (let i = 0; i < snapshot.docs.length; i += 10) {
+      const chunk = snapshot.docs.slice(i, i + 10);
+      await Promise.allSettled(chunk.map((document) => {
+        const roomRef = document.ref;
+        return firestore.runTransaction(async (transaction) => {
+          const current = await transaction.get(roomRef);
+          if (!current.exists) return;
+          const room = current.data();
+          if (!['WAITING', 'PLAYING'].includes(room.status)) return;
+          const players = room.players || [];
+          const active = players.filter((player) => (
+            now - (player.lastSeen || room.updatedAt || room.createdAt || 0) <= INACTIVITY_TIMEOUT_MS
+          ));
+          const waitingExpired = room.status === 'WAITING'
+            && now - (room.createdAt || 0) > LOBBY_WAIT_TIMEOUT_MS;
+          const playingAbandoned = room.status === 'PLAYING' && active.length === 0;
+          const disconnected = room.status === 'PLAYING' && players.length === 2 && active.length === 1;
+          if (!waitingExpired && !playingAbandoned && !disconnected) return;
+
+          let status = 'DISBANDED';
+          let gameState = room.gameState;
+          let disbandReason = waitingExpired ? 'WAIT_TIMEOUT' : 'INACTIVITY';
+          if (disconnected && active[0]?.team) {
+            const state = parseGameState(room.gameState);
+            Logic.withGameState(state, () => Logic.endGame(active[0].team, state));
+            gameState = serializeGameState(state);
+            status = 'FINISHED';
+            disbandReason = 'OPPONENT_DISCONNECTED';
+          }
+          const nextRoom = {
+            ...room,
+            status,
+            gameState,
+            disbandReason,
+            updatedAt: now,
+            expireAt: roomTtl(status)
+          };
+          transaction.update(roomRef, {
+            status,
+            gameState,
+            disbandReason,
+            updatedAt: now,
+            expireAt: nextRoom.expireAt
+          });
+          writeSummary(transaction, nextRoom);
         });
-        writeSummary(transaction, nextRoom);
-      });
+      }));
     }
+
+    lastDoc = snapshot.docs[snapshot.docs.length - 1];
+    if (snapshot.docs.length < 100) break;
+  }
 }

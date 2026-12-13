@@ -5,7 +5,7 @@ export const GLACIAL_MAGE_STATS = {
   key: "snowGlacialMage",
   name: "Glacial Mage",
   power: 5,
-  stats: { hp: 7, def: 2, strength: 2, range: 3.5, agility: 1.4, control: 1.2 },
+  stats: { hp: 7, def: 2, strength: 2.5, range: 3.5, agility: 1.4, control: 0.9 },
   ability: { name: "Glacial Fracture", key: "GlacialFracture" },
   veteranAbility: {
     key: "WispEnhancement",

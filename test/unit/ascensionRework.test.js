@@ -88,9 +88,9 @@ describe('Unit: Reworked Ascension Paths, Shields & Territory', () => {
     // Verify 3-HP shield absorbs 3 damage cleanly in previewDamage and dealDamage
     const attacker = { id: 'at1', key: 'ashAshTyrant', team: 'ash', strength: 5, currentHp: 12 };
     const preview = previewDamage(attacker, iw, gs);
-    assert.equal(preview.dmg, 1); // 5 STR - 1 DEF = 4, minus 3 shield = 1
+    assert.equal(preview.dmg, 1.3); // 5 * 6 / (1 + 6) = 4.3, minus 3 shield = 1.3
     dealDamage(attacker, iw, gs);
-    assert.equal(iw.currentHp, 6);
+    assert.equal(iw.currentHp, 5.7);
     assert.equal(gs.shields.some((s) => s.name === 'ColdHarvestShield'), false);
   });
 
@@ -171,19 +171,19 @@ describe('Unit: Reworked Ascension Paths, Shields & Territory', () => {
   });
 
   it('Executioners Edge ignores DEF only for base Strength 1 or 2 against <= 50% max HP', () => {
-    const ms = { id: 'ms1', key: 'ashMagmaShaper', team: 'ash', strength: 2, row: 2, col: 2 };
+    const rf = { id: 'rf1', key: 'ashRiftForger', team: 'ash', strength: 2, row: 4, col: 2 };
     const ar = { id: 'ar1', key: 'ashAshReaper', team: 'ash', strength: 3, row: 0, col: 0 };
     const targetHalf = { id: 'fl1', key: 'snowFrostLord', team: 'snow', currentHp: 6, maxHp: 12, def: 3, row: 3, col: 2 };
     const targetHealthy = { id: 'fl2', key: 'snowFrostLord', team: 'snow', currentHp: 7, maxHp: 12, def: 3, row: 3, col: 3 };
-    const gs = makeBaseState([ms, ar, targetHalf, targetHealthy]);
+    const gs = makeBaseState([rf, ar, targetHalf, targetHealthy]);
     gs.factionPassives.ash.ascension.ExecutionersEdge = true;
 
-    // Base STR 2 vs <= 50% HP: ignores 3 DEF -> deals full 2 damage (not 1)
-    assert.equal(previewDamage(ms, targetHalf, gs).dmg, 2);
-    // Base STR 2 vs > 50% HP: normal DEF applies -> 2 - 3 = 1
-    assert.equal(previewDamage(ms, targetHealthy, gs).dmg, 1);
-    // Base STR 3 (not < 3): normal DEF applies even vs <= 50% HP -> 3 - 3 = 1
-    assert.equal(previewDamage(ar, targetHalf, gs).dmg, 1);
+    // Base STR 2 vs <= 50% HP: ignores 3 DEF -> deals full 2 damage
+    assert.equal(previewDamage(rf, targetHalf, gs).dmg, 2);
+    // Base STR 2 vs > 50% HP: normal DEF applies -> 2 * 6 / (3 + 6) = 1.3
+    assert.equal(previewDamage(rf, targetHealthy, gs).dmg, 1.3);
+    // Base STR 3 (not < 3): normal DEF applies even vs <= 50% HP -> 3 * 1.15 (Momentum from 0,0 -> 3,2) * 6 / 9 = 2.3
+    assert.equal(previewDamage(ar, targetHalf, gs).dmg, 2.3);
   });
 
   it('Permafrost Anchor resists Ash debuffs 10% and prevents Soul Tax when resisted', () => {

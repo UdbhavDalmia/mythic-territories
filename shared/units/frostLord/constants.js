@@ -6,12 +6,12 @@ export const FROST_LORD_STATS = {
   name: "Frost Lord",
   power: 5,
   stats: { 
-    hp: 12, 
+    hp: 13, 
     def: 3, 
-    strength: 5, 
+    strength: 4.5, 
     range: 1.5, 
     agility: 1.8, 
-    control: 1.3 
+    control: 1.4 
   },
   ability: { 
     name: "Frostfall Blessing", 

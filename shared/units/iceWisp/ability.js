@@ -135,10 +135,12 @@ export const SummonIceWispAbility = {
     );
     if (currentWisps.length >= 2) return;
     const wisp = createPiece(t.r, t.c, "snowIceWisp", "snow");
-    wisp.power = Math.max(
+    const wispPower = Math.max(
       gs.factionPassives?.snow?.ascension?.wispPower || 0,
       p.isVeteranWispEnhancement ? 1 : 0
     );
+    wisp.strength = wispPower;
+    wisp.power = wispPower;
     if (p.isVeteran || p.isVeteranWispEnhancement) {
       wisp.maxHp = (wisp.maxHp || 2) + 1;
       wisp.currentHp = wisp.maxHp;

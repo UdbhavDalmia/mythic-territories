@@ -7,8 +7,8 @@ describe('Frost Lord Unit Domain Tests', () => {
     assert.equal(FrostLordUnit.key, 'snowFrostLord');
     assert.equal(FrostLordUnit.team, 'snow');
     assert.equal(FrostLordUnit.role, 'Tyrant');
-    assert.equal(FrostLordUnit.stats.stats.hp, 12);
-    assert.equal(FrostLordUnit.stats.stats.strength, 5);
+    assert.equal(FrostLordUnit.stats.stats.hp, 13);
+    assert.equal(FrostLordUnit.stats.stats.strength, 4.5);
     assert.ok(FrostLordUnit.abilities.FrostfallBlessing);
     assert.ok(typeof FrostLordUnit.handlers.onLethalBlow === 'function');
     assert.ok(typeof FrostLordUnit.handlers.isInvulnerable === 'function');

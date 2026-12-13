@@ -10,6 +10,9 @@ import { MagmaShaperUnit } from './magmaShaper/index.js';
 import { AshReaperUnit } from './ashReaper/index.js';
 import { IceWispUnit } from './iceWisp/index.js';
 import { IceWeaverUnit } from './iceWeaver/index.js';
+import { YetiUnit } from './yeti/index.js';
+import { GlacialBruteUnit } from './glacialBrute/index.js';
+import { SoulFreezeUnit } from './soulFreeze/index.js';
 
 export const UNIT_REGISTRY = {
   snowFrostLord: FrostLordUnit,
@@ -19,7 +22,10 @@ export const UNIT_REGISTRY = {
   ashMagmaShaper: MagmaShaperUnit,
   ashAshReaper: AshReaperUnit,
   snowIceWisp: IceWispUnit,
-  snowIceWeaver: IceWeaverUnit
+  snowIceWeaver: IceWeaverUnit,
+  snowYeti: YetiUnit,
+  snowGlacialBrute: GlacialBruteUnit,
+  snowSoulFreeze: SoulFreezeUnit
 };
 
 /**

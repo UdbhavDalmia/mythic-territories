@@ -223,7 +223,7 @@ export default function Settings({ navigateTo }) {
               <div className="text-base text-white font-medium flex items-center gap-2">
                 <span>Music Volume</span>
                 <span className="text-xs text-amber-400 font-mono">
-                  {bgmMuted ? 'Muted' : `${Math.round(bgmVolume * 100)}%`}
+                  {bgmMuted || bgmVolume === 0 ? 'Muted' : `${Math.round(bgmVolume * 100)}%`}
                 </span>
               </div>
               <div className="text-xs text-slate-300 mt-0.5">Main menu background music.</div>
@@ -236,8 +236,8 @@ export default function Settings({ navigateTo }) {
                   toggleBgmMute();
                   if (hapticsEnabled) triggerHaptic('light');
                 }}
-                className={`min-h-11 min-w-11 p-2 rounded-lg border transition-colors cursor-pointer ${
-                  bgmMuted
+                className={`min-h-11 min-w-11 p-2 rounded-lg border transition-colors cursor-pointer flex items-center justify-center ${
+                  bgmMuted || bgmVolume === 0
                     ? 'border-red-500/50 bg-red-950/30 text-red-400 hover:bg-red-900/40'
                     : 'border-slate-700/60 bg-slate-800/80 text-amber-400 hover:text-amber-300 hover:border-amber-400/50'
                 }`}
@@ -278,7 +278,7 @@ export default function Settings({ navigateTo }) {
               <div className="text-base text-white font-medium flex items-center gap-2">
                 <span>Sound Effects</span>
                 <span className="text-xs text-amber-400 font-mono">
-                  {sfxMuted ? 'Muted' : `${Math.round(sfxVolume * 100)}%`}
+                  {sfxMuted || sfxVolume === 0 ? 'Muted' : `${Math.round(sfxVolume * 100)}%`}
                 </span>
               </div>
               <div className="text-xs text-slate-300 mt-0.5">Combat abilities, projectiles, and ambient effects.</div>
@@ -291,8 +291,8 @@ export default function Settings({ navigateTo }) {
                   toggleSfxMute();
                   if (hapticsEnabled) triggerHaptic('light');
                 }}
-                className={`min-h-11 min-w-11 p-2 rounded-lg border transition-colors cursor-pointer ${
-                  sfxMuted
+                className={`min-h-11 min-w-11 p-2 rounded-lg border transition-colors cursor-pointer flex items-center justify-center ${
+                  sfxMuted || sfxVolume === 0
                     ? 'border-red-500/50 bg-red-950/30 text-red-400 hover:bg-red-900/40'
                     : 'border-slate-700/60 bg-slate-800/80 text-amber-400 hover:text-amber-300 hover:border-amber-400/50'
                 }`}

@@ -155,7 +155,7 @@ const SYNERGY_TIERS = {
   ashMagmaSpitter: "apex",
   // Middle 4 (Vanguard) per faction
   snowSoulFreeze: "vanguard",
-  snowRampagingYeti: "vanguard",
+  snowYeti: "vanguard",
   snowGlacialBrute: "vanguard",
   snowIceWeaver: "vanguard",
   ashScorchPriest: "vanguard",
@@ -346,8 +346,8 @@ export function getFormationSynergy(piece, gameState) {
 export function getEffectiveStrength(piece, gameState, opponent = null) {
   if (!piece || piece.stuck > 0 || piece.isTrapped) return 0;
 
-  // Base from RPG stat (fall back to legacy power for old-format pieces)
-  let str = safe(piece.strength, safe(piece.power, 1));
+  // Base from strength stat
+  let str = safe(piece.strength, 1);
   const dynamicStats = getUnitDynamicStats(piece, gameState);
   if (dynamicStats?.strengthOverride !== undefined) {
     str = dynamicStats.strengthOverride;
@@ -385,10 +385,21 @@ export function getEffectiveStrength(piece, gameState, opponent = null) {
 
   // Help From Above aura removed
 
-  // Debuffs reduce strength (only STR/power debuffs, ignoring agility or control locks)
+  // Debuffs reduce strength (only STR/power and Frostbite debuffs, ignoring agility or control locks)
   (gameState.debuffs || [])
-    .filter((x) => x.pieceId === piece.id && x.name !== "ColdFarewellAgi" && x.name !== "ColdFarewellControlLock" && x.name !== "Hamstrung")
-    .forEach((d) => { if (d.amount > 0) str -= safe(d.amount); });
+    .filter((x) =>
+      x.pieceId === piece.id &&
+      x.name !== "ColdFarewellAgi" &&
+      x.name !== "ColdFarewellControlLock" &&
+      x.name !== "Hamstrung" &&
+      x.name !== "FreezingGaleChill" &&
+      x.name !== "FreezingGaleAura" &&
+      x.name !== "BitingCrosswindAgi"
+    )
+    .forEach((d) => {
+      if (d.amount > 0) str -= safe(d.amount);
+      else if (d.type === "frostbite" && d.strDebuff > 0) str -= safe(d.strDebuff);
+    });
 
   if ((gameState.markedPieces || []).some((m) => m.targetId === piece.id))
     str -= C.ABILITY_VALUES.MarkOfCinder?.powerDebuff || 0;
@@ -460,6 +471,14 @@ export function getEffectiveDefense(piece, gameState) {
     piece.key === "snowIceWeaver" &&
     (piece.isVeteran || piece.ability?.isVeteranFortress) &&
     (gameState?.glacialWalls || []).some((w) => w.type === "glacialArc" && (w.duration === undefined || w.duration > 0))
+  ) {
+    def += 1;
+  }
+
+  // Yeti Veteran (Permafrost Plating): +1 Defense permanently
+  if (
+    piece.key === "snowYeti" &&
+    (piece.isVeteran || piece.isVeteranPermafrostPlating)
   ) {
     def += 1;
   }
@@ -553,18 +572,78 @@ function shouldIgnoreDefenseExecutionersEdge(attacker, defender, gameState) {
 }
 
 /**
+ * Computes deterministic combat damage using:
+ * - fractional Strength (no integer rounding)
+ * - Momentum (+15% damage for melee attackers charging >= 2 tiles)
+ * - Point-Blank (-15% damage for ranged attackers firing at melee range <= 1)
+ * - Glancing (-15% damage when defender agility exceeds attacker agility by >= 1.5)
+ * - percentage Defense reduction: def / (def + 6), rounded to 0.1
+ */
+export function computeCombatDamage(attacker, defender, gameState) {
+  const str = Math.max(0, getEffectiveStrength(attacker, gameState, defender));
+  if (str <= 0) return 0;
+  const ignoreDef = shouldIgnoreDefenseExecutionersEdge(attacker, defender, gameState);
+  let def = ignoreDef ? 0 : Math.max(0, getEffectiveDefense(defender, gameState));
+  const attackerAsc = gameState?.factionPassives?.[attacker?.team]?.ascension;
+  if (!ignoreDef && (attackerAsc?.brittleImpact || attackerAsc?.BrittleImpact) && def >= 2) {
+    def = Math.max(0, def - 1);
+  }
+  const hasCoords =
+    typeof attacker.row === "number" &&
+    typeof attacker.col === "number" &&
+    typeof defender.row === "number" &&
+    typeof defender.col === "number";
+  const chebyshevDist = hasCoords
+    ? Math.max(Math.abs(defender.row - attacker.row), Math.abs(defender.col - attacker.col))
+    : 0;
+  const isRanged = C.isRangedAttacker(attacker);
+  const attackerRange = attacker?.range ?? C.PIECE_TYPES[attacker?.key]?.stats?.range ?? 1;
+  const isRangedRange = isRanged || attackerRange > 1.5;
+  const hasMomentum = !isRanged && chebyshevDist >= 2;
+  const isPointBlank = isRanged && hasCoords && chebyshevDist <= 1;
+  const agiDiff = getEffectiveAgility(defender, gameState) - getEffectiveAgility(attacker, gameState);
+  const isGlancing = agiDiff >= 1.5;
+  const multiplier =
+    (hasMomentum ? 1.15 : 1) *
+    (isPointBlank ? 0.85 : 1) *
+    (isGlancing ? 0.85 : 1);
+  let dmg = str * multiplier * (6 / (def + 6));
+
+  // Thick Hide (Yeti passive): takes 1 less damage from ranged attacks (Range > 1.5)
+  if (defender?.key === "snowYeti" && isRangedRange) {
+    dmg = Math.max(0.1, dmg - 1);
+  }
+
+  // Predator's Instinct (Glacial Brute passive): +1 bonus damage (+1.5 with Executioner's Chill Veteran)
+  const isDefenderDazed = Boolean(defender?.isDazed) || (defender?.dazedFor || 0) > 0;
+  if (attacker?.key === "snowGlacialBrute") {
+    const defMaxHp = defender?.maxHp ?? C.PIECE_TYPES[defender?.key]?.stats?.hp ?? 5;
+    const defCurHp = typeof defender?.currentHp === "number" ? defender.currentHp : defMaxHp;
+    if (isDefenderDazed || defCurHp < defMaxHp * 0.5) {
+      dmg += (attacker.isVeteran || attacker.isVeteranExecutionersChill) ? 1.5 : 1;
+    }
+  }
+
+  // Shattered Guard (Glacial Brute Option B Ascension): +1 bonus damage vs Dazed enemies
+  if ((attackerAsc?.shatteredGuard || attackerAsc?.ShatteredGuard) && isDefenderDazed) {
+    dmg += 1;
+  }
+
+  return Math.max(0.1, Math.round(dmg * 10) / 10);
+}
+
+export { getPushbackDistance } from "./combatHelpers.js";
+
+/**
  * Core combat resolver — deterministic, zero RNG (complies with shared-logic constraint).
- * Computes: damage = Math.max(1, attacker_STR - defender_DEF)
+ * Computes: damage = str * (6 / (def + 6)) rounded to 0.1
  * Deducts damage from defender.currentHp.
  * Returns damage dealt. Piece is NOT removed here — caller checks currentHp <= 0.
  */
 export function dealDamage(attacker, defender, gameState) {
   if (!attacker || !defender) return 0;
 
-  const str = Math.round(getEffectiveStrength(attacker, gameState, defender));
-  const ignoreDef = shouldIgnoreDefenseExecutionersEdge(attacker, defender, gameState);
-  const def = ignoreDef ? 0 : Math.round(getEffectiveDefense(defender, gameState));
-  const dmg = Math.max(1, str - def);
+  const dmg = computeCombatDamage(attacker, defender, gameState);
 
   // Guard against missing stat (pieces from old serialized states)
   if (typeof defender.currentHp !== "number") {
@@ -639,28 +718,6 @@ export function dealDamage(attacker, defender, gameState) {
  * Use previewDamage() for read-only UI predictions.
  */
 export function isCaptureSuccessful(attacker, defender, gameState) {
-  // Legacy fallback for pieces without strength/currentHp fields
-  if (
-    typeof defender.currentHp !== "number" ||
-    typeof attacker.strength !== "number"
-  ) {
-    const aPower = getEffectivePower(attacker, gameState, defender, "attacking");
-    const dPower = getEffectivePower(defender, gameState, attacker, "defending");
-    if (aPower > dPower) return true;
-    if (aPower === dPower) {
-      if (attacker.isEntrenched && attacker.team === gameState.currentTurn)
-        return true;
-      if (defender.isEntrenched && defender.team !== gameState.currentTurn)
-        return false;
-      return (
-        getTerritorySize(attacker.team === "snow" ? gameState.snowTerritory : gameState.ashTerritory) >
-        getTerritorySize(defender.team === "snow" ? gameState.snowTerritory : gameState.ashTerritory)
-      );
-    }
-    return false;
-  }
-
-  // New HP-based path
   dealDamage(attacker, defender, gameState);
   return defender.currentHp <= 0;
 }
@@ -673,10 +730,7 @@ export function previewDamage(attacker, defender, gameState) {
   if (isUnitInvulnerable(defender, gameState)) {
     return { dmg: 0, isFatal: false };
   }
-  const str = Math.round(getEffectiveStrength(attacker, gameState, defender));
-  const ignoreDef = shouldIgnoreDefenseExecutionersEdge(attacker, defender, gameState);
-  const def = ignoreDef ? 0 : Math.round(getEffectiveDefense(defender, gameState));
-  const dmg = Math.max(1, str - def);
+  const dmg = computeCombatDamage(attacker, defender, gameState);
   const { remainingDmg: actualDmg } = applyShieldAbsorption(defender, dmg, gameState, { mutate: false });
 
   const defHp =
@@ -704,11 +758,20 @@ export function getEffectiveAgility(piece, gameState) {
     agi += 0.2;
   }
 
-  // Apply AColdFarewell debuffs
-  if (gameState && gameState.debuffs) {
-    const debuff = gameState.debuffs.find(d => d.pieceId === piece.id && d.name === "ColdFarewellAgi");
-    if (debuff) {
-      agi -= debuff.amount;
+  // Apply Agility debuffs (Cold Farewell, Frostbite, Freezing Gale, Biting Crosswind)
+  if (gameState && Array.isArray(gameState.debuffs)) {
+    for (const debuff of gameState.debuffs) {
+      if (!debuff || debuff.pieceId !== piece.id) continue;
+      if (
+        debuff.name === "ColdFarewellAgi" ||
+        debuff.name === "FreezingGaleChill" ||
+        debuff.name === "FreezingGaleAura" ||
+        debuff.name === "BitingCrosswindAgi"
+      ) {
+        agi -= safe(debuff.amount);
+      } else if (debuff.type === "frostbite" && debuff.agiDebuff > 0) {
+        agi -= safe(debuff.agiDebuff);
+      }
     }
   }
 
@@ -735,13 +798,12 @@ export function getPieceMoveRadius(piece, gameState) {
 
 /**
  * Returns a piece's attack reach in grid units.
- * Ranged attackers use the greater of their movement radius and weapon range.
+ * Cleanly separates weapon range (for ranged attackers) from movement agility.
  */
 export function getPieceAttackRadius(piece, gameState) {
-  const moveRadius = getPieceMoveRadius(piece, gameState);
-  if (!piece || !C.isRangedAttacker(piece)) return moveRadius;
-  const baseRange = typeof piece.range === "number" ? piece.range : (C.PIECE_TYPES[piece.key]?.stats?.range || 2);
-  return Math.max(moveRadius, baseRange);
+  if (!piece) return 0;
+  if (!C.isRangedAttacker(piece)) return getPieceMoveRadius(piece, gameState);
+  return typeof piece.range === "number" ? piece.range : (C.PIECE_TYPES[piece.key]?.stats?.range || 2);
 }
 
 export function getValidMoves(piece, gameState) {
@@ -791,16 +853,20 @@ export function getValidMoves(piece, gameState) {
       hasMagmaShards;
   };
 
-  // 2. BFS Pathfinding — budget driven by piece.agility stat
+  // 2. Weighted Dijkstra Pathfinding — budget driven by piece.agility stat
   const moveRadius = getPieceMoveRadius(piece, gameState);
   const queue = [{ r: piece.row, c: piece.col, d: 0 }];
-  const visited = new Set([`${piece.row},${piece.col}`]);
+  const bestDist = new Map([[`${piece.row},${piece.col}`, 0]]);
   const normalMovesMap = new Map(); // posKey -> moveObject
 
-  let queueHead = 0;
-  while (queueHead < queue.length) {
-    const curr = queue[queueHead++];
-    if (curr.d >= moveRadius) continue;
+  while (queue.length > 0) {
+    let minIdx = 0;
+    for (let i = 1; i < queue.length; i++) {
+      if (queue[i].d < queue[minIdx].d) minIdx = i;
+    }
+    const [curr] = queue.splice(minIdx, 1);
+    const currKey = `${curr.r},${curr.c}`;
+    if (curr.d > (bestDist.get(currKey) ?? Infinity)) continue;
 
     for (let dr = -1; dr <= 1; dr++) {
       for (let dc = -1; dc <= 1; dc++) {
@@ -812,8 +878,13 @@ export function getValidMoves(piece, gameState) {
         const posKey = `${nr},${nc}`;
 
         if (nr < 0 || nr >= C.ROWS || nc < 0 || nc >= C.COLS) continue;
-        if (visited.has(posKey)) continue;
         if (!isFree(nr, nc)) continue;
+
+        const stepCost = (dr !== 0 && dc !== 0) ? Math.SQRT2 : 1;
+        const nextD = curr.d + stepCost;
+        const canReachAdjFirstStep = curr.d === 0 && moveRadius >= 1;
+        if (!canReachAdjFirstStep && nextD > moveRadius + 0.05) continue;
+        if (nextD >= (bestDist.get(posKey) ?? Infinity)) continue;
 
         // Diagonal movement wall corner check
         if (
@@ -824,7 +895,7 @@ export function getValidMoves(piece, gameState) {
         )
           continue;
 
-        visited.add(posKey);
+        bestDist.set(posKey, nextD);
         const target = C.getPieceAt(nr, nc, gameState.pieces);
 
         if (!target) {
@@ -836,10 +907,10 @@ export function getValidMoves(piece, gameState) {
             normalMovesMap.set(posKey, { row: nr, col: nc });
           }
 
-          // TRAP-STOP: hostile trap cells halt further BFS expansion from this tile.
+          // TRAP-STOP: hostile trap cells halt further expansion from this tile.
           // The unit CAN land here but cannot continue moving through.
-          if (!isHostileTrap(nr, nc)) {
-            queue.push({ r: nr, c: nc, d: curr.d + 1 });
+          if (!isHostileTrap(nr, nc) && nextD < moveRadius + 0.05) {
+            queue.push({ r: nr, c: nc, d: nextD });
           }
         } else if (target.team !== piece.team) {
           // Enemy cell: landable only if attack deals damage and has clear line of sight. Not passable.
@@ -853,9 +924,9 @@ export function getValidMoves(piece, gameState) {
               normalMovesMap.set(posKey, { row: nr, col: nc });
             }
           }
-        } else {
+        } else if (nextD < moveRadius + 0.05) {
           // Ally cell: passable but NOT landable
-          queue.push({ r: nr, c: nc, d: curr.d + 1 });
+          queue.push({ r: nr, c: nc, d: nextD });
         }
       }
     }

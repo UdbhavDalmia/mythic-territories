@@ -34,13 +34,14 @@ export function triggerShrineOverloadEffects(gameState, isNova = false) {
   }
 }
 
-export function drawShrineEffects(ctx, gameState) {
+export function drawShrineEffects(ctx, gameState, dt = 16.67) {
   const centerX = 5 * C.CELL_SIZE;
   const centerY = 5 * C.CELL_SIZE;
   // Ensure the shrineParticles array exists so drawing can safely run
   gameState.shrineParticles = gameState.shrineParticles || [];
   if (gameState.shrineParticles.length === 0) return;
 
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
   ctx.fillStyle = 'rgba(220, 20, 60, 0.85)';
   const now = performance.now();
 
@@ -52,10 +53,10 @@ export function drawShrineEffects(ctx, gameState) {
       let currentY = centerY + Math.sin(p.angle) * p.radius;
 
       if (isOverloaded) {
-        p.angle += p.speed * 4;
-        p.radius += Math.sin(now * 0.008 + p.angle * 5) * 1.0;
+        p.angle += p.speed * 4 * dtScale;
+        p.radius += Math.sin(now * 0.008 + p.angle * 5) * 1.0 * dtScale;
       } else {
-        p.angle += p.speed;
+        p.angle += p.speed * dtScale;
       }
 
       const underPiece = (gameState.pieces || []).some(
@@ -84,8 +85,8 @@ export function drawShrineEffects(ctx, gameState) {
         gameState.shrineParticles.splice(i, 1);
         continue;
       }
-      p.angle += p.speed * 8;
-      p.radius -= 5;
+      p.angle += p.speed * 8 * dtScale;
+      p.radius -= 5 * dtScale;
       ctx.beginPath();
       ctx.arc(currentX, currentY, p.size, 0, Math.PI * 2);
       ctx.fill();
@@ -93,9 +94,10 @@ export function drawShrineEffects(ctx, gameState) {
   }
 }
 
-export function drawShrineOverloadEffects(ctx, gameState) {
+export function drawShrineOverloadEffects(ctx, gameState, dt = 16.67) {
   if (!gameState?.shrineIsOverloaded) return;
 
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
   const shrineCoords = C.SHAPES.shrineArea;
   const shrineCenterX = 5 * C.CELL_SIZE;
   const shrineCenterY = 5 * C.CELL_SIZE;
@@ -137,7 +139,7 @@ export function drawShrineOverloadEffects(ctx, gameState) {
   gameState.shrineArcs = gameState.shrineArcs || [];
   for (let i = gameState.shrineArcs.length - 1; i >= 0; i--) {
     const arc = gameState.shrineArcs[i];
-    arc.life -= 0.016;
+    arc.life -= 0.016 * dtScale;
     if (arc.life <= 0) { gameState.shrineArcs.splice(i, 1); continue; }
     ctx.globalAlpha = arc.life / 0.25;
     ctx.beginPath();

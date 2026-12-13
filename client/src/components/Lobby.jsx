@@ -51,8 +51,6 @@ export default function Lobby({ navigateTo, onWarm }) {
     hostIsPublic,
     setHostIsPublic,
     hostAutoCode,
-    hostCustomCode,
-    setHostCustomCode,
     copiedLink,
     disbandCountdown,
     recoverableSession,

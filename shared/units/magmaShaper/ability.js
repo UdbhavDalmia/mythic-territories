@@ -3,7 +3,7 @@
  * - Active: Obsidian Pillar (Wall creation, Ally shield, or Enemy knockback)
  */
 
-import { applyAbilityDamage, applyDebuffToPiece } from "../../combatHelpers.js";
+import { applyAbilityDamage, applyDebuffToPiece, getPushbackDistance } from "../../combatHelpers.js";
 
 export const OBSIDIAN_PILLAR_VALUES = {
   range: 2,
@@ -105,11 +105,11 @@ export const ObsidianPillarAbility = {
       });
     } else {
       const dmg = OBSIDIAN_PILLAR_VALUES.damage || 1;
-      tp.power = Math.max(0, tp.power - dmg);
       if (typeof tp.currentHp === "number") {
         applyAbilityDamage(tp, dmg, gs);
       }
 
+      const pushDist = getPushbackDistance(tp, 1, gs);
       const dr = tp.row - p.row;
       const dc = tp.col - p.col;
       const maxDist = Math.max(Math.abs(dr), Math.abs(dc));
@@ -125,7 +125,18 @@ export const ObsidianPillarAbility = {
         !(gs.voidSquares || []).some(v => v.row === destR && v.col === destC) &&
         !(gs.specialTerrains || []).some(st => st.type === 'crater' && Math.round(st.row) === destR && Math.round(st.col) === destC);
 
-      if (isValid) {
+      if (pushDist <= 0) {
+        emit(gs, {
+          type: "ANIMATION",
+          name: "ObsidianPillarCast",
+          subType: "slam",
+          targetPieceId: tp.id,
+          casterR: p.row,
+          casterC: p.col,
+          targetR: t.r,
+          targetC: t.c
+        });
+      } else if (isValid) {
         emit(gs, {
           type: "ANIMATION",
           name: "ObsidianPillarCast",

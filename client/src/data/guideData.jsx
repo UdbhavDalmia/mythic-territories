@@ -19,7 +19,7 @@ export const UNIT_PROFILES = {
       title: "King of absolute order and cold geometry",
       role: "Frost Leader",
       portrait: "/units/frostLord.webp",
-      stats: { HP: 12, DEF: 3, STR: 5, RNG: 1.5, AGI: 1.8 },
+      stats: { HP: 13, DEF: 3, STR: 4.5, RNG: 1.5, AGI: 1.8 },
       abilities: [
         {
           name: "Frostfall Blessing",
@@ -38,7 +38,7 @@ export const UNIT_PROFILES = {
       title: "Weaver of fate between ally and enemy",
       role: "Siphoner",
       portrait: "/units/soulLinker.webp",
-      stats: { HP: 8, DEF: 2, STR: 3, RNG: 2, AGI: 1.8 },
+      stats: { HP: 9, DEF: 2, STR: 3, RNG: 1.4, AGI: 1.8 },
       abilities: [
         {
           name: "Fate Link",
@@ -58,11 +58,59 @@ export const UNIT_PROFILES = {
       ]
     },
     {
+      name: "Yeti",
+      title: "Bastion of permafrost and crushing resolve",
+      role: "Brawler",
+      portrait: "/units/yeti.webp",
+      stats: { HP: 11, DEF: 3, STR: 3.5, RNG: 1.5, AGI: 1.3 },
+      abilities: [
+        {
+          name: "Glacial Cleave",
+          type: "Active",
+          desc: "Sweeps target and adjacent enemies (Rad 1.5), dealing 2 damage and applying Frostbite (-0.5 Strength, -0.3 Agility for 2 turns)."
+        },
+        {
+          name: "Thick Hide",
+          type: "Passive",
+          desc: "Takes 1 less damage from ranged attacks (Range > 1.5) and is immune to push/displacement."
+        },
+        {
+          name: "Permafrost Plating",
+          type: "Veteran",
+          desc: "Permanently gains +1 Defense."
+        }
+      ]
+    },
+    {
+      name: "Glacial Brute",
+      title: "Relentless hunter of the frozen vanguard",
+      role: "Warrior",
+      portrait: "/units/glacialBrute.webp",
+      stats: { HP: 10, DEF: 2, STR: 3.5, RNG: 1.5, AGI: 1.5 },
+      abilities: [
+        {
+          name: "Rimehook",
+          type: "Active",
+          desc: "Hurls a chained ice hook (Range 3.5), pulling the enemy 1 tile toward Glacial Brute, dealing 1.5 damage, and Dazing them for 1 turn."
+        },
+        {
+          name: "Predator's Instinct",
+          type: "Passive",
+          desc: "Deals +1 bonus damage to enemies below 50% HP or Dazed."
+        },
+        {
+          name: "Executioner's Chill",
+          type: "Veteran",
+          desc: "Rimehook deals +0.5 bonus damage (2 total) and Predator's Instinct bonus increases to +1.5."
+        }
+      ]
+    },
+    {
       name: "Glacial Mage",
       title: "Conduit of glacial fractures and frost storms",
       role: "Mage",
       portrait: "/units/glacialMage.webp",
-      stats: { HP: 7, DEF: 2, STR: 2, RNG: 3.5, AGI: 1.4 },
+      stats: { HP: 7, DEF: 2, STR: 2.5, RNG: 3.5, AGI: 1.4 },
       abilities: [
         {
           name: "Glacial Fracture",
@@ -82,11 +130,35 @@ export const UNIT_PROFILES = {
       ]
     },
     {
+      name: "Soul Freeze",
+      title: "Archmage of the biting crosswind",
+      role: "Priest",
+      portrait: "/units/soulFreeze.webp",
+      stats: { HP: 7, DEF: 1, STR: 2.5, RNG: 3.2, AGI: 2 },
+      abilities: [
+        {
+          name: "Frost Shower",
+          type: "Active",
+          desc: "Unleashes a wind-driven arrow rain (Range 3.2, Rad 1.5), dealing 4 base damage (reduced by Defence) and creating Frost territory."
+        },
+        {
+          name: "Freezing Gale",
+          type: "Passive",
+          desc: "Basic attacks apply Chill (-0.2 Agility for 2 turns, does not stack). Enemies ending their turn adjacent (Range <= 1.5) lose 0.3 Agility."
+        },
+        {
+          name: "Eye of the Blizzard",
+          type: "Veteran",
+          desc: "Expands Frost Shower radius from 1.5 to 2 tiles."
+        }
+      ]
+    },
+    {
       name: "Ice Weaver",
       title: "Architect of living crystalline barriers",
       role: "Shaper",
       portrait: "/units/iceWeaver.webp",
-      stats: { HP: 7, DEF: 1, STR: 2, RNG: 3, AGI: 2.4 },
+      stats: { HP: 8, DEF: 1, STR: 2, RNG: 3, AGI: 1.9 },
       abilities: [
         {
           name: "Glacial Wall",
@@ -140,7 +212,7 @@ export const UNIT_PROFILES = {
       title: "Thief of life and stolen strength",
       role: "Siphoner",
       portrait: "/units/ashReaper.webp",
-      stats: { HP: 8, DEF: 2, STR: 3, RNG: 2, AGI: 1.8 },
+      stats: { HP: 8, DEF: 2, STR: 3.5, RNG: 1.4, AGI: 1.8 },
       abilities: [
         {
           name: "The Reaper's Toll",
@@ -164,7 +236,7 @@ export const UNIT_PROFILES = {
       title: "Architect of igneous structures and impact",
       role: "Mystic",
       portrait: "/units/magmaShaper.webp",
-      stats: { HP: 7, DEF: 1, STR: 2, RNG: 3, AGI: 2 },
+      stats: { HP: 7, DEF: 1, STR: 2.5, RNG: 3, AGI: 1.9 },
       abilities: [
         {
           name: "Obsidian Pillar",
@@ -200,6 +272,20 @@ export const ASCENSION_ROLES = [
     B: {
       name: "Soul Tax",
       desc: "Faction Passive: Enemies debuffed by Ash immediately take 1 unavoidable damage in all cases."
+    }
+  },
+  {
+    role: "Glacial Brute",
+    faction: "snow",
+    snow: "Glacial Brute",
+    ash: null,
+    A: {
+      name: "Frostforged Armor",
+      desc: "The two lowest-Defence surviving Snow allies gain +1 Defence permanently."
+    },
+    B: {
+      name: "Shattered Guard",
+      desc: "Faction Passive: Attacks by Snow units against Dazed enemies deal +1 bonus damage."
     }
   },
   {
@@ -245,6 +331,20 @@ export const ASCENSION_ROLES = [
     }
   },
   {
+    role: "Soul Freeze",
+    faction: "snow",
+    snow: "Soul Freeze",
+    ash: null,
+    A: {
+      name: "Tailwind of Winter",
+      desc: "All ranged Snow allies (Range >= 2.5, excluding Frost Lord) permanently gain +0.3 Agility and +0.5 Range."
+    },
+    B: {
+      name: "Biting Crosswind",
+      desc: "Faction Passive: All Snow ranged attacks (Range >= 2.5) apply -0.2 Agility for 2 turns on hit."
+    }
+  },
+  {
     role: "Soul Linker",
     faction: "snow",
     snow: "Soul Linker",
@@ -256,6 +356,20 @@ export const ASCENSION_ROLES = [
     B: {
       name: "Cold Harvest",
       desc: "Faction Passive: Whenever an enemy unit dies, 1 random non-Leader, non-Wisp Snow teammate gains a 3-Health absorb shield."
+    }
+  },
+  {
+    role: "Yeti",
+    faction: "snow",
+    snow: "Yeti",
+    ash: null,
+    A: {
+      name: "Avalanche Vanguard",
+      desc: "Frost Lord and all melee Snow allies (Range <= 1.5) permanently gain +1 HP and +0.5 Strength."
+    },
+    B: {
+      name: "Brittle Impact",
+      desc: "Faction Passive: Whenever any Snow unit attacks an enemy with 2 or more Defence, the attack ignores 1 Defence."
     }
   }
 ];
@@ -285,7 +399,7 @@ export const QUICK_STEPS = [
   {
     number: '04',
     title: 'Attack and Damage',
-    description: 'Walk into an enemy to attack. Damage is Strength minus Defense (minimum 1). When HP hits 0, the unit dies.',
+    description: 'Attack an enemy within range to deal Strength × 6 / (Defense + 6) damage, with modifiers for melee momentum (+15%), point-blank ranged (-15%), and glancing agility (-15%).',
     icon: Swords,
     accent: 'text-magma-core border-magma-core/25 bg-magma-core/10'
   },
@@ -326,7 +440,7 @@ export const COMMON_RULES = [
   },
   {
     title: 'Combat',
-    description: 'Step into an enemy tile to attack. Damage equals attacker Strength minus defender Defense. At 0 HP, the unit is removed.',
+    description: 'Attack enemies within range to deal percentage-mitigated damage: Strength × 6 / (Defense + 6), modified by melee momentum (+15%), point-blank penalty (-15%), and glancing agility (-15%). At 0 HP, the unit is removed.',
     icon: Swords,
     accent: 'text-magma-core border-magma-core/25 bg-magma-core/10'
   },
@@ -355,7 +469,9 @@ export const STATUS_RULES = [
   { name: 'Dazed', color: 'text-yellow-400', description: 'Cannot move, attack, or use skills this turn.' },
   { name: 'Stuck', color: 'text-red-400', description: 'Trapped in place. Cannot move until this wears off.' },
   { name: 'Hamstrung', color: 'text-orange-400', description: 'Injured legs. Cannot move diagonally for 1 round.' },
-  { name: 'Steadfast', color: 'text-blue-300', description: 'Immune to being frozen, trapped, or pushed around.' }
+  { name: 'Steadfast', color: 'text-blue-300', description: 'Immune to being frozen, trapped, or pushed around.' },
+  { name: 'Frostbite', color: 'text-sky-300', description: 'Reduces Strength (-0.5) and Agility (-0.3) for 2 turns.' },
+  { name: 'Chilled', color: 'text-cyan-300', description: 'Reduces Agility via Freezing Gale or Biting Crosswind.' }
 ];
 
 export const toRulebookId = (value) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -381,7 +497,7 @@ export const RULEBOOK_SEARCH_INDEX = [
     tab: 'RULES',
     section: 'Common Rules',
     title: 'Dynamic Combat & Power',
-    description: 'Strength minus Defense calculates damage dealt to target HP. Boosts, terrain, passives, and debuffs dynamically shift combat values.',
+    description: 'Strength × 6 / (Defense + 6) determines combat damage to target HP. Momentum, point-blank, glancing, territory, passives, and debuffs dynamically shift combat values.',
     keywords: 'dynamic power strength defense hp damage combat debuffs boosts',
     target: 'rule-effective-power'
   },

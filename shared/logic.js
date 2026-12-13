@@ -26,9 +26,11 @@ export function updateVoronoiState(gs = gameState, force = false) {
   const newPiecesKey = `${ascFlags}|` + gs.pieces
     .map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.power},${getEffectiveControl(p, gs)},${getEffectiveStrength(p, gs)},${p.isVeteran ? 1 : 0}`)
     .join('|');
-  if (!force && gs._piecesKey === newPiecesKey && gs.voronoiData && Array.isArray(gs.voronoiData.cells) && gs.snowTerritory && gs.ashTerritory) {
+  if (!force && gs._voronoiKey === newPiecesKey && gs.voronoiData && Array.isArray(gs.voronoiData.cells) && gs.snowTerritory && gs.ashTerritory) {
+    gs._piecesKey = newPiecesKey;
     return;
   }
+  gs._voronoiKey = newPiecesKey;
   gs._piecesKey = newPiecesKey;
   const voronoi = computePowerDiagram(gs.pieces, MAP_BOUNDS, gs);
   gs.voronoiData = voronoi;
@@ -117,13 +119,7 @@ export function checkSpecialTerrains(p, r, c, gs = gameState) {
       gs.specialTerrains.splice(trapIndex, 1);
       emit(gs, { type: "ANIMATION", name: "TrapTrigger", r: Math.round(r), c: Math.round(c), pieceId: p.id });
     } else if (trap.type === "magmaShards" && p.team === "snow") {
-      const dmg = 1;
-      p.power = Math.max(0, p.power - dmg);
-      if (typeof p.currentHp === "number") {
-        if (!isUnitInvulnerable(p, gs)) {
-          p.currentHp = Math.max(0, Math.round((p.currentHp - dmg) * 10) / 10);
-        }
-      }
+      applyAbilityDamage(p, 1, gs);
       flash(`${C.PIECE_TYPES[p.key].name} stepped on Magma Shards and took 1 damage!`, "neutral", gs);
       gs.specialTerrains.splice(trapIndex, 1);
       emit(gs, { type: "ANIMATION", name: "TrapTrigger", r: Math.round(r), c: Math.round(c), pieceId: p.id });
@@ -145,10 +141,6 @@ export function resolveDeaths(gs = gameState, defaultAttacker = null) {
     deathResolved = false;
     const dyingPiece = gs.pieces.find(p => typeof p.currentHp === "number" && p.currentHp <= 0);
     if (dyingPiece) {
-      const capName = dyingPiece.name || C.PIECE_TYPES[dyingPiece.key]?.name || "Unit";
-      const atkName = defaultAttacker?.name || C.PIECE_TYPES[defaultAttacker?.key]?.name;
-      const msg = atkName ? `${atkName} struck down ${capName}!` : `${capName} has fallen!`;
-      emit(gs, { type: "BATTLE_LOG", message: msg, team: defaultAttacker?.team || gs.currentTurn });
       handlePieceCapture(dyingPiece, defaultAttacker, gs);
       deathResolved = true;
       anyDied = true;
@@ -357,14 +349,20 @@ export function activateAbility(piece, unleashCostOrKey = 0, gs = gameState) {
   let abilityKeyToUse;
 
   if (typeof unleashCostOrKey === "string" && C.ABILITIES[unleashCostOrKey]) {
-    const isSecondary = piece.secondaryAbilityKey === unleashCostOrKey;
-    if (isSecondary) {
+    const ownedPrimary = piece.ability?.key || piece.ability?.name;
+    const ownedVeteran = piece.isVeteran ? (piece.veteranAbility?.key || null) : null;
+    if (piece.secondaryAbilityKey === unleashCostOrKey) {
       if (piece.secondaryAbilityCooldown > 0) return false;
       abilityKeyToUse = unleashCostOrKey;
-    } else {
-      const cost = C.ABILITIES[unleashCostOrKey]?.cost || 0;
-      if ((piece.charges || 0) < cost) return false;
+    } else if (
+      unleashCostOrKey === ownedPrimary ||
+      unleashCostOrKey === ownedVeteran ||
+      (ownedVeteran === "GlacialFortress" && unleashCostOrKey === "GlacialWall")
+    ) {
+      if ((piece.ability?.cooldown || 0) > 0) return false;
       abilityKeyToUse = unleashCostOrKey;
+    } else {
+      return false;
     }
   } else if (
     piece.ability &&
@@ -373,6 +371,16 @@ export function activateAbility(piece, unleashCostOrKey = 0, gs = gameState) {
   ) {
     abilityKeyToUse = piece.ability.key;
   } else return false;
+
+  if (abilityKeyToUse === "SummonIceWisp") {
+    const activeWisps = (gs.pieces || []).filter(
+      (x) => x && x.key === "snowIceWisp" && x.team === "snow" && (x.currentHp === undefined || x.currentHp > 0)
+    );
+    if (activeWisps.length >= 2) {
+      flash("Maximum of 2 Ice Wisps are already active.", piece.team, gs);
+      return false;
+    }
+  }
 
   const ability = C.ABILITIES[abilityKeyToUse];
   if (!ability) return false;
@@ -514,6 +522,13 @@ export function executeAbility(
     }
 
     // Attach specific animations
+    if (abilityKey === "GroundStomp" && target) {
+      emit(gameStateLocal, { type: "ANIMATION", name: "GroundStomp", pieceId: piece.id, targetR: target.r, targetC: target.c });
+    } else if (abilityKey === "Rimehook" && target) {
+      emit(gameStateLocal, { type: "ANIMATION", name: "Rimehook", pieceId: piece.id, sourceR: oldRow, sourceC: oldCol, targetR: target.r, targetC: target.c });
+    } else if (abilityKey === "FrostShower" && target) {
+      emit(gameStateLocal, { type: "ANIMATION", name: "FrostShower", pieceId: piece.id, targetR: target.r, targetC: target.c });
+    }
     if (abilityKey === "FrenziedDash") {
       emit(gameStateLocal, { type: "ANIMATION", name: "FrenziedDash", pieceId: piece.id, oldRow, oldCol, targetR: target.r, targetC: target.c });
     } else {
@@ -915,6 +930,17 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
         targetC: defender.col
       };
       emit(gs, rangedAttackEvent);
+    } else if (piece.key === "snowSoulFreeze") {
+      rangedAttackEvent = {
+        type: "ANIMATION",
+        name: "FrostArrowAttack",
+        pieceId: piece.id,
+        sourceR: startRow,
+        sourceC: startCol,
+        targetR: defender.row,
+        targetC: defender.col
+      };
+      emit(gs, rangedAttackEvent);
     } else {
       emit(gs, {
         type: "ANIMATION",
@@ -1009,6 +1035,47 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
         if (moveDist >= 2.0 && nextRandom(gs) < 0.5) {
           applyDebuffToPiece(defender, "ash", { type: "daze", duration: 1 }, gs);
           flash(`Volcanic Slam! ${C.PIECE_TYPES[defender.key]?.name || "Enemy"} is Dazed!`, "ash", gs);
+        }
+      }
+      // Freezing Gale (Soul Freeze): basic attacks apply -0.2 Agility for 2 turns (non-stacking)
+      if (
+        piece.key === "snowSoulFreeze" &&
+        (defender.currentHp === undefined || defender.currentHp > 0)
+      ) {
+        gs.debuffs = gs.debuffs || [];
+        const existingChill = gs.debuffs.find(d => d.pieceId === defender.id && d.name === "FreezingGaleChill");
+        if (existingChill) {
+          existingChill.duration = Math.max(existingChill.duration || 0, 2);
+        } else {
+          applyDebuffToPiece(defender, "snow", {
+            type: "debuffEntry",
+            name: "FreezingGaleChill",
+            amount: 0.2,
+            duration: 2
+          }, gs);
+        }
+      }
+      // Biting Crosswind Ascension: Snow ranged attacks (Range >= 2.5) apply -0.2 Agility for 2 turns on hit
+      const snowAsc = gs.factionPassives?.snow?.ascension;
+      const attackerRange = piece.range ?? C.PIECE_TYPES[piece.key]?.stats?.range ?? 1;
+      if (
+        piece.team === "snow" &&
+        C.isRangedAttacker(piece) &&
+        attackerRange >= 2.5 &&
+        (snowAsc?.bitingCrosswind || snowAsc?.BitingCrosswind) &&
+        (defender.currentHp === undefined || defender.currentHp > 0)
+      ) {
+        gs.debuffs = gs.debuffs || [];
+        const existingCrosswind = gs.debuffs.find(d => d.pieceId === defender.id && d.name === "BitingCrosswindAgi");
+        if (existingCrosswind) {
+          existingCrosswind.duration = Math.max(existingCrosswind.duration || 0, 2);
+        } else {
+          applyDebuffToPiece(defender, "snow", {
+            type: "debuffEntry",
+            name: "BitingCrosswindAgi",
+            amount: 0.2,
+            duration: 2
+          }, gs);
         }
       }
     }
@@ -1152,6 +1219,7 @@ function updatePiecePosition(p, r, c, gs = gameState) {
   p.row = r;
   p.col = c;
   delete gs._piecesKey;
+  delete gs._voronoiKey;
   paintTerritoryPath(p, startR, startC, r, c, gs);
   updateVoronoiState(gs);
 }
@@ -1291,6 +1359,15 @@ export function promoteToVeteran(piece, gs = gameState) {
       case "SiphonCharge":
         piece.isVeteranSiphonCharge = true;
         break;
+      case "EyeOfTheBlizzard":
+        piece.isVeteranEyeOfTheBlizzard = true;
+        break;
+      case "PermafrostPlating":
+        piece.isVeteranPermafrostPlating = true;
+        break;
+      case "ExecutionersChill":
+        piece.isVeteranExecutionersChill = true;
+        break;
     }
   }
   if (piece.secondaryAbilityKey && vetAb && vetAb.cooldown)
@@ -1304,335 +1381,6 @@ export function promoteToVeteran(piece, gs = gameState) {
 }
 
 // (Ultimate functions removed — leaders use standard ability system)
-
-// ============================================================================
-// SIPHONER, TETHER & OVERLOAD LOGIC
-// ============================================================================
-export function handleSiphon(piece, gs = gameState) {
-  if (!piece || piece.charges >= piece.ability.maxCharges) return false;
-  const isOnFriendlyTerritory =
-    gs.factionPassives[piece.team].ascension.ArcaneAttunement &&
-    (piece.team === "snow"
-      ? gs.snowTerritory
-      : gs.ashTerritory
-    ).has(`${piece.row},${piece.col}`);
-
-  if (
-    C.SHAPES.shrineArea.some(([r, c]) => r === piece.row && c === piece.col) ||
-    isOnFriendlyTerritory
-  ) {
-    piece.charges++;
-    emit(gs, {
-      type: "ANIMATION",
-      name: "SiphonParticles",
-      pieceId: piece.id,
-      source: "shrine"
-    });
-    flash(
-      `${C.PIECE_TYPES[piece.key].name} siphons energy from the Shrine.`,
-      piece.team,
-      gs
-    );
-    deselectPiece(gs);
-    return true;
-  }
-  return false;
-}
-
-export function handleTether(
-  siphoner,
-  mode,
-  allyPiece = null,
-  enemyPiece = null,
-  gs = gameState
-) {
-  if (!siphoner || siphoner.ability?.key !== "Siphon") return false;
-  const maxRange = 3;
-  const canReach = (target) =>
-    target &&
-    Math.max(
-      Math.abs(siphoner.row - target.row),
-      Math.abs(siphoner.col - target.col)
-    ) <= maxRange;
-
-  if (Array.isArray(siphoner.tethers) && siphoner.tethers.length > 0) {
-    for (let i = siphoner.tethers.length - 1; i >= 0; i--) {
-      const t = siphoner.tethers[i];
-      const ally =
-        t.allyId !== null
-          ? gs.pieces.find((p) => p.id === t.allyId)
-          : null;
-      const enemy =
-        t.enemyId !== null
-          ? gs.pieces.find((p) => p.id === t.enemyId)
-          : null;
-      if (t.mode === "benevolent") {
-        siphoner.power += 1;
-        if (ally) ally.power = Math.max(0, ally.power - 1);
-      } else if (t.mode === "hostile") {
-        siphoner.power = Math.max(0, siphoner.power - 1);
-        if (enemy) enemy.power += 1;
-      } else if (t.mode === "parasitic") {
-        siphoner.power = Math.max(0, siphoner.power - 1);
-        if (ally) ally.power += 1;
-      } else if (t.mode === "resonance") {
-        if (ally) ally.power = Math.max(0, ally.power - 1);
-        if (enemy) enemy.power += 1;
-      }
-    }
-    siphoner.tethers = [];
-  }
-
-  if (mode === "benevolent") {
-    if (!allyPiece || allyPiece.team !== siphoner.team || !canReach(allyPiece))
-      return false;
-    siphoner.power = Math.max(0, siphoner.power - 1);
-    allyPiece.power = (allyPiece.power || 0) + 1;
-    siphoner.overloadPoints = (siphoner.overloadPoints || 0) + 1;
-    siphoner.tethers.push({
-      siphonerId: siphoner.id,
-      allyId: allyPiece.id,
-      enemyId: null,
-      mode: "benevolent"
-    });
-    flash(
-      `${C.PIECE_TYPES[siphoner.key].name} forms a Benevolent Link with ${C.PIECE_TYPES[allyPiece.key].name
-      }.`,
-      siphoner.team,
-      gs
-    );
-    deselectPiece(gs);
-    return true;
-  } else if (mode === "hostile") {
-    if (
-      !enemyPiece ||
-      enemyPiece.team === siphoner.team ||
-      !canReach(enemyPiece) ||
-      (enemyPiece.power || 0) <= 0
-    )
-      return false;
-    enemyPiece.power = Math.max(0, enemyPiece.power - 1);
-    siphoner.power = (siphoner.power || 0) + 1;
-    siphoner.overloadPoints = (siphoner.overloadPoints || 0) + 1;
-    siphoner.tethers.push({
-      siphonerId: siphoner.id,
-      allyId: null,
-      enemyId: enemyPiece.id,
-      mode: "hostile"
-    });
-    flash(
-      `${C.PIECE_TYPES[siphoner.key].name} drains ${C.PIECE_TYPES[enemyPiece.key].name
-      }.`,
-      siphoner.team,
-      gs
-    );
-    deselectPiece(gs);
-    return true;
-  } else if (mode === "parasitic") {
-    if (
-      !allyPiece ||
-      allyPiece.team !== siphoner.team ||
-      !canReach(allyPiece) ||
-      (allyPiece.power || 0) <= 0
-    )
-      return false;
-    allyPiece.power = Math.max(0, allyPiece.power - 1);
-    siphoner.power = (siphoner.power || 0) + 1;
-    siphoner.overloadPoints = (siphoner.overloadPoints || 0) + 1;
-    siphoner.tethers.push({
-      siphonerId: siphoner.id,
-      allyId: allyPiece.id,
-      enemyId: null,
-      mode: "parasitic"
-    });
-    flash(
-      `${C.PIECE_TYPES[siphoner.key].name} parasitically siphons from ${C.PIECE_TYPES[allyPiece.key].name
-      }.`,
-      siphoner.team,
-      gs
-    );
-    deselectPiece(gs);
-    return true;
-  } else if (mode === "resonance") {
-    if (
-      !allyPiece ||
-      !enemyPiece ||
-      allyPiece.team !== siphoner.team ||
-      enemyPiece.team === siphoner.team ||
-      allyPiece.id === siphoner.id ||
-      !canReach(allyPiece) ||
-      !canReach(enemyPiece) ||
-      (enemyPiece.power || 0) <= 0
-    )
-      return false;
-    enemyPiece.power = Math.max(0, enemyPiece.power - 1);
-    allyPiece.power = (allyPiece.power || 0) + 1;
-    siphoner.overloadPoints = (siphoner.overloadPoints || 0) + 2;
-    siphoner.tethers.push({
-      siphonerId: siphoner.id,
-      allyId: allyPiece.id,
-      enemyId: enemyPiece.id,
-      mode: "resonance"
-    });
-    flash(
-      `${C.PIECE_TYPES[siphoner.key].name} weaves a Resonance Link between ${C.PIECE_TYPES[allyPiece.key].name
-      } and ${C.PIECE_TYPES[enemyPiece.key].name}.`,
-      siphoner.team,
-      gs
-    );
-    deselectPiece(gs);
-    return true;
-  } else return false;
-
-  if ((siphoner.overloadPoints || 0) >= 4) {
-    siphoner.tethers.forEach((t) => {
-      const ally =
-        t.allyId !== null
-          ? gs.pieces.find((p) => p.id === t.allyId)
-          : null;
-      const enemy =
-        t.enemyId !== null
-          ? gs.pieces.find((p) => p.id === t.enemyId)
-          : null;
-      if (t.mode === "benevolent" && ally)
-        ally.power = Math.max(0, ally.power - 1);
-      else if (t.mode === "hostile" && enemy) enemy.power += 1;
-      else if (t.mode === "parasitic" && ally) ally.power += 1;
-      else if (t.mode === "resonance") {
-        if (ally) ally.power = Math.max(0, ally.power - 1);
-        if (enemy) enemy.power += 1;
-      }
-    });
-    gs.pieces = gs.pieces.filter((p) => p.id !== siphoner.id);
-    flash(
-      `${C.PIECE_TYPES[siphoner.key].name
-      } overloads and is destroyed by feedback!`,
-      siphoner.team,
-      gs
-    );
-    updateBoardMap(gs);
-  }
-
-  updateBoardMap(gs);
-  return true;
-}
-
-export function ventOverload(siphoner, gs = gameState) {
-  if (
-    !siphoner ||
-    siphoner.ability?.key !== "Siphon" ||
-    !siphoner.overloadPoints ||
-    siphoner.overloadPoints <= 0
-  )
-    return false;
-  const onShrine = C.SHAPES.shrineArea.some(
-    ([r, c]) => r === siphoner.row && c === siphoner.col
-  );
-  let vented = false;
-
-  if (onShrine) {
-    gs.shrineChargeLevel = (gs.shrineChargeLevel || 0) + 1;
-    emit(gs, {
-      type: "ANIMATION",
-      name: "UpdateShrine",
-      level: gs.shrineChargeLevel
-    });
-    if (
-      gs.shrineChargeLevel >= C.ABILITY_VALUES.Shrine.overloadCharges
-    ) {
-      gs.shrineIsOverloaded = true;
-      flash(`The Shrine becomes Overloaded!`, "neutral", gs);
-    } else {
-      flash(
-        `The Shrine gains an Overload charge. (${gs.shrineChargeLevel}/${C.ABILITY_VALUES.Shrine.overloadCharges})`,
-        siphoner.team,
-        gs
-      );
-    }
-    vented = true;
-  }
-
-  if (!vented) return false;
-  emit(gs, {
-    type: "ANIMATION",
-    name: "VentEffect",
-    r: siphoner.row,
-    c: siphoner.col,
-    team: siphoner.team
-  });
-  siphoner.overloadPoints = 0;
-  updateBoardMap(gs);
-  return true;
-}
-
-function revertTetherPower(t, gs = gameState) {
-  const siphoner = gs.pieces ? gs.pieces.find(p => p.id === t.siphonerId) : null;
-  const ally = t.allyId !== null && gs.pieces ? gs.pieces.find((p) => p.id === t.allyId) : null;
-  const enemy = t.enemyId !== null && gs.pieces ? gs.pieces.find((p) => p.id === t.enemyId) : null;
-  if (t.mode === "benevolent") {
-    if (siphoner) siphoner.power += 1;
-    if (ally) ally.power = Math.max(0, ally.power - 1);
-  } else if (t.mode === "hostile") {
-    if (siphoner) siphoner.power = Math.max(0, siphoner.power - 1);
-    if (enemy) enemy.power += 1;
-  } else if (t.mode === "parasitic") {
-    if (siphoner) siphoner.power = Math.max(0, siphoner.power - 1);
-    if (ally) ally.power += 1;
-  } else if (t.mode === "resonance") {
-    if (ally) ally.power = Math.max(0, ally.power - 1);
-    if (enemy) enemy.power += 1;
-  }
-}
-
-export function checkTetherSnaps(gs = gameState) {
-  gs.pieces.forEach((siphoner) => {
-    if (
-      siphoner.ability?.key !== "Siphon" ||
-      !siphoner.tethers ||
-      siphoner.tethers.length === 0
-    )
-      return;
-    const maxRange = 3;
-
-    for (let i = siphoner.tethers.length - 1; i >= 0; i--) {
-      const t = siphoner.tethers[i];
-      const ally =
-        t.allyId !== null ? gs.pieces.find((p) => p.id === t.allyId) : null;
-      const enemy =
-        t.enemyId !== null ? gs.pieces.find((p) => p.id === t.enemyId) : null;
-
-      let snap = false;
-      if (t.allyId !== null && !ally) snap = true;
-      if (t.enemyId !== null && !enemy) snap = true;
-      if (
-        ally &&
-        Math.max(
-          Math.abs(siphoner.row - ally.row),
-          Math.abs(siphoner.col - ally.col)
-        ) > maxRange
-      )
-        snap = true;
-      if (
-        enemy &&
-        Math.max(
-          Math.abs(siphoner.row - enemy.row),
-          Math.abs(siphoner.col - enemy.col)
-        ) > maxRange
-      )
-        snap = true;
-
-      if (snap) {
-        revertTetherPower(t, gs);
-        siphoner.tethers.splice(i, 1);
-        flash(
-          `A tether from ${C.PIECE_TYPES[siphoner.key].name} snapped!`,
-          "neutral",
-          gs
-        );
-      }
-    }
-  });
-}
 
 // ============================================================================
 // SHRINE, ASCENSION & SACRIFICE
@@ -1672,7 +1420,7 @@ export function executeSacrifice(piece, gs = gameState) {
   const roles = {
     snowIceWeaver: "Shaper",
     ashRiftForger: "Shaper",
-    snowRampagingYeti: "Brawler",
+    snowYeti: "Brawler",
     ashBlazeboundBeast: "Brawler",
     snowArcticTrapper: "Skirmisher",
     ashAshStrider: "Skirmisher",
@@ -2021,6 +1769,32 @@ function endOfTurnUpkeep(gs = gameState) {
   gs.markedPieces = filterByTurn(gs.markedPieces);
   gs.shields = filterByTurn(gs.shields, true);
 
+  // Soul Freeze Passive (Freezing Gale): Enemies ending their turn adjacent (Range <= 1.5) lose 0.3 Agility
+  const liveSoulFreezes = (gs.pieces || []).filter(
+    (sf) => sf && sf.key === "snowSoulFreeze" && !sf.isTrapped && (sf.currentHp === undefined || sf.currentHp > 0)
+  );
+  if (liveSoulFreezes.length > 0) {
+    for (const p of gs.pieces) {
+      if (!p || p.team !== gs.currentTurn || p.team === "snow") continue;
+      if (typeof p.currentHp === "number" && p.currentHp <= 0) continue;
+      const adjFreeze = liveSoulFreezes.some((sf) => Math.hypot(p.row - sf.row, p.col - sf.col) <= 1.55);
+      if (adjFreeze) {
+        gs.debuffs = gs.debuffs || [];
+        const existingAura = gs.debuffs.find((d) => d.pieceId === p.id && d.name === "FreezingGaleAura");
+        if (existingAura) {
+          existingAura.duration = Math.max(existingAura.duration || 0, 2);
+        } else {
+          applyDebuffToPiece(p, "snow", {
+            type: "debuffEntry",
+            name: "FreezingGaleAura",
+            amount: 0.3,
+            duration: 2
+          }, gs);
+        }
+      }
+    }
+  }
+
   // Out-of-combat shield regeneration for Crystalline Armor (3 turns) & Obsidian Bulwark (2 turns)
   if (gs.factionPassives?.snow?.ascension?.CrystallineArmor) {
     const hasActive = (gs.shields || []).some((s) => s.name === "CrystallineArmorShield" && s.hp > 0);
@@ -2144,13 +1918,9 @@ function endOfTurnUpkeep(gs = gameState) {
           gs.pieces.forEach(p => {
             if (C.cellIntersectsCircle(p.row, p.col, s.r, s.c, s.radius)) {
               if (p.team !== s.team) {
-                if (isUnitInvulnerable(p, gs)) {
-                  return; // Immune
-                }
-                const prevHp = p.currentHp;
-                p.currentHp = Math.max(0, Math.round((p.currentHp - s.damage) * 10) / 10);
-                if (creator.id !== 'spike') {
-                  creator.damageDealt = (creator.damageDealt || 0) + (prevHp - p.currentHp);
+                const { actualDmg } = applyAbilityDamage(p, s.damage, gs);
+                if (creator.id !== 'spike' && actualDmg > 0) {
+                  creator.damageDealt = (creator.damageDealt || 0) + actualDmg;
                   if (!creator.isVeteran && creator.damageDealt >= (creator.maxHp || 5)) creator.readyForVeteranPromotion = true;
                 }
               } else {
@@ -2173,8 +1943,7 @@ function endOfTurnUpkeep(gs = gameState) {
           const creator = gs.pieces.find(c => c.id === z.creatorId) || { id: 'fracture', team: z.team, name: 'Glacial Fracture' };
           gs.pieces.forEach((p) => {
             if (p.team !== z.team && p.currentHp > 0 && Math.hypot(p.row - z.r, p.col - z.c) <= z.radius + 0.45) {
-              if (isUnitInvulnerable(p, gs)) return;
-              p.currentHp = Math.max(0, Math.round((p.currentHp - z.damage) * 10) / 10);
+              applyAbilityDamage(p, z.damage, gs);
             }
           });
           resolveDeaths(gs, creator);
@@ -2200,13 +1969,9 @@ function endOfTurnUpkeep(gs = gameState) {
           gs.pieces.forEach(p => {
             if (C.cellIntersectsCircle(p.row, p.col, s.r, s.c, s.radius)) {
               if (p.team !== s.team) {
-                if (isUnitInvulnerable(p, gs)) {
-                  return; // Immune
-                }
-                const prevHp = p.currentHp;
-                p.currentHp = Math.max(0, Math.round((p.currentHp - s.damage) * 10) / 10);
-                if (creator.id !== 'frost') {
-                  creator.damageDealt = (creator.damageDealt || 0) + (prevHp - p.currentHp);
+                const { actualDmg } = applyAbilityDamage(p, s.damage, gs);
+                if (creator.id !== 'frost' && actualDmg > 0) {
+                  creator.damageDealt = (creator.damageDealt || 0) + actualDmg;
                   if (!creator.isVeteran && creator.damageDealt >= (creator.maxHp || 5)) creator.readyForVeteranPromotion = true;
                 }
               } else {
@@ -2271,13 +2036,12 @@ function endOfTurnUpkeep(gs = gameState) {
     });
   }
 
-  // Process any ability-triggered deaths queued this turn (e.g. ReignOfFire)
+  // Process any ability-triggered deaths queued this turn (skip if lethal passive already saved the target)
   if (gs.pendingCaptures && gs.pendingCaptures.length > 0) {
     gs.pendingCaptures.forEach(({ capturedId, attackerId }) => {
       const captured = gs.pieces.find(p => p.id === capturedId);
       const attacker = gs.pieces.find(p => p.id === attackerId);
-      if (captured) {
-        captured.currentHp = 0;
+      if (captured && (typeof captured.currentHp === "number" && captured.currentHp <= 0)) {
         resolveDeaths(gs, attacker);
       }
     });

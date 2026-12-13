@@ -8,11 +8,15 @@ export function spawnScorchedRetreatEffect(piece, oldRow, oldCol, newRow, newCol
   gameState.retreatAnimations.push({ piece, x: startX, y: startY, targetX: endX, targetY: endY, progress: 0, ghosts: [], particles: [] });
 }
 
-export function drawScorchedRetreatAnimations(ctx, gameState, images) {
-  if (!gameState.retreatAnimations) return;
+export function drawScorchedRetreatAnimations(ctx, gameState, imagesOrDt) {
+  if (!gameState?.retreatAnimations?.length) return;
+  const dt = typeof imagesOrDt === 'number' ? imagesOrDt : 16.67;
+  const images = typeof imagesOrDt === 'object' && imagesOrDt !== null ? imagesOrDt : null;
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
+
   for (let i = gameState.retreatAnimations.length - 1; i >= 0; i--) {
     const anim = gameState.retreatAnimations[i];
-    anim.progress += 0.05;
+    anim.progress += 0.05 * dtScale;
 
     const jumpHeight = 40;
     const currentX = anim.x + (anim.targetX - anim.x) * anim.progress;
@@ -23,18 +27,20 @@ export function drawScorchedRetreatAnimations(ctx, gameState, images) {
       anim.ghosts.push({ x: currentX, y: currentY, alpha: 0.6 });
     }
 
-    anim.ghosts.forEach((g, idx) => {
-      g.alpha -= 0.02;
+    for (let gIdx = anim.ghosts.length - 1; gIdx >= 0; gIdx--) {
+      const g = anim.ghosts[gIdx];
+      g.alpha -= 0.02 * dtScale;
       if (g.alpha > 0) {
         ctx.save();
         ctx.globalAlpha = g.alpha * 0.6; // Simpler, faster alpha instead of heavy filter
 
-        // FIX: Use .key instead of .type, and CELL_SIZE instead of undefined PIECE_SIZE
-        const img = images[anim.piece.key];
+        const img = images?.[anim.piece?.key];
         if (img) ctx.drawImage(img, g.x - C.CELL_SIZE / 2, g.y - C.CELL_SIZE / 2, C.CELL_SIZE, C.CELL_SIZE);
         ctx.restore();
+      } else {
+        anim.ghosts.splice(gIdx, 1);
       }
-    });
+    }
 
     if (anim.progress < 1) {
       for (let j = 0; j < 3; j++) {
@@ -43,8 +49,12 @@ export function drawScorchedRetreatAnimations(ctx, gameState, images) {
       }
     }
 
-    anim.particles.forEach((p, pIdx) => {
-      p.x += p.vx; p.y += p.vy; p.alpha -= 0.03;
+    ctx.save();
+    for (let pIdx = anim.particles.length - 1; pIdx >= 0; pIdx--) {
+      const p = anim.particles[pIdx];
+      p.x += p.vx * dtScale;
+      p.y += p.vy * dtScale;
+      p.alpha -= 0.03 * dtScale;
       if (p.alpha > 0) {
         ctx.fillStyle = `rgba(255, 120, 0, ${p.alpha})`;
         ctx.shadowColor = 'orange';
@@ -55,11 +65,13 @@ export function drawScorchedRetreatAnimations(ctx, gameState, images) {
       } else {
         anim.particles.splice(pIdx, 1);
       }
-    });
+    }
+    ctx.shadowBlur = 0;
+    ctx.restore();
 
     if (anim.progress >= 1) {
-      anim.piece.isRetreating = false;
-      if (anim.ghosts.every(g => g.alpha <= 0) && anim.particles.length === 0) {
+      if (anim.piece) anim.piece.isRetreating = false;
+      if (anim.ghosts.length === 0 && anim.particles.length === 0) {
         gameState.retreatAnimations.splice(i, 1);
       }
     }

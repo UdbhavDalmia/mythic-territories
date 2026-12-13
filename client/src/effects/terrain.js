@@ -1,7 +1,10 @@
 import * as C from '@shared/constants.js';
 
 export function drawGroundEffectParticles(ctx, gameState) {
-  if (!gameState?.groundEffectParticles?.length) return;
+  if (gameState?.groundEffectParticles?.length) {
+    gameState.groundEffectParticles.length = 0;
+  }
+  return;
   for (let i = gameState.groundEffectParticles.length - 1; i >= 0; i--) {
     const p = gameState.groundEffectParticles[i];
     p.y += p.vy;

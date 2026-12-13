@@ -1,6 +1,9 @@
+import fs from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
 
-const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
+const macChrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+  || (process.platform === 'darwin' && fs.existsSync(macChrome) ? macChrome : undefined);
 
 export default defineConfig({
   testDir: './test/e2e',
@@ -14,13 +17,20 @@ export default defineConfig({
     ? [['line'], ['html', { outputFolder: 'playwright-report', open: 'never' }]]
     : 'line',
   use: {
-    baseURL: process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:5173',
+    baseURL: process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:5173',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: process.env.CI ? 'retain-on-failure' : 'off',
     reducedMotion: 'reduce',
     serviceWorkers: 'block',
     launchOptions: executablePath ? { executablePath } : undefined
+  },
+  webServer: {
+    command: 'npx vite --host localhost --port 5173',
+    cwd: './client',
+    url: 'http://localhost:5173',
+    reuseExistingServer: !process.env.CI,
+    timeout: 30_000
   },
   projects: [
     {

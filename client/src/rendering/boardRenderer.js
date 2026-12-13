@@ -1,6 +1,7 @@
 import * as C from '@shared/constants.js';
 import { computePowerDiagram, isPointInPolygon } from '@shared/voronoi.js';
 import { getValidMoves, getPieceMoveRadius, getPieceAttackRadius } from '@shared/utils.js';
+import { getPushbackDistance } from '@shared/combatHelpers.js';
 import { drawGlacialWallArcs } from '@iceWeaverClient/glacialWall.js';
 import * as Effects from '@/effects';
 import { drawCastAnimations } from '../services/spriteAnimator.js';
@@ -1189,6 +1190,7 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
                     ctx.stroke();
 
                     // Direction vector for knockback
+                    const pushDist = getPushbackDistance(targetPiece, 1, currentGs);
                     const dr = targetPiece.row - caster.row;
                     const dc = targetPiece.col - caster.col;
                     const maxDist = Math.max(Math.abs(dr), Math.abs(dc));
@@ -1197,26 +1199,36 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
                     const destR = targetPiece.row + stepR;
                     const destC = targetPiece.col + stepC;
 
-                    const canMove = destR >= 0 && destR < 10 && destC >= 0 && destC < 10 &&
-                      !C.getPieceAt(destR, destC, currentGs.pieces) &&
-                      !(currentGs.glacialWalls || []).some(w => w.row === destR && w.col === destC) &&
-                      !(currentGs.voidSquares || []).some(v => v.row === destR && v.col === destC);
+                    if (pushDist <= 0) {
+                      ctx.fillStyle = '#fdba74';
+                      ctx.font = 'bold 9px monospace';
+                      ctx.textAlign = 'center';
+                      ctx.shadowColor = 'rgba(0,0,0,0.85)';
+                      ctx.shadowBlur = 4;
+                      ctx.fillText('STEADFAST (SLAM)', mCx, mCy + tgtR + 12);
+                    } else {
+                      const canMove = destR >= 0 && destR < 10 && destC >= 0 && destC < 10 &&
+                        !C.getPieceAt(destR, destC, currentGs.pieces) &&
+                        !(currentGs.glacialWalls || []).some(w => Math.round(w.row) === destR && Math.round(w.col) === destC) &&
+                        !(currentGs.voidSquares || []).some(v => Math.round(v.row) === destR && Math.round(v.col) === destC) &&
+                        !(currentGs.specialTerrains || []).some(st => st.type === 'crater' && Math.round(st.row) === destR && Math.round(st.col) === destC);
 
-                    const arrowDx = stepC * CS * 0.65;
-                    const arrowDy = stepR * CS * 0.65;
-                    ctx.strokeStyle = canMove ? 'rgba(249, 115, 22, 0.95)' : 'rgba(239, 68, 68, 0.95)';
-                    ctx.lineWidth = 2.5;
-                    ctx.beginPath();
-                    ctx.moveTo(mCx, mCy);
-                    ctx.lineTo(mCx + arrowDx, mCy + arrowDy);
-                    ctx.stroke();
+                      const arrowDx = stepC * CS * 0.65;
+                      const arrowDy = stepR * CS * 0.65;
+                      ctx.strokeStyle = canMove ? 'rgba(249, 115, 22, 0.95)' : 'rgba(239, 68, 68, 0.95)';
+                      ctx.lineWidth = 2.5;
+                      ctx.beginPath();
+                      ctx.moveTo(mCx, mCy);
+                      ctx.lineTo(mCx + arrowDx, mCy + arrowDy);
+                      ctx.stroke();
 
-                    ctx.fillStyle = canMove ? '#fed7aa' : '#fecaca';
-                    ctx.font = 'bold 9px monospace';
-                    ctx.textAlign = 'center';
-                    ctx.shadowColor = 'rgba(0,0,0,0.85)';
-                    ctx.shadowBlur = 4;
-                    ctx.fillText(canMove ? 'KNOCKBACK' : 'COLLISION (DAZE)', mCx, mCy + tgtR + 12);
+                      ctx.fillStyle = canMove ? '#fed7aa' : '#fecaca';
+                      ctx.font = 'bold 9px monospace';
+                      ctx.textAlign = 'center';
+                      ctx.shadowColor = 'rgba(0,0,0,0.85)';
+                      ctx.shadowBlur = 4;
+                      ctx.fillText(canMove ? 'KNOCKBACK' : 'COLLISION (DAZE)', mCx, mCy + tgtR + 12);
+                    }
                     ctx.restore();
                   }
                 } else if (!isWall && !isVoid && !isCrater) {
@@ -1332,29 +1344,35 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
 }
 
 export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, ambientSnowRef, ambientEmbersRef) {
+      const envDtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
+
       // Draw all particle systems from effects.js
-      if (Effects.drawParticles) Effects.drawParticles(currentGs);
+      if (Effects.drawParticles) Effects.drawParticles(currentGs, dt);
       if (Effects.drawGroundEffectParticles) Effects.drawGroundEffectParticles(currentGs);
-      if (Effects.drawProjectiles) Effects.drawProjectiles(currentGs);
+      if (Effects.drawProjectiles) Effects.drawProjectiles(currentGs, dt);
       if (Effects.drawHelpFromAboveFog) Effects.drawHelpFromAboveFog(ctx, currentGs);
       if (Effects.drawHelpFromAboveVapors) Effects.drawHelpFromAboveVapors(ctx, currentGs);
 
       // Draw specific ability special animation ticks
-      if (Effects.drawFrenziedDashAnimations) Effects.drawFrenziedDashAnimations(currentGs);
-      if (Effects.drawSummonWispAnimations) Effects.drawSummonWispAnimations(currentGs);
-      if (Effects.drawLavaGlobAnimations) Effects.drawLavaGlobAnimations(currentGs);
-      if (Effects.drawTrapDeployments) Effects.drawTrapDeployments(currentGs);
-      if (Effects.drawTrapTriggerAnimations) Effects.drawTrapTriggerAnimations(currentGs);
-      if (Effects.drawFrigidPathAnimations) Effects.drawFrigidPathAnimations(currentGs);
-      if (Effects.drawGlacialWallAnimations) Effects.drawGlacialWallAnimations(currentGs);
-      if (Effects.drawIceShardsAnimations) Effects.drawIceShardsAnimations(currentGs);
-      if (Effects.drawGlacialBoltAnimations) Effects.drawGlacialBoltAnimations(currentGs);
-      if (Effects.drawMagmaBoltAnimations) Effects.drawMagmaBoltAnimations(currentGs);
-      if (Effects.drawPummelKnockbackAnimations) Effects.drawPummelKnockbackAnimations(currentGs);
-      if (Effects.drawVentAnimations) Effects.drawVentAnimations(currentGs);
-      if (Effects.drawAColdFarewellAnimations) Effects.drawAColdFarewellAnimations(currentGs);
-      if (Effects.drawObsidianPillarAnimations) Effects.drawObsidianPillarAnimations(currentGs);
-      if (Effects.drawTheReapersTollAnimations) Effects.drawTheReapersTollAnimations(currentGs);
+      if (Effects.drawFrenziedDashAnimations) Effects.drawFrenziedDashAnimations(currentGs, dt);
+      if (Effects.drawSummonWispAnimations) Effects.drawSummonWispAnimations(currentGs, dt);
+      if (Effects.drawLavaGlobAnimations) Effects.drawLavaGlobAnimations(currentGs, dt);
+      if (Effects.drawTrapDeployments) Effects.drawTrapDeployments(currentGs, dt);
+      if (Effects.drawTrapTriggerAnimations) Effects.drawTrapTriggerAnimations(currentGs, dt);
+      if (Effects.drawFrigidPathAnimations) Effects.drawFrigidPathAnimations(currentGs, dt);
+      if (Effects.drawGlacialWallAnimations) Effects.drawGlacialWallAnimations(currentGs, dt);
+      if (Effects.drawIceShardsAnimations) Effects.drawIceShardsAnimations(currentGs, dt);
+      if (Effects.drawFrostArrowAnimations) Effects.drawFrostArrowAnimations(currentGs, dt);
+      if (Effects.drawGroundStompAnimations) Effects.drawGroundStompAnimations(currentGs, dt);
+      if (Effects.drawRimehookAnimations) Effects.drawRimehookAnimations(currentGs, dt);
+      if (Effects.drawFrostShowerAnimations) Effects.drawFrostShowerAnimations(currentGs, dt);
+      if (Effects.drawGlacialBoltAnimations) Effects.drawGlacialBoltAnimations(currentGs, dt);
+      if (Effects.drawMagmaBoltAnimations) Effects.drawMagmaBoltAnimations(currentGs, dt);
+      if (Effects.drawPummelKnockbackAnimations) Effects.drawPummelKnockbackAnimations(currentGs, dt);
+      if (Effects.drawVentAnimations) Effects.drawVentAnimations(currentGs, dt);
+      if (Effects.drawAColdFarewellAnimations) Effects.drawAColdFarewellAnimations(currentGs, dt);
+      if (Effects.drawObsidianPillarAnimations) Effects.drawObsidianPillarAnimations(currentGs, dt);
+      if (Effects.drawTheReapersTollAnimations) Effects.drawTheReapersTollAnimations(currentGs, dt);
 
       // Track Blizzard Storms to provide smooth spawn-in and resolve/fade-out transitions
       if (!currentGs.gameStarted) {
@@ -1402,7 +1420,7 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
       // Draw active Blizzard Storms with smooth spawn-in transition
       if (currentGs.blizzardStorms && currentGs.blizzardStorms.length > 0) {
         currentGs.blizzardStorms.forEach((storm, sIdx) => {
-          storm._spawnProgress = Math.min(1, (storm._spawnProgress || 0) + 0.06);
+          storm._spawnProgress = Math.min(1, (storm._spawnProgress || 0) + 0.06 * envDtScale);
           const eased = 1 - Math.pow(1 - storm._spawnProgress, 3);
           drawSingleBlizzardStorm(storm, sIdx, eased, 0.45 + 0.55 * eased);
         });
@@ -1412,7 +1430,7 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
       if (currentGs.dyingBlizzardStorms && currentGs.dyingBlizzardStorms.length > 0) {
         for (let d = currentGs.dyingBlizzardStorms.length - 1; d >= 0; d--) {
           const ds = currentGs.dyingBlizzardStorms[d];
-          ds.fadeLife -= 0.035;
+          ds.fadeLife -= 0.035 * envDtScale;
           if (ds.fadeLife <= 0) {
             currentGs.dyingBlizzardStorms.splice(d, 1);
             continue;
@@ -1580,7 +1598,7 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
       // Draw dying / thawing Glacial Fracture Remnants (smooth melting exit transition)
       for (let dIdx = currentGs.dyingGlacialRemnants.length - 1; dIdx >= 0; dIdx--) {
         const dying = currentGs.dyingGlacialRemnants[dIdx];
-        dying.thawLife -= 0.024; // ~40 frames smooth thaw
+        dying.thawLife -= 0.024 * envDtScale; // ~40 frames smooth thaw
         if (dying.thawLife <= 0) {
           currentGs.dyingGlacialRemnants.splice(dIdx, 1);
           continue;
@@ -1636,24 +1654,24 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
 
         ctx.restore();
       }
-      if (Effects.drawFrostfallBlessingAnimations) Effects.drawFrostfallBlessingAnimations(currentGs);
-      if (Effects.drawGuardianSaveAnimations) Effects.drawGuardianSaveAnimations(ctx, currentGs);
-      if (Effects.drawFateLinkAnimations) Effects.drawFateLinkAnimations(ctx, currentGs);
-      if (Effects.drawReignOfFireAnimations) Effects.drawReignOfFireAnimations(currentGs);
-      if (Effects.drawDeathMeteorAnimations) Effects.drawDeathMeteorAnimations(currentGs);
+      if (Effects.drawFrostfallBlessingAnimations) Effects.drawFrostfallBlessingAnimations(currentGs, dt);
+      if (Effects.drawGuardianSaveAnimations) Effects.drawGuardianSaveAnimations(ctx, currentGs, dt);
+      if (Effects.drawFateLinkAnimations) Effects.drawFateLinkAnimations(ctx, currentGs, dt);
+      if (Effects.drawReignOfFireAnimations) Effects.drawReignOfFireAnimations(currentGs, dt);
+      if (Effects.drawDeathMeteorAnimations) Effects.drawDeathMeteorAnimations(currentGs, dt);
 
       // Shield break shatter animations
       if (Effects.drawShieldBreakAnimations) {
-        Effects.drawShieldBreakAnimations(ctx, currentGs);
+        Effects.drawShieldBreakAnimations(ctx, currentGs, dt);
       }
 
       // Shrine dynamic ambient & atmospheric effects (Basin micro-bubbles, vapors, etc.)
-      drawAllShrineEffects(ctx, currentGs, CS);
+      drawAllShrineEffects(ctx, currentGs, CS, dt);
 
-      if (Effects.drawShrineEffects) Effects.drawShrineEffects(currentGs);
+      if (Effects.drawShrineEffects) Effects.drawShrineEffects(currentGs, dt);
 
       // ── Cast-frame ability animations (ring expand + spike rays per frame) ──
-      drawCastAnimations(ctx, currentGs, CS);
+      drawCastAnimations(ctx, currentGs, CS, dt);
 
       // --- Ambient Elemental Territory Effects & Contested Frontline Particle Tension ---
       const isReducedMotion = typeof window !== 'undefined' && (
@@ -1688,7 +1706,7 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
             const nxFrost = -nxAsh;
             const nyFrost = -nyAsh;
 
-            const numTensionParticles = Math.min(22, Math.max(10, Math.floor(len / 10)));
+            const numTensionParticles = 0;
 
             for (let i = 0; i < numTensionParticles; i++) {
               const t = (i + 0.5) / numTensionParticles;

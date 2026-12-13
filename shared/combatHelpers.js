@@ -47,11 +47,11 @@ export function applyShieldAbsorption(defender, incomingDmg, gameState, { mutate
     if (shieldHp <= 0) continue;
 
     const absorbed = Math.min(remaining, shieldHp);
-    remaining = Math.max(0, remaining - absorbed);
-    totalAbsorbed += absorbed;
+    remaining = Math.max(0, Math.round((remaining - absorbed) * 10) / 10);
+    totalAbsorbed = Math.round((totalAbsorbed + absorbed) * 10) / 10;
 
     if (mutate) {
-      shield.hp = shieldHp - absorbed;
+      shield.hp = Math.max(0, Math.round((shieldHp - absorbed) * 10) / 10);
       if (shield.hp <= 0) {
         depletedIndices.add(idx);
         if (shield.name === "ObsidianPillarShield" || shield.onBreak === "magmaShards") {
@@ -82,7 +82,22 @@ export function applyShieldAbsorption(defender, incomingDmg, gameState, { mutate
   return { remainingDmg: remaining, absorbed: totalAbsorbed };
 }
 
-export function applyAbilityDamage(target, amount, gameState, { bypassShields = false } = {}) {
+/**
+ * Computes effective pushback distance after resistance for heavier units.
+ * Steadfast units resist all pushback (0). Units with Control >= 1.0 resist 1 tile.
+ */
+export function getPushbackDistance(target, baseDistance, gs) {
+  if (!target || baseDistance <= 0) return 0;
+  if (target.key === "snowYeti" || target.isSteadfast || target.hasPermanentSteadfast) return 0;
+  let ctrl = typeof target.control === "number" ? target.control : 0.1;
+  if (gs?.factionPassives?.[target.team]?.ascension?.GlacialSpread) {
+    ctrl += 0.3;
+  }
+  if (ctrl >= 1.0) return Math.max(0, baseDistance - 1);
+  return baseDistance;
+}
+
+export function applyAbilityDamage(target, amount, gameState, { bypassShields = false, mirrorFateLink = true } = {}) {
   if (!target || amount <= 0) return { actualDmg: 0, absorbed: 0 };
   if (
     (target.key === "snowFrostLord" && target.hasHelpFromAboveActive) ||
@@ -110,6 +125,23 @@ export function applyAbilityDamage(target, amount, gameState, { bypassShields = 
   if (Math.abs(target.currentHp - Math.round(target.currentHp)) < 1e-4) {
     target.currentHp = Math.round(target.currentHp);
   }
+
+  if (mirrorFateLink && actualDmg > 0 && Array.isArray(gameState?.fateLinks) && Array.isArray(gameState?.pieces)) {
+    gameState.fateLinks.forEach((fl) => {
+      if (fl.sourceId !== target.id) return;
+      const boundEnemy = gameState.pieces.find((p) => p.id === fl.targetId);
+      if (!boundEnemy) return;
+      applyAbilityDamage(boundEnemy, actualDmg, gameState, { bypassShields: true, mirrorFateLink: false });
+      gameState.events = gameState.events || [];
+      gameState.events.push({
+        type: "ANIMATION",
+        name: "FateLinkMirror",
+        sourceId: target.id,
+        targetId: boundEnemy.id
+      });
+    });
+  }
+
   return { actualDmg, absorbed };
 }
 
@@ -146,6 +178,17 @@ export function applyDebuffToPiece(target, sourceTeam, debuffSpec = {}, gs) {
   } else if (kind === "marked") {
     gs.markedPieces = gs.markedPieces || [];
     gs.markedPieces.push({ targetId: target.id, duration: debuffSpec.duration || 2 });
+  } else if (kind === "frostbite") {
+    gs.debuffs = gs.debuffs || [];
+    gs.debuffs = gs.debuffs.filter((d) => !(d.pieceId === target.id && d.type === "frostbite"));
+    gs.debuffs.push({
+      pieceId: target.id,
+      type: "frostbite",
+      name: "Frostbite",
+      strDebuff: debuffSpec.strDebuff || 0.5,
+      agiDebuff: debuffSpec.agiDebuff || 0.3,
+      duration: debuffSpec.duration || 2
+    });
   } else if (kind === "debuffEntry") {
     gs.debuffs = gs.debuffs || [];
     gs.debuffs.push({

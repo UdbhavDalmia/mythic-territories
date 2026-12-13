@@ -27,10 +27,12 @@ export const DEATH_METEOR_VALUES = {
  * Checks circle-cell geometric intersection for radius AoE
  */
 export function cellIntersectsCircle(cellR, cellC, circleR, circleC, radius) {
-  const closestX = Math.max(cellC, Math.min(circleC, cellC + 1));
-  const closestY = Math.max(cellR, Math.min(circleR, cellR + 1));
-  const distanceX = circleC - closestX;
-  const distanceY = circleR - closestY;
+  const cx = circleC + 0.5;
+  const cy = circleR + 0.5;
+  const closestX = Math.max(cellC, Math.min(cx, cellC + 1));
+  const closestY = Math.max(cellR, Math.min(cy, cellR + 1));
+  const distanceX = cx - closestX;
+  const distanceY = cy - closestY;
   return (distanceX * distanceX + distanceY * distanceY) <= (radius * radius);
 }
 
@@ -141,10 +143,8 @@ export function handleDeathMeteorLethal(piece, gs, flashOrContext, optContext) {
           if (p.key === 'ashAshTyrant' && p.hasDeathMeteorInvincibility) {
             return;
           }
-          const maxHp = p.maxHp || p.stats?.hp || 5;
-          const curHp = typeof p.currentHp === 'number' ? p.currentHp : maxHp;
           const dmg = p.team !== piece.team ? DEATH_METEOR_VALUES.enemyDamage : DEATH_METEOR_VALUES.allyDamage;
-          p.currentHp = Math.max(0, Math.round((curHp - dmg) * 10) / 10);
+          applyAbilityDamage(p, dmg, gs);
         }
       });
     }

@@ -75,7 +75,7 @@ export function getOrCreatePlayerId() {
 
   let pid = null;
   try {
-    pid = sessionStorage.getItem('mythic_pid_' + tabId) || localStorage.getItem('mythic_player_id');
+    pid = sessionStorage.getItem('mythic_pid_' + tabId);
   } catch (_) {
     // Storage restricted
   }
@@ -86,7 +86,6 @@ export function getOrCreatePlayerId() {
 
   try {
     sessionStorage.setItem('mythic_pid_' + tabId, pid);
-    localStorage.setItem('mythic_player_id', pid);
   } catch (_) {
     // Storage restricted
   }

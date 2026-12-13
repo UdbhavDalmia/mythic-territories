@@ -1,0 +1,190 @@
+import * as C from './constants.js';
+
+const ARRAY_FIELDS = [
+  'territoryTrails', 'voidSquares', 'elementalCores', 'fateLinks',
+  'TheReapersTolls', 'reignOfFires', 'frostfallBlessings',
+  'glacialFractureZones', 'blizzardStorms', 'spikeRains', 'wallPoints',
+  'pendingCaptures', 'glacialWalls', 'markedPieces', 'unstableGrounds',
+  'specialTerrains', 'shields', 'temporaryBoosts', 'debuffs',
+  'voidScarSquares', 'deathMeteors'
+];
+
+/**
+ * Serializes mutable game state into a compact JSON string, stripping circular
+ * piece object references and UI/asset dictionaries while preserving ID links.
+ */
+export function serializeGameStatePayload(gs, { maxEvents = 20 } = {}) {
+  if (!gs) return null;
+  const trimmedPieces = (gs.pieces || []).map((piece) => {
+    if (!piece) return piece;
+    const { name, description, lore, ...rest } = piece;
+    if (piece.ability) {
+      const { description: abilityDescription, ...ability } = piece.ability;
+      rest.ability = ability;
+    }
+    return rest;
+  });
+
+  let abilityContext = null;
+  if (gs.abilityContext) {
+    const { piece, ...restCtx } = gs.abilityContext;
+    abilityContext = {
+      ...restCtx,
+      piece: piece?.id != null ? { id: piece.id } : (piece || null)
+    };
+  }
+
+  return JSON.stringify({
+    pieces: trimmedPieces,
+    pieceIdCounter: gs.pieceIdCounter,
+    turnCount: gs.turnCount,
+    currentTurn: gs.currentTurn,
+    currentState: gs.currentState,
+    events: (gs.events || []).slice(-maxEvents),
+    selectedPiece: gs.selectedPiece?.id != null ? { id: gs.selectedPiece.id } : null,
+    snowTerritory: Array.from(gs.snowTerritory || []),
+    ashTerritory: Array.from(gs.ashTerritory || []),
+    territoryTrails: gs.territoryTrails || [],
+    territoryCaptureTurn: gs.territoryCaptureTurn || {},
+    voidSquares: gs.voidSquares || [],
+    elementalCores: gs.elementalCores || [],
+    fateLinks: gs.fateLinks || [],
+    TheReapersTolls: gs.TheReapersTolls || [],
+    reignOfFires: gs.reignOfFires || [],
+    frostfallBlessings: gs.frostfallBlessings || [],
+    glacialFractureZones: gs.glacialFractureZones || [],
+    blizzardStorms: gs.blizzardStorms || [],
+    spikeRains: gs.spikeRains || [],
+    wallPoints: gs.wallPoints || [],
+    pendingCaptures: gs.pendingCaptures || [],
+    timers: gs.timers || { snow: 600, ash: 600 },
+    gameOver: !!gs.gameOver,
+    winner: gs.winner || null,
+    shrineChargeLevel: gs.shrineChargeLevel || 0,
+    shrineIsOverloaded: !!gs.shrineIsOverloaded,
+    glacialWalls: gs.glacialWalls || [],
+    markedPieces: (gs.markedPieces || []).map((item) => (
+      item?.target ? { ...item, target: undefined } : item
+    )),
+    unstableGrounds: (gs.unstableGrounds || []).filter(Boolean).map((ground) => ({
+      ...ground,
+      creator: typeof ground.creator === 'object' && ground.creator !== null
+        ? ground.creator.id
+        : ground.creator
+    })),
+    specialTerrains: gs.specialTerrains || [],
+    shields: (gs.shields || []).map((shield) => (
+      shield?.piece ? { ...shield, piece: undefined } : shield
+    )),
+    temporaryBoosts: (gs.temporaryBoosts || []).map((boost) => (
+      boost?.piece ? { ...boost, piece: undefined } : boost
+    )),
+    debuffs: (gs.debuffs || []).map((debuff) => (
+      debuff?.piece ? { ...debuff, piece: undefined } : debuff
+    )),
+    abilityContext,
+    factionPassives: gs.factionPassives || null,
+    ascensionHolders: gs.ascensionHolders || null,
+    rngCounter: gs.rngCounter || 0,
+    pendingAscension: gs.pendingAscension || null,
+    voidScarSquares: gs.voidScarSquares || [],
+    deathMeteors: gs.deathMeteors || [],
+    trappedPiece: gs.trappedPiece || null,
+    gameStarted: gs.gameStarted !== undefined ? gs.gameStarted : true,
+    battleStartTime: gs.battleStartTime || null
+  });
+}
+
+/**
+ * Rehydrates parsed state in place: rebuilds Sets, defaults array fields,
+ * restores piece metadata/abilities, and re-links live piece references.
+ */
+export function rehydrateGameStateObject(state) {
+  if (!state) return state;
+
+  state.pieces = state.pieces || [];
+  state.events = state.events || [];
+  for (const field of ARRAY_FIELDS) {
+    state[field] = state[field] || [];
+  }
+  state.territoryCaptureTurn = state.territoryCaptureTurn || {};
+  state.ascensionHolders = state.ascensionHolders || {};
+  state.rngCounter = state.rngCounter || 0;
+
+  if (Array.isArray(state.snowTerritory)) state.snowTerritory = new Set(state.snowTerritory);
+  else if (!(state.snowTerritory instanceof Set)) state.snowTerritory = new Set();
+
+  if (Array.isArray(state.ashTerritory)) state.ashTerritory = new Set(state.ashTerritory);
+  else if (!(state.ashTerritory instanceof Set)) state.ashTerritory = new Set();
+
+  const pieceMap = new Map(state.pieces.filter(Boolean).map((piece) => [piece.id, piece]));
+  if (state.pieceIdCounter === undefined) {
+    let maxId = -1;
+    pieceMap.forEach((_, id) => {
+      if (typeof id === 'number' && id > maxId) maxId = id;
+    });
+    state.pieceIdCounter = maxId + 1;
+  }
+
+  if (state.selectedPiece?.id != null) {
+    state.selectedPiece = pieceMap.get(state.selectedPiece.id) || null;
+  }
+  if (state.abilityContext?.piece?.id != null) {
+    state.abilityContext.piece = pieceMap.get(state.abilityContext.piece.id) || null;
+  }
+
+  const relink = (items, idField, objectField) => {
+    for (const item of items) {
+      if (item?.[idField] != null && pieceMap.has(item[idField])) {
+        item[objectField] = pieceMap.get(item[idField]);
+      }
+    }
+  };
+  relink(state.shields, 'pieceId', 'piece');
+  relink(state.temporaryBoosts, 'pieceId', 'piece');
+  relink(state.debuffs, 'pieceId', 'piece');
+  relink(state.markedPieces, 'targetId', 'target');
+
+  for (const ground of state.unstableGrounds) {
+    if (!ground) continue;
+    const creatorId = typeof ground.creator === 'object' && ground.creator !== null
+      ? ground.creator.id
+      : ground.creator;
+    if (creatorId != null && pieceMap.has(creatorId)) {
+      ground.creator = pieceMap.get(creatorId);
+    }
+  }
+
+  for (const piece of state.pieces) {
+    if (!piece?.key) continue;
+    const definition = C.PIECE_TYPES[piece.key] || {};
+    if (!piece.name) piece.name = definition.name || piece.key;
+    if (piece.ability && definition.ability) {
+      const abilityKey = piece.ability.key || definition.ability.key || definition.ability.name;
+      piece.ability = {
+        ...(C.ABILITIES[abilityKey] || {}),
+        ...definition.ability,
+        ...piece.ability
+      };
+    }
+    if (piece.veteranAbility && definition.veteranAbility) {
+      piece.veteranAbility = {
+        ...definition.veteranAbility,
+        ...piece.veteranAbility
+      };
+    }
+  }
+
+  return state;
+}
+
+export function parseAndRehydrateState(rawOrStr, { logError = false } = {}) {
+  if (!rawOrStr) return null;
+  try {
+    const parsed = typeof rawOrStr === 'string' ? JSON.parse(rawOrStr) : rawOrStr;
+    return rehydrateGameStateObject(parsed);
+  } catch (err) {
+    if (logError) console.error('Failed to parse game state:', err);
+    return null;
+  }
+}

@@ -51,6 +51,7 @@ class SoundEngine {
     this.sfxGain = null;
     this.bgmSource = null;
     this.audioBufferCache = new Map();
+    this.inflightBufferLoads = new Map();
     this.missingAudioSrcs = new Set();
     this.loopingSfx = new Map();
     this.currentTrackKey = null;
@@ -102,6 +103,10 @@ class SoundEngine {
     return () => this.subscribers.delete(listener);
   }
 
+  _getEffectiveSfxVolume() {
+    return this.sfxMuted ? 0 : this.sfxVolume;
+  }
+
   _getAudioContext() {
     if (!this.ctx && typeof window !== 'undefined') {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -111,6 +116,7 @@ class SoundEngine {
         this.bgmGain.gain.setValueAtTime(this._getEffectiveBgmVolume(), this.ctx.currentTime);
         this.bgmGain.connect(this.ctx.destination);
         this.sfxGain = this.ctx.createGain();
+        this.sfxGain.gain.setValueAtTime(this._getEffectiveSfxVolume(), this.ctx.currentTime);
         this.sfxGain.connect(this.ctx.destination);
       }
     }
@@ -156,24 +162,34 @@ class SoundEngine {
     if (this.audioBufferCache.has(src)) {
       return this.audioBufferCache.get(src);
     }
+    if (this.inflightBufferLoads.has(src)) {
+      return this.inflightBufferLoads.get(src);
+    }
     const ctx = this._getAudioContext();
     if (!ctx) return null;
 
-    try {
-      const response = await fetch(src);
-      if (!response.ok) {
+    const loadPromise = (async () => {
+      try {
+        const response = await fetch(src);
+        if (!response.ok) {
+          this.missingAudioSrcs.add(src);
+          return null;
+        }
+        const arrayBuffer = await response.arrayBuffer();
+        const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+        this.audioBufferCache.set(src, audioBuffer);
+        return audioBuffer;
+      } catch (err) {
         this.missingAudioSrcs.add(src);
+        console.warn(`[SoundEngine] Failed to load/decode audio buffer: ${src}`, err);
         return null;
+      } finally {
+        this.inflightBufferLoads.delete(src);
       }
-      const arrayBuffer = await response.arrayBuffer();
-      const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
-      this.audioBufferCache.set(src, audioBuffer);
-      return audioBuffer;
-    } catch (err) {
-      this.missingAudioSrcs.add(src);
-      console.warn(`[SoundEngine] Failed to load/decode audio buffer: ${src}`, err);
-      return null;
-    }
+    })();
+
+    this.inflightBufferLoads.set(src, loadPromise);
+    return loadPromise;
   }
 
   async _preloadTrack(trackKey) {
@@ -319,7 +335,6 @@ class SoundEngine {
 
     if (this.ctx && this.bgmGain) {
       const now = this.ctx.currentTime;
-      this.mainBgmGain = this.bgmGain;
       this.bgmGain.gain.cancelScheduledValues(now);
       this.bgmGain.gain.setValueAtTime(this._getEffectiveBgmVolume(), now);
     }
@@ -350,17 +365,15 @@ class SoundEngine {
     }
     const track = SFX_TRACKS[sfxKey];
     if (!track) return;
-    if (this.audioBufferCache.has(sfxKey)) {
-      const buffer = this.audioBufferCache.get(sfxKey);
-      this._playBuffer(buffer, this.sfxGain, volumeScale);
-      return;
+    let buffer = this.audioBufferCache.get(track.src) ||
+      (track.fallback && this.missingAudioSrcs.has(track.src) ? this.audioBufferCache.get(track.fallback) : null);
+    if (!buffer) {
+      buffer = await this._loadBuffer(track.src);
+      if (!buffer && track.fallback) {
+        buffer = await this._loadBuffer(track.fallback);
+      }
     }
-    let buffer = await this._loadBuffer(track.src);
-    if (!buffer && track.fallback) {
-      buffer = await this._loadBuffer(track.fallback);
-    }
-    if (!buffer) return;
-    this.audioBufferCache.set(sfxKey, buffer);
+    if (!buffer || this.sfxMuted || this.sfxVolume <= 0) return;
     this._playBuffer(buffer, this.sfxGain, volumeScale);
   }
 
@@ -377,16 +390,15 @@ class SoundEngine {
 
     this.loopingSfx.set(sfxKey, { pending: true });
 
-    let buffer = this.audioBufferCache.get(sfxKey) || await this._loadBuffer(track.src);
+    let buffer = this.audioBufferCache.get(track.src) || await this._loadBuffer(track.src);
     if (!buffer && track.fallback) {
-      buffer = await this._loadBuffer(track.fallback);
+      buffer = this.audioBufferCache.get(track.fallback) || await this._loadBuffer(track.fallback);
     }
     const entry = this.loopingSfx.get(sfxKey);
     if (!buffer || !entry || entry.cancelled) {
       this.loopingSfx.delete(sfxKey);
       return;
     }
-    this.audioBufferCache.set(sfxKey, buffer);
 
     const source = ctx.createBufferSource();
     source.buffer = buffer;
@@ -450,7 +462,8 @@ class SoundEngine {
     source.buffer = buffer;
     const playGain = ctx.createGain();
     const now = ctx.currentTime;
-    const targetVol = Math.min(Math.max(this.sfxVolume * volumeScale, 0), 1);
+    const base = gainNode && gainNode === this.sfxGain ? 1 : this._getEffectiveSfxVolume();
+    const targetVol = Math.min(Math.max(base * volumeScale, 0), 1);
     playGain.gain.setValueAtTime(targetVol, now);
     source.connect(playGain);
     playGain.connect(gainNode);
@@ -463,15 +476,10 @@ class SoundEngine {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(STORAGE_KEYS.SFX_VOLUME, clamped.toString());
     }
-    const ctx = this._getAudioContext();
-    if (ctx && this.loopingSfx.size > 0) {
-      const now = ctx.currentTime;
-      this.loopingSfx.forEach((entry) => {
-        if (entry?.gainNode) {
-          const target = this.sfxMuted ? 0 : Math.min(Math.max(clamped * 0.45, 0), 1);
-          entry.gainNode.gain.setTargetAtTime(target, now, 0.05);
-        }
-      });
+    if (this.ctx && this.sfxGain) {
+      const now = this.ctx.currentTime;
+      this.sfxGain.gain.cancelScheduledValues(now);
+      this.sfxGain.gain.setValueAtTime(this._getEffectiveSfxVolume(), now);
     }
     this._notify();
   }
@@ -484,6 +492,11 @@ class SoundEngine {
     this.sfxMuted = Boolean(muted);
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(STORAGE_KEYS.SFX_MUTED, this.sfxMuted ? 'true' : 'false');
+    }
+    if (this.ctx && this.sfxGain) {
+      const now = this.ctx.currentTime;
+      this.sfxGain.gain.cancelScheduledValues(now);
+      this.sfxGain.gain.setValueAtTime(this._getEffectiveSfxVolume(), now);
     }
     if (this.sfxMuted) {
       this.stopAllLoopingSfx(0.2);

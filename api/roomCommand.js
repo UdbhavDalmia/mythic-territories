@@ -2,10 +2,16 @@ const ALLOWED_ORIGINS = new Set([
   'https://mythicterritories.web.app',
   'https://mythic-territories-game.firebaseapp.com',
   'https://mythic-territories-game.web.app',
+  'https://mythic-territories.vercel.app',
   'https://mythic-territories.xyz',
+  'https://www.mythic-territories.xyz',
   'http://localhost:5173',
   'http://127.0.0.1:5173'
 ]);
+
+const FIREBASE_PROJECT_ID = 'mythic-territories-game';
+const FIREBASE_JWKS_URL = new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com');
+let jwksCache = null;
 
 function setCors(req, res) {
   const origin = req.headers?.origin;
@@ -14,6 +20,7 @@ function setCors(req, res) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Max-Age', '86400');
     return true;
   }
   return !origin;
@@ -36,16 +43,15 @@ export default async function handler(req, res) {
       import('jose'),
       import('../server/functions.js')
     ]);
-    const FIREBASE_PROJECT_ID = 'mythic-territories-game';
-    const FIREBASE_JWKS = createRemoteJWKSet(
-      new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com')
-    );
+    if (!jwksCache) {
+      jwksCache = createRemoteJWKSet(FIREBASE_JWKS_URL);
+    }
     const authHeader = req.headers.authorization || '';
     const match = authHeader.match(/^Bearer\s+(.+)$/i);
     if (!match) {
       return res.status(401).json({ error: { message: 'Authentication required.' } });
     }
-    const { payload } = await jwtVerify(match[1], FIREBASE_JWKS, {
+    const { payload } = await jwtVerify(match[1], jwksCache, {
       issuer: `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`,
       audience: FIREBASE_PROJECT_ID
     });
@@ -62,6 +68,7 @@ export default async function handler(req, res) {
       'not-found': 404,
       'invalid-argument': 400,
       'failed-precondition': 412,
+      'aborted': 409,
       'resource-exhausted': 429
     };
     const status = statusMap[err?.code] || 500;

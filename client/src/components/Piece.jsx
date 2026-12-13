@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { loadGsap } from '../services/gsap.js';
 import { IMAGES, PIECE_TYPES } from '@shared/constants.js';
-import { getEffectivePower } from '@shared/utils.js';
+import { getEffectiveStrength } from '@shared/utils.js';
 import { Shield } from "lucide-react";
 
 let cachedGsap = null;
@@ -34,6 +34,14 @@ function Piece({
   const handledMeteorOriginRef = useRef(null);
   
   const [damageTexts, setDamageTexts] = useState([]);
+  const damageTimersRef = useRef(new Set());
+
+  useEffect(() => {
+    return () => {
+      damageTimersRef.current.forEach(t => clearTimeout(t));
+      damageTimersRef.current.clear();
+    };
+  }, []);
 
   // Shield state tracking for spawn-in and shatter-out break animations
   const isShieldActive = !!(piece.hasDeathMeteorInvincibility || piece.hasHelpFromAboveActive);
@@ -42,7 +50,9 @@ function Piece({
   const [shieldBreakFaction, setShieldBreakFaction] = useState(null);
 
   useEffect(() => {
-    if (prevShieldActive.current && !isShieldActive) {
+    const wasActive = prevShieldActive.current;
+    prevShieldActive.current = isShieldActive;
+    if (wasActive && !isShieldActive) {
       setShieldBreaking(true);
       setShieldBreakFaction(piece.key === 'snowFrostLord' ? 'snow' : 'ash');
       const timer = setTimeout(() => {
@@ -50,7 +60,6 @@ function Piece({
       }, 650);
       return () => clearTimeout(timer);
     }
-    prevShieldActive.current = isShieldActive;
   }, [isShieldActive, piece.key]);
 
   // Faction themes
@@ -183,9 +192,11 @@ function Piece({
       }
       
       // Clear damage text after animation
-      setTimeout(() => {
+      const dmgTimer = setTimeout(() => {
+        damageTimersRef.current.delete(dmgTimer);
         setDamageTexts(prev => prev.filter(t => t.id !== id));
       }, 950);
+      damageTimersRef.current.add(dmgTimer);
     }
     prevHp.current = currentHp;
   }, [piece.currentHp]);
@@ -283,7 +294,7 @@ function Piece({
   const teamBadgeKey = piece.team === 'snow' ? 'ice' : (piece.team === 'ash' ? 'ash' : null);
   let badgeSrc = null;
   if (teamBadgeKey) {
-    const eff = Math.floor(getEffectivePower(piece, gameState) || 0);
+    const eff = Math.floor(getEffectiveStrength(piece, gameState) || 0);
     const idx = Math.max(0, Math.min(7, eff));
     badgeSrc = idx === 0 ? `/badges/${teamBadgeKey}-p0.svg` : `/badges/${teamBadgeKey}-p${idx}.webp`;
   }
@@ -294,8 +305,14 @@ function Piece({
   return (
     <div 
       ref={pieceRef}
+      data-piece-id={piece.id}
       aria-hidden="true"
-      style={{ opacity: piece.isSummoning ? 0 : 1 }}
+      style={{
+        opacity: piece.isSummoning ? 0 : 1,
+        transform: (piece.renderOffsetX || piece.renderOffsetY)
+          ? `translate(${piece.renderOffsetX || 0}px, ${piece.renderOffsetY || 0}px)`
+          : undefined
+      }}
       className={`absolute w-[10%] h-[10%] ${piece.isAnimating ? 'z-40' : 'z-20'} flex items-center justify-center ${piece.isSummoning ? 'pointer-events-none' : 'cursor-pointer'} select-none transition-opacity duration-200`}
       onClick={(e) => {
         e.stopPropagation();
@@ -571,10 +588,10 @@ export default React.memo(Piece, (prev, next) => {
     }
   }
 
-  // Check if effective power changed for badge display
-  const prevPower = Math.floor(getEffectivePower(prev.piece, prev.gameState) || 0);
-  const nextPower = Math.floor(getEffectivePower(next.piece, next.gameState) || 0);
-  if (prevPower !== nextPower) return false;
+  // Check if effective strength changed for badge display
+  const prevStr = Math.floor(getEffectiveStrength(prev.piece, prev.gameState) || 0);
+  const nextStr = Math.floor(getEffectiveStrength(next.piece, next.gameState) || 0);
+  if (prevStr !== nextStr) return false;
 
   return true;
 });

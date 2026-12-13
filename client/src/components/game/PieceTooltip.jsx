@@ -14,10 +14,10 @@ export function formatHp(v) {
 export function generatePieceInfoHtml(piece, gameState) {
   if (!piece) return '';
   const typeInfo = C.PIECE_TYPES[piece.key] || {};
-  const effectivePower = E.getEffectivePower(piece, gameState, null, null);
+  const effectiveStrength = E.getEffectiveStrength(piece, gameState);
   let info = `<b>${typeInfo.name || 'Unit'}</b> (${piece.team?.charAt(0).toUpperCase() + piece.team?.slice(1)})<br>`;
 
-  const rawHp = piece.currentHp != null ? piece.currentHp : (piece.maxHp || effectivePower);
+  const rawHp = piece.currentHp != null ? piece.currentHp : (piece.maxHp || effectiveStrength);
   const hp = formatHp(rawHp);
   const rawMaxHp = piece.maxHp != null ? piece.maxHp : rawHp;
   const maxHp = formatHp(rawMaxHp);
@@ -50,15 +50,16 @@ export function generatePieceInfoHtml(piece, gameState) {
     const effAgi = E.getEffectiveAgility ? E.getEffectiveAgility(piece, gameState) : (piece.agility ?? s?.agility ?? 2);
     const effCtrl = E.getEffectiveControl ? E.getEffectiveControl(piece, gameState) : (piece.control ?? s?.control ?? 0.1);
     const rng = piece.range ?? s?.range ?? 1;
+    const defPct = Math.round((effDef / (effDef + 6)) * 100);
     info += `<div style="font-size:11px;color:#aac;margin-bottom:4px;display:flex;gap:6px;flex-wrap:wrap;">`;
-    info += `<span title="Strength">Power ${formatHp(effStr)}</span>`;
-    info += `<span title="Defense">Defense ${formatHp(effDef)}</span>`;
+    info += `<span title="Strength">⚔️${formatHp(effStr)}</span>`;
+    info += `<span title="Defense (${defPct}% dmg reduction)">🛡️${formatHp(effDef)} (${defPct}%)</span>`;
     info += `<span title="Range">🎯${formatHp(rng)}</span>`;
     info += `<span title="Agility">💨${formatHp(effAgi)}</span>`;
     info += `<span title="Control">🌐${formatHp(effCtrl)}</span>`;
     info += `</div>`;
   } else {
-    info += `Power: ${formatHp(effectivePower)} (Base: ${typeInfo.power || 0})<br>`;
+    info += `STR: ${formatHp(effectiveStrength)}<br>`;
   }
 
   const boosts = [];
@@ -71,11 +72,21 @@ export function generatePieceInfoHtml(piece, gameState) {
   });
   if (boosts.length > 0) info += `<span class="buff-text" style="color:#44ffaa;font-size:11px;">${boosts.join('<br>')}</span><br>`;
 
+  const DEBUFF_LABELS = {
+    ColdFarewellAgi: 'Cold Farewell (-AGI)',
+    ColdFarewellControlLock: 'Cold Farewell (0 CTRL)',
+    FreezingGaleChill: 'Freezing Gale (-AGI)',
+    FreezingGaleAura: 'Freezing Gale Aura (-AGI)',
+    BitingCrosswindAgi: 'Biting Crosswind (-AGI)',
+    Hamstrung: 'Hamstrung'
+  };
   const debuffs = [];
   if ((gameState?.markedPieces || []).some(m => m.targetId === piece.id)) debuffs.push(`Marked (-${C.ABILITY_VALUES.MarkOfCinder.powerDebuff})`);
   (gameState?.debuffs || []).filter(d => d.pieceId === piece.id).forEach(debuff => {
-    const label = C.ABILITIES[debuff.name]?.name || debuff.name;
-    if (debuff.amount > 0) debuffs.push(`${label} (-${debuff.amount}, ${debuff.duration} turns)`);
+    const label = DEBUFF_LABELS[debuff.name] || C.ABILITIES[debuff.name]?.name || debuff.name || 'Debuff';
+    if (debuff.type === 'frostbite') {
+      debuffs.push(`Frostbite (-${debuff.strDebuff || 0.5} STR, -${debuff.agiDebuff || 0.3} AGI, ${debuff.duration} turns)`);
+    } else if (debuff.amount > 0) debuffs.push(`${label} (-${debuff.amount}, ${debuff.duration} turns)`);
     else if (debuff.amount < 0) debuffs.push(`${label} (${debuff.amount}, ${debuff.duration} turns)`);
     else if (debuff.name === 'Hamstrung' || debuff.name === 'ColdFarewellControlLock') debuffs.push(`${label} (${debuff.duration} turns)`);
   });

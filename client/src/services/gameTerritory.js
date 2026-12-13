@@ -4,7 +4,7 @@ import { TEAM_PIECES } from '@shared/constants.js';
 export const INITIAL_SNOW_KEYS = TEAM_PIECES?.snow ? Object.values(TEAM_PIECES.snow) : [
   'snowFrostLord',
   'snowSoulLinker',
-  'snowRampagingYeti',
+  'snowYeti',
   'snowIceWeaver',
   'snowGlacialMage',
   'snowSoulFreeze',
@@ -40,7 +40,9 @@ export function calculateDynamicTerritoryAreas(gs) {
   const piecesKey = gs._piecesKey || gs.pieces
     .map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.power},${p.isVeteran ? 1 : 0}`)
     .join('|');
-  gs._piecesKey = piecesKey;
+  if (!gs._piecesKey && !Object.isFrozen(gs)) {
+    gs._piecesKey = piecesKey;
+  }
 
   // Ensure gs.voronoiData is populated
   if (!gs.voronoiData) {
@@ -77,23 +79,26 @@ export function calculateDynamicTerritoryAreas(gs) {
 }
 
 let lastPiecesRef = null;
-let lastPiecesCount = -1;
+let lastPiecesSignature = '';
 let lastFallenCache = {
   fallenSnow: [],
   fallenAsh: []
 };
 
 export function getFallenUnits(pieces) {
-  const count = pieces ? pieces.length : 0;
-  if (pieces === lastPiecesRef && lastPiecesRef !== null && count === lastPiecesCount) {
+  const signature = Array.isArray(pieces)
+    ? pieces.map(p => (!p || (typeof p.currentHp === 'number' && p.currentHp <= 0)) ? '' : `${p.team}:${p.key}`).join(',')
+    : '';
+  if (pieces === lastPiecesRef && lastPiecesRef !== null && signature === lastPiecesSignature) {
     return lastFallenCache;
   }
-  const aliveSnowKeys = new Set(pieces ? pieces.filter(p => p.team === 'snow').map(p => p.key) : []);
-  const aliveAshKeys = new Set(pieces ? pieces.filter(p => p.team === 'ash').map(p => p.key) : []);
+  const aliveList = (pieces || []).filter(p => p && (typeof p.currentHp !== 'number' || p.currentHp > 0));
+  const aliveSnowKeys = new Set(aliveList.filter(p => p.team === 'snow').map(p => p.key));
+  const aliveAshKeys = new Set(aliveList.filter(p => p.team === 'ash').map(p => p.key));
   const fallenSnow = INITIAL_SNOW_KEYS.filter(k => !aliveSnowKeys.has(k));
   const fallenAsh = INITIAL_ASH_KEYS.filter(k => !aliveAshKeys.has(k));
   lastPiecesRef = pieces;
-  lastPiecesCount = count;
+  lastPiecesSignature = signature;
   lastFallenCache = { fallenSnow, fallenAsh };
   return lastFallenCache;
 }
@@ -105,7 +110,7 @@ export function resetTerritoryCache() {
     scores: { snow: 50.0, ash: 50.0, neutral: 0.0 }
   };
   lastPiecesRef = null;
-  lastPiecesCount = -1;
+  lastPiecesSignature = '';
   lastFallenCache = {
     fallenSnow: [],
     fallenAsh: []

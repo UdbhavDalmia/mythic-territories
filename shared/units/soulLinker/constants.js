@@ -5,7 +5,7 @@ export const SOUL_LINKER_STATS = {
   key: "snowSoulLinker",
   name: "Soul Linker",
   power: 3,
-  stats: { hp: 8, def: 2, strength: 3, range: 2, agility: 1.8, control: 0.8 },
+  stats: { hp: 9, def: 2, strength: 3, range: 1.4, agility: 1.8, control: 0.9 },
   ability: { name: "Fate Link", key: "FateLink" },
   veteranAbility: {
     key: "SoulAnchor",

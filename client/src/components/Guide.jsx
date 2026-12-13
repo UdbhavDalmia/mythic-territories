@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { loadGsap } from '../services/gsap.js';
 import { getMotionPreference } from '../services/motionPreference.js';
 import '@/styles/rules.css';
@@ -40,7 +40,6 @@ export default function Guide({ navigateTo }) {
   const [ascFaction, setAscFaction] = useState('snow');
   const [searchQuery, setSearchQuery] = useState('');
   const [pendingSearchTarget, setPendingSearchTarget] = useState(null);
-  const [tabIndicator, setTabIndicator] = useState(null);
   const pageRef = useRef(null);
   const tabNavRef = useRef(null);
   const tabRefs = useRef({});
@@ -81,32 +80,14 @@ export default function Guide({ navigateTo }) {
         { opacity: 0, y: 15 },
         { opacity: 1, y: 0, duration: 0.4, ease: 'power2.out', clearProps: 'transform' }
       );
+    }).catch(() => {
+      if (active && pageRef.current) pageRef.current.style.opacity = '1';
     });
     return () => {
       active = false;
       if (entrance) entrance.kill();
     };
   }, []);
-
-  useLayoutEffect(() => {
-    const nav = tabNavRef.current;
-    const activeButton = tabRefs.current[activeTab];
-    if (!nav || !activeButton) return;
-
-    const updateIndicator = () => {
-      setTabIndicator({
-        x: activeButton.offsetLeft,
-        y: activeButton.offsetTop,
-        width: activeButton.offsetWidth,
-        height: activeButton.offsetHeight
-      });
-    };
-
-    updateIndicator();
-    const observer = new ResizeObserver(updateIndicator);
-    observer.observe(nav);
-    return () => observer.disconnect();
-  }, [activeTab]);
 
   useEffect(() => {
     if (!pendingSearchTarget) return;
@@ -146,7 +127,7 @@ export default function Guide({ navigateTo }) {
       } else {
         navigateTo(dest);
       }
-    });
+    }).catch(() => navigateTo(dest));
   };
 
   const handleSearchResult = (result) => {
@@ -403,8 +384,9 @@ export default function Guide({ navigateTo }) {
                 </h2>
                 <div className="divide-y divide-slate-800/80">
                   {[
-                    { term: 'Agility', definition: 'How far a unit can move.', icon: Footprints },
-                    { term: 'Dynamic Power', definition: 'Dynamic Strength & Defense modified by boosts, status, and terrain.', icon: Zap },
+                    { term: 'Agility', definition: 'How far a unit can move; having ≥ 1.5 more Agility than an attacker triggers Glancing (-15% damage).', icon: Footprints },
+                    { term: 'Strength & Defense', definition: 'Combat stats modified by boosts, status, and terrain. Defense reduces damage by DEF / (DEF + 6).', icon: Zap },
+                    { term: 'Control', definition: 'Expands territory influence; heavier units with Control ≥ 1.0 resist 1 tile of pushback.', icon: Map },
                     { term: 'Territory', definition: 'Claimed squares showing your faction’s control and presence across the map.', icon: Map },
                     { term: 'Dazed', definition: 'The unit cannot act this turn.', icon: Shield }
                   ].map((item) => {
@@ -489,10 +471,14 @@ export default function Guide({ navigateTo }) {
                       </div>
                       <div className="flex items-start gap-2.5">
                         <span className="text-amber-400 font-bold">2.</span>
-                        <span className="leading-relaxed">Damage = your <strong className="text-amber-300 font-medium">Strength</strong> minus their <strong className="text-cyan-300 font-medium">Defense</strong> (always deals at least 1 damage).</span>
+                        <span className="leading-relaxed">Base damage = <strong className="text-amber-300 font-medium">Strength</strong> × 6 / (<strong className="text-cyan-300 font-medium">Defense</strong> + 6), rounded to 0.1.</span>
                       </div>
                       <div className="flex items-start gap-2.5">
                         <span className="text-amber-400 font-bold">3.</span>
+                        <span className="leading-relaxed">Combat modifiers: <strong className="text-emerald-300 font-medium">Momentum (+15%)</strong> for melee charges ≥ 2 tiles, <strong className="text-rose-300 font-medium">Point-Blank (-15%)</strong> for ranged attacks at melee range, and <strong className="text-sky-300 font-medium">Glancing (-15%)</strong> when defender Agility is ≥ 1.5 higher.</span>
+                      </div>
+                      <div className="flex items-start gap-2.5">
+                        <span className="text-amber-400 font-bold">4.</span>
                         <span className="leading-relaxed">Their HP goes down. When HP reaches 0, the unit dies and leaves the board.</span>
                       </div>
                     </div>

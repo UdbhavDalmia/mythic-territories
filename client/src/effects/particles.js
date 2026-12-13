@@ -1,23 +1,26 @@
 import * as C from '@shared/constants.js';
 import { initCastAnimations } from '../services/spriteAnimator.js';
 
-export function drawAttackTexts(ctx, gameState) {
+export function drawAttackTexts(ctx, gameState, dt = 16.67) {
   if (!gameState?.attackTexts?.length) return;
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
   ctx.font = `bold ${C.CELL_SIZE * 0.25}px Arial`;
   ctx.textAlign = 'center';
   for (let i = gameState.attackTexts.length - 1; i >= 0; i--) {
     const t = gameState.attackTexts[i];
-    t.alpha -= 0.03;
+    t.alpha -= 0.03 * dtScale;
     if (t.alpha <= 0) {
       gameState.attackTexts.splice(i, 1);
       continue;
     }
-    t.y += t.vy;
+    t.y += t.vy * dtScale;
     ctx.fillStyle = `rgba(255, 255, 255, ${t.alpha})`;
-    ctx.fillText(t.text, t.x, t.y);
+    const formattedText = String(t.text).replace(/-?\d+\.\d+/g, (m) => String(Number(parseFloat(m).toFixed(1))));
+    ctx.fillText(formattedText, t.x, t.y);
   }
 }
-export function drawMarkOfCinderSparks(ctx, gameState) {
+export function drawMarkOfCinderSparks(ctx, gameState, dt = 16.67) {
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
   gameState.markedPieces.forEach(m => {
     const piece = gameState.pieces.find(p => p.id === m.targetId);
 
@@ -34,8 +37,8 @@ export function drawMarkOfCinderSparks(ctx, gameState) {
 
   for (let i = gameState.markOfCinderSparks.length - 1; i >= 0; i--) {
     const p = gameState.markOfCinderSparks[i];
-    p.y += p.vy;
-    p.life -= 0.04;
+    p.y += p.vy * dtScale;
+    p.life -= 0.04 * dtScale;
     if (p.life <= 0) {
       gameState.markOfCinderSparks.splice(i, 1);
       continue;
@@ -51,25 +54,53 @@ export function drawMarkOfCinderSparks(ctx, gameState) {
 let snowParticlesPool = [];
 let ashParticlesPool = [];
 
-// Cache territory extraction across frames to eliminate GC thrashing
+// Cache territory extraction across frames while detecting in-place Set/trail mutations
 const cachedTerritory = {
-  snow: { raw: null, trails: null, trailsLen: -1, cells: [], set: new Set() },
-  ash: { raw: null, trails: null, trailsLen: -1, cells: [], set: new Set() }
+  snow: { raw: null, rawSig: null, trails: null, trailsSig: null, cells: [], set: new Set() },
+  ash: { raw: null, rawSig: null, trails: null, trailsSig: null, cells: [], set: new Set() }
 };
+
+function getTerritorySignature(territory) {
+  if (!territory) return '';
+  if (typeof territory.size === 'number') {
+    return Array.from(territory).join('|');
+  }
+  if (Array.isArray(territory)) {
+    return territory.map(item => (Array.isArray(item) ? item.join(',') : (item && typeof item === 'object' ? `${item.row ?? item.r},${item.col ?? item.c}` : String(item)))).join('|');
+  }
+  if (typeof territory === 'object') {
+    return Object.keys(territory).join('|');
+  }
+  return '';
+}
+
+function getTrailsSignature(territoryTrails, team) {
+  if (!Array.isArray(territoryTrails) || territoryTrails.length === 0) return '';
+  const parts = [];
+  for (let i = 0; i < territoryTrails.length; i++) {
+    const t = territoryTrails[i];
+    if (t?.team === team) {
+      parts.push(`${Math.round(t.row)},${Math.round(t.col)}`);
+    }
+  }
+  return parts.join('|');
+}
 
 function getTerritoryData(territory, territoryTrails, team) {
   const cache = cachedTerritory[team];
-  const trailsLen = Array.isArray(territoryTrails) ? territoryTrails.length : 0;
+  const rawSig = getTerritorySignature(territory);
+  const trailsSig = getTrailsSignature(territoryTrails, team);
 
-  if (cache.raw === territory && cache.trails === territoryTrails && cache.trailsLen === trailsLen) {
+  if (cache.rawSig === rawSig && cache.trailsSig === trailsSig) {
     return cache;
   }
 
   const cells = extractTerritoryCells(territory, territoryTrails, team);
   const set = new Set(cells.map(c => c.key));
   cache.raw = territory;
+  cache.rawSig = rawSig;
   cache.trails = territoryTrails;
-  cache.trailsLen = trailsLen;
+  cache.trailsSig = trailsSig;
   cache.cells = cells;
   cache.set = set;
   return cache;
@@ -127,8 +158,9 @@ function extractTerritoryCells(territory, territoryTrails, team) {
   return result;
 }
 
-export function drawParticles(ctx, gameState) {
+export function drawParticles(ctx, gameState, dt = 16.67) {
   if (!gameState || !ctx) return;
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
 
   const { cells: snowCells, set: snowSet } = getTerritoryData(gameState.snowTerritory, gameState.territoryTrails, 'snow');
   const { cells: ashCells, set: ashSet } = getTerritoryData(gameState.ashTerritory, gameState.territoryTrails, 'ash');
@@ -170,17 +202,17 @@ export function drawParticles(ctx, gameState) {
     }
     for (let i = snowParticlesPool.length - 1; i >= 0; i--) {
       const p = snowParticlesPool[i];
-      p.swayOffset += 0.04;
-      p.x += p.vx + Math.sin(p.swayOffset) * 0.25;
-      p.y += p.vy;
-      p.life--;
+      p.swayOffset += 0.04 * dtScale;
+      p.x += (p.vx + Math.sin(p.swayOffset) * 0.25) * dtScale;
+      p.y += p.vy * dtScale;
+      p.life -= dtScale;
 
       // Fade in / out
       if (p.fadeIn) {
-        p.alpha = Math.min(p.baseAlpha, p.alpha + 0.04);
+        p.alpha = Math.min(p.baseAlpha, p.alpha + 0.04 * dtScale);
         if (p.alpha >= p.baseAlpha) p.fadeIn = false;
       } else if (p.life < 20) {
-        p.alpha = Math.max(0, p.alpha - 0.03);
+        p.alpha = Math.max(0, p.alpha - 0.03 * dtScale);
       }
 
       const cellR = Math.floor(p.y / C.CELL_SIZE);
@@ -243,17 +275,17 @@ export function drawParticles(ctx, gameState) {
     }
     for (let i = ashParticlesPool.length - 1; i >= 0; i--) {
       const p = ashParticlesPool[i];
-      p.wobbleOffset += 0.05;
-      p.x += p.vx + Math.cos(p.wobbleOffset) * 0.25;
-      p.y += p.vy;
-      p.life--;
+      p.wobbleOffset += 0.05 * dtScale;
+      p.x += (p.vx + Math.cos(p.wobbleOffset) * 0.25) * dtScale;
+      p.y += p.vy * dtScale;
+      p.life -= dtScale;
 
       // Fade in / out
       if (p.fadeIn) {
-        p.alpha = Math.min(p.baseAlpha, p.alpha + 0.04);
+        p.alpha = Math.min(p.baseAlpha, p.alpha + 0.04 * dtScale);
         if (p.alpha >= p.baseAlpha) p.fadeIn = false;
       } else if (p.life < 20) {
-        p.alpha = Math.max(0, p.alpha - 0.03);
+        p.alpha = Math.max(0, p.alpha - 0.03 * dtScale);
       }
 
       const cellR = Math.floor(p.y / C.CELL_SIZE);
@@ -294,13 +326,13 @@ export function drawParticles(ctx, gameState) {
   }
   for (let i = gameState.battleParticles.length - 1; i >= 0; i--) {
     const p = gameState.battleParticles[i];
-    p.alpha -= 0.02;
+    p.alpha -= 0.02 * dtScale;
     if (p.alpha <= 0.03) {
       gameState.battleParticles.splice(i, 1);
       continue;
     }
-    p.x += p.vx;
-    p.y += p.vy;
+    p.x += p.vx * dtScale;
+    p.y += p.vy * dtScale;
     ctx.beginPath();
     ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
     ctx.fillStyle = `rgba(${p.color},${p.alpha})`;
@@ -308,8 +340,9 @@ export function drawParticles(ctx, gameState) {
   }
 }
 
-export function drawProjectiles(ctx, gameState) {
+export function drawProjectiles(ctx, gameState, dt = 16.67) {
   if (!gameState?.projectiles?.length) return;
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
   const shadowBlurAmount = gameState.lowDetail ? 4 : 15;
   for (let i = gameState.projectiles.length - 1; i >= 0; i--) {
     const proj = gameState.projectiles[i];
@@ -318,15 +351,16 @@ export function drawProjectiles(ctx, gameState) {
     const dx = targetX - proj.x;
     const dy = targetY - proj.y;
     const dist = Math.hypot(dx, dy);
+    const step = proj.speed * dtScale;
 
-    if (dist < proj.speed) {
+    if (dist < step) {
       proj.onHit(proj.target);
       gameState.projectiles.splice(i, 1);
       continue;
     }
 
-    proj.x += (dx / dist) * proj.speed;
-    proj.y += (dy / dist) * proj.speed;
+    proj.x += (dx / dist) * step;
+    proj.y += (dy / dist) * step;
 
     ctx.fillStyle = proj.color;
     ctx.shadowColor = proj.color;
@@ -338,11 +372,13 @@ export function drawProjectiles(ctx, gameState) {
   ctx.shadowBlur = 0;
 }
 
-export function drawShockwaves(ctx, gameState) {
+export function drawShockwaves(ctx, gameState, dt = 16.67) {
+  if (!gameState?.shockwaves?.length) return;
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
   for (let i = gameState.shockwaves.length - 1; i >= 0; i--) {
     const wave = gameState.shockwaves[i];
-    wave.radius += 3;
-    wave.life -= (gameState.lowDetail ? 0.05 : 0.025);
+    wave.radius += 3 * dtScale;
+    wave.life -= (gameState.lowDetail ? 0.05 : 0.025) * dtScale;
     if (wave.life <= 0) {
       gameState.shockwaves.splice(i, 1);
       continue;
@@ -360,11 +396,19 @@ export function initParticles(gameState) {
   snowParticlesPool = [];
   ashParticlesPool = [];
   cachedTerritory.snow.raw = null;
+  cachedTerritory.snow.rawSig = null;
+  cachedTerritory.snow.trails = null;
+  cachedTerritory.snow.trailsSig = null;
   cachedTerritory.ash.raw = null;
+  cachedTerritory.ash.rawSig = null;
+  cachedTerritory.ash.trails = null;
+  cachedTerritory.ash.trailsSig = null;
   if (gameState) {
     gameState.snowParticles = snowParticlesPool;
     gameState.ashParticles = ashParticlesPool;
     gameState.battleParticles = [];
+    gameState.shrineParticles = [];
+    gameState.shrineArcs = [];
     gameState.frostfallShards = [];
     gameState.knownFrostfallBlessings = [];
     gameState.dyingFrostfallBlessings = [];

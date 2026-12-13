@@ -19,6 +19,7 @@ export const BOOST_NAMES = {};
 export const RANGED_ATTACKER_KEYS = new Set([
   "snowGlacialMage",
   "snowIceWeaver",
+  "snowSoulFreeze",
   "ashMagmaShaper"
 ]);
 export const isRangedAttacker = (pieceOrKey) => {
@@ -51,12 +52,12 @@ export const IMAGES = {
   snowGlacialMage: UNIT_REGISTRY.snowGlacialMage.image,
   snowFrostLord: UNIT_REGISTRY.snowFrostLord.image,
   snowFrostbiteStalker: "units/snowWolf.webp",
-  snowGlacialBrute: "units/glacialBrute.webp",
+  snowGlacialBrute: UNIT_REGISTRY.snowGlacialBrute.image,
   snowHoarfrostMystic: "units/hoarfrostMystic.webp",
   snowIceWeaver: UNIT_REGISTRY.snowIceWeaver.image,
   snowIceWisp: UNIT_REGISTRY.snowIceWisp.image,
-  snowRampagingYeti: "units/yeti.webp",
-  snowSoulFreeze: "units/soulFreeze.webp",
+  snowYeti: UNIT_REGISTRY.snowYeti.image,
+  snowSoulFreeze: UNIT_REGISTRY.snowSoulFreeze.image,
   snowSoulLinker: UNIT_REGISTRY.snowSoulLinker.image
 };
 
@@ -422,16 +423,7 @@ export const PIECE_TYPES = {
     }
   },
   snowFrostLord: UNIT_REGISTRY.snowFrostLord.stats,
-  snowGlacialBrute: {
-    name: "Glacial Brute",
-    power: 3,
-    stats: { hp: 10, def: 3, strength: 3, range: 1, agility: 3, control: 0.1 },
-    ability: { name: "Frost Armor", key: "FrostArmor" },
-    veteranAbility: {
-      key: "FrostStomp",
-      cooldown: ABILITY_VALUES.FrostStomp.cooldown
-    }
-  },
+  snowGlacialBrute: UNIT_REGISTRY.snowGlacialBrute.stats,
   snowHoarfrostMystic: {
     name: "Hoarfrost Mystic",
     power: 2,
@@ -444,26 +436,8 @@ export const PIECE_TYPES = {
   },
   snowIceWeaver: UNIT_REGISTRY.snowIceWeaver.stats,
   snowIceWisp: UNIT_REGISTRY.snowIceWisp.stats,
-  snowRampagingYeti: {
-    name: "Rampaging Yeti",
-    power: 3,
-    stats: { hp: 10, def: 3, strength: 3, range: 1, agility: 3, control: 0.1 },
-    ability: { name: "Pummel", key: "Pummel" },
-    veteranAbility: {
-      key: "HardenedIce",
-      cooldown: ABILITY_VALUES.HardenedIce.cooldown
-    }
-  },
-  snowSoulFreeze: {
-    name: "Soul Freeze",
-    power: 2,
-    stats: { hp: 8, def: 2, strength: 3, range: 3, agility: 2, control: 0.1 },
-    ability: { name: "Chilling Aura", key: "ChillingAura" },
-    veteranAbility: {
-      key: "FrostbiteCurse",
-      cooldown: ABILITY_VALUES.FrostbiteCurse.cooldown
-    }
-  },
+  snowYeti: UNIT_REGISTRY.snowYeti.stats,
+  snowSoulFreeze: UNIT_REGISTRY.snowSoulFreeze.stats,
   snowSoulLinker: UNIT_REGISTRY.snowSoulLinker.stats
 };
 
@@ -482,12 +456,12 @@ export const PIECE_VALUES = {
   snowGlacialMage: UNIT_REGISTRY.snowGlacialMage.value,
   snowFrostbiteStalker: 150,
   snowFrostLord: UNIT_REGISTRY.snowFrostLord.value,
-  snowGlacialBrute: 300,
+  snowGlacialBrute: UNIT_REGISTRY.snowGlacialBrute.value,
   snowHoarfrostMystic: 250,
   snowIceWeaver: UNIT_REGISTRY.snowIceWeaver.value,
   snowIceWisp: UNIT_REGISTRY.snowIceWisp.value,
-  snowRampagingYeti: 300,
-  snowSoulFreeze: 450,
+  snowYeti: UNIT_REGISTRY.snowYeti.value,
+  snowSoulFreeze: UNIT_REGISTRY.snowSoulFreeze.value,
   snowSoulLinker: UNIT_REGISTRY.snowSoulLinker.value
 };
 
@@ -505,16 +479,16 @@ export const TEAM_PIECES = {
     Warrior: "ashMagmaProwler"
   },
   snow: {
-    Brawler: "snowRampagingYeti",
+    Brawler: UNIT_REGISTRY.snowYeti.key,
     Mage: UNIT_REGISTRY.snowGlacialMage.key,
     Mystic: "snowHoarfrostMystic",
-    Priest: "snowSoulFreeze",
+    Priest: UNIT_REGISTRY.snowSoulFreeze.key,
     Shaper: UNIT_REGISTRY.snowIceWeaver.key,
     Siphoner: UNIT_REGISTRY.snowSoulLinker.key,
     Skirmisher: "snowArcticTrapper",
     Striker: "snowFrostbiteStalker",
     Tyrant: UNIT_REGISTRY.snowFrostLord.key,
-    Warrior: "snowGlacialBrute"
+    Warrior: UNIT_REGISTRY.snowGlacialBrute.key
   }
 };
 
@@ -634,6 +608,51 @@ export const ASCENSION_CHOICES = {
       key: "VolcanicSlam"
     }
   },
+  snowYeti: {
+    unitName: "Yeti",
+    A: {
+      name: "Avalanche Vanguard",
+      team: {
+        snow: "Frost Lord and all melee Snow allies (Range ≤ 1.5) permanently gain +1 HP and +0.5 Strength."
+      },
+      key: "AvalancheVanguard"
+    },
+    B: {
+      name: "Brittle Impact",
+      passive: "Faction Passive: Whenever any Snow unit attacks an enemy with 2 or more Defence, the attack ignores 1 Defence.",
+      key: "BrittleImpact"
+    }
+  },
+  snowGlacialBrute: {
+    unitName: "Glacial Brute",
+    A: {
+      name: "Frostforged Armor",
+      team: {
+        snow: "The two lowest-Defence surviving Snow allies gain +1 Defence permanently."
+      },
+      key: "FrostforgedArmor"
+    },
+    B: {
+      name: "Shattered Guard",
+      passive: "Faction Passive: Attacks by Snow units against Dazed enemies deal +1 bonus damage.",
+      key: "ShatteredGuard"
+    }
+  },
+  snowSoulFreeze: {
+    unitName: "Soul Freeze",
+    A: {
+      name: "Tailwind of Winter",
+      team: {
+        snow: "All ranged Snow allies (Range ≥ 2.5, excluding Frost Lord) permanently gain +0.3 Agility and +0.5 Range."
+      },
+      key: "TailwindOfWinter"
+    },
+    B: {
+      name: "Biting Crosswind",
+      passive: "Faction Passive: All Snow ranged attacks (Range ≥ 2.5) apply -0.2 Agility for 2 turns on hit.",
+      key: "BitingCrosswind"
+    }
+  },
 
   // ─── Legacy Role-Keyed Ascensions (For Non-Reworked Units) ────────────────
   Shaper: {
@@ -686,8 +705,8 @@ export const ASCENSION_CHOICES = {
     A: {
       name: "Elemental Harmony",
       team: {
-        snow: "Soul Freeze: Chilling Aura also Hamstrings.",
-        ash: "Scorch Priest: Mark of Cinder deals 1 permanent damage on application."
+        snow: "Hoarfrost Mystic: Frigid Path leaves an extended frost hazard.",
+        ash: "Scorch Priest / Magma Shaper: Mark of Cinder deals 1 damage on application."
       },
       key: "ElementalHarmony"
     },
@@ -747,7 +766,7 @@ export const ASCENSION_CHOICES = {
     A: {
       name: "Rampage",
       team: {
-        snow: "Glacial Brute: Frost Armor reflects 1 permanent damage.",
+        snow: "Glacial Brute: Gains Rampage offensive charge momentum.",
         ash: "Magma Prowler: Frenzied Dash jumps over allies."
       },
       key: "Rampage"
@@ -807,7 +826,10 @@ export const ABILITY_DESCRIPTIONS = {
   ReignOfFire: 'Directional cone (Range 2.5) deals 2 damage to enemies; deals 1 damage to allies but grants them +2 Strength for 3 turns.',
   FateLink: 'Binds an ally and enemy (Range 3) for 4 turns; any damage taken by the ally is mirrored exactly to the enemy.',
   TheReapersToll: 'Steals 1 Defence and 0.4 Agility from an enemy (Range 3) for 4 turns, transferring the stats to self.',
-  GlacialFracture: 'AOE (Range 2.5, Rad 2) deals 2 damage, creates Frost territory, and summons 1 Ice Wisp furthest from caught enemies (Max 2).'
+  GlacialFracture: 'AOE (Range 2.5, Rad 2) deals 2 damage, creates Frost territory, and summons 1 Ice Wisp furthest from caught enemies (Max 2).',
+  GroundStomp: 'Stomps the ground (Rad 1.5), dealing 2 damage to nearby enemies and applying Frostbite (-0.5 Strength, -0.3 Agility for 2 turns).',
+  Rimehook: 'Hurls a chained ice hook (Range 3.5), pulling the enemy to Glacial Brute, dealing 1 damage, and Dazing them for 1 turn.',
+  FrostShower: 'Unleashes a wind-driven arrow rain (Range 3.2, Rad 1.5), dealing 4 base damage (reduced by Defence) and creating Frost territory.'
 };
 
 export const PASSIVE_DESCRIPTIONS = {
@@ -816,7 +838,10 @@ export const PASSIVE_DESCRIPTIONS = {
   snowSoulLinker: UNIT_REGISTRY.snowSoulLinker.passiveDescription,
   ashAshReaper: UNIT_REGISTRY.ashAshReaper.passiveDescription,
   snowGlacialMage: UNIT_REGISTRY.snowGlacialMage.passiveDescription,
-  snowIceWisp: UNIT_REGISTRY.snowIceWisp.passiveDescription
+  snowIceWisp: UNIT_REGISTRY.snowIceWisp.passiveDescription,
+  snowYeti: UNIT_REGISTRY.snowYeti.passiveDescription,
+  snowGlacialBrute: UNIT_REGISTRY.snowGlacialBrute.passiveDescription,
+  snowSoulFreeze: UNIT_REGISTRY.snowSoulFreeze.passiveDescription
 };
 
 export { UNIT_REGISTRY, getUnit } from './units/registry.js';

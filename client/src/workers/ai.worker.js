@@ -1,5 +1,5 @@
 import * as C from '@shared/constants.js';
-import { getValidMoves, getEffectivePower, getEffectiveStrength, getEffectiveDefense, previewDamage, isCaptureSuccessful } from '@shared/utils.js';
+import { getValidMoves, getEffectiveStrength, getEffectiveDefense, previewDamage, isCaptureSuccessful } from '@shared/utils.js';
 
 // Worker-side piece counter for simulations
 let workerPieceIdCounter = 1000;
@@ -273,13 +273,13 @@ function evaluateLeaderSafety(leader, opponentTeam, gameState, aiConfig, getMove
         const enemyMoves = getMoves ? getMoves(enemy) : getValidMoves(enemy, gameState);
 
         if (Math.max(Math.abs(leader.row - enemy.row), Math.abs(leader.col - enemy.col)) <= 1) {
-            safetyScore -= 10000 + getEffectivePower(enemy, gameState) * 100;
+            safetyScore -= 10000 + getEffectiveStrength(enemy, gameState, leader) * 100;
             immediateThreats.push(enemy);
         } else if (enemyMoves.some(move => move.row === leader.row && move.col === leader.col)) {
-            safetyScore -= 5000 + getEffectivePower(enemy, gameState) * 50;
+            safetyScore -= 5000 + getEffectiveStrength(enemy, gameState, leader) * 50;
             immediateThreats.push(enemy);
         } else if (enemyMoves.some(move => dangerZone.has(`${move.row},${move.col}`))) {
-            safetyScore -= 500 + getEffectivePower(enemy, gameState) * 10;
+            safetyScore -= 500 + getEffectiveStrength(enemy, gameState, leader) * 10;
         }
     }
 
@@ -302,7 +302,7 @@ function evaluateNetEffectivePower(gameState, aiTeam, opponentTeam, aiConfig) {
     let aiPower = 0, opponentPower = 0;
     gameState.pieces.forEach(p => {
         const hasHp = typeof p.currentHp === 'number';
-        const str = hasHp ? getEffectiveStrength(p, gameState, null) : getEffectivePower(p, gameState, null, null);
+        const str = getEffectiveStrength(p, gameState, null);
         const def = hasHp ? getEffectiveDefense(p, gameState) : 0;
         const hpRatio = hasHp ? (p.currentHp / (p.maxHp || C.PIECE_TYPES[p.key]?.stats?.hp || 6)) : 1;
         const unitCombatScore = (str * 1.2 + def * 0.6) * (0.4 + 0.6 * Math.max(0, hpRatio));
@@ -764,7 +764,6 @@ function simulateMove(gameState, piece, target) {
             tempState.specialTerrains.splice(trapIndex, 1);
         } else if (trap.type === 'magmaShards' && simPiece.team === 'snow') {
             const dmg = 1;
-            simPiece.power = Math.max(0, simPiece.power - dmg);
             if (typeof simPiece.currentHp === "number") {
                 if (!(simPiece.key === 'snowFrostLord' && simPiece.hasHelpFromAboveActive)) {
                     simPiece.currentHp = Math.max(0, simPiece.currentHp - dmg);

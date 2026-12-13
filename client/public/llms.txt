@@ -4,11 +4,11 @@
 
 ## About the Game
 
-Mythic Territories is a competitive, grid-based tactical strategy game built for the modern web (React 19, Vite, Firebase). Two commanders battle across an elemental board using distinct faction units, each possessing unique movement ranges, combat stats, and passive or active abilities. The game features an Ascension progression mechanic, single-player vs AI with strategic pathfinding, local 2-player pass-and-play, and real-time online multiplayer with room codes.
+Mythic Territories is a competitive, grid-based tactical strategy game built for the modern web (React 19, Vite, Firebase). Two commanders battle across an elemental board using distinct faction units, each possessing unique movement ranges, combat stats, and passive or active abilities. The game features an Ascension progression mechanic, local 2-player pass-and-play, real-time online multiplayer with room codes, and an upcoming Single-Player vs AI mode (Ancient Trials — coming soon).
 
 ## Key Pages
 
-- [Home / Lobby](https://mythic-territories.xyz/) — Start a local match, play vs AI, or create/join an online room
+- [Home / Lobby](https://mythic-territories.xyz/) — Start a local pass-and-play match or create/join an online multiplayer room (AI Ancient Trials coming soon)
 - [Rulebook & Unit Stats](https://mythic-territories.xyz/rules) — Complete game rules, turn phases, combat formulas, unit stats, and strategy guide
 - [Patch Notes & Changelog](https://mythic-territories.xyz/notes) — Balance adjustments, unit reworks, and feature updates
 - [AI Resource Catalog](https://mythic-territories.xyz/.well-known/ai-catalog.json) — ARD capability manifest for AI agents
@@ -18,7 +18,7 @@ Mythic Territories is a competitive, grid-based tactical strategy game built for
 
 ### Frost Faction (Ice / Control)
 - **Playstyle:** Defensive positioning, lane denial, freeze status effects, high survivability, and battlefield manipulation.
-- **Key Units:** Arctic Trapper, Frost Lord, Frostbite Stalker, Glacial Brute, Glacial Mage, Hoarfrost Mystic, Ice Weaver, Ice Wisp, Rampaging Yeti, Soul Freeze, Soul Linker.
+- **Key Units:** Arctic Trapper, Frost Lord, Frostbite Stalker, Glacial Brute, Glacial Mage, Hoarfrost Mystic, Ice Weaver, Ice Wisp, Yeti, Soul Freeze, Soul Linker.
 
 ### Ash Faction (Fire / Aggression)
 - **Playstyle:** High offensive burst, aggressive zone control, burn effects, high mobility, and explosive frontline pressure.
@@ -30,9 +30,9 @@ Mythic Territories is a competitive, grid-based tactical strategy game built for
 - **Faction Leaders:** Each commander leads their army with signature abilities that can shift the momentum of the match.
 - **Ascension System:** Units can ascend into empowered forms during combat, gaining enhanced stats and abilities.
 - **Game Modes:**
-  - *Single-Player vs AI:* Dedicated Web Worker AI providing responsive tactical play without UI stutter.
   - *Local 2-Player:* Pass-and-play on a shared screen.
   - *Online Multiplayer:* Low-latency serverless room matchmaking and real-time game state synchronization via Firebase Firestore.
+  - *Ancient Trials vs AI (Coming Soon):* Single-player AI mode currently disabled in the lobby while under development.
 
 ## Technical Architecture
 

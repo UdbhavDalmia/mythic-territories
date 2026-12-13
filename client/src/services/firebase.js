@@ -50,6 +50,11 @@ export async function callRoomCommand(payload) {
   const user = await getAuthUser();
   const functionsUrl = import.meta.env.VITE_FUNCTIONS_URL;
   if (functionsUrl) {
+    if (!user) {
+      const err = new Error('Authentication unavailable. Enable Firebase Anonymous Auth or check connection.');
+      err.code = 'unauthenticated';
+      throw err;
+    }
     const token = await user.getIdToken();
     const res = await fetch(`${functionsUrl.replace(/\/$/, '')}/api/roomCommand`, {
       method: 'POST',

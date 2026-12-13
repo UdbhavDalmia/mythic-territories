@@ -212,7 +212,7 @@ function GameActionDrawer({
 
                     <div className="mobile-action-container">
                       <div className="mobile-button-grid">
-                        {hasPrimaryAbility && (
+                        {hasPrimaryAbility && !selectedPiece.isTrapped && (
                           <button 
                             className="ability-btn-mobile primary-action" 
                             onClick={() => {

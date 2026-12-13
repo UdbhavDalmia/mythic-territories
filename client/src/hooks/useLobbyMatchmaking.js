@@ -34,11 +34,11 @@ export function useLobbyMatchmaking({
   const [isHosting, setIsHosting] = useState(false);
   const [hostIsPublic, setHostIsPublic] = useState(true);
   const [hostAutoCode, setHostAutoCode] = useState('');
-  const [hostCustomCode, setHostCustomCode] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
   const [disbandCountdown, setDisbandCountdown] = useState(180);
   const [recoverableSession, setRecoverableSession] = useState(null);
 
+  const mountedRef = useRef(true);
   const roomUnsubRef = useRef(null);
   const openRoomsUnsubRef = useRef(null);
   const playersListRef = useRef([]);
@@ -51,8 +51,10 @@ export function useLobbyMatchmaking({
 
     const timer = setTimeout(() => {
       loadMultiplayer().then(async ({ checkRoomStatus }) => {
+        if (!mountedRef.current) return;
         const pId = getPlayerId();
         const status = await checkRoomStatus(session.roomId, pId);
+        if (!mountedRef.current) return;
         if (status.exists && status.active) {
           setRecoverableSession({
             roomId: session.roomId,
@@ -85,11 +87,11 @@ export function useLobbyMatchmaking({
     } catch (_) { }
   };
 
-  // Unmount cleanup
+  // Unmount cleanup (App.jsx centralizes document overflow per view)
   useEffect(() => {
-    document.body.style.overflow = 'hidden';
+    mountedRef.current = true;
     return () => {
-      document.body.style.overflow = 'unset';
+      mountedRef.current = false;
       if (roomUnsubRef.current) {
         roomUnsubRef.current();
         roomUnsubRef.current = null;
@@ -145,8 +147,9 @@ export function useLobbyMatchmaking({
     }
 
     loadMultiplayer().then(({ subscribeToRoom }) => {
+      if (!mountedRef.current) return;
       roomUnsubRef.current = subscribeToRoom(code, (roomData) => {
-        if (!roomData) return;
+        if (!mountedRef.current || !roomData) return;
 
         // Disbanded room handler
         if (roomData.status === 'DISBANDED') {
@@ -479,8 +482,6 @@ export function useLobbyMatchmaking({
     hostIsPublic,
     setHostIsPublic,
     hostAutoCode,
-    hostCustomCode,
-    setHostCustomCode,
     copiedLink,
     disbandCountdown,
     recoverableSession,

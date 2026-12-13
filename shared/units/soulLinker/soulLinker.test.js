@@ -7,7 +7,7 @@ describe('Soul Linker Unit Domain Tests', () => {
     assert.equal(SoulLinkerUnit.key, 'snowSoulLinker');
     assert.equal(SoulLinkerUnit.team, 'snow');
     assert.equal(SoulLinkerUnit.role, 'Siphoner');
-    assert.equal(SoulLinkerUnit.stats.stats.hp, 8);
+    assert.equal(SoulLinkerUnit.stats.stats.hp, 9);
     assert.ok(SoulLinkerUnit.abilities.FateLink);
   });
 

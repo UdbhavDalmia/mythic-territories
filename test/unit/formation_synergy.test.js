@@ -16,7 +16,7 @@ describe('Unit: Formation Synergy & Asymmetric Stat/Territory Boosts', () => {
     }
 
     // Middle 4 (Vanguard)
-    for (const key of ['snowSoulFreeze', 'snowRampagingYeti', 'snowGlacialBrute', 'snowIceWeaver', 'ashScorchPriest', 'ashBlazeboundBeast', 'ashMagmaProwler', 'ashMagmaShaper']) {
+    for (const key of ['snowSoulFreeze', 'snowYeti', 'snowGlacialBrute', 'snowIceWeaver', 'ashScorchPriest', 'ashBlazeboundBeast', 'ashMagmaProwler', 'ashMagmaShaper']) {
       assert.strictEqual(getSynergyTier({ key }), 'vanguard', `${key} should be vanguard`);
       assert.strictEqual(isWeakerPiece({ key }), true);
     }
@@ -58,7 +58,7 @@ describe('Unit: Formation Synergy & Asymmetric Stat/Territory Boosts', () => {
     const { getFormationSynergy } = await import(path.resolve(rootDir, 'shared/utils.js'));
 
     const v1 = { id: 'v1', key: 'snowIceWeaver', team: 'snow', col: 5, row: 5 };
-    const v2 = { id: 'v2', key: 'snowRampagingYeti', team: 'snow', col: 5, row: 6 };
+    const v2 = { id: 'v2', key: 'snowYeti', team: 'snow', col: 5, row: 6 };
     const v3 = { id: 'v3', key: 'snowGlacialBrute', team: 'snow', col: 6, row: 5 };
     const apex = { id: 'fl', key: 'snowFrostLord', team: 'snow', col: 6, row: 6 };
 
@@ -124,7 +124,7 @@ describe('Unit: Formation Synergy & Asymmetric Stat/Territory Boosts', () => {
     const { getFormationSynergy, getEffectiveControl } = await import(path.resolve(rootDir, 'shared/utils.js'));
 
     const iw = { id: 'iw', key: 'snowIceWeaver', team: 'snow', col: 5, row: 5 };
-    const yeti = { id: 'ry', key: 'snowRampagingYeti', team: 'snow', col: 5, row: 6 };
+    const yeti = { id: 'ry', key: 'snowYeti', team: 'snow', col: 5, row: 6 };
     const wisp = { id: 'w1', key: 'snowIceWisp', team: 'snow', col: 6, row: 5, currentHp: 2 };
     const mage = { id: 'gm', key: 'snowGlacialMage', team: 'snow', col: 6, row: 6, control: 1.2 };
 

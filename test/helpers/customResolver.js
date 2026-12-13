@@ -51,12 +51,23 @@ export async function resolve(specifier, context, nextResolve) {
     }
   }
 
-  // 1b. Handle unit-specific aliases: @frostLord, @ashTyrant, etc.
-  const sharedUnits = [
+  // 1b. Handle @sounds alias
+  if (specifier === '@sounds' || specifier.startsWith('@sounds/')) {
+    const subpath = specifier === '@sounds' ? '' : specifier.slice('@sounds/'.length);
+    const basePath = path.resolve(rootDir, 'client/src/sounds', subpath);
+    const resolved = tryPathExtensions(basePath);
+    if (resolved) {
+      return nextResolve(pathToFileURL(resolved).href, context);
+    }
+  }
+
+  // 1c. Handle unit-specific aliases: @frostLord, @ashTyrant, etc.
+  const unitAliases = [
     'frostLord', 'ashTyrant', 'glacialMage', 'soulLinker',
-    'magmaShaper', 'ashReaper', 'iceWisp', 'iceWeaver'
+    'magmaShaper', 'ashReaper', 'iceWisp', 'iceWeaver',
+    'yeti', 'glacialBrute', 'soulFreeze'
   ];
-  for (const u of sharedUnits) {
+  for (const u of unitAliases) {
     const sharedPrefix = `@${u}`;
     if (specifier === sharedPrefix || specifier.startsWith(`${sharedPrefix}/`)) {
       const subpath = specifier === sharedPrefix ? '' : specifier.slice(`${sharedPrefix}/`.length);
@@ -66,13 +77,6 @@ export async function resolve(specifier, context, nextResolve) {
         return nextResolve(pathToFileURL(resolved).href, context);
       }
     }
-  }
-
-  const clientUnits = [
-    'frostLord', 'ashTyrant', 'glacialMage', 'soulLinker',
-    'magmaShaper', 'ashReaper', 'iceWisp', 'iceWeaver'
-  ];
-  for (const u of clientUnits) {
     const clientPrefix = `@${u}Client`;
     if (specifier === clientPrefix || specifier.startsWith(`${clientPrefix}/`)) {
       const subpath = specifier === clientPrefix ? '' : specifier.slice(`${clientPrefix}/`.length);

@@ -11,7 +11,7 @@
       "displayName": "Mythic Territories Game Lobby",
       "type": "text/html",
       "url": "https://mythic-territories.xyz/",
-      "description": "Browser-based elemental turn-based strategy game. Play local 2-player matches, face AI, or create an online multiplayer room.",
+      "description": "Browser-based elemental turn-based strategy game. Play local 2-player pass-and-play matches or create an online multiplayer room (AI Ancient Trials coming soon).",
       "tags": [
         "game",
         "strategy",
@@ -21,8 +21,7 @@
       ],
       "capabilities": [
         "PlayOnlineMatch",
-        "PlayLocalMatch",
-        "PlayAIMatch"
+        "PlayLocalMatch"
       ],
       "representativeQueries": [
         "play Mythic Territories strategy game",

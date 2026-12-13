@@ -22,6 +22,9 @@ export default defineConfig({
       '@iceWeaver': path.resolve(__dirname, '../shared/units/iceWeaver'),
       '@ashReaper': path.resolve(__dirname, '../shared/units/ashReaper'),
       '@iceWisp': path.resolve(__dirname, '../shared/units/iceWisp'),
+      '@yeti': path.resolve(__dirname, '../shared/units/yeti'),
+      '@glacialBrute': path.resolve(__dirname, '../shared/units/glacialBrute'),
+      '@soulFreeze': path.resolve(__dirname, '../shared/units/soulFreeze'),
       '@frostLordClient': path.resolve(__dirname, './src/units/frostLord'),
       '@ashTyrantClient': path.resolve(__dirname, './src/units/ashTyrant'),
       '@glacialMageClient': path.resolve(__dirname, './src/units/glacialMage'),
@@ -30,6 +33,9 @@ export default defineConfig({
       '@iceWeaverClient': path.resolve(__dirname, './src/units/iceWeaver'),
       '@ashReaperClient': path.resolve(__dirname, './src/units/ashReaper'),
       '@iceWispClient': path.resolve(__dirname, './src/units/iceWisp'),
+      '@yetiClient': path.resolve(__dirname, './src/units/yeti'),
+      '@glacialBruteClient': path.resolve(__dirname, './src/units/glacialBrute'),
+      '@soulFreezeClient': path.resolve(__dirname, './src/units/soulFreeze'),
       'lucide-react/dist/esm/icons': path.resolve(__dirname, './node_modules/lucide-react/dist/esm/icons'),
     },
   },
@@ -41,6 +47,7 @@ export default defineConfig({
     minify: 'esbuild',
     sourcemap: false,
     reportCompressedSize: false,
+    chunkSizeWarningLimit: 600,
     modulePreload: {
       resolveDependencies(filename, deps, { hostId, hostType }) {
         // Only preload critical core runtime dependencies, deferring on-demand multiplayer chunks
@@ -68,6 +75,9 @@ export default defineConfig({
           }
           if (normalizedId.includes('src/services/multiplayer')) {
             return 'multiplayer';
+          }
+          if (normalizedId.includes('/shared/')) {
+            return 'game-engine';
           }
         }
       }

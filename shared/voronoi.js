@@ -26,14 +26,14 @@ export const MAP_BOUNDS = {
  */
 export function getPieceInfluenceRadius(piece, synergy = null, gameState = null) {
   if (!piece) return 1.4;
-  const power = Number(piece.power) || 2;
+  const strength = Number(piece.strength ?? piece.stats?.strength ?? piece.power) || 2;
   const control = gameState
     ? getEffectiveControl(piece, gameState)
     : Number(piece.stats?.control ?? piece.control) || 0.1;
   const isLeader = piece.key && (piece.key.includes('Lord') || piece.key.includes('Tyrant'));
   
   // Base territorial influence radius in board units (tiles)
-  let r = 1.0 + (power * 0.22) + (control * 0.4);
+  let r = 1.0 + (strength * 0.22) + (control * 0.4);
   if (isLeader) r += 0.8;
   if (piece.isVeteran) r += 0.3;
   if (synergy?.radiusBonus) r += synergy.radiusBonus;
@@ -64,18 +64,17 @@ export function createBoundedPolygon(cx, cy, radius, numSides = 16, bounds = MAP
  */
 export function getPieceTerritoryWeight(piece, synergy = null, gameState = null) {
   if (!piece) return 1.0;
-  const power = Number(piece.power) || 2;
   const control = gameState
     ? getEffectiveControl(piece, gameState)
     : Number(piece.stats?.control ?? piece.control) || 0.1;
   const strength = gameState
     ? getEffectiveStrength(piece, gameState)
-    : Number(piece.strength ?? piece.stats?.strength) || 2;
+    : Number(piece.strength ?? piece.stats?.strength ?? piece.power) || 2;
   const isLeader = piece.key && (piece.key.includes('Lord') || piece.key.includes('Tyrant'));
   
   // Weight in normalized [0, 10] space (where tile spacing is 1.0)
   // Higher weight expands the unit's territorial boundary.
-  const base = (power * 1.8) + (control * 4.0) + (strength * 0.4);
+  const base = (strength * 2.2) + (control * 4.0);
   const leaderBonus = isLeader ? 3.0 : 0.0;
   const veteranBonus = piece.isVeteran ? 1.5 : 0.0;
 

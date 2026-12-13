@@ -119,7 +119,7 @@
 
 .v-glow {
   transform-origin: 110px 176px;
-  animation: v-breathe 3.5s ease-in-out infinite;
+  animation: v-breathe var(--pulse, 3.5s) ease-in-out infinite;
 }
 
 @keyframes v-breathe {
@@ -168,7 +168,7 @@
 }
 
 .v-orn circle {
-  animation: v-twinkle 2.4s ease-in-out infinite;
+  animation: v-twinkle calc(var(--pulse, 3s) * 0.8) ease-in-out infinite;
 }
 .v-orn circle:nth-child(3n+2) { animation-delay: -0.9s; }
 .v-orn circle:nth-child(3n) { animation-delay: -1.8s; }

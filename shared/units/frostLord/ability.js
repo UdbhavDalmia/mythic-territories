@@ -24,10 +24,12 @@ export const HELP_FROM_ABOVE_VALUES = {
  * Checks circle-cell geometric intersection for radius AoE
  */
 export function cellIntersectsCircle(cellR, cellC, circleR, circleC, radius) {
-  const closestX = Math.max(cellC, Math.min(circleC, cellC + 1));
-  const closestY = Math.max(cellR, Math.min(circleR, cellR + 1));
-  const distanceX = circleC - closestX;
-  const distanceY = circleR - closestY;
+  const cx = circleC + 0.5;
+  const cy = circleR + 0.5;
+  const closestX = Math.max(cellC, Math.min(cx, cellC + 1));
+  const closestY = Math.max(cellR, Math.min(cy, cellR + 1));
+  const distanceX = cx - closestX;
+  const distanceY = cy - closestY;
   return (distanceX * distanceX + distanceY * distanceY) <= (radius * radius);
 }
 

@@ -45,7 +45,8 @@ describe('Unit: Obsidian Pillar Integration', () => {
     const shaper = Logic.createPiece(5, 5, 'ashMagmaShaper', 'ash', gs);
     const ally = Logic.createPiece(5, 4, 'ashAshTyrant', 'ash', gs);
     const enemyAttacker = Logic.createPiece(5, 3, 'snowFrostLord', 'snow', gs);
-    enemyAttacker.strength = 4;
+    enemyAttacker.strength = 2;
+    ally.def = 5; // +1 from Obsidian Bastion = 6 effective DEF -> 2 * 6 / (6 + 6) = 1 damage per hit
     gs.pieces.push(shaper, ally, enemyAttacker);
     gs.currentTurn = 'ash';
 
@@ -83,7 +84,7 @@ describe('Unit: Obsidian Pillar Integration', () => {
     gs.pieces = [];
 
     const shaper = Logic.createPiece(5, 5, 'ashMagmaShaper', 'ash', gs);
-    const enemy = Logic.createPiece(5, 6, 'snowFrostLord', 'snow', gs);
+    const enemy = Logic.createPiece(5, 6, 'snowIceWeaver', 'snow', gs);
     gs.pieces.push(shaper, enemy);
     gs.currentTurn = 'ash';
 
@@ -113,7 +114,7 @@ describe('Unit: Obsidian Pillar Integration', () => {
 
     // Place shaper at (0, 8) and enemy at (0, 9). Knockback step is (0, 1), leading to (0, 10) which is out of bounds!
     const shaper = Logic.createPiece(0, 8, 'ashMagmaShaper', 'ash', gs);
-    const enemy = Logic.createPiece(0, 9, 'snowFrostLord', 'snow', gs);
+    const enemy = Logic.createPiece(0, 9, 'snowIceWeaver', 'snow', gs);
     gs.pieces.push(shaper, enemy);
     gs.currentTurn = 'ash';
 

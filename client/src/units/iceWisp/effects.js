@@ -140,13 +140,15 @@ export function drawSummonWispAnimations(ctx, gameState) {
         ctx.fill();
       });
 
+      if (anim.ticks >= duration - 6 && typeof anim.onMaterialize === 'function') {
+        if (anim.piece) anim.piece.isSummoning = false;
+        anim.onMaterialize();
+        anim.onMaterialize = null;
+      }
+
       if (anim.ticks >= duration) {
         anim.shattered = true;
         if (anim.piece) anim.piece.isSummoning = false;
-        if (typeof anim.onMaterialize === 'function') {
-          anim.onMaterialize();
-          anim.onMaterialize = null;
-        }
 
         anim.shards = anim.shards || [];
         for (let k = 0; k < 22; k++) {

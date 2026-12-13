@@ -22,6 +22,16 @@ let lastBubbleSpawnTime = 0;
 let shrineSplashDrops = [];
 const prevPiecePositions = new Map();
 
+/**
+ * Resets module-scoped shrine ambient pools on game initialization or reset.
+ */
+export function clearShrineEffects() {
+  basinBubbles = [];
+  lastBubbleSpawnTime = 0;
+  shrineSplashDrops = [];
+  prevPiecePositions.clear();
+}
+
 function isUnderPiece(x, y, gameState, CS) {
   const pieces = gameState?.pieces;
   if (!Array.isArray(pieces)) return false;
@@ -88,10 +98,11 @@ function spawnBasinBubble(now, CS) {
  * @param {Object} gameState - Current game state
  * @param {number} CS - Cell size in pixels (default 70)
  */
-export function drawBasinMicroBubbles(ctx, gameState, CS = C.CANVAS_SIZE / 10) {
+export function drawBasinMicroBubbles(ctx, gameState, CS = C.CANVAS_SIZE / 10, dt = 16.67) {
   if (!ctx) return;
 
   const now = performance.now();
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
 
   // 1. Maintain pool of micro-bubbles (staggered organic spawning)
   if (now - lastBubbleSpawnTime > 280 && basinBubbles.length < 8) {
@@ -143,7 +154,7 @@ export function drawBasinMicroBubbles(ctx, gameState, CS = C.CANVAS_SIZE / 10) {
   // 3. Render and animate individual micro-bubbles
   for (let i = basinBubbles.length - 1; i >= 0; i--) {
     const b = basinBubbles[i];
-    b.life++;
+    b.life += dtScale;
 
     const progress = b.life / b.maxLife;
 
@@ -225,14 +236,17 @@ export function drawBasinMicroBubbles(ctx, gameState, CS = C.CANVAS_SIZE / 10) {
   ctx.restore();
 }
 
-export function drawShrineWalkSplashes(ctx, gameState, CS = C.CANVAS_SIZE / 10) {
+export function drawShrineWalkSplashes(ctx, gameState, CS = C.CANVAS_SIZE / 10, dt = 16.67) {
   if (!ctx) return;
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
   const pieces = gameState?.pieces || [];
+  const alivePieceIds = new Set();
 
   // Detect units walking into or across the shrine / blood basins
   for (let i = 0; i < pieces.length; i++) {
     const p = pieces[i];
     if (!p || (typeof p.currentHp === 'number' && p.currentHp <= 0)) continue;
+    alivePieceIds.add(p.id);
     const prev = prevPiecePositions.get(p.id);
     if (prev) {
       const moved = Math.hypot(p.row - prev.row, p.col - prev.col);
@@ -265,20 +279,27 @@ export function drawShrineWalkSplashes(ctx, gameState, CS = C.CANVAS_SIZE / 10) 
     prevPiecePositions.set(p.id, { row: p.row, col: p.col });
   }
 
+  for (const cachedId of prevPiecePositions.keys()) {
+    if (!alivePieceIds.has(cachedId)) {
+      prevPiecePositions.delete(cachedId);
+    }
+  }
+
   if (shrineSplashDrops.length === 0) return;
 
+  const dropDamping = Math.pow(0.89, dtScale);
   ctx.save();
   for (let i = shrineSplashDrops.length - 1; i >= 0; i--) {
     const d = shrineSplashDrops[i];
-    d.life++;
+    d.life += dtScale;
     if (d.life >= d.maxLife) {
       shrineSplashDrops.splice(i, 1);
       continue;
     }
-    d.x += d.vx;
-    d.y += d.vy;
-    d.vx *= 0.89;
-    d.vy *= 0.89;
+    d.x += d.vx * dtScale;
+    d.y += d.vy * dtScale;
+    d.vx *= dropDamping;
+    d.vy *= dropDamping;
     const t = d.life / d.maxLife;
     const alpha = d.alpha * (1 - t);
     ctx.fillStyle = `rgba(185, 20, 38, ${alpha})`;
@@ -293,18 +314,19 @@ export function drawShrineWalkSplashes(ctx, gameState, CS = C.CANVAS_SIZE / 10) 
  * Master draw function for all shrine effects.
  * Called every animation frame in the board rendering loop.
  */
-export function drawAllShrineEffects(ctx, gameState, CS = C.CANVAS_SIZE / 10) {
+export function drawAllShrineEffects(ctx, gameState, CS = C.CANVAS_SIZE / 10, dt = 16.67) {
   if (!ctx) return;
 
   // 1. Sacrificial Basin Micro-Bubbles (hidden under pieces)
-  drawBasinMicroBubbles(ctx, gameState, CS);
+  drawBasinMicroBubbles(ctx, gameState, CS, dt);
 
   // 2. Walk Blood Splashes when units step through the shrine or basins
-  drawShrineWalkSplashes(ctx, gameState, CS);
+  drawShrineWalkSplashes(ctx, gameState, CS, dt);
 }
 
 export default {
   SHRINE_BASINS,
+  clearShrineEffects,
   drawBasinMicroBubbles,
   drawAllShrineEffects,
 };
