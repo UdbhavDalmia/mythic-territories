@@ -2,9 +2,9 @@
  * Glacial Brute (snowGlacialBrute) Sound Definitions
  */
 export const GLACIAL_BRUTE_SOUNDS = {
-  rimehook: {
-    src: '/sounds/units/glacialBrute/rimehook.ogg',
-    fallback: '/sounds/units/glacialBrute/rimehook.mp3',
+  chainOfDeath: {
+    src: '/sounds/units/glacialBrute/chainOfDeath.ogg',
+    fallback: '/sounds/units/glacialBrute/chainOfDeath.mp3',
     volume: 0.75
   },
   predatorsInstinct: {

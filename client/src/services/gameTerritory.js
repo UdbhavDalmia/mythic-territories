@@ -7,11 +7,11 @@ export const INITIAL_SNOW_KEYS = TEAM_PIECES?.snow ? Object.values(TEAM_PIECES.s
   'snowYeti',
   'snowIceWeaver',
   'snowGlacialMage',
-  'snowSoulFreeze',
-  'snowArcticTrapper',
+  'snowFrostArcher',
+  'snowIcebladeDuelist',
   'snowGlacialBrute',
-  'snowFrostbiteStalker',
-  'snowHoarfrostMystic'
+  'snowPermafrostRavager',
+  'snowGlacierMonk'
 ];
 
 export const INITIAL_ASH_KEYS = TEAM_PIECES?.ash ? Object.values(TEAM_PIECES.ash) : [

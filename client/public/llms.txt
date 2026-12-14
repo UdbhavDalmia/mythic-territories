@@ -18,7 +18,7 @@ Mythic Territories is a competitive, grid-based tactical strategy game built for
 
 ### Frost Faction (Ice / Control)
 - **Playstyle:** Defensive positioning, lane denial, freeze status effects, high survivability, and battlefield manipulation.
-- **Key Units:** Arctic Trapper, Frost Lord, Frostbite Stalker, Glacial Brute, Glacial Mage, Hoarfrost Mystic, Ice Weaver, Ice Wisp, Yeti, Soul Freeze, Soul Linker.
+- **Key Units:** Iceblade Duelist, Frost Lord, Permafrost Ravager, Glacial Brute, Glacial Mage, Glacier Monk, Ice Weaver, Ice Wisp, Yeti, Frost Archer, Soul Linker.
 
 ### Ash Faction (Fire / Aggression)
 - **Playstyle:** High offensive burst, aggressive zone control, burn effects, high mobility, and explosive frontline pressure.

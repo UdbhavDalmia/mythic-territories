@@ -1,5 +1,5 @@
 /**
- * Soul Freeze Abilities
+ * Frost Archer Abilities
  * - Active: Frost Shower (AoE arrow rain + Frost territory)
  */
 

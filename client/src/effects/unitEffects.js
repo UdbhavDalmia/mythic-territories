@@ -5,8 +5,6 @@
  */
 export * from './units/helpers.js';
 export * from './units/magmaProwler.js';
-export * from './units/arcticTrapper.js';
-export * from './units/hoarfrostMystic.js';
 export * from './units/magmaSpitter.js';
 export * from './units/ashStrider.js';
 export * from './units/rampagingYeti.js';
@@ -24,4 +22,6 @@ export * from '@iceWispClient/effects.js';
 export * from '@iceWeaverClient/effects.js';
 export * from '@yetiClient/effects.js';
 export * from '@glacialBruteClient/effects.js';
-export * from '@soulFreezeClient/effects.js';
+export * from '@frostArcherClient/effects.js';
+export * from '@permafrostRavagerClient/effects.js';
+export * from '@glacierMonkClient/effects.js';

@@ -89,7 +89,7 @@ export const UNIT_PROFILES = {
       stats: { HP: 10, DEF: 2, STR: 3.5, RNG: 1.5, AGI: 1.5 },
       abilities: [
         {
-          name: "Rimehook",
+          name: "Chain of Death",
           type: "Active",
           desc: "Hurls a chained ice hook (Range 3.5), pulling the enemy 1 tile toward Glacial Brute, dealing 1.5 damage, and Dazing them for 1 turn."
         },
@@ -101,7 +101,7 @@ export const UNIT_PROFILES = {
         {
           name: "Executioner's Chill",
           type: "Veteran",
-          desc: "Rimehook deals +0.5 bonus damage (2 total) and Predator's Instinct bonus increases to +1.5."
+          desc: "Chain of Death deals +0.5 bonus damage (2 total) and Predator's Instinct bonus increases to +1.5."
         }
       ]
     },
@@ -130,10 +130,10 @@ export const UNIT_PROFILES = {
       ]
     },
     {
-      name: "Soul Freeze",
+      name: "Frost Archer",
       title: "Archmage of the biting crosswind",
       role: "Priest",
-      portrait: "/units/soulFreeze.webp",
+      portrait: "/units/frostArcher.webp",
       stats: { HP: 7, DEF: 1, STR: 2.5, RNG: 3.2, AGI: 2 },
       abilities: [
         {
@@ -331,9 +331,9 @@ export const ASCENSION_ROLES = [
     }
   },
   {
-    role: "Soul Freeze",
+    role: "Frost Archer",
     faction: "snow",
-    snow: "Soul Freeze",
+    snow: "Frost Archer",
     ash: null,
     A: {
       name: "Tailwind of Winter",

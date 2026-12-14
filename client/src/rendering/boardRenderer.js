@@ -342,14 +342,6 @@ export function renderTerritoryLayer(bgCtx, currentGs, isAshLocal, arg4, arg5, a
               bgCtx.lineWidth = 1.5;
               bgCtx.strokeRect(x + 2, y + 2, CS - 4, CS - 4);
               bgCtx.restore();
-            } else if (t.type === 'icyGround') {
-              bgCtx.save();
-              bgCtx.fillStyle = 'rgba(0, 200, 255, 0.2)';
-              bgCtx.fillRect(x, y, CS, CS);
-              bgCtx.strokeStyle = 'rgba(100, 220, 255, 0.6)';
-              bgCtx.lineWidth = 1.5;
-              bgCtx.strokeRect(x + 2, y + 2, CS - 4, CS - 4);
-              bgCtx.restore();
             }
           });
         }
@@ -1357,15 +1349,14 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
       if (Effects.drawFrenziedDashAnimations) Effects.drawFrenziedDashAnimations(currentGs, dt);
       if (Effects.drawSummonWispAnimations) Effects.drawSummonWispAnimations(currentGs, dt);
       if (Effects.drawLavaGlobAnimations) Effects.drawLavaGlobAnimations(currentGs, dt);
-      if (Effects.drawTrapDeployments) Effects.drawTrapDeployments(currentGs, dt);
-      if (Effects.drawTrapTriggerAnimations) Effects.drawTrapTriggerAnimations(currentGs, dt);
-      if (Effects.drawFrigidPathAnimations) Effects.drawFrigidPathAnimations(currentGs, dt);
       if (Effects.drawGlacialWallAnimations) Effects.drawGlacialWallAnimations(currentGs, dt);
       if (Effects.drawIceShardsAnimations) Effects.drawIceShardsAnimations(currentGs, dt);
       if (Effects.drawFrostArrowAnimations) Effects.drawFrostArrowAnimations(currentGs, dt);
       if (Effects.drawGroundStompAnimations) Effects.drawGroundStompAnimations(currentGs, dt);
-      if (Effects.drawRimehookAnimations) Effects.drawRimehookAnimations(currentGs, dt);
+      if (Effects.drawChainOfDeathAnimations) Effects.drawChainOfDeathAnimations(currentGs, dt);
       if (Effects.drawFrostShowerAnimations) Effects.drawFrostShowerAnimations(currentGs, dt);
+      if (Effects.drawAvalancheChargeAnimations) Effects.drawAvalancheChargeAnimations(currentGs, dt);
+      if (Effects.drawChiOrbAnimations) Effects.drawChiOrbAnimations(currentGs, dt);
       if (Effects.drawGlacialBoltAnimations) Effects.drawGlacialBoltAnimations(currentGs, dt);
       if (Effects.drawMagmaBoltAnimations) Effects.drawMagmaBoltAnimations(currentGs, dt);
       if (Effects.drawPummelKnockbackAnimations) Effects.drawPummelKnockbackAnimations(currentGs, dt);

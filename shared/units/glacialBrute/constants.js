@@ -6,7 +6,7 @@ export const GLACIAL_BRUTE_STATS = {
   name: "Glacial Brute",
   power: 3,
   stats: { hp: 10, def: 2, strength: 3.5, range: 1.5, agility: 1.5, control: 0.7 },
-  ability: { name: "Chain of Death", key: "Rimehook" },
+  ability: { name: "Chain of Death", key: "ChainOfDeath" },
   veteranAbility: {
     key: "ExecutionersChill",
     isPermanentUpgrade: true,

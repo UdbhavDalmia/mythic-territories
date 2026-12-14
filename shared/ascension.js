@@ -244,6 +244,64 @@ function applyUpgrade(gameState, team, upgradeKey, sacrificedPieceId = null) {
       gameState.factionPassives = gameState.factionPassives || { snow: { ascension: {} }, ash: { ascension: {} } };
       gameState.factionPassives.snow.ascension.bitingCrosswind = true;
     },
+    DuelistsReflex: () => {
+      const candidates = (gameState.pieces || []).filter(
+        (p) => p && p.team === "snow" && p.id !== sacrificedPieceId && (p.currentHp === undefined || p.currentHp > 0)
+      );
+      candidates.sort((a, b) => {
+        const aAgi = a.agility ?? C.PIECE_TYPES[a.key]?.stats?.agility ?? 1;
+        const bAgi = b.agility ?? C.PIECE_TYPES[b.key]?.stats?.agility ?? 1;
+        if (bAgi !== aAgi) return bAgi - aAgi;
+        return String(a.id).localeCompare(String(b.id));
+      });
+      const top = candidates[0];
+      if (top) {
+        const baseAgi = top.agility ?? C.PIECE_TYPES[top.key]?.stats?.agility ?? 1;
+        top.agility = Math.round((baseAgi + 0.4) * 10) / 10;
+        top.ignoreDefAmount = (top.ignoreDefAmount || 0) + 1;
+      }
+    },
+    CripplingEdge: () => {
+      gameState.factionPassives = gameState.factionPassives || { snow: { ascension: {} }, ash: { ascension: {} } };
+      gameState.factionPassives.snow.ascension.cripplingEdge = true;
+    },
+    FrozenFangs: () => {
+      const candidates = (gameState.pieces || []).filter((p) => {
+        if (!p || p.team !== "snow" || p.id === sacrificedPieceId || p.key === "snowFrostLord") return false;
+        if (typeof p.currentHp === "number" && p.currentHp <= 0) return false;
+        const baseRange = p.range ?? C.PIECE_TYPES[p.key]?.stats?.range ?? 1;
+        return baseRange <= 1.5;
+      });
+      candidates.sort((a, b) => {
+        const aStr = a.strength ?? C.PIECE_TYPES[a.key]?.stats?.strength ?? 1;
+        const bStr = b.strength ?? C.PIECE_TYPES[b.key]?.stats?.strength ?? 1;
+        if (aStr !== bStr) return aStr - bStr;
+        return String(a.id).localeCompare(String(b.id));
+      });
+      for (const ally of candidates.slice(0, 2)) {
+        const baseStr = ally.strength ?? C.PIECE_TYPES[ally.key]?.stats?.strength ?? 1;
+        ally.strength = Math.round((baseStr + 0.5) * 10) / 10;
+      }
+    },
+    ArmorShred: () => {
+      gameState.factionPassives = gameState.factionPassives || { snow: { ascension: {} }, ash: { ascension: {} } };
+      gameState.factionPassives.snow.ascension.armorShred = true;
+    },
+    MonasticWard: () => {
+      (gameState.pieces || []).forEach((p) => {
+        if (!p || p.team !== "snow" || p.id === sacrificedPieceId) return;
+        if (typeof p.currentHp === "number" && p.currentHp <= 0) return;
+        const baseRange = p.range ?? C.PIECE_TYPES[p.key]?.stats?.range ?? 1;
+        if (p.key === "snowFrostLord" || baseRange >= 2.5) {
+          const baseDef = p.def ?? C.PIECE_TYPES[p.key]?.stats?.def ?? 0;
+          p.def = Math.round((baseDef + 0.5) * 10) / 10;
+        }
+      });
+    },
+    ChiResonance: () => {
+      gameState.factionPassives = gameState.factionPassives || { snow: { ascension: {} }, ash: { ascension: {} } };
+      gameState.factionPassives.snow.ascension.chiResonance = true;
+    },
 
     // ─── Legacy Role Ascensions ──────────────────────────────────────────────
     AcrobaticTactics: () => {
@@ -315,7 +373,10 @@ export function executeAscensionChoice(gameState, choice) {
     ashMagmaShaper: ["ObsidianBulwark", "VolcanicSlam"],
     snowYeti: ["AvalancheVanguard", "BrittleImpact"],
     snowGlacialBrute: ["FrostforgedArmor", "ShatteredGuard"],
-    snowSoulFreeze: ["TailwindOfWinter", "BitingCrosswind"]
+    snowFrostArcher: ["TailwindOfWinter", "BitingCrosswind"],
+    snowIcebladeDuelist: ["DuelistsReflex", "CripplingEdge"],
+    snowPermafrostRavager: ["FrozenFangs", "ArmorShred"],
+    snowGlacierMonk: ["MonasticWard", "ChiResonance"]
   };
 
   const roleChoiceMap = {

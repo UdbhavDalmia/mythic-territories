@@ -1,6 +1,6 @@
 /**
  * Glacial Brute Abilities
- * - Active: Rimehook (Pull 1 tile, 1.5 damage, Daze 1 turn)
+ * - Active: ChainOfDeath (Pull 1 tile, 1.5 damage, Daze 1 turn)
  */
 
 import { applyAbilityDamage, applyDebuffToPiece, getPushbackDistance } from "../../combatHelpers.js";
@@ -9,7 +9,7 @@ const BOARD_ROWS = 10;
 const BOARD_COLS = 10;
 const inBounds = (r, c) => r >= 0 && r < BOARD_ROWS && c >= 0 && c < BOARD_COLS;
 
-export const RIMEHOOK_VALUES = {
+export const CHAIN_OF_DEATH_VALUES = {
   cooldown: 5,
   range: 3.5,
   damage: 1,
@@ -35,15 +35,15 @@ function isDestinationBlocked(r, c, gs) {
 }
 
 /**
- * Active Ability: Rimehook
+ * Active Ability: ChainOfDeath
  * Hurls a chained ice hook at an enemy within 3.5 tiles, pulling them 1 tile
  * toward Glacial Brute (if empty and unobstructed), dealing 1.5 damage, and Dazing them for 1 turn.
  */
-export const RimehookAbility = {
+export const ChainOfDeathAbility = {
   name: "Chain of Death",
-  cooldown: RIMEHOOK_VALUES.cooldown,
+  cooldown: CHAIN_OF_DEATH_VALUES.cooldown,
   requiresTargeting: true,
-  range: RIMEHOOK_VALUES.range,
+  range: CHAIN_OF_DEATH_VALUES.range,
   targetType: "enemy",
   canBeBlocked: true,
   effect: (p, t, gs) => {
@@ -51,8 +51,8 @@ export const RimehookAbility = {
     if (!enemy || enemy.team === p.team) return;
 
     // Deal 1.5 damage (+0.5 with Executioner's Chill Veteran)
-    const rimehookDmg = RIMEHOOK_VALUES.damage + ((p.isVeteran || p.isVeteranExecutionersChill) ? 0.5 : 0);
-    applyAbilityDamage(enemy, rimehookDmg, gs);
+    const chainDmg = CHAIN_OF_DEATH_VALUES.damage + ((p.isVeteran || p.isVeteranExecutionersChill) ? 0.5 : 0);
+    applyAbilityDamage(enemy, chainDmg, gs);
 
     // Pull in a continuous straight line toward Glacial Brute (stopping 1.0 unit in front)
     const pullDist = getPushbackDistance(enemy, 1, gs);
@@ -81,7 +81,7 @@ export const RimehookAbility = {
     applyDebuffToPiece(
       enemy,
       p.team,
-      { type: "daze", duration: RIMEHOOK_VALUES.dazeDuration },
+      { type: "daze", duration: CHAIN_OF_DEATH_VALUES.dazeDuration },
       gs
     );
   }

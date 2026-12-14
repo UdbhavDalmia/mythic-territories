@@ -54,18 +54,29 @@ import {
   GROUND_STOMP_VALUES
 } from './units/yeti/index.js';
 import {
-  RimehookAbility,
-  RIMEHOOK_VALUES
+  ChainOfDeathAbility,
+  CHAIN_OF_DEATH_VALUES
 } from './units/glacialBrute/index.js';
 import {
   FrostShowerAbility,
   FROST_SHOWER_VALUES
-} from './units/soulFreeze/index.js';
+} from './units/frostArcher/index.js';
+import {
+  ShatterstrikeAbility,
+  SHATTERSTRIKE_VALUES
+} from './units/icebladeDuelist/index.js';
+import {
+  AvalancheChargeAbility,
+  AVALANCHE_CHARGE_VALUES
+} from './units/permafrostRavager/index.js';
+import {
+  CounterStanceAbility,
+  COUNTER_STANCE_VALUES
+} from './units/glacierMonk/index.js';
 
 export const ABILITY_VALUES = {
   ChillingAura: { cooldown: 4, duration: 3, powerDebuff: 1 },
   FrenziedDash: { range: 2, cooldown: 3 },
-  FrigidPath: { range: 4, cooldown: 5, duration: 4 },
   FrostArmor: { duration: 3, cooldown: 4, powerBoost: 1 },
   GlacialWall: { cooldown: 6, duration: 6 },
   Hamstring: { range: 1, duration: 2, cooldown: 3 },
@@ -76,10 +87,8 @@ export const ABILITY_VALUES = {
   LavaGlob: { cooldown: 10, range: 4, damage: 1, maxTargetPower: 2 },
   ObsidianPillar: OBSIDIAN_PILLAR_VALUES,
   MarkOfCinder: { cooldown: 4, range: 2, duration: 3, powerDebuff: 1 },
-  PowerInfusion: { powerBoost: 4, duration: 5 },
   Pummel: { range: 1, cooldown: 3 },
   ScorchedRetreat: { range: 1, cooldown: 3 },
-  SetSnare: { range: 2, cooldown: 4, duration: 3 },
   Shrine: { powerBoost: 1, overloadCharges: 2 },
   GlacialFracture: GLACIAL_FRACTURE_VALUES,
   AColdFarewell: A_COLD_FAREWELL_VALUES,
@@ -88,7 +97,6 @@ export const ABILITY_VALUES = {
   FrostStomp: { cooldown: 3, duration: 1 },
   HardenedIce: { cooldown: 5, duration: 4 },
   GlacialBeacon: { cooldown: 4, range: 3, duration: 2 },
-  FrostbiteCurse: { cooldown: 4, range: 2, duration: 2, powerDebuff: 1 },
   DistractingRoar: { cooldown: 2, range: 1, duration: 2, powerDebuff: 1 },
   IcyShift: { cooldown: 5, range: 2, duration: 2 },
   BlazeLunge: { cooldown: 4, range: 2 },
@@ -99,16 +107,17 @@ export const ABILITY_VALUES = {
   WispEnhancement: WISP_ENHANCEMENT_VALUES,
   GlacialFortress: { cooldown: 8, duration: 3 },
   VolatileForge: { places: 2 },
-  MagmaAnchor: { powerBoost: 1 },
-  SpikeRain: { cooldown: 11, duration: 5, range: 2.5, radius: 2, damage: 2, heal: 1 },
   HelpFromAbove: HELP_FROM_ABOVE_VALUES,
   FateLink: FATE_LINK_VALUES,
   TheReapersToll: THE_REAPERS_TOLL_VALUES,
   ReignOfFire: REIGN_OF_FIRE_VALUES,
   FrostfallBlessing: FROSTFALL_BLESSING_VALUES,
   GroundStomp: GROUND_STOMP_VALUES,
-  Rimehook: RIMEHOOK_VALUES,
-  FrostShower: FROST_SHOWER_VALUES
+  ChainOfDeath: CHAIN_OF_DEATH_VALUES,
+  FrostShower: FROST_SHOWER_VALUES,
+  Shatterstrike: SHATTERSTRIKE_VALUES,
+  AvalancheCharge: AVALANCHE_CHARGE_VALUES,
+  CounterStance: COUNTER_STANCE_VALUES
 };
 
 const glacialWallTargeting = (p, t, gs) => {
@@ -168,26 +177,6 @@ const unstableGroundEffect = (p, t, gs) => {
    the state-mutation effects applied when an ability is triggered.
    ========================================================================== */
 export const ABILITIES = {
-  SpikeRain: {
-    name: "Spike Rain",
-    cooldown: ABILITY_VALUES.SpikeRain.cooldown,
-    range: ABILITY_VALUES.SpikeRain.range,
-    targetType: "any",
-    requiresTargeting: true,
-    effect: (p, t, gs) => {
-      if (!gs.spikeRains) gs.spikeRains = [];
-      gs.spikeRains.push({
-        creatorId: p.id,
-        team: p.team,
-        r: t.r,
-        c: t.c,
-        duration: ABILITY_VALUES.SpikeRain.duration,
-        radius: ABILITY_VALUES.SpikeRain.radius,
-        damage: ABILITY_VALUES.SpikeRain.damage,
-        heal: ABILITY_VALUES.SpikeRain.heal
-      });
-    }
-  },
   ChillingAura: {
     name: "Chilling Aura",
     cooldown: ABILITY_VALUES.ChillingAura.cooldown,
@@ -231,44 +220,6 @@ export const ABILITIES = {
       (p.team === "snow" ? gs.snowTerritory : gs.ashTerritory).add(pos);
       (p.team === "snow" ? gs.ashTerritory : gs.snowTerritory).delete(pos);
       gs.territoryCaptureTurn[pos] = gs.turnCount;
-    }
-  },
-  FrigidPath: {
-    name: "Frigid Path",
-    cooldown: ABILITY_VALUES.FrigidPath.cooldown,
-    range: ABILITY_VALUES.FrigidPath.range,
-    targetType: "empty",
-    canBeBlocked: false,
-    requiresTargeting: true,
-    effect: (p, t, gs) => {
-      [
-        { r: t.r, c: t.c - 1 },
-        { r: t.r, c: t.c },
-        { r: t.r, c: t.c + 1 }
-      ].forEach((target) => {
-        if (
-          inBounds(target.r, target.c) &&
-          !getPieceAt(target.r, target.c, gs.pieces) &&
-          !gs.glacialWalls.some(
-            (w) => w.row === target.r && w.col === target.c
-          ) &&
-          !(gs.voidSquares || []).some(
-            (v) => v.row === target.r && v.col === target.c
-          )
-        ) {
-          // Place icy ground but DO NOT claim it into snow territory here — ice is a temporary special terrain only
-          gs.specialTerrains.push({
-            row: target.r,
-            col: target.c,
-            type: "icyGround",
-            duration:
-              (ABILITY_VALUES.FrigidPath &&
-                ABILITY_VALUES.FrigidPath.duration) ||
-              3,
-            age: 0
-          });
-        }
-      });
     }
   },
   FrostArmor: {
@@ -485,25 +436,6 @@ export const ABILITIES = {
         });
     }
   },
-  SetSnare: {
-    name: "Set Snare",
-    type: "utility",
-    range: 2,
-    cooldown: 4,
-    requiresTargeting: true,
-    targetType: "empty",
-    effect: (p, t, gs) => {
-      gs.specialTerrains = gs.specialTerrains || [];
-      gs.specialTerrains.push({
-        type: "snare",
-        row: t.r,
-        col: t.c,
-        team: p.team,
-        duration: 99,
-        age: 0
-      });
-    }
-  },
   GlacialFracture: GlacialFractureAbility,
   SummonIceWisp: SummonIceWispAbility,
   UnstableGround: {
@@ -564,30 +496,6 @@ export const ABILITIES = {
         type: "beacon",
         duration: ABILITY_VALUES.GlacialBeacon.duration * 2
       })
-  },
-  FrostbiteCurse: {
-    name: "Frostbite Curse",
-    cooldown: ABILITY_VALUES.FrostbiteCurse.cooldown,
-    requiresTargeting: true,
-    range: ABILITY_VALUES.FrostbiteCurse.range,
-    targetType: "any",
-    canBeBlocked: true,
-    effect: (p, t, gs) => {
-      const tp = getPieceAt(t.r, t.c, gs.pieces);
-      if (!tp) return;
-      const bIdx = gs.temporaryBoosts.findIndex(
-        (b) => b.pieceId === tp.id && b.amount > 0
-      );
-      if (bIdx !== -1) {
-        gs.temporaryBoosts.splice(bIdx, 1);
-        applyDebuffToPiece(tp, p.team, {
-          type: "debuffEntry",
-          amount: ABILITY_VALUES.FrostbiteCurse.powerDebuff,
-          duration: ABILITY_VALUES.FrostbiteCurse.duration * 2,
-          name: "FrostbiteCurse"
-        }, gs);
-      }
-    }
   },
   DistractingRoar: {
     name: "Distracting Roar",
@@ -732,6 +640,9 @@ export const ABILITIES = {
   ReignOfFire: ReignOfFireAbility,
   FrostfallBlessing: FrostfallBlessingAbility,
   GroundStomp: GroundStompAbility,
-  Rimehook: RimehookAbility,
-  FrostShower: FrostShowerAbility
+  ChainOfDeath: ChainOfDeathAbility,
+  FrostShower: FrostShowerAbility,
+  Shatterstrike: ShatterstrikeAbility,
+  AvalancheCharge: AvalancheChargeAbility,
+  CounterStance: CounterStanceAbility
 };

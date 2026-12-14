@@ -82,10 +82,14 @@ export const spawnFrostArrowAttackEffect = makeSpawnProxy('spawnFrostArrowAttack
 export const drawFrostArrowAnimations = makeDrawProxy('drawFrostArrowAnimations');
 export const spawnGroundStompEffect = makeSpawnProxy('spawnGroundStompEffect');
 export const drawGroundStompAnimations = makeDrawProxy('drawGroundStompAnimations');
-export const spawnRimehookEffect = makeSpawnProxy('spawnRimehookEffect');
-export const drawRimehookAnimations = makeDrawProxy('drawRimehookAnimations');
+export const spawnChainOfDeathEffect = makeSpawnProxy('spawnChainOfDeathEffect');
+export const drawChainOfDeathAnimations = makeDrawProxy('drawChainOfDeathAnimations');
 export const spawnFrostShowerEffect = makeSpawnProxy('spawnFrostShowerEffect');
 export const drawFrostShowerAnimations = makeDrawProxy('drawFrostShowerAnimations');
+export const spawnAvalancheChargeEffect = makeSpawnProxy('spawnAvalancheChargeEffect');
+export const drawAvalancheChargeAnimations = makeDrawProxy('drawAvalancheChargeAnimations');
+export const spawnChiOrbAttackEffect = makeSpawnProxy('spawnChiOrbAttackEffect');
+export const drawChiOrbAnimations = makeDrawProxy('drawChiOrbAnimations');
 export const spawnGlacialBoltAttackEffect = makeSpawnProxy('spawnGlacialBoltAttackEffect');
 export const drawGlacialBoltAnimations = makeDrawProxy('drawGlacialBoltAnimations');
 export const spawnMagmaBoltAttackEffect = makeSpawnProxy('spawnMagmaBoltAttackEffect');
@@ -96,13 +100,6 @@ export const drawLavaGlobAnimations = makeDrawProxy('drawLavaGlobAnimations');
 export const spawnScorchedRetreatEffect = makeSpawnProxy('spawnScorchedRetreatEffect');
 export const drawScorchedRetreatAnimations = makeDrawProxy('drawScorchedRetreatAnimations');
 
-export const spawnTrapDeploymentEffect = makeSpawnProxy('spawnTrapDeploymentEffect');
-export const drawTrapDeployments = makeDrawProxy('drawTrapDeployments');
-export const spawnTrapTriggerEffect = makeSpawnProxy('spawnTrapTriggerEffect');
-export const drawTrapTriggerAnimations = makeDrawProxy('drawTrapTriggerAnimations');
-
-export const spawnFrigidPathEffect = makeSpawnProxy('spawnFrigidPathEffect');
-export const drawFrigidPathAnimations = makeDrawProxy('drawFrigidPathAnimations');
 export const spawnFrostfallBlessingEffect = makeSpawnProxy('spawnFrostfallBlessingEffect');
 export const drawFrostfallBlessingAnimations = makeDrawProxy('drawFrostfallBlessingAnimations');
 

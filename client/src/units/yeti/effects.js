@@ -14,10 +14,10 @@ const STOMP_MASS_PROFILES = {
   ashReaper: { liftPx: 26, durationRatio: 0.74, tiltDeg: 7 },
   ashAshStrider: { liftPx: 26, durationRatio: 0.74, tiltDeg: 7 },
   ashCinderScout: { liftPx: 26, durationRatio: 0.74, tiltDeg: 7 },
-  snowArcticTrapper: { liftPx: 25, durationRatio: 0.72, tiltDeg: 6 },
-  snowFrostbiteStalker: { liftPx: 25, durationRatio: 0.72, tiltDeg: 6 },
+  snowIcebladeDuelist: { liftPx: 25, durationRatio: 0.72, tiltDeg: 6 },
+  snowPermafrostRavager: { liftPx: 25, durationRatio: 0.72, tiltDeg: 6 },
   ashSoulLinker: { liftPx: 24, durationRatio: 0.72, tiltDeg: 6 },
-  ashSoulFreeze: { liftPx: 24, durationRatio: 0.72, tiltDeg: 6 },
+  snowFrostArcher: { liftPx: 24, durationRatio: 0.72, tiltDeg: 6 },
   snowIceWisp: { liftPx: 32, durationRatio: 0.80, tiltDeg: 10 }
 };
 

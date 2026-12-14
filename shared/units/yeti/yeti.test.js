@@ -21,7 +21,7 @@ describe('Yeti Unit (snowYeti)', () => {
     assert.equal(TEAM_PIECES.snow.Brawler, 'snowYeti');
   });
 
-  it('Glacial Cleave damages target and adjacent enemies and applies Frostbite', () => {
+  it('Ground Stomp damages target and adjacent enemies and applies Frostbite', () => {
     const yeti = { id: 'y1', key: 'snowYeti', team: 'snow', row: 4, col: 4, currentHp: 11, maxHp: 11 };
     const e1 = { id: 'e1', key: 'ashAshStrider', team: 'ash', row: 4, col: 5, currentHp: 6, maxHp: 6 };
     const e2 = { id: 'e2', key: 'ashCinderScout', team: 'ash', row: 5, col: 5, currentHp: 5, maxHp: 5 };

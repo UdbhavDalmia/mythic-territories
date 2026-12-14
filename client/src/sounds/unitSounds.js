@@ -13,7 +13,10 @@ import { ASH_REAPER_SOUND_TRACKS } from '../units/ashReaper/sounds.js';
 import { MAGMA_SHAPER_SOUND_TRACKS } from '../units/magmaShaper/sounds.js';
 import { YETI_SOUNDS } from '../units/yeti/sounds.js';
 import { GLACIAL_BRUTE_SOUNDS } from '../units/glacialBrute/sounds.js';
-import { SOUL_FREEZE_SOUNDS } from '../units/soulFreeze/sounds.js';
+import { FROST_ARCHER_SOUNDS } from '../units/frostArcher/sounds.js';
+import { ICEBLADE_DUELIST_SOUNDS } from '../units/icebladeDuelist/sounds.js';
+import { PERMAFROST_RAVAGER_SOUNDS } from '../units/permafrostRavager/sounds.js';
+import { GLACIER_MONK_SOUNDS } from '../units/glacierMonk/sounds.js';
 
 export const UNIT_SOUND_TRACKS = {
   ...ASH_TYRANT_SOUND_TRACKS,
@@ -26,7 +29,10 @@ export const UNIT_SOUND_TRACKS = {
   ...MAGMA_SHAPER_SOUND_TRACKS,
   ...YETI_SOUNDS,
   ...GLACIAL_BRUTE_SOUNDS,
-  ...SOUL_FREEZE_SOUNDS,
+  ...FROST_ARCHER_SOUNDS,
+  ...ICEBLADE_DUELIST_SOUNDS,
+  ...PERMAFROST_RAVAGER_SOUNDS,
+  ...GLACIER_MONK_SOUNDS,
 };
 
 soundEngine.registerSfxTracks({

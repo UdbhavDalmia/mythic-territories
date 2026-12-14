@@ -1,11 +1,11 @@
 import * as C from '@shared/constants.js';
 
 /**
- * Spawns a chained ice-hook VFX for Glacial Brute's Chain of Death (Rimehook).
+ * Spawns a chained ice-hook VFX for Glacial Brute's Chain of Death.
  */
-export function spawnRimehookEffect(sourceRow, sourceCol, targetRow, targetCol, gameState) {
+export function spawnChainOfDeathEffect(sourceRow, sourceCol, targetRow, targetCol, gameState) {
   if (!gameState) return;
-  gameState.rimehookAnimations = gameState.rimehookAnimations || [];
+  gameState.chainOfDeathAnimations = gameState.chainOfDeathAnimations || [];
   const startX = (sourceCol + 0.5) * C.CELL_SIZE;
   const startY = (sourceRow + 0.5) * C.CELL_SIZE;
   const endX = (targetCol + 0.5) * C.CELL_SIZE;
@@ -17,7 +17,7 @@ export function spawnRimehookEffect(sourceRow, sourceCol, targetRow, targetCol, 
     (p) => p && caster && p.team !== caster.team && Math.hypot(p.row - sourceRow, p.col - sourceCol) <= 1.6
   );
 
-  gameState.rimehookAnimations.push({
+  gameState.chainOfDeathAnimations.push({
     startX,
     startY,
     endX,
@@ -28,10 +28,10 @@ export function spawnRimehookEffect(sourceRow, sourceCol, targetRow, targetCol, 
   });
 }
 
-export function drawRimehookAnimations(ctx, gameState) {
-  if (!gameState?.rimehookAnimations?.length) return;
-  for (let i = gameState.rimehookAnimations.length - 1; i >= 0; i--) {
-    const anim = gameState.rimehookAnimations[i];
+export function drawChainOfDeathAnimations(ctx, gameState) {
+  if (!gameState?.chainOfDeathAnimations?.length) return;
+  for (let i = gameState.chainOfDeathAnimations.length - 1; i >= 0; i--) {
+    const anim = gameState.chainOfDeathAnimations[i];
     anim.progress = Math.min(1, anim.progress + anim.speed);
     const t = anim.progress;
     const alpha = t > 0.85 ? Math.max(0, (1 - t) / 0.15) : 1;
@@ -97,7 +97,7 @@ export function drawRimehookAnimations(ctx, gameState) {
     ctx.restore();
 
     if (anim.progress >= 1) {
-      gameState.rimehookAnimations.splice(i, 1);
+      gameState.chainOfDeathAnimations.splice(i, 1);
     }
   }
 }

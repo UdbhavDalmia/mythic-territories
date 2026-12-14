@@ -2,9 +2,9 @@
  * Yeti (snowYeti) Sound Definitions
  */
 export const YETI_SOUNDS = {
-  glacialCleave: {
-    src: '/sounds/units/yeti/glacialCleave.ogg',
-    fallback: '/sounds/units/yeti/glacialCleave.mp3',
+  groundStomp: {
+    src: '/sounds/units/yeti/groundStomp.ogg',
+    fallback: '/sounds/units/yeti/groundStomp.mp3',
     volume: 0.75
   },
   thickHide: {

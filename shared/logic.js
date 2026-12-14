@@ -98,31 +98,15 @@ export function checkSpecialTerrains(p, r, c, gs = gameState) {
   );
   if (trapIndex !== -1) {
     const trap = gs.specialTerrains[trapIndex];
-    if (trap.type === "snare" && trap.team !== p.team) {
-      p.stuck = C.ABILITY_VALUES.SetSnare.duration || 2;
-      flash(
-        `${C.PIECE_TYPES[p.key].name} is caught in a Snare!`,
-        "neutral",
-        gs
-      );
-      gs.specialTerrains.splice(trapIndex, 1);
-      emit(gs, { type: "ANIMATION", name: "TrapTrigger", r: Math.round(r), c: Math.round(c), pieceId: p.id });
-    } else if (trap.type === "icyGround" && p.team !== "snow") {
-      p.isDazed = true;
-      p.dazedFor = Math.max(p.dazedFor || 0, 2);
-      flash(`${C.PIECE_TYPES[p.key].name} slipped on Ice!`, "neutral", gs);
-      gs.specialTerrains.splice(trapIndex, 1);
-    } else if (trap.type === "beacon" && p.team !== "snow") {
+    if (trap.type === "beacon" && p.team !== "snow") {
       p.isDazed = true;
       p.dazedFor = Math.max(p.dazedFor || 0, 2);
       flash(`${C.PIECE_TYPES[p.key].name} triggered a Glacial Beacon and is Dazed!`, "neutral", gs);
       gs.specialTerrains.splice(trapIndex, 1);
-      emit(gs, { type: "ANIMATION", name: "TrapTrigger", r: Math.round(r), c: Math.round(c), pieceId: p.id });
     } else if (trap.type === "magmaShards" && p.team === "snow") {
       applyAbilityDamage(p, 1, gs);
       flash(`${C.PIECE_TYPES[p.key].name} stepped on Magma Shards and took 1 damage!`, "neutral", gs);
       gs.specialTerrains.splice(trapIndex, 1);
-      emit(gs, { type: "ANIMATION", name: "TrapTrigger", r: Math.round(r), c: Math.round(c), pieceId: p.id });
     }
   }
 }
@@ -524,20 +508,23 @@ export function executeAbility(
     // Attach specific animations
     if (abilityKey === "GroundStomp" && target) {
       emit(gameStateLocal, { type: "ANIMATION", name: "GroundStomp", pieceId: piece.id, targetR: target.r, targetC: target.c });
-    } else if (abilityKey === "Rimehook" && target) {
-      emit(gameStateLocal, { type: "ANIMATION", name: "Rimehook", pieceId: piece.id, sourceR: oldRow, sourceC: oldCol, targetR: target.r, targetC: target.c });
+    } else if (abilityKey === "ChainOfDeath" && target) {
+      emit(gameStateLocal, { type: "ANIMATION", name: "ChainOfDeath", pieceId: piece.id, sourceR: oldRow, sourceC: oldCol, targetR: target.r, targetC: target.c });
     } else if (abilityKey === "FrostShower" && target) {
       emit(gameStateLocal, { type: "ANIMATION", name: "FrostShower", pieceId: piece.id, targetR: target.r, targetC: target.c });
+    } else if (abilityKey === "AvalancheCharge" && target) {
+      emit(gameStateLocal, { type: "ANIMATION", name: "AvalancheCharge", pieceId: piece.id, sourceR: oldRow, sourceC: oldCol, targetR: target.r, targetC: target.c, knocks: gameStateLocal.lastAvalancheKnocks || [] });
+      gameStateLocal.lastAvalancheKnocks = null;
+    } else if (abilityKey === "Shatterstrike" && target) {
+      emit(gameStateLocal, { type: "ANIMATION", name: "Shatterstrike", pieceId: piece.id, targetR: target.r, targetC: target.c });
+    } else if (abilityKey === "CounterStance") {
+      emit(gameStateLocal, { type: "ANIMATION", name: "CounterStance", pieceId: piece.id });
     }
     if (abilityKey === "FrenziedDash") {
       emit(gameStateLocal, { type: "ANIMATION", name: "FrenziedDash", pieceId: piece.id, oldRow, oldCol, targetR: target.r, targetC: target.c });
     } else {
       if (abilityKey === "LavaGlob") {
         emit(gameStateLocal, { type: "ANIMATION", name: "LavaGlob", oldRow, oldCol, targetR: target.r, targetC: target.c });
-      } else if (abilityKey === "SetSnare") {
-        emit(gameStateLocal, { type: "ANIMATION", name: "TrapDeployment", oldRow, oldCol, targetR: target.r, targetC: target.c });
-      } else if (abilityKey === "FrigidPath") {
-        emit(gameStateLocal, { type: "ANIMATION", name: "FrigidPath", oldRow, oldCol, targetR: target.r, targetC: target.c });
       } else if (abilityKey === "FateLink") {
         emit(gameStateLocal, { type: "ANIMATION", name: "FateLink", targetR: target.r, targetC: target.c });
       } else if (abilityKey === "FrostfallBlessing") {
@@ -819,6 +806,10 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
   }
 
   const defender = occupyingPiece;
+  if (piece.isCounterStance && !defender) {
+    emit(gs, { type: "TOAST_ERROR", message: "Cannot move while in Counter-Stance!" });
+    return false;
+  }
 
   let finalTargetCol = targetCol;
   let finalTargetRow = targetRow;
@@ -920,6 +911,17 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
         targetC: defender.col
       };
       emit(gs, rangedAttackEvent);
+    } else if (piece.key === "snowGlacierMonk") {
+      rangedAttackEvent = {
+        type: "ANIMATION",
+        name: "ChiOrbAttack",
+        pieceId: piece.id,
+        sourceR: startRow,
+        sourceC: startCol,
+        targetR: defender.row,
+        targetC: defender.col
+      };
+      emit(gs, rangedAttackEvent);
     } else if (piece.key === "ashMagmaShaper") {
       rangedAttackEvent = {
         type: "ANIMATION",
@@ -931,7 +933,7 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
         targetC: defender.col
       };
       emit(gs, rangedAttackEvent);
-    } else if (piece.key === "snowSoulFreeze") {
+    } else if (piece.key === "snowFrostArcher") {
       rangedAttackEvent = {
         type: "ANIMATION",
         name: "FrostArrowAttack",
@@ -1038,9 +1040,9 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
           flash(`Volcanic Slam! ${C.PIECE_TYPES[defender.key]?.name || "Enemy"} is Dazed!`, "ash", gs);
         }
       }
-      // Freezing Gale (Soul Freeze): basic attacks apply -0.2 Agility for 2 turns (non-stacking)
+      // Freezing Gale (Frost Archer): basic attacks apply -0.2 Agility for 2 turns (non-stacking)
       if (
-        piece.key === "snowSoulFreeze" &&
+        piece.key === "snowFrostArcher" &&
         (defender.currentHp === undefined || defender.currentHp > 0)
       ) {
         gs.debuffs = gs.debuffs || [];
@@ -1076,6 +1078,66 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
             name: "BitingCrosswindAgi",
             amount: 0.2,
             duration: 2
+          }, gs);
+        }
+      }
+      // Crippling Edge Ascension: Snow melee attacks (Range <= 1.5) apply -0.3 Strength for 1 turn (non-stacking)
+      if (
+        piece.team === "snow" &&
+        !C.isRangedAttacker(piece) &&
+        attackerRange <= 1.5 &&
+        (snowAsc?.cripplingEdge || snowAsc?.CripplingEdge) &&
+        (defender.currentHp === undefined || defender.currentHp > 0)
+      ) {
+        gs.debuffs = gs.debuffs || [];
+        const existingCripple = gs.debuffs.find(d => d.pieceId === defender.id && d.name === "CripplingEdgeStr");
+        if (existingCripple) {
+          existingCripple.duration = Math.max(existingCripple.duration || 0, 1);
+        } else {
+          applyDebuffToPiece(defender, "snow", {
+            type: "debuffEntry",
+            name: "CripplingEdgeStr",
+            amount: 0.3,
+            duration: 1
+          }, gs);
+        }
+      }
+      // Shatterfang (Permafrost Ravager): basic attacks shred 1 Defence for 2 turns (stacks up to -2)
+      if (
+        piece.key === "snowPermafrostRavager" &&
+        (defender.currentHp === undefined || defender.currentHp > 0)
+      ) {
+        gs.debuffs = gs.debuffs || [];
+        const existingShred = gs.debuffs.filter(d => d.pieceId === defender.id && d.name === "ShatterfangDef");
+        if (existingShred.length < 2) {
+          applyDebuffToPiece(defender, "snow", {
+            type: "debuffEntry",
+            name: "ShatterfangDef",
+            amount: 1,
+            duration: 2
+          }, gs);
+        } else {
+          existingShred.forEach(d => { d.duration = 2; });
+        }
+      }
+      // Armor Shred Ascension: Snow melee attacks (Range <= 1.5) apply -0.5 Defence for 1 turn (non-stacking)
+      if (
+        piece.team === "snow" &&
+        !C.isRangedAttacker(piece) &&
+        attackerRange <= 1.5 &&
+        (snowAsc?.armorShred || snowAsc?.ArmorShred) &&
+        (defender.currentHp === undefined || defender.currentHp > 0)
+      ) {
+        gs.debuffs = gs.debuffs || [];
+        const existingArmorShred = gs.debuffs.find(d => d.pieceId === defender.id && d.name === "ArmorShredDef");
+        if (existingArmorShred) {
+          existingArmorShred.duration = Math.max(existingArmorShred.duration || 0, 1);
+        } else {
+          applyDebuffToPiece(defender, "snow", {
+            type: "debuffEntry",
+            name: "ArmorShredDef",
+            amount: 0.5,
+            duration: 1
           }, gs);
         }
       }
@@ -1125,6 +1187,26 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
 
   checkSpecialTerrains(piece, piece.row, piece.col, gs);
   consumeCore(piece, piece.row, piece.col, gs);
+
+  if (gs.pendingHitAndRun?.pieceId === piece.id) {
+    gs.pendingHitAndRun = null;
+    actionTaken();
+    return true;
+  }
+
+  if (
+    defender &&
+    piece.key === "snowIcebladeDuelist" &&
+    !gs.gameOver &&
+    (piece.currentHp === undefined || piece.currentHp > 0)
+  ) {
+    gs.pendingHitAndRun = { pieceId: piece.id, maxDist: 1.05 };
+    gs.selectedPieceId = piece.id;
+    setCurrentState(GameState.PIECE_SELECTED, gs);
+    flash("Hit and Run: Select a tile within 1 step to reposition!", "snow", gs);
+    return true;
+  }
+
   actionTaken();
   return true;
 }
@@ -1423,18 +1505,18 @@ export function executeSacrifice(piece, gs = gameState) {
     ashRiftForger: "Shaper",
     snowYeti: "Brawler",
     ashBlazeboundBeast: "Brawler",
-    snowArcticTrapper: "Skirmisher",
+    snowIcebladeDuelist: "Skirmisher",
     ashAshStrider: "Skirmisher",
-    snowHoarfrostMystic: "Mystic",
+    snowGlacierMonk: "Mystic",
     ashMagmaShaper: "Mystic",
     // Bug 1.4 fix: Updated from deprecated snowVoidChanter/ashRiftWarden
     snowSoulLinker: "Siphoner",
     ashAshReaper: "Siphoner",
     snowGlacialMage: "Mage",
     ashMagmaSpitter: "Mage",
-    snowSoulFreeze: "Priest",
+    snowFrostArcher: "Priest",
     ashScorchPriest: "Priest",
-    snowFrostbiteStalker: "Striker",
+    snowPermafrostRavager: "Striker",
     ashCinderScout: "Striker",
     snowGlacialBrute: "Warrior",
     ashMagmaProwler: "Warrior"
@@ -1777,15 +1859,15 @@ function endOfTurnUpkeep(gs = gameState) {
   gs.markedPieces = filterByTurn(gs.markedPieces);
   gs.shields = filterByTurn(gs.shields, true);
 
-  // Soul Freeze Passive (Freezing Gale): Enemies ending their turn adjacent (Range <= 1.5) lose 0.3 Agility
-  const liveSoulFreezes = (gs.pieces || []).filter(
-    (sf) => sf && sf.key === "snowSoulFreeze" && !sf.isTrapped && (sf.currentHp === undefined || sf.currentHp > 0)
+  // Frost Archer Passive (Freezing Gale): Enemies ending their turn adjacent (Range <= 1.5) lose 0.3 Agility
+  const liveFrostArchers = (gs.pieces || []).filter(
+    (sf) => sf && sf.key === "snowFrostArcher" && !sf.isTrapped && (sf.currentHp === undefined || sf.currentHp > 0)
   );
-  if (liveSoulFreezes.length > 0) {
+  if (liveFrostArchers.length > 0) {
     for (const p of gs.pieces) {
       if (!p || p.team !== gs.currentTurn || p.team === "snow") continue;
       if (typeof p.currentHp === "number" && p.currentHp <= 0) continue;
-      const adjFreeze = liveSoulFreezes.some((sf) => Math.hypot(p.row - sf.row, p.col - sf.col) <= 1.55);
+      const adjFreeze = liveFrostArchers.some((sf) => Math.hypot(p.row - sf.row, p.col - sf.col) <= 1.55);
       if (adjFreeze) {
         gs.debuffs = gs.debuffs || [];
         const existingAura = gs.debuffs.find((d) => d.pieceId === p.id && d.name === "FreezingGaleAura");
@@ -2166,8 +2248,6 @@ export function initGame(gs = gameState) {
   gs.glacialFractureZones = [];
   gs.aColdFarewellAnimations = [];
   gs.deathMeteorAnimations = [];
-  gs.trapDeployments = [];
-  gs.trapTriggers = [];
   gs.deathMeteors = []; // Scorched-earth markers from Ash Tyrant's Death Meteor passive
   gs.selectedPiece = null;
   gs.currentTurn = "snow";

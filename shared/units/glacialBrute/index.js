@@ -6,7 +6,7 @@ import {
   GLACIAL_BRUTE_PASSIVE_DESCRIPTION
 } from "./constants.js";
 
-import { RimehookAbility, RIMEHOOK_VALUES } from "./ability.js";
+import { ChainOfDeathAbility, CHAIN_OF_DEATH_VALUES } from "./ability.js";
 
 export const GlacialBruteUnit = {
   key: "snowGlacialBrute",
@@ -18,10 +18,10 @@ export const GlacialBruteUnit = {
   stats: GLACIAL_BRUTE_STATS,
   passiveDescription: GLACIAL_BRUTE_PASSIVE_DESCRIPTION,
   abilities: {
-    Rimehook: RimehookAbility
+    ChainOfDeath: ChainOfDeathAbility
   },
   abilityValues: {
-    Rimehook: RIMEHOOK_VALUES
+    ChainOfDeath: CHAIN_OF_DEATH_VALUES
   },
   handlers: {}
 };

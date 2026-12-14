@@ -33,12 +33,12 @@ export function createBaseGameState() {
       defense: 8,
       isLeader: false,
       isVeteran: false,
-      ability: { name: 'Frigid Path', key: 'FrigidPath', cooldown: 0 }
+      ability: { name: 'Glacial Wall', key: 'GlacialWall', cooldown: 0 }
     },
     {
       id: 3,
-      key: 'snowArcticTrapper',
-      name: 'Arctic Trapper',
+      key: 'snowIcebladeDuelist',
+      name: 'Iceblade Duelist',
       team: 'snow',
       row: 1,
       col: 6,
@@ -49,7 +49,7 @@ export function createBaseGameState() {
       defense: 10,
       isLeader: false,
       isVeteran: false,
-      ability: { name: 'Set Snare', key: 'SetSnare', cooldown: 0 }
+      ability: { name: 'Shatterstrike', key: 'Shatterstrike', cooldown: 0 }
     },
     {
       id: 4,
@@ -291,7 +291,7 @@ export function createEndgameGameState() {
 export function createStressGameState(pieceCount = 50) {
   const gs = createBaseGameState();
   const pieces = [];
-  const snowKeys = ['snowFrostLord', 'snowIceWeaver', 'snowArcticTrapper', 'snowGlacialBrute'];
+  const snowKeys = ['snowFrostLord', 'snowIceWeaver', 'snowIcebladeDuelist', 'snowGlacialBrute'];
   const ashKeys = ['ashAshTyrant', 'ashRiftForger', 'ashAshReaper', 'ashBlazeboundBeast'];
 
   for (let i = 0; i < pieceCount; i++) {

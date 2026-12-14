@@ -65,7 +65,7 @@ export async function resolve(specifier, context, nextResolve) {
   const unitAliases = [
     'frostLord', 'ashTyrant', 'glacialMage', 'soulLinker',
     'magmaShaper', 'ashReaper', 'iceWisp', 'iceWeaver',
-    'yeti', 'glacialBrute', 'soulFreeze'
+    'yeti', 'glacialBrute', 'frostArcher', 'icebladeDuelist', 'permafrostRavager', 'glacierMonk'
   ];
   for (const u of unitAliases) {
     const sharedPrefix = `@${u}`;

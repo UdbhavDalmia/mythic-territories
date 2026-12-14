@@ -44,6 +44,7 @@ export function getEffectivePower(
     !piece ||
     piece.stuck > 0 ||
     piece.isTrapped ||
+    piece.isCounterStance ||
     (piece.key === "snowIceWisp" && (piece.power || 0) <= 0)
   )
     return 0;
@@ -154,7 +155,7 @@ const SYNERGY_TIERS = {
   ashAshReaper: "apex",
   ashMagmaSpitter: "apex",
   // Middle 4 (Vanguard) per faction
-  snowSoulFreeze: "vanguard",
+  snowFrostArcher: "vanguard",
   snowYeti: "vanguard",
   snowGlacialBrute: "vanguard",
   snowIceWeaver: "vanguard",
@@ -163,9 +164,9 @@ const SYNERGY_TIERS = {
   ashMagmaProwler: "vanguard",
   ashMagmaShaper: "vanguard",
   // Bottom 3 (Light) per faction
-  snowHoarfrostMystic: "light",
-  snowArcticTrapper: "light",
-  snowFrostbiteStalker: "light",
+  snowGlacierMonk: "light",
+  snowIcebladeDuelist: "light",
+  snowPermafrostRavager: "light",
   ashRiftForger: "light",
   ashAshStrider: "light",
   ashCinderScout: "light",
@@ -820,10 +821,6 @@ export function getValidMoves(piece, gameState) {
   const voids = gameState.voidSquares || [],
     walls = gameState.glacialWalls || [];
 
-  // Hostile traps that force a movement stop mid-BFS
-  const snares = (gameState.specialTerrains || []).filter(
-    (t) => t.type === "snare" && t.team !== piece.team
-  );
   const hazards = gameState.unstableGrounds || [];
 
   const isFree = (r, c) => {
@@ -845,8 +842,7 @@ export function getValidMoves(piece, gameState) {
     const hasMagmaShards = (gameState.specialTerrains || []).some(
       (t) => t.type === "magmaShards" && piece.team === "snow" && Math.round(t.row) === gridR && Math.round(t.col) === gridC
     );
-    return snares.some((t) => t.row === gridR && t.col === gridC) ||
-      hazards.some(
+    return hazards.some(
         (g) => g.row === gridR && g.col === gridC && g.creator?.team !== piece.team
       ) ||
       hasBeacon ||

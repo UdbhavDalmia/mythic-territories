@@ -652,7 +652,7 @@ function scoreActionHeuristically(action, gameState, aiTeam) {
                 if (piece.team === 'snow') {
                     score -= 1000;
                 }
-            } else if (trap.type !== 'icyGround' || piece.team !== 'snow') {
+            } else if (trap.type === 'beacon' && piece.team !== 'snow') {
                 score -= 1000;
             }
         }
@@ -751,14 +751,7 @@ function simulateMove(gameState, piece, target) {
     if (trapIndex !== -1) {
         tempState.specialTerrains = tempState.specialTerrains.map(t => ({ ...t }));
         const trap = tempState.specialTerrains[trapIndex];
-        if (trap.type === 'snare' && trap.team !== simPiece.team) {
-            simPiece.stuck = C.ABILITY_VALUES.SetSnare.duration;
-            tempState.specialTerrains.splice(trapIndex, 1);
-        } else if (trap.type === 'icyGround' && simPiece.team !== 'snow') {
-            simPiece.isDazed = true;
-            simPiece.dazedFor = 3;
-            tempState.specialTerrains.splice(trapIndex, 1);
-        } else if (trap.type === 'beacon' && simPiece.team !== 'snow') {
+        if (trap.type === 'beacon' && simPiece.team !== 'snow') {
             simPiece.isDazed = true;
             simPiece.dazedFor = 2;
             tempState.specialTerrains.splice(trapIndex, 1);

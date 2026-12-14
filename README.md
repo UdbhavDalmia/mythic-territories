@@ -1,0 +1,117 @@
+# Mythic Territories
+
+A free, browser-based, turn-based tactical strategy game where two commanders lead elemental factions — **Frost** and **Ash** — in head-to-head grid combat.
+
+- **Live App:** [mythic-territories.xyz](https://mythic-territories.xyz/)
+- **Rules & Unit Stats:** [mythic-territories.xyz/rules](https://mythic-territories.xyz/rules)
+- **Patch Notes:** [mythic-territories.xyz/notes](https://mythic-territories.xyz/notes)
+
+---
+
+## Game Overview
+
+Two commanders battle across an elemental board using faction-specific units with distinct movement ranges, combat stats, and active/passive abilities.
+
+### Factions
+- **Frost (Ice / Control):** Defensive positioning, lane denial, freeze status effects, high survivability, and battlefield manipulation.
+  - *Units:* Frost Lord, Iceblade Duelist, Permafrost Ravager, Glacial Brute, Glacial Mage, Glacier Monk, Ice Weaver, Ice Wisp, Yeti, Frost Archer, Soul Linker.
+- **Ash (Fire / Aggression):** High offensive burst, aggressive zone control, burn effects, mobility, and frontline pressure.
+  - *Units:* Ash Tyrant, Ash Reaper, Ash Strider, Blazebound Beast, Cinder Scout, Magma Prowler, Magma Shaper, Magma Spitter, Rift Forger, Scorch Priest.
+
+### Core Features
+- **Turn-Based Grid Combat:** Tactical movement and attacks with terrain, Voronoi territory control, and line-of-sight mechanics.
+- **Ascension System:** Units can ascend into empowered forms during combat with upgraded stats and abilities.
+- **Game Modes:**
+  - **Local 2-Player:** Pass-and-play on a shared screen.
+  - **Online Multiplayer:** Real-time room-code matchmaking and state synchronization backed by Firebase Firestore & serverless room commands.
+  - **Ancient Trials vs AI:** Single-player AI mode (runs asynchronously via a dedicated Web Worker; currently disabled in lobby while under development).
+
+---
+
+## Tech Stack
+
+- **Frontend:** React 19, Vite, Tailwind CSS v4, GSAP, DOMPurify
+- **Backend / Multiplayer:** Firebase Firestore (`firestore.rules`, `firestore.indexes.json`), Vercel Serverless Functions (`api/roomCommand.js`, `api/cleanupStaleRooms.js`)
+- **Hosting & CI:** Firebase Hosting (`firebase.json`), Vercel Cron (`vercel.json`), GitHub Actions (`.github/workflows/`)
+- **Testing:** Node.js built-in test runner (`node --test` + V8 coverage), Playwright & `@axe-core/playwright` (E2E, accessibility, mobile performance)
+
+---
+
+## Project Structure
+
+```text
+.
+├── api/            # Vercel serverless endpoints (roomCommand, cleanupStaleRooms)
+├── client/         # React + Vite frontend application and static public assets
+├── server/         # Shared server-side room & game state logic
+├── shared/         # Isomorphic game engine (constants, abilities, ascension, logic, units)
+├── test/           # Unit, integration, rendering, and Playwright E2E tests
+├── .figma/         # Figma Make / Code Layers configuration
+├── .github/        # CI workflows (quality, CodeQL, scheduled room cleanup)
+├── firebase.json   # Firebase Hosting headers, rewrites, and cache rules
+├── firestore.rules # Cloud Firestore security rules
+└── vercel.json     # Vercel cron & build configuration
+```
+
+---
+
+## Getting Started
+
+### Prerequisites
+- **Node.js** `>= 24.0.0`
+- **npm**
+
+### Install Dependencies
+
+```bash
+npm install
+npm install --prefix client
+```
+
+### Run Locally
+
+```bash
+npm run dev
+```
+
+### Build & Preview
+
+```bash
+npm run build
+npm run preview
+```
+
+---
+
+## Testing & Verification
+
+| Command | Description |
+| :--- | :--- |
+| `npm test` | Run all unit, integration, and unit-specific tests |
+| `npm run test:core` | Run core unit tests (`test/unit/**/*.test.js`) |
+| `npm run test:units` | Run per-unit tests (`shared/units/**/*.test.js`) |
+| `npm run test:integration` | Run integration tests (`test/integration/**/*.test.js`) |
+| `npm run test:coverage` | Run tests with V8 coverage thresholds |
+| `npm run test:e2e` | Run Playwright E2E suite (desktop, mobile, short-landscape) |
+| `npm run test:a11y` | Run Playwright accessibility checks (`@axe-core/playwright`) |
+| `npm run test:profile` | Run mobile performance profiling spec |
+| `npm run bundle:check` | Verify client production bundle size budgets |
+
+---
+
+## Deployment
+
+- **Firebase Hosting & Rules:**
+  ```bash
+  npm run deploy          # Deploy hosting and Firestore rules
+  npm run deploy:hosting  # Deploy client/dist to Firebase Hosting
+  npm run deploy:rules    # Deploy firestore.rules
+  ```
+- **Vercel Serverless API:** Configured via `vercel.json` (includes daily `/api/cleanupStaleRooms` cron).
+
+---
+
+## Security & License
+
+- See [SECURITY.md](SECURITY.md) for vulnerability reporting guidelines.
+- Licensed under the [ISC License](LICENSE).

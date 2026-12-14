@@ -12,7 +12,10 @@ import { IceWispUnit } from './iceWisp/index.js';
 import { IceWeaverUnit } from './iceWeaver/index.js';
 import { YetiUnit } from './yeti/index.js';
 import { GlacialBruteUnit } from './glacialBrute/index.js';
-import { SoulFreezeUnit } from './soulFreeze/index.js';
+import { FrostArcherUnit } from './frostArcher/index.js';
+import { IcebladeDuelistUnit } from './icebladeDuelist/index.js';
+import { PermafrostRavagerUnit } from './permafrostRavager/index.js';
+import { GlacierMonkUnit } from './glacierMonk/index.js';
 
 export const UNIT_REGISTRY = {
   snowFrostLord: FrostLordUnit,
@@ -25,7 +28,10 @@ export const UNIT_REGISTRY = {
   snowIceWeaver: IceWeaverUnit,
   snowYeti: YetiUnit,
   snowGlacialBrute: GlacialBruteUnit,
-  snowSoulFreeze: SoulFreezeUnit
+  snowFrostArcher: FrostArcherUnit,
+  snowIcebladeDuelist: IcebladeDuelistUnit,
+  snowPermafrostRavager: PermafrostRavagerUnit,
+  snowGlacierMonk: GlacierMonkUnit
 };
 
 /**

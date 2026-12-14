@@ -16,13 +16,13 @@ describe('Unit: Formation Synergy & Asymmetric Stat/Territory Boosts', () => {
     }
 
     // Middle 4 (Vanguard)
-    for (const key of ['snowSoulFreeze', 'snowYeti', 'snowGlacialBrute', 'snowIceWeaver', 'ashScorchPriest', 'ashBlazeboundBeast', 'ashMagmaProwler', 'ashMagmaShaper']) {
+    for (const key of ['snowFrostArcher', 'snowYeti', 'snowGlacialBrute', 'snowIceWeaver', 'ashScorchPriest', 'ashBlazeboundBeast', 'ashMagmaProwler', 'ashMagmaShaper']) {
       assert.strictEqual(getSynergyTier({ key }), 'vanguard', `${key} should be vanguard`);
       assert.strictEqual(isWeakerPiece({ key }), true);
     }
 
     // Bottom 3 (Light)
-    for (const key of ['snowHoarfrostMystic', 'snowArcticTrapper', 'snowFrostbiteStalker', 'ashRiftForger', 'ashAshStrider', 'ashCinderScout']) {
+    for (const key of ['snowGlacierMonk', 'snowIcebladeDuelist', 'snowPermafrostRavager', 'ashRiftForger', 'ashAshStrider', 'ashCinderScout']) {
       assert.strictEqual(getSynergyTier({ key }), 'light', `${key} should be light`);
       assert.strictEqual(isWeakerPiece({ key }), true);
     }

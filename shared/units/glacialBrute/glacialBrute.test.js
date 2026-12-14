@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { GlacialBruteUnit, RIMEHOOK_VALUES } from './index.js';
+import { GlacialBruteUnit, CHAIN_OF_DEATH_VALUES } from './index.js';
 import { ASCENSION_CHOICES, PIECE_TYPES, TEAM_PIECES } from '../../constants.js';
 import { executeAscensionChoice } from '../../ascension.js';
 
@@ -20,14 +20,14 @@ describe('Glacial Brute Unit (snowGlacialBrute)', () => {
     assert.equal(TEAM_PIECES.snow.Warrior, 'snowGlacialBrute');
   });
 
-  it('Rimehook pulls target 1 tile, deals 1.5 damage, and Dazes for 1 turn', () => {
+  it('Chain of Death pulls target 1 tile, deals 1.5 damage, and Dazes for 1 turn', () => {
     const brute = { id: 'gb1', key: 'snowGlacialBrute', team: 'snow', row: 4, col: 4, currentHp: 10, maxHp: 10 };
     const enemy = { id: 'e1', key: 'ashAshStrider', team: 'ash', row: 4, col: 7, currentHp: 6, maxHp: 6 };
     const gs = { pieces: [brute, enemy] };
 
-    GlacialBruteUnit.abilities.Rimehook.effect(brute, { r: 4, c: 7 }, gs);
+    GlacialBruteUnit.abilities.ChainOfDeath.effect(brute, { r: 4, c: 7 }, gs);
 
-    assert.equal(enemy.currentHp, 6 - RIMEHOOK_VALUES.damage);
+    assert.equal(enemy.currentHp, 6 - CHAIN_OF_DEATH_VALUES.damage);
     assert.equal(enemy.row, 4);
     assert.equal(enemy.col, 5.35);
     assert.equal(enemy.isDazed, true);

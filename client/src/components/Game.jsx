@@ -60,15 +60,6 @@ export default function Game({ navigateTo }) {
   const [myTeam, setMyTeam] = useState(null);
   const [imagesLoaded, setImagesLoaded] = useState(false);
   const [flashMessage, setFlashMessage] = useState(null);
-  const [bottomWarning, setBottomWarning] = useState(null);
-  const [bottomWarningExiting, setBottomWarningExiting] = useState(false);
-  const bottomWarningRef = useRef(null);
-  const bottomWarningTimerRef = useRef(null);
-  const bottomWarningExitTimerRef = useRef(null);
-
-  useEffect(() => {
-    bottomWarningRef.current = bottomWarning;
-  }, [bottomWarning]);
   const [playerCount, setPlayerCount] = useState(1);
   const [isOpponentDisconnected, setIsOpponentDisconnected] = useState(false);
   const [disconnectTimeout, setDisconnectTimeout] = useState(60);
@@ -250,56 +241,17 @@ export default function Game({ navigateTo }) {
 
   // Toast/Flash messages
   const showFlash = (msg, type = 'neutral') => {
-    setFlashMessage({ msg, type });
+    setFlashMessage({ msg, type, exiting: false });
     if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
     flashTimerRef.current = setTimeout(() => {
-      flashTimerRef.current = null;
-      setFlashMessage(null);
-    }, 3000);
+      setFlashMessage(prev => (prev ? { ...prev, exiting: true } : null));
+      flashTimerRef.current = setTimeout(() => {
+        flashTimerRef.current = null;
+        setFlashMessage(null);
+      }, 450);
+    }, 2800);
   };
 
-  const dismissBottomWarning = () => {
-    if (bottomWarningTimerRef.current) {
-      clearTimeout(bottomWarningTimerRef.current);
-      bottomWarningTimerRef.current = null;
-    }
-    if (bottomWarningExitTimerRef.current) clearTimeout(bottomWarningExitTimerRef.current);
-    setBottomWarningExiting(true);
-    bottomWarningExitTimerRef.current = setTimeout(() => {
-      bottomWarningRef.current = null;
-      setBottomWarning(null);
-      setBottomWarningExiting(false);
-      bottomWarningExitTimerRef.current = null;
-    }, 260);
-  };
-
-  const showBottomWarning = (msg) => {
-    soundEngine.playSfx('invalidWarning');
-    if (bottomWarningTimerRef.current) {
-      clearTimeout(bottomWarningTimerRef.current);
-      bottomWarningTimerRef.current = null;
-    }
-    if (bottomWarningExitTimerRef.current) {
-      clearTimeout(bottomWarningExitTimerRef.current);
-      bottomWarningExitTimerRef.current = null;
-    }
-
-    const activate = () => {
-      setBottomWarningExiting(false);
-      setBottomWarning(msg);
-      bottomWarningTimerRef.current = setTimeout(dismissBottomWarning, 3000);
-    };
-
-    if (bottomWarningRef.current) {
-      setBottomWarningExiting(true);
-      bottomWarningExitTimerRef.current = setTimeout(() => {
-        bottomWarningExitTimerRef.current = null;
-        activate();
-      }, 220);
-    } else {
-      activate();
-    }
-  };
 
   // 1. Load board textures first, then warm secondary effect assets without blocking play.
   useEffect(() => {
@@ -342,8 +294,6 @@ export default function Game({ navigateTo }) {
         roomUnsubRef.current = null;
       }
       if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
-      if (bottomWarningTimerRef.current) clearTimeout(bottomWarningTimerRef.current);
-      if (bottomWarningExitTimerRef.current) clearTimeout(bottomWarningExitTimerRef.current);
       if (aiWorkerRef.current) aiWorkerRef.current.terminate();
       aiWorkerRef.current = null;
       aiRequestIdRef.current += 1;
@@ -970,6 +920,9 @@ export default function Game({ navigateTo }) {
 
     events.forEach(event => {
       switch (event.type) {
+        case 'TOAST_ERROR':
+          showFlash(event.message || 'Invalid action', 'error');
+          break;
         case 'FLASH': {
           const msg = stylizeBattleLog(event.message || '');
           const isDirectionPrompt = /^(Wall: Select|Fate Link: Select|Select |Target )/i.test(msg);
@@ -1014,7 +967,10 @@ export default function Game({ navigateTo }) {
           break;
 
         case 'BOTTOM_WARNING':
-          if (event.message) showBottomWarning(event.message);
+          if (event.message) {
+            soundEngine.playSfx('invalidWarning');
+            showFlash(event.message, 'error');
+          }
           break;
 
         case 'RESET_GAME':
@@ -1073,14 +1029,6 @@ export default function Game({ navigateTo }) {
         Effects.spawnPummelKnockbackEffect(target, anim.attackerR, anim.attackerC, anim.oldRow, anim.oldCol, anim.newRow, anim.newCol, gs);
         { const casterPK = gs.pieces.find(p => p.row === anim.attackerR && p.col === anim.attackerC); if (casterPK) spawnCastAnimation(casterPK, 'PummelKnockback', gs); }
         break;
-      case 'TrapDeployment':
-        Effects.spawnTrapDeploymentEffect(anim.oldRow, anim.oldCol, anim.targetR, anim.targetC, gs);
-        { const casterTD = gs.pieces.find(p => p.id === anim.pieceId); if (casterTD) spawnCastAnimation(casterTD, 'TrapDeployment', gs); }
-        break;
-      case 'FrigidPath':
-        Effects.spawnFrigidPathEffect(anim.oldRow, anim.oldCol, anim.targetR, anim.targetC, gs);
-        { const casterFP = gs.pieces.find(p => p.id === anim.pieceId); if (casterFP) spawnCastAnimation(casterFP, 'FrigidPath', gs); }
-        break;
       case 'GlacialWallAnchor':
         soundEngine.playSfx('GlacialWallAnchor');
         break;
@@ -1098,6 +1046,7 @@ export default function Game({ navigateTo }) {
         break;
       case 'IceShardsAttack':
       case 'FrostArrowAttack':
+      case 'ChiOrbAttack':
       case 'GlacialBoltAttack':
       case 'MagmaBoltAttack':
         {
@@ -1130,6 +1079,8 @@ export default function Game({ navigateTo }) {
             Effects.spawnIceShardsAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact);
           } else if (anim.name === 'FrostArrowAttack') {
             Effects.spawnFrostArrowAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact);
+          } else if (anim.name === 'ChiOrbAttack') {
+            Effects.spawnChiOrbAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact);
           } else if (anim.name === 'GlacialBoltAttack') {
             Effects.spawnGlacialBoltAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact);
           } else {
@@ -1140,19 +1091,36 @@ export default function Game({ navigateTo }) {
         }
         break;
       case 'GroundStomp':
+        soundEngine.playSfx('groundStomp');
         if (Effects.spawnGroundStompEffect) {
           Effects.spawnGroundStompEffect(anim.targetR, anim.targetC, gs);
         }
         break;
-      case 'Rimehook':
-        if (Effects.spawnRimehookEffect) {
-          Effects.spawnRimehookEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs);
+      case 'ChainOfDeath':
+        soundEngine.playSfx('chainOfDeath');
+        if (Effects.spawnChainOfDeathEffect) {
+          Effects.spawnChainOfDeathEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs);
         }
         break;
       case 'FrostShower':
+        soundEngine.playSfx('frostShower', 0.9, { pitchJitter: 0.04, pan: -0.15 });
+        setTimeout(() => soundEngine.playSfx('frostShower', 0.85, { playbackRate: 1.06, pitchJitter: 0.05, pan: 0.15 }), 260);
+        setTimeout(() => soundEngine.playSfx('frostShower', 0.75, { playbackRate: 0.96, pitchJitter: 0.05, pan: 0 }), 540);
         if (Effects.spawnFrostShowerEffect) {
           Effects.spawnFrostShowerEffect(anim.targetR, anim.targetC, gs);
         }
+        break;
+      case 'AvalancheCharge':
+        soundEngine.playSfx('avalancheCharge');
+        if (Effects.spawnAvalancheChargeEffect) {
+          Effects.spawnAvalancheChargeEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, anim.knocks || []);
+        }
+        break;
+      case 'Shatterstrike':
+        soundEngine.playSfx('shatterstrike');
+        break;
+      case 'CounterStance':
+        soundEngine.playSfx('counterStance');
         break;
       case 'MeleeAttack':
         {
@@ -1179,10 +1147,6 @@ export default function Game({ navigateTo }) {
         } else {
           soundEngine.playSfx('GlacialWallFracture');
         }
-        break;
-      case 'TrapTrigger':
-        const stuckPiece = gs.pieces.find(p => p.id === anim.pieceId);
-        Effects.spawnTrapTriggerEffect(anim.r, anim.c, stuckPiece, gs);
         break;
       case 'FrostfallBlessing':
         Effects.spawnFrostfallBlessingEffect(anim.targetR, anim.targetC, gs);
@@ -1663,7 +1627,7 @@ export default function Game({ navigateTo }) {
 
       {/* Floating Flash Toast Notification */}
       {flashMessage && (
-        <div id="flashMessage" className="floating-flash-toast-container" role="status" aria-live="polite">
+        <div id="flashMessage" className={`floating-flash-toast-container${flashMessage.exiting ? ' exiting' : ''}`} role="status" aria-live="polite">
           <span className="toast-chain toast-chain-left" aria-hidden="true" />
           <span className="toast-chain toast-chain-right" aria-hidden="true" />
           <div className={`floating-flash-toast ${
@@ -1678,29 +1642,6 @@ export default function Game({ navigateTo }) {
               className="flash-toast-close"
               aria-label="Dismiss alert"
               onClick={() => setFlashMessage(null)}
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Bottom Red Invalid Placement Warning */}
-      {bottomWarning && (
-        <div
-          id="bottomWarning"
-          className={`bottom-warning-toast-container ${bottomWarningExiting ? 'exiting' : ''}`}
-          role="alert"
-          aria-live="assertive"
-        >
-          <div className="bottom-warning-toast">
-            <AlertCircle className="flash-toast-icon" aria-hidden="true" />
-            <span className="flash-toast-text">{bottomWarning}</span>
-            <button
-              type="button"
-              className="flash-toast-close"
-              aria-label="Dismiss warning"
-              onClick={dismissBottomWarning}
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>

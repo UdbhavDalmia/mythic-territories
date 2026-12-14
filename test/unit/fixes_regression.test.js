@@ -71,7 +71,7 @@ describe('Regression suite: Engine, API, Services, Audio, VFX, and Docs fixes', 
     assert.equal(moves.some((m) => m.row === 7 && m.col === 6), true); // 1 + sqrt(2) = 2.414 <= 2.5
   });
 
-  test('Soul Freeze Freezing Gale, Biting Crosswind, ability ownership, Wisp cap, and veterans work properly', async () => {
+  test('Frost Archer Freezing Gale, Biting Crosswind, ability ownership, Wisp cap, and veterans work properly', async () => {
     const { initGame, movePiece, activateAbility, promoteToVeteran, switchTurn } = await import(
       path.resolve(rootDir, 'shared/logic.js')
     );
@@ -79,7 +79,7 @@ describe('Regression suite: Engine, API, Services, Audio, VFX, and Docs fixes', 
     const gs = initGame();
     gs.gameStarted = true;
     gs.currentTurn = 'snow';
-    const sf = gs.pieces.find((p) => p.key === 'snowSoulFreeze');
+    const sf = gs.pieces.find((p) => p.key === 'snowFrostArcher');
     const target = gs.pieces.find((p) => p.team === 'ash');
     sf.row = 4; sf.col = 2; sf.agility = 2; sf.range = 3.2;
     target.row = 4; target.col = 5; target.currentHp = 20; target.maxHp = 20;
@@ -106,7 +106,7 @@ describe('Regression suite: Engine, API, Services, Audio, VFX, and Docs fixes', 
     gs.pieces = [sf, gm, fl, w1, w2];
     gs.currentTurn = 'snow';
 
-    assert.equal(activateAbility(sf, 'GlacialCleave', gs), false);
+    assert.equal(activateAbility(sf, 'GroundStomp', gs), false);
     assert.equal(activateAbility(fl, 'SummonIceWisp', gs), false); // WispShepherd not unlocked
     gs.factionPassives.snow.ascension = { WispShepherd: true };
     assert.equal(activateAbility(fl, 'SummonIceWisp', gs), false); // Max 2 wisps active
@@ -127,7 +127,7 @@ describe('Regression suite: Engine, API, Services, Audio, VFX, and Docs fixes', 
 
     const dazedEnemy = { id: 'de1', key: 'ashMagmaProwler', team: 'ash', row: 4, col: 5, def: 0, currentHp: 8, maxHp: 8, isDazed: true, dazedFor: 1 };
     assert.equal(computeCombatDamage(gb, dazedEnemy, { pieces: [gb, dazedEnemy], debuffs: [] }), 5.5); // 4 base + 1.5 Executioner's Chill
-    GlacialBruteUnit.abilities.Rimehook.effect(gb, { r: 4, c: 5 }, { pieces: [gb, dazedEnemy] });
+    GlacialBruteUnit.abilities.ChainOfDeath.effect(gb, { r: 4, c: 5 }, { pieces: [gb, dazedEnemy] });
     assert.equal(dazedEnemy.currentHp, 6.5); // 8 - (1 + 0.5)
   });
 
@@ -222,7 +222,7 @@ describe('Regression suite: Engine, API, Services, Audio, VFX, and Docs fixes', 
 
   test('soundEngine registers new Snow tracks, respects muted sfxGain, and deduplicates buffer fetches', async () => {
     const { UNIT_SOUND_TRACKS } = await import(path.resolve(rootDir, 'client/src/sounds/unitSounds.js'));
-    for (const key of ['glacialCleave', 'thickHide', 'rimehook', 'predatorsInstinct', 'frostShower', 'freezingGale']) {
+    for (const key of ['groundStomp', 'thickHide', 'chainOfDeath', 'predatorsInstinct', 'frostShower', 'freezingGale']) {
       assert.ok(UNIT_SOUND_TRACKS[key]?.src, `Missing sound track ${key}`);
     }
 
@@ -271,8 +271,8 @@ describe('Regression suite: Engine, API, Services, Audio, VFX, and Docs fixes', 
       soundEngine.audioBufferCache.clear();
       soundEngine.missingAudioSrcs.clear();
       const [b1, b2] = await Promise.all([
-        soundEngine._loadBuffer('/sounds/units/yeti/glacialCleave.ogg'),
-        soundEngine._loadBuffer('/sounds/units/yeti/glacialCleave.ogg')
+        soundEngine._loadBuffer('/sounds/units/yeti/groundStomp.ogg'),
+        soundEngine._loadBuffer('/sounds/units/yeti/groundStomp.ogg')
       ]);
       assert.equal(fetchCalls, 1);
       assert.strictEqual(b1, b2);
@@ -330,15 +330,15 @@ describe('Regression suite: Engine, API, Services, Audio, VFX, and Docs fixes', 
     const guideSrc = fs.readFileSync(path.resolve(rootDir, 'client/src/data/guideData.jsx'), 'utf8');
     const { PIECE_TYPES } = await import(path.resolve(rootDir, 'shared/constants.js'));
 
-    for (const expected of ['Frost Lord', 'Soul Linker', 'Yeti', 'Glacial Brute', 'Glacial Mage', 'Soul Freeze', 'Ice Weaver', 'Ice Wisp']) {
+    for (const expected of ['Frost Lord', 'Soul Linker', 'Yeti', 'Glacial Brute', 'Glacial Mage', 'Frost Archer', 'Ice Weaver', 'Ice Wisp']) {
       assert.ok(guideSrc.includes(`name: "${expected}"`), `UNIT_PROFILES missing ${expected}`);
     }
     assert.ok(guideSrc.includes(`HP: ${PIECE_TYPES.snowFrostLord.stats.hp}, DEF: ${PIECE_TYPES.snowFrostLord.stats.def}, STR: ${PIECE_TYPES.snowFrostLord.stats.strength}`));
     assert.ok(guideSrc.includes(`HP: ${PIECE_TYPES.snowYeti.stats.hp}, DEF: ${PIECE_TYPES.snowYeti.stats.def}, STR: ${PIECE_TYPES.snowYeti.stats.strength}`));
     assert.ok(guideSrc.includes(`HP: ${PIECE_TYPES.snowGlacialBrute.stats.hp}, DEF: ${PIECE_TYPES.snowGlacialBrute.stats.def}, STR: ${PIECE_TYPES.snowGlacialBrute.stats.strength}`));
-    assert.ok(guideSrc.includes(`HP: ${PIECE_TYPES.snowSoulFreeze.stats.hp}, DEF: ${PIECE_TYPES.snowSoulFreeze.stats.def}, STR: ${PIECE_TYPES.snowSoulFreeze.stats.strength}`));
+    assert.ok(guideSrc.includes(`HP: ${PIECE_TYPES.snowFrostArcher.stats.hp}, DEF: ${PIECE_TYPES.snowFrostArcher.stats.def}, STR: ${PIECE_TYPES.snowFrostArcher.stats.strength}`));
 
-    for (const role of ['Yeti', 'Glacial Brute', 'Soul Freeze']) {
+    for (const role of ['Yeti', 'Glacial Brute', 'Frost Archer']) {
       assert.ok(guideSrc.includes(`role: "${role}"`), `ASCENSION_ROLES missing ${role}`);
     }
 

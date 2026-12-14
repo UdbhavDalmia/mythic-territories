@@ -97,6 +97,9 @@ function Piece({
 
   // 2. Cell Glide Movement Animation strictly on pieceRef left/top
   useEffect(() => {
+    if (pieceRef.current && (gameState?.turnCount ?? 0) <= 1) {
+      pieceRef.current.style.transform = '';
+    }
     const isLocalTeamAsh = isAsh !== undefined ? isAsh : gameState?.playerTeam === 'ash';
     
     // Target percentage calculations
@@ -142,10 +145,13 @@ function Piece({
     } else if (moved) {
       getGsap().then(gsap => {
         if (!pieceRef.current) return;
+        const moveDelay = piece.knockbackDelay || 0;
+        if (piece.knockbackDelay) piece.knockbackDelay = 0;
         // Animate movement from previous position with subtle step-lift
         gsap.to(pieceRef.current, {
           left: `${targetLeft}%`,
           top: `${targetTop}%`,
+          delay: moveDelay,
           duration: 0.38,
           ease: "power3.out"
         });
@@ -174,7 +180,7 @@ function Piece({
   useEffect(() => {
     const currentHp = typeof piece.currentHp === 'number' ? piece.currentHp : (piece.maxHp || PIECE_TYPES[piece.key]?.stats?.hp || 5);
     if (currentHp < prevHp.current) {
-      const diff = prevHp.current - currentHp;
+      const diff = Number((prevHp.current - currentHp).toFixed(1));
       const id = Math.random();
       
       setDamageTexts(prev => [...prev, { id, val: `-${diff}` }]);
@@ -309,9 +315,12 @@ function Piece({
       aria-hidden="true"
       style={{
         opacity: piece.isSummoning ? 0 : 1,
-        transform: (piece.renderOffsetX || piece.renderOffsetY)
-          ? `translate(${piece.renderOffsetX || 0}px, ${piece.renderOffsetY || 0}px)`
-          : undefined
+        transform: piece.isCounterStance
+          ? 'translateY(-7px)'
+          : (piece.renderOffsetX || piece.renderOffsetY)
+            ? `translate(${piece.renderOffsetX || 0}px, ${piece.renderOffsetY || 0}px)`
+            : undefined,
+        filter: piece.isCounterStance ? 'drop-shadow(0 10px 8px rgba(56, 189, 248, 0.75))' : undefined
       }}
       className={`absolute w-[10%] h-[10%] ${piece.isAnimating ? 'z-40' : 'z-20'} flex items-center justify-center ${piece.isSummoning ? 'pointer-events-none' : 'cursor-pointer'} select-none transition-opacity duration-200`}
       onClick={(e) => {
