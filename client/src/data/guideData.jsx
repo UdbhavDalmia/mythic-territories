@@ -24,12 +24,12 @@ export const UNIT_PROFILES = {
         {
           name: "Frostfall Blessing",
           type: "Active",
-          desc: "AOE (Range 2.5, Rad 2) — deals 2 damage to enemies and heals allies for 1 HP for 5 turns."
+          desc: "Blesses an area (Range 2.5, Radius 2) for 5 turns: deals 2 damage/turn to enemies, heals non-Leader allies 1 HP/turn, and shields allies on cast (1-HP Frost Shield, 2 turns)."
         },
         {
           name: "Help From Above",
           type: "Passive",
-          desc: "Lethal damage is negated; becomes invulnerable for 3 turns and grants nearby allies (Rad 1.5) +1 Strength."
+          desc: "Once every 10 turns, survives lethal damage at 1 HP: becomes invulnerable for 3 turns (personal STR becomes 3) and grants nearby allies (Range 1.5) +1 Strength."
         }
       ]
     },
@@ -43,12 +43,12 @@ export const UNIT_PROFILES = {
         {
           name: "Fate Link",
           type: "Active",
-          desc: "Binds an ally and enemy (Range 3) for 4 turns; any damage taken by the ally is mirrored exactly to the enemy."
+          desc: "Links an ally and an enemy (both within Range 3) for 4 turns: any damage the ally takes is also dealt directly to the enemy."
         },
         {
           name: "Cold Snap",
           type: "Passive",
-          desc: "If the bound enemy dies, the Soul Linker heals 2 HP; excess healing converts into a 1-damage absorb shield."
+          desc: "When the linked enemy dies, Soul Linker heals 2 HP (excess healing becomes a 1-HP Frost Shield)."
         },
         {
           name: "Soul Anchor",
@@ -65,9 +65,9 @@ export const UNIT_PROFILES = {
       stats: { HP: 11, DEF: 3, STR: 3.5, RNG: 1.5, AGI: 1.3 },
       abilities: [
         {
-          name: "Glacial Cleave",
+          name: "Ground Stomp",
           type: "Active",
-          desc: "Sweeps target and adjacent enemies (Rad 1.5), dealing 2 damage and applying Frostbite (-0.5 Strength, -0.3 Agility for 2 turns)."
+          desc: "Stomps target enemy (Rad 1.5), dealing 2 damage to nearby enemies and applying Frostbite (-0.5 Strength, -0.3 Agility for 2 turns)."
         },
         {
           name: "Thick Hide",
@@ -91,7 +91,7 @@ export const UNIT_PROFILES = {
         {
           name: "Chain of Death",
           type: "Active",
-          desc: "Hurls a chained ice hook (Range 3.5), pulling the enemy 1 tile toward Glacial Brute, dealing 1.5 damage, and Dazing them for 1 turn."
+          desc: "Hurls a chained ice hook (Range 3.5), pulling the enemy adjacent to Glacial Brute, dealing 1 damage, and Dazing them for 1 turn."
         },
         {
           name: "Predator's Instinct",
@@ -101,7 +101,7 @@ export const UNIT_PROFILES = {
         {
           name: "Executioner's Chill",
           type: "Veteran",
-          desc: "Chain of Death deals +0.5 bonus damage (2 total) and Predator's Instinct bonus increases to +1.5."
+          desc: "Chain of Death deals +0.5 bonus damage (1.5 total) and Predator's Instinct bonus increases to +1.5."
         }
       ]
     },
@@ -115,7 +115,7 @@ export const UNIT_PROFILES = {
         {
           name: "Glacial Fracture",
           type: "Active",
-          desc: "AOE (Range 2.5, Rad 2) — deals 2 damage, creates Frost territory, and summons 1 Ice Wisp furthest from caught enemies (Max 2 Wisps)."
+          desc: "Blasts an area (Range 2.5, Radius 2) for 2 damage, leaves a 3-turn frost zone (1 damage/turn to enemies), claims Frost territory, and summons 1 Ice Wisp away from hit enemies (max 2 Wisps)."
         },
         {
           name: "Frost Duo",
@@ -125,13 +125,13 @@ export const UNIT_PROFILES = {
         {
           name: "Wisp Enhancement",
           type: "Veteran",
-          desc: "Summoned Ice Wisps gain +1 Health and +1 Defense."
+          desc: "Summoned Ice Wisps gain +1 Health, +1 Defense, and 1 Strength (allowing attacks)."
         }
       ]
     },
     {
       name: "Frost Archer",
-      title: "Archmage of the biting crosswind",
+      title: "Huntress of the biting crosswind",
       role: "Priest",
       portrait: "/units/frostArcher.webp",
       stats: { HP: 7, DEF: 1, STR: 2.5, RNG: 3.2, AGI: 2 },
@@ -139,12 +139,12 @@ export const UNIT_PROFILES = {
         {
           name: "Frost Shower",
           type: "Active",
-          desc: "Unleashes a wind-driven arrow rain (Range 3.2, Rad 1.5), dealing 4 base damage (reduced by Defence) and creating Frost territory."
+          desc: "Rains ice arrows (Range 3.2, Radius 1.5), dealing 4 base damage minus target Defence and claiming the center tile for Frost."
         },
         {
           name: "Freezing Gale",
           type: "Passive",
-          desc: "Basic attacks apply Chill (-0.2 Agility for 2 turns, does not stack). Enemies ending their turn adjacent (Range <= 1.5) lose 0.3 Agility."
+          desc: "Basic attacks chill targets (-0.2 Agility for 2 turns, non-stacking). Enemies ending their turn adjacent (Range <= 1.5) lose 0.3 Agility for 2 turns."
         },
         {
           name: "Eye of the Blizzard",
@@ -163,12 +163,89 @@ export const UNIT_PROFILES = {
         {
           name: "Glacial Wall",
           type: "Active",
-          desc: "Select 3 points (each within 1.5 tiles of the previous) to create an impassable ice wall arc. Lasts 6 turns."
+          desc: "Select 3 connected points (each within 1.5 tiles of the caster or previous point) to raise an impassable 6-turn ice wall arc."
+        },
+        {
+          name: "Glacial Resonance",
+          type: "Passive",
+          desc: "Friendly units within 1.5 tiles of your active Glacial Wall gain +0.5 Defence."
         },
         {
           name: "Glacial Fortress",
           type: "Veteran",
-          desc: "Grants Ice Weaver +1 Defense while a Glacial Wall is active on the board."
+          desc: "Grants Ice Weaver +1 Defense while any Glacial Wall is active and extends cast walls to 8 turns."
+        }
+      ]
+    },
+    {
+      name: "Iceblade Duelist",
+      title: "Phantom blade of the frost vanguard",
+      role: "Skirmisher",
+      portrait: "/units/icebladeDuelist.webp",
+      stats: { HP: 7, DEF: 1, STR: 2.5, RNG: 1.5, AGI: 2.3 },
+      abilities: [
+        {
+          name: "Shatterstrike",
+          type: "Active",
+          desc: "Strikes an adjacent enemy, ignoring 100% of enemy Defence and stealing 0.5 Strength for 2 turns."
+        },
+        {
+          name: "Hit and Run",
+          type: "Passive",
+          desc: "After attacking an enemy, immediately step 1 orthogonal tile (or diagonally too when Veteran) into an empty square, or stay put."
+        },
+        {
+          name: "Winter's Edge",
+          type: "Veteran",
+          desc: "Shatterstrike deals +1 bonus damage and Hit and Run can step diagonally as well as orthogonally."
+        }
+      ]
+    },
+    {
+      name: "Permafrost Ravager",
+      title: "Ferocious beast shattering steel and stone",
+      role: "Striker",
+      portrait: "/units/permafrostRavager.webp",
+      stats: { HP: 9, DEF: 2, STR: 3.5, RNG: 1.5, AGI: 1.4 },
+      abilities: [
+        {
+          name: "Avalanche Charge",
+          type: "Active",
+          desc: "Charges in a straight line (up to Range 4), smashing Glacial Walls and Obsidian Pillars, dealing 2 damage, and knocking enemies aside 1 tile."
+        },
+        {
+          name: "Shatterfang",
+          type: "Passive",
+          desc: "Basic attacks shred 1 Defence from the target for 2 turns (stacks up to -2 Defence)."
+        },
+        {
+          name: "Bloodlust Frenzy",
+          type: "Veteran",
+          desc: "Avalanche Charge deals 2.5 damage and grants +0.3 Agility per enemy hit for 2 turns; basic attacks deal +0.5 bonus damage against Defence-shredded targets."
+        }
+      ]
+    },
+    {
+      name: "Glacier Monk",
+      title: "Calm center of the levitating tempest",
+      role: "Mystic",
+      portrait: "/units/glacierMonk.webp",
+      stats: { HP: 7, DEF: 1.5, STR: 2.5, RNG: 2.5, AGI: 1.3 },
+      abilities: [
+        {
+          name: "Counter-Stance",
+          type: "Active",
+          desc: "Toggle stance: levitates in place (cannot move, can still attack at range), gaining +2 Defence and push immunity (Steadfast). Attackers take 1.5 unavoidable damage and are Dazed for 1 turn. Cast again to exit."
+        },
+        {
+          name: "Inner Chill",
+          type: "Passive",
+          desc: "Gains +0.5 Defence if Glacier Monk did not move on its previous turn."
+        },
+        {
+          name: "Enlightened Focus",
+          type: "Veteran",
+          desc: "Counter-Stance reflects 2.0 unavoidable damage and heals Glacier Monk for 1.5 HP when activated."
         }
       ]
     },
@@ -182,7 +259,7 @@ export const UNIT_PROFILES = {
         {
           name: "A Cold Farewell",
           type: "Passive",
-          desc: "On death, explodes (Rad 1.5) for 4 turns; allies heal 1 HP/turn and get +1 Strength; enemies lose 0.4 Agility and have Control reduced to 0."
+          desc: "On death, blasts nearby enemies (Radius 1.5) for 2 damage and leaves a 4-turn storm (allies heal 1 HP/turn & gain +1 Strength; enemies lose 0.4 Agility and drop to 0 Control)."
         }
       ]
     }
@@ -309,7 +386,7 @@ export const ASCENSION_ROLES = [
     ash: null,
     A: {
       name: "Crystalline Armor",
-      desc: "The highest-priority Snow ally after the Frost Lord gains a 2-damage absorb shield that regenerates after 3 turns out of combat."
+      desc: "The highest-Defence Snow ally (excluding Frost Lord and Wisps) gains a 2-HP absorb shield that regenerates after 3 turns out of combat."
     },
     B: {
       name: "Permafrost Anchor",
@@ -351,7 +428,7 @@ export const ASCENSION_ROLES = [
     ash: null,
     A: {
       name: "Siphon Surge",
-      desc: "Lowest-Health Snow ally (excluding Frost Lord) within Range 3 of the Frost Lord gains a Frost Shield immediately, refreshing whenever an enemy dies within Range 3 of the Frost Lord."
+      desc: "Lowest-Health Snow ally (excluding Frost Lord) within Range 3 of the Frost Lord gains a 1-HP Frost Shield immediately, refreshing whenever an enemy dies within Range 3 of the Frost Lord."
     },
     B: {
       name: "Cold Harvest",
@@ -370,6 +447,48 @@ export const ASCENSION_ROLES = [
     B: {
       name: "Brittle Impact",
       desc: "Faction Passive: Whenever any Snow unit attacks an enemy with 2 or more Defence, the attack ignores 1 Defence."
+    }
+  },
+  {
+    role: "Iceblade Duelist",
+    faction: "snow",
+    snow: "Iceblade Duelist",
+    ash: null,
+    A: {
+      name: "Duelist's Reflex",
+      desc: "The highest-Agility surviving Snow ally permanently gains +0.4 Agility and ignores 1 Defence on all attacks."
+    },
+    B: {
+      name: "Crippling Edge",
+      desc: "Faction Passive: Enemies hit by Snow melee attacks (Range <= 1.5) lose 0.3 Strength for 1 turn (non-stacking)."
+    }
+  },
+  {
+    role: "Permafrost Ravager",
+    faction: "snow",
+    snow: "Permafrost Ravager",
+    ash: null,
+    A: {
+      name: "Frozen Fangs",
+      desc: "The two lowest-Strength surviving Snow melee allies (Range <= 1.5, excluding Frost Lord) permanently gain +0.5 Strength."
+    },
+    B: {
+      name: "Armor Shred",
+      desc: "Faction Passive: Enemies hit by Snow melee attacks (Range <= 1.5) lose 0.5 Defence for 1 turn (non-stacking)."
+    }
+  },
+  {
+    role: "Glacier Monk",
+    faction: "snow",
+    snow: "Glacier Monk",
+    ash: null,
+    A: {
+      name: "Monastic Ward",
+      desc: "Frost Lord and all ranged Snow allies (Range >= 2.5) permanently gain +0.5 Defence."
+    },
+    B: {
+      name: "Chi Resonance",
+      desc: "Faction Passive: Whenever any Snow unit takes damage from an enemy attack, there is a 20% chance to reflect 1 damage back to the attacker."
     }
   }
 ];
@@ -474,6 +593,21 @@ export const STATUS_RULES = [
   { name: 'Chilled', color: 'text-cyan-300', description: 'Reduces Agility via Freezing Gale or Biting Crosswind.' }
 ];
 
+export const BADGE_LEGEND = [
+  { name: 'Stuck', icon: 'lock', cls: 'bg-sky-950/90 border-sky-400/90 text-sky-200', description: 'Unit is rooted or frozen and cannot move.' },
+  { name: 'Dazed', icon: 'zapOff', cls: 'bg-amber-950/90 border-amber-400/90 text-amber-200', description: 'Stunned; cannot move, attack, or use abilities.' },
+  { name: 'Counter-Stance', icon: 'swords', cls: 'bg-cyan-950/95 border-cyan-300/90 text-cyan-200', description: 'Glacier Monk stance active; counters incoming attacks.' },
+  { name: 'Obsidian Shield', icon: 'shield', label: '2', cls: 'bg-purple-950/95 border-purple-400/90 text-purple-200', description: 'Magma Shaper pillar shield; number shows remaining shield HP.' },
+  { name: 'Frost / Anchor Shield', icon: 'shield', label: '★', cls: 'bg-sky-950/95 border-sky-400/90 text-sky-200', description: 'Frostfall protection (★) or Soul Anchor Frost Shield (1).' },
+  { name: 'Meteor Shield', icon: 'shield', label: '★', cls: 'bg-amber-950/95 border-amber-400/90 text-amber-200', description: 'Ash Tyrant life-protection invincibility shield.' },
+  { name: "Priest's Ward", icon: 'shield', label: '1', cls: 'bg-rose-950/95 border-rose-400/90 text-rose-200', description: 'Scorch Priest ward that blocks 1 incoming ability.' },
+  { name: 'Sacred Aegis', icon: 'shield', label: '★', cls: 'bg-yellow-950/95 border-yellow-400/90 text-yellow-200', description: 'Permanent shrine protection shield.' },
+  { name: 'Soul Linked', icon: 'tether', cls: 'bg-indigo-950/90 border-indigo-300/90 text-indigo-200', description: 'Tethered via Fate Link; shares incoming damage.' },
+  { name: 'Buffed', icon: 'up', cls: 'bg-emerald-950/90 border-emerald-400/90 text-emerald-200', description: 'Boosted Strength, Shrine, Anchor, Entrenched, or Steadfast.' },
+  { name: 'Weakened / Debuffed', icon: 'down', cls: 'bg-rose-950/90 border-rose-400/90 text-rose-200', description: 'Reduced Strength or active negative debuff.' },
+  { name: 'Veteran', icon: 'award', cls: 'bg-yellow-950/90 border-yellow-400/90 text-yellow-200', description: 'Ascended veteran unit with upgraded passive.' }
+];
+
 export const toRulebookId = (value) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export const RULEBOOK_SEARCH_INDEX = [
@@ -525,6 +659,14 @@ export const RULEBOOK_SEARCH_INDEX = [
     keywords: `${status.name} ${status.description}`,
     target: `status-${toRulebookId(status.name)}`
   })),
+  {
+    tab: 'RULES',
+    section: 'Badges',
+    title: 'Threat Badges & Status Icons',
+    description: '0-7 live Threat/Tier emblems and top-right origin-colored Shield & Status SVG badges.',
+    keywords: 'threat tier badge 0 7 status icons shield obsidian ward aegis dazed stuck counter stance veteran buffed debuffed',
+    target: 'rule-badges-legend'
+  },
   ...ASCENSION_ROLES.map((path) => ({
     tab: 'ASCENSION',
     section: 'Ascension',

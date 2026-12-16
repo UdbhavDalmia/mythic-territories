@@ -6,7 +6,7 @@ const ARRAY_FIELDS = [
   'glacialFractureZones', 'blizzardStorms', 'spikeRains', 'wallPoints',
   'pendingCaptures', 'glacialWalls', 'markedPieces', 'unstableGrounds',
   'specialTerrains', 'shields', 'temporaryBoosts', 'debuffs',
-  'voidScarSquares', 'deathMeteors'
+  'voidScarSquares', 'deathMeteors', 'shatterstrikeSteals', 'counterStances'
 ];
 
 /**
@@ -89,6 +89,9 @@ export function serializeGameStatePayload(gs, { maxEvents = 20 } = {}) {
     pendingAscension: gs.pendingAscension || null,
     voidScarSquares: gs.voidScarSquares || [],
     deathMeteors: gs.deathMeteors || [],
+    shatterstrikeSteals: gs.shatterstrikeSteals || [],
+    counterStances: gs.counterStances || [],
+    pendingHitAndRun: gs.pendingHitAndRun || null,
     trappedPiece: gs.trappedPiece || null,
     gameStarted: gs.gameStarted !== undefined ? gs.gameStarted : true,
     battleStartTime: gs.battleStartTime || null

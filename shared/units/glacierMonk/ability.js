@@ -30,7 +30,10 @@ export const CounterStanceAbility = {
     if (p.isCounterStance) {
       p.isCounterStance = false;
       p.counterStanceTurns = 0;
-      p.isSteadfast = Boolean(p.hasPermanentSteadfast);
+      const hasHardenedIce = (gs?.debuffs || []).some(
+        (d) => d && d.pieceId === p.id && d.name === "HardenedIce" && d.duration > 0
+      );
+      p.isSteadfast = Boolean(p.hasPermanentSteadfast || hasHardenedIce);
       p.def = Math.max(0, Math.round(((p.def ?? 1.5) - COUNTER_STANCE_VALUES.defBoost) * 10) / 10);
       if (Array.isArray(gs.counterStances)) {
         gs.counterStances = gs.counterStances.filter((cs) => cs.pieceId !== p.id);

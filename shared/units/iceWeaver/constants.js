@@ -20,3 +20,6 @@ export const ICE_WEAVER_CONFIG = {
     }
   }
 };
+
+export const ICE_WEAVER_PASSIVE_DESCRIPTION =
+  "Glacial Resonance — Friendly units within 1.5 tiles of your active Glacial Wall gain +0.5 Defence.";

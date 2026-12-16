@@ -55,6 +55,9 @@ export const ChainOfDeathAbility = {
     applyAbilityDamage(enemy, chainDmg, gs);
 
     // Pull in a continuous straight line toward Glacial Brute (stopping 1.0 unit in front)
+    const fromR = enemy.row;
+    const fromC = enemy.col;
+    let pulled = false;
     const pullDist = getPushbackDistance(enemy, 1, gs);
     const vecR = p.row - enemy.row;
     const vecC = p.col - enemy.col;
@@ -66,6 +69,7 @@ export const ChainOfDeathAbility = {
       if (!isDestinationBlocked(destR, destC, gs)) {
         enemy.row = destR;
         enemy.col = destC;
+        pulled = true;
         const pos = `${Math.round(destR)},${Math.round(destC)}`;
         if (gs.snowTerritory && gs.ashTerritory) {
           (enemy.team === "snow" ? gs.snowTerritory : gs.ashTerritory).add(pos);
@@ -76,6 +80,15 @@ export const ChainOfDeathAbility = {
         }
       }
     }
+    gs.lastChainPull = {
+      casterId: p.id,
+      targetId: enemy.id,
+      pulled,
+      fromR,
+      fromC,
+      toR: enemy.row,
+      toC: enemy.col
+    };
 
     // Apply Daze for 1 turn
     applyDebuffToPiece(

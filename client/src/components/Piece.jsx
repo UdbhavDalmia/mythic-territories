@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { loadGsap } from '../services/gsap.js';
 import { IMAGES, PIECE_TYPES } from '@shared/constants.js';
 import { getEffectiveStrength } from '@shared/utils.js';
-import { Shield } from "lucide-react";
+import { ArrowDown, ArrowUp, Award, GitMerge, Lock, Shield, Swords, ZapOff } from "lucide-react";
+import ThreatBadge, { getThreatTier } from './ThreatBadge.jsx';
 
 let cachedGsap = null;
 const getGsap = () => {
@@ -296,13 +297,116 @@ function Piece({
   // Determine if unit has a special status shield
   const activeShield = (gameState?.shields || []).find(s => s.pieceId === piece.id);
 
-  // Compute power level badge source
-  const teamBadgeKey = piece.team === 'snow' ? 'ice' : (piece.team === 'ash' ? 'ash' : null);
-  let badgeSrc = null;
-  if (teamBadgeKey) {
-    const eff = Math.floor(getEffectiveStrength(piece, gameState) || 0);
-    const idx = Math.max(0, Math.min(7, eff));
-    badgeSrc = idx === 0 ? `/badges/${teamBadgeKey}-p0.svg` : `/badges/${teamBadgeKey}-p${idx}.webp`;
+  // Compute Threat / Tier badge (0-7) and compact SVG status badges
+  const threatTier = (piece.team === 'snow' || piece.team === 'ash')
+    ? getThreatTier(piece, gameState)
+    : null;
+
+  const baseStr = PIECE_TYPES[piece.key]?.stats?.strength ?? piece.power ?? 2;
+  const effStr = getEffectiveStrength(piece, gameState) ?? baseStr;
+  const isStuck = (piece.stuck || 0) > 0 || piece.isStuck;
+  const isDazed = (piece.dazedFor ?? 0) > 0 || (piece.isDazed && piece.dazedFor === undefined);
+
+  const statusBadges = [];
+  if (isStuck) {
+    statusBadges.push({
+      key: 'stuck',
+      title: 'Stuck',
+      cls: 'bg-sky-950/90 border-sky-400/90 text-sky-200',
+      Icon: Lock
+    });
+  }
+  if (isDazed) {
+    statusBadges.push({
+      key: 'dazed',
+      title: 'Dazed',
+      cls: 'bg-amber-950/90 border-amber-400/90 text-amber-200',
+      Icon: ZapOff
+    });
+  }
+  if (piece.isCounterStance) {
+    statusBadges.push({
+      key: 'counter',
+      title: 'Counter-Stance Active',
+      cls: 'bg-cyan-950/95 border-cyan-300/90 text-cyan-200',
+      Icon: Swords
+    });
+  }
+  if (
+    activeShield ||
+    piece.hasPriestsWard ||
+    piece.hasPermanentAegis ||
+    piece.hasHelpFromAboveActive ||
+    piece.hasDeathMeteorInvincibility
+  ) {
+    const shieldHp = activeShield?.hp !== undefined ? activeShield.hp : null;
+    const shieldName = activeShield?.name || '';
+    let shieldTitle = 'Shielded';
+    let shieldCls = piece.team === 'snow'
+      ? 'bg-sky-950/95 border-sky-400/90 text-sky-200'
+      : 'bg-orange-950/95 border-orange-400/90 text-orange-200';
+
+    if (shieldName === 'ObsidianPillarShield') {
+      shieldTitle = `Obsidian Shield: ${shieldHp ?? 2} HP`;
+      shieldCls = 'bg-purple-950/95 border-purple-400/90 text-purple-200';
+    } else if (piece.hasHelpFromAboveActive || shieldName === 'FrostShield' || shieldName.includes('Frost')) {
+      shieldTitle = shieldName === 'FrostShield' ? 'Soul Anchor Frost Shield' : 'Frostfall / Glacial Shield';
+      shieldCls = 'bg-sky-950/95 border-sky-400/90 text-sky-200';
+    } else if (piece.hasDeathMeteorInvincibility) {
+      shieldTitle = 'Meteor Invincibility Shield';
+      shieldCls = 'bg-amber-950/95 border-amber-400/90 text-amber-200';
+    } else if (piece.hasPriestsWard) {
+      shieldTitle = "Priest's Ward (Blocks 1 Ability)";
+      shieldCls = 'bg-rose-950/95 border-rose-400/90 text-rose-200';
+    } else if (piece.hasPermanentAegis) {
+      shieldTitle = 'Sacred Aegis (Permanent)';
+      shieldCls = 'bg-yellow-950/95 border-yellow-400/90 text-yellow-200';
+    }
+
+    const resolvedHp = shieldHp !== null
+      ? String(shieldHp)
+      : (piece.hasHelpFromAboveActive || piece.hasDeathMeteorInvincibility || piece.hasPermanentAegis)
+        ? '★'
+        : '1';
+
+    statusBadges.push({
+      key: 'shield',
+      title: shieldTitle,
+      cls: shieldCls,
+      Icon: Shield,
+      label: resolvedHp
+    });
+  }
+  if ((piece.tethers?.length || 0) > 0) {
+    statusBadges.push({
+      key: 'tether',
+      title: 'Soul Linked',
+      cls: 'bg-indigo-950/90 border-indigo-300/90 text-indigo-200',
+      Icon: GitMerge
+    });
+  }
+  if (effStr > baseStr + 0.1 || piece.shrineBoost || piece.anchorBoost || piece.isEntrenched || piece.isSteadfast) {
+    statusBadges.push({
+      key: 'buff',
+      title: 'Buffed',
+      cls: 'bg-emerald-950/90 border-emerald-400/90 text-emerald-200',
+      Icon: ArrowUp
+    });
+  } else if (effStr < baseStr - 0.1 || (piece.debuffs?.length || 0) > 0) {
+    statusBadges.push({
+      key: 'debuff',
+      title: 'Weakened / Debuffed',
+      cls: 'bg-rose-950/90 border-rose-400/90 text-rose-200',
+      Icon: ArrowDown
+    });
+  }
+  if (piece.isVeteran) {
+    statusBadges.push({
+      key: 'veteran',
+      title: 'Veteran',
+      cls: 'bg-yellow-950/90 border-yellow-400/90 text-yellow-200',
+      Icon: Award
+    });
   }
 
   const maxHp = piece.maxHp || PIECE_TYPES[piece.key]?.stats?.hp || 5;
@@ -479,36 +583,39 @@ function Piece({
           }`} 
         />
 
-        {/* Shield Overlay Glow Ring & HP Badge */}
+        {/* Shield Overlay Glow Ring */}
         {activeShield && (
-          <>
-            <div className={`absolute inset-0 rounded-full border-2 animate-pulse pointer-events-none ${
-              activeShield.name === 'ObsidianPillarShield' 
-                ? 'border-purple-500 shadow-[0_0_15px_rgba(168,85,247,0.95)]' 
-                : 'border-yellow-200 shadow-[0_0_12px_rgba(253,224,71,0.8)]'
-            }`} />
-            {activeShield.name === 'ObsidianPillarShield' && (
-              <div 
-                className="absolute -top-1 -left-1 z-30 px-1 py-0.5 rounded-full bg-purple-950/90 border border-purple-400/80 text-[9px] font-bold text-purple-200 flex items-center gap-0.5 shadow-[0_0_8px_rgba(168,85,247,0.8)] pointer-events-none"
-                title={`Obsidian Shield: ${activeShield.hp !== undefined ? activeShield.hp : 2} HP`}
-              >
-                <Shield className="h-2.5 w-2.5" aria-hidden="true" />
-                <span>{activeShield.hp !== undefined ? activeShield.hp : 2}</span>
-              </div>
-            )}
-          </>
+          <div className={`absolute inset-0 rounded-full border-2 animate-pulse pointer-events-none ${
+            activeShield.name === 'ObsidianPillarShield' 
+              ? 'border-purple-500 shadow-[0_0_15px_rgba(168,85,247,0.95)]' 
+              : 'border-yellow-200 shadow-[0_0_12px_rgba(253,224,71,0.8)]'
+          }`} />
         )}
 
-        {/* Power Level Badge (Top Right) */}
-        {badgeSrc && (
-          <img 
-            src={badgeSrc} 
-            alt="badge" 
-            decoding="async"
-            draggable="false"
-            className="absolute top-0 right-0 z-30 w-5 h-5 sm:w-6 sm:h-6 object-contain pointer-events-none drop-shadow hover:scale-110 transition-transform" 
-          />
-        )}
+        {/* Threat / Tier SVG Badge + Compact SVG Status Badges (All in One Top-Right Line) */}
+        <div className="absolute -top-0.5 -right-0.5 z-30 flex flex-row items-center gap-0.5 pointer-events-none">
+          {statusBadges.length > 0 && (
+            <div className="flex flex-row items-center gap-0.5">
+              {statusBadges.slice(0, 3).map(({ key, title, cls, Icon, label }) => (
+                <div
+                  key={key}
+                  title={title}
+                  className={`h-4 min-w-4 px-0.5 rounded-full border flex items-center justify-center gap-0.5 shadow-[0_1px_4px_rgba(0,0,0,0.85)] ${cls}`}
+                >
+                  <Icon className="w-2.5 h-2.5 shrink-0" strokeWidth={2.5} aria-hidden="true" />
+                  {label && <span className="text-[8px] font-black leading-none pr-0.5">{label}</span>}
+                </div>
+              ))}
+            </div>
+          )}
+          {threatTier !== null && (
+            <ThreatBadge
+              tier={threatTier}
+              team={piece.team}
+              className="w-6 h-6 sm:w-7 sm:h-7 shrink-0 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]"
+            />
+          )}
+        </div>
 
         {/* HP Bar */}
         <div className="absolute bottom-1 left-[15%] right-[15%] h-[5px] bg-black/80 rounded-xs overflow-hidden z-30 border border-white/10 shadow-inner">
@@ -525,17 +632,6 @@ function Piece({
           />
         </div>
 
-        {/* Stuck/Dazed/Trapped Indicators */}
-        {((piece.stuck || 0) > 0 || piece.isStuck) && (
-          <div className="absolute top-0 left-0 z-30 w-5 h-5 rounded-full bg-blue-500/80 border border-white/40 flex items-center justify-center text-[10px] text-white shadow-xs animate-bounce" title="Stuck">
-            ⛓
-          </div>
-        )}
-        {((piece.dazedFor ?? 0) > 0 || (piece.isDazed && piece.dazedFor === undefined)) && !((piece.stuck || 0) > 0 || piece.isStuck) && (
-          <div className="absolute top-0 left-0 z-30 w-5 h-5 rounded-full bg-amber-500/85 border border-white/40 flex items-center justify-center text-[10px] text-slate-950 font-bold shadow-xs" title="Dazed">
-            ✦
-          </div>
-        )}
         {piece.isTrapped && (
           <div className="absolute inset-0 rounded-full border-2 border-purple-400 shadow-[0_0_16px_rgba(192,132,252,0.9)] animate-pulse pointer-events-none z-30" title="Trapped on Sacred Shrine" />
         )}
@@ -564,7 +660,9 @@ export default React.memo(Piece, (prev, next) => {
       p1.isStuck !== p2.isStuck ||
       p1.stuck !== p2.stuck ||
       p1.isDazed !== p2.isDazed ||
+      p1.dazedFor !== p2.dazedFor ||
       p1.isTrapped !== p2.isTrapped ||
+      p1.isCounterStance !== p2.isCounterStance ||
       p1.isVeteran !== p2.isVeteran ||
       p1.isEntrenched !== p2.isEntrenched ||
       p1.isSteadfast !== p2.isSteadfast ||
@@ -577,6 +675,7 @@ export default React.memo(Piece, (prev, next) => {
       p1.shrineBoost !== p2.shrineBoost ||
       p1.anchorBoost !== p2.anchorBoost ||
       p1.tethers?.length !== p2.tethers?.length ||
+      p1.debuffs?.length !== p2.debuffs?.length ||
       p1.damageDealt !== p2.damageDealt
     ) {
       return false;
@@ -597,10 +696,10 @@ export default React.memo(Piece, (prev, next) => {
     }
   }
 
-  // Check if effective strength changed for badge display
-  const prevStr = Math.floor(getEffectiveStrength(prev.piece, prev.gameState) || 0);
-  const nextStr = Math.floor(getEffectiveStrength(next.piece, next.gameState) || 0);
-  if (prevStr !== nextStr) return false;
+  // Check if threat tier changed for badge display
+  if (getThreatTier(prev.piece, prev.gameState) !== getThreatTier(next.piece, next.gameState)) {
+    return false;
+  }
 
   return true;
 });

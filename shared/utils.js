@@ -6,9 +6,14 @@
    ========================================================================== */
 import * as C from "./constants.js";
 import { UNIT_REGISTRY, isUnitInvulnerable, getUnitDynamicStats } from "./units/registry.js";
-import { applyShieldAbsorption, applyAbilityDamage } from "./combatHelpers.js";
+import { applyShieldAbsorption, applyAbilityDamage, registerStatHelpers } from "./combatHelpers.js";
 
 export { applyShieldAbsorption, applyAbilityDamage };
+
+registerStatHelpers({
+  getEffectiveDefense: (piece, gs) => getEffectiveDefense(piece, gs),
+  getEffectiveStrength: (piece, gs, opponent) => getEffectiveStrength(piece, gs, opponent)
+});
 
 const safe = (v, d = 0) => (typeof v === "number" ? v : d);
 
@@ -372,9 +377,10 @@ export function getEffectiveStrength(piece, gameState, opponent = null) {
       if (
         b.name === "FrostArmor" ||
         b.name === "KindleArmor" ||
-        b.name === "AegisDefense"
+        b.name === "AegisDefense" ||
+        b.name === "BloodlustAgi"
       )
-        return; // DEF-only boosts don't affect STR
+        return; // DEF-only / AGI-only boosts don't affect STR
       else if (b.name === "HuntersRage") str += safe(b.amount); // always adds to STR
       else str += safe(b.amount);
     });
@@ -386,7 +392,7 @@ export function getEffectiveStrength(piece, gameState, opponent = null) {
 
   // Help From Above aura removed
 
-  // Debuffs reduce strength (only STR/power and Frostbite debuffs, ignoring agility or control locks)
+  // Debuffs reduce strength (only STR/power and Frostbite debuffs, ignoring agility/DEF/control locks)
   (gameState.debuffs || [])
     .filter((x) =>
       x.pieceId === piece.id &&
@@ -395,7 +401,9 @@ export function getEffectiveStrength(piece, gameState, opponent = null) {
       x.name !== "Hamstrung" &&
       x.name !== "FreezingGaleChill" &&
       x.name !== "FreezingGaleAura" &&
-      x.name !== "BitingCrosswindAgi"
+      x.name !== "BitingCrosswindAgi" &&
+      x.name !== "ShatterfangDef" &&
+      x.name !== "ArmorShredDef"
     )
     .forEach((d) => {
       if (d.amount > 0) str -= safe(d.amount);
@@ -482,6 +490,38 @@ export function getEffectiveDefense(piece, gameState) {
     (piece.isVeteran || piece.isVeteranPermafrostPlating)
   ) {
     def += 1;
+  }
+
+  // Glacier Monk Passive (Inner Chill): +0.5 Defence if did not move on previous turn
+  if (piece.key === "snowGlacierMonk" && piece.innerChillActive) {
+    def += 0.5;
+  }
+
+  // Ice Weaver Passive (Glacial Resonance): friendly units within 1.5 tiles of active Glacial Wall gain +0.5 Defence
+  if (piece.team === "snow" && Array.isArray(gameState?.glacialWalls) && typeof piece.row === "number" && typeof piece.col === "number") {
+    const hasAliveIceWeaver = !gameState?.pieces?.length || gameState.pieces.some(
+      (u) => u && u.key === "snowIceWeaver" && u.team === piece.team && (u.currentHp === undefined || u.currentHp > 0)
+    );
+    if (hasAliveIceWeaver) {
+      const nearGlacialWall = gameState.glacialWalls.some((w) => {
+        if (!w || w.type !== "glacialArc") return false;
+        if (w.duration !== undefined && w.duration <= 0) return false;
+        if (w.team && w.team !== piece.team) return false;
+        if (Array.isArray(w.points)) {
+          return w.points.some((pt) => Math.hypot(pt.row - piece.row, pt.col - piece.col) <= 1.55);
+        }
+        return typeof w.row === "number" && Math.hypot(w.row - piece.row, w.col - piece.col) <= 1.55;
+      });
+      if (nearGlacialWall) def += 0.5;
+    }
+  }
+
+  // Shatterfang / ArmorShred debuffs reduce Defence
+  for (const d of gameState?.debuffs || []) {
+    if (!d || d.pieceId !== piece.id) continue;
+    if (d.name === "ShatterfangDef" || d.name === "ArmorShredDef") {
+      def -= safe(d.amount);
+    }
   }
 
   // Magma Shaper Passive (Obsidian Bastion): Grants nearby allies (Rad 1.5) +1 Defense
@@ -585,6 +625,9 @@ export function computeCombatDamage(attacker, defender, gameState) {
   if (str <= 0) return 0;
   const ignoreDef = shouldIgnoreDefenseExecutionersEdge(attacker, defender, gameState);
   let def = ignoreDef ? 0 : Math.max(0, getEffectiveDefense(defender, gameState));
+  if (!ignoreDef && attacker?.ignoreDefAmount) {
+    def = Math.max(0, def - attacker.ignoreDefAmount);
+  }
   const attackerAsc = gameState?.factionPassives?.[attacker?.team]?.ascension;
   if (!ignoreDef && (attackerAsc?.brittleImpact || attackerAsc?.BrittleImpact) && def >= 2) {
     def = Math.max(0, def - 1);
@@ -628,6 +671,17 @@ export function computeCombatDamage(attacker, defender, gameState) {
   // Shattered Guard (Glacial Brute Option B Ascension): +1 bonus damage vs Dazed enemies
   if ((attackerAsc?.shatteredGuard || attackerAsc?.ShatteredGuard) && isDefenderDazed) {
     dmg += 1;
+  }
+
+  // Bloodlust Frenzy (Permafrost Ravager Veteran): +0.5 bonus damage against targets with shredded Defence
+  if (
+    attacker?.key === "snowPermafrostRavager" &&
+    (attacker.isVeteran || attacker.isVeteranBloodlustFrenzy) &&
+    (gameState?.debuffs || []).some(
+      (d) => d && d.pieceId === defender?.id && (d.name === "ShatterfangDef" || d.name === "ArmorShredDef")
+    )
+  ) {
+    dmg += 0.5;
   }
 
   return Math.max(0.1, Math.round(dmg * 10) / 10);
@@ -759,6 +813,15 @@ export function getEffectiveAgility(piece, gameState) {
     agi += 0.2;
   }
 
+  // Apply temporary Agility boosts (e.g. Bloodlust Frenzy)
+  if (gameState && Array.isArray(gameState.temporaryBoosts)) {
+    for (const boost of gameState.temporaryBoosts) {
+      if (boost && boost.pieceId === piece.id && boost.name === "BloodlustAgi") {
+        agi += safe(boost.amount);
+      }
+    }
+  }
+
   // Apply Agility debuffs (Cold Farewell, Frostbite, Freezing Gale, Biting Crosswind)
   if (gameState && Array.isArray(gameState.debuffs)) {
     for (const debuff of gameState.debuffs) {
@@ -786,6 +849,14 @@ export function getEffectiveAgility(piece, gameState) {
  */
 export function getPieceMoveRadius(piece, gameState) {
   if (!piece) return 2;
+
+  if (piece.isCounterStance) {
+    return 0;
+  }
+
+  if (gameState?.pendingHitAndRun?.pieceId === piece.id) {
+    return gameState.pendingHitAndRun.maxDist ?? 1.05;
+  }
 
   if (gameState?.testMode) {
     if (UNIT_REGISTRY[piece.key]) {
@@ -831,6 +902,43 @@ export function getValidMoves(piece, gameState) {
       !voids.some((v) => v.row === gridR && v.col === gridC) &&
       !hasCrater;
   };
+
+  // Hit and Run pending reposition (Iceblade Duelist passive): only empty passable tiles within maxDist
+  if (gameState?.pendingHitAndRun?.pieceId === piece.id) {
+    const maxDist = gameState.pendingHitAndRun.maxDist ?? 1.05;
+    const stepMoves = [];
+    for (let r = Math.max(0, Math.floor(piece.row - maxDist)); r <= Math.min(C.ROWS - 1, Math.ceil(piece.row + maxDist)); r++) {
+      for (let c = Math.max(0, Math.floor(piece.col - maxDist)); c <= Math.min(C.COLS - 1, Math.ceil(piece.col + maxDist)); c++) {
+        if (r === piece.row && c === piece.col) continue;
+        if (Math.hypot(r - piece.row, c - piece.col) > maxDist) continue;
+        if (!isFree(r, c) || C.getPieceAt(r, c, boardMap)) continue;
+        const los = C.hasLineOfSight(piece.row, piece.col, r, c, gameState, { ignoredPieceId: piece.id });
+        if (los.hasLos) stepMoves.push({ row: r, col: c, isHitAndRunReposition: true });
+      }
+    }
+    return stepMoves;
+  }
+
+  // Counter-Stance levitation (Glacier Monk): cannot move, can still make ranged basic attacks
+  if (piece.isCounterStance) {
+    if (!C.isRangedAttacker(piece)) return [];
+    const attackRadius = getPieceAttackRadius(piece, gameState);
+    const rangedTargets = [];
+    (gameState.pieces || []).forEach((target) => {
+      if (!target || target.team === piece.team) return;
+      if (typeof target.currentHp === "number" && target.currentHp <= 0) return;
+      if (Math.hypot(target.row - piece.row, target.col - piece.col) > attackRadius + 0.15) return;
+      if (previewDamage(piece, target, gameState).dmg <= 0) return;
+      const los = C.hasLineOfSight(piece.row, piece.col, target.row, target.col, gameState, {
+        ignoredPieceId: piece.id,
+        targetPieceId: target.id
+      });
+      if (los.hasLos) {
+        rangedTargets.push({ row: Math.round(target.row), col: Math.round(target.col) });
+      }
+    });
+    return rangedTargets;
+  }
 
   // Returns true if landing here triggers an enemy trap (BFS halts expansion)
   const isHostileTrap = (r, c) => {

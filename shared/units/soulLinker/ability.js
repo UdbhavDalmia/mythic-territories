@@ -42,11 +42,12 @@ export const FateLinkAbility = {
       const duration = FATE_LINK_VALUES.duration + (p?.isVeteran || p?.isVeteranSoulAnchor ? 1 : 0);
       gs.fateLinks = gs.fateLinks || [];
       gs.fateLinks.push({
+        casterId: p.id,
         sourceId: target1.id,
         targetId: target2.id,
         duration
       });
-      emit(gs, { type: "ANIMATION", name: "FateLinkCast", casterId: p.id, sourceId: target1.id, targetId: target2.id });
+      emit(gs, { type: "ANIMATION", name: "FateLinkCast", pieceId: p.id, casterId: p.id, sourceId: target1.id, targetId: target2.id });
     }
   }
 };

@@ -18,4 +18,4 @@ export const ICEBLADE_DUELIST_IMAGE = "units/icebladeDuelist.webp";
 export const ICEBLADE_DUELIST_VALUE = 200;
 export const ICEBLADE_DUELIST_ROLE = "Skirmisher";
 export const ICEBLADE_DUELIST_PASSIVE_DESCRIPTION =
-  "Hit and Run — After attacking an enemy, Iceblade Duelist can immediately reposition 1 tile (Range 1.0) into an empty square.";
+  "Hit and Run — After attacking an enemy, immediately step 1 orthogonal tile (or diagonally too when Veteran) into an empty square, or stay put.";

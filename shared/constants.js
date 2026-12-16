@@ -512,7 +512,7 @@ export const ASCENSION_CHOICES = {
     A: {
       name: "Siphon Surge",
       team: {
-        snow: "Lowest-HP Snow ally (excluding Frost Lord) within Range 3 of Frost Lord gains a Frost Shield, refreshing whenever an enemy dies within Range 3 of Frost Lord."
+        snow: "Lowest-HP Snow ally (excluding Frost Lord) within Range 3 of Frost Lord gains a 1-HP Frost Shield, refreshing whenever an enemy dies within Range 3 of Frost Lord."
       },
       key: "SiphonSurge"
     },
@@ -542,7 +542,7 @@ export const ASCENSION_CHOICES = {
     A: {
       name: "Crystalline Armor",
       team: {
-        snow: "The highest-priority Snow ally after Frost Lord gains a 2-HP absorb shield that regenerates after 3 turns out of combat."
+        snow: "The highest-Defence Snow ally (excluding Frost Lord and Wisps) gains a 2-HP absorb shield that regenerates after 3 turns out of combat."
       },
       key: "CrystallineArmor"
     },
@@ -819,10 +819,10 @@ export const ABILITY_DESCRIPTIONS = {
   ScorchedRetreat: 'Move 1 square backward and create an Unstable Ground hazard on the square you left.',
   HuntersRage: 'Gain +1 Power (attacking only) for 2 rounds.',
   KindleArmor: 'Grants an adjacent ally +1 Power (defending only) for 2 rounds.',
-  SummonIceWisp: 'Summons a Power 0 wisp to an empty square within 4 squares.',
+  SummonIceWisp: 'Summons an Ice Wisp (STR 0, HP 2, CTRL 0.4; STR 1 when Glacial Mage is Veteran) to an empty square within 4 squares.',
   Hamstring: 'An adjacent enemy cannot move diagonally for 1 round.',
   FrostArmor: 'Gain +1 Defense/Power (defending only) for 3 turns.',
-  GlacialWall: 'Select 3 points (each within 1.5 tiles of the previous) to create an impassable ice wall arc. Lasts 6 turns.',
+  GlacialWall: 'Select 3 connected points (each within 1.5 tiles of the caster or previous point) to raise an impassable 6-turn ice wall arc (8 turns when Veteran).',
   FrenziedDash: 'Move 2 squares in a straight line to an empty square. Cannot capture.',
   LavaGlob: 'Deals 1 permanent damage to an enemy with base power 1 or 2, within 4 squares.',
   ObsidianPillar: 'Spawns an Obsidian Pillar: deals damage and pushback to enemies, works as cover, and forms an Obsidian Shield when targeting allies.',
@@ -839,17 +839,26 @@ export const ABILITY_DESCRIPTIONS = {
   VolatileCinder: 'Deals 1 permanent damage to an enemy within 3 squares Marked by Cinder.',
   HardenedIce: 'Grants an adjacent ally Steadfast for 2 full rounds.',
   SoulfireBurst: 'Detonates a nearby Unstable Ground, dealing 1 damage to adjacent units.',
-  FrostfallBlessing: 'AOE (Range 2.5, Rad 2) deals 2 damage to enemies and heals allies for 1 HP for 5 turns.',
+  FrostfallBlessing: 'Blesses a target area (Range 2.5, Radius 2) for 5 turns: deals 2 damage/turn to enemies, heals non-Leader allies 1 HP/turn, and grants allies a 1-HP Frost Shield (2 turns) on cast.',
   ReignOfFire: 'Directional cone (Range 2.5) deals 2 damage to enemies; deals 1 damage to allies but grants them +2 Strength for 3 turns.',
-  FateLink: 'Binds an ally and enemy (Range 3) for 4 turns; any damage taken by the ally is mirrored exactly to the enemy.',
+  FateLink: 'Links an ally and an enemy (both within Range 3) for 4 turns: any damage the ally takes is also dealt directly to the enemy.',
   TheReapersToll: 'Steals 1 Defence and 0.4 Agility from an enemy (Range 3) for 4 turns, transferring the stats to self.',
-  GlacialFracture: 'AOE (Range 2.5, Rad 2) deals 2 damage, creates Frost territory, and summons 1 Ice Wisp furthest from caught enemies (Max 2).',
-  GroundStomp: 'Stomps the ground (Rad 1.5), dealing 2 damage to nearby enemies and applying Frostbite (-0.5 Strength, -0.3 Agility for 2 turns).',
-  ChainOfDeath: 'Hurls a chained ice hook (Range 3.5), pulling the enemy to Glacial Brute, dealing 1 damage, and Dazing them for 1 turn.',
-  FrostShower: 'Unleashes a wind-driven arrow rain (Range 3.2, Rad 1.5), dealing 4 base damage (reduced by Defence) and creating Frost territory.',
-  Shatterstrike: 'Strikes an adjacent enemy ignoring 100% of enemy Defence and stealing 0.5 Strength for 2 turns.',
-  AvalancheCharge: 'Charges in a straight line (Range 4), smashing walls/pillars in its path, dealing 2 damage and knocking enemies aside.',
-  CounterStance: 'Toggles infinite levitation (cannot move), gaining +2 Defence and Steadfast. Reflects 1.5 unavoidable damage and Dazes attackers for 1 turn.'
+  GlacialFracture: 'Blasts a target area (Range 2.5, Radius 2) for 2 damage, leaves a 3-turn frost zone (1 damage/turn to enemies), claims Frost territory, and summons 1 Ice Wisp away from hit enemies (max 2 Wisps).',
+  GroundStomp: 'Stomps the target area (Radius 1.5), dealing 2 damage to enemies caught inside and applying Frostbite (-0.5 Strength, -0.3 Agility for 2 turns).',
+  ChainOfDeath: 'Hurls a chained ice hook (Range 3.5), pulling the enemy adjacent to Glacial Brute, dealing 1 damage (1.5 Veteran), and Dazing them for 1 turn.',
+  FrostShower: 'Rains ice arrows (Range 3.2, Radius 1.5; Radius 2.0 Veteran), dealing 4 base damage minus target Defence and claiming the center tile for Frost.',
+  Shatterstrike: 'Strikes an adjacent enemy, ignoring 100% of enemy Defence (+1 bonus damage when Veteran) and stealing 0.5 Strength for 2 turns.',
+  AvalancheCharge: 'Charges in a straight line (up to Range 4), smashing Glacial Walls and Obsidian Pillars, dealing 2 damage (2.5 Veteran), and knocking enemies aside 1 tile.',
+  CounterStance: 'Toggle stance: levitates in place (cannot move, can still attack at range), gaining +2 Defence and push immunity (Steadfast). Attackers take 1.5 unavoidable damage (2.0 Veteran) and are Dazed for 1 turn. Cast again to exit.',
+  PermafrostPlating: 'Veteran Passive: Yeti permanently gains +1 Defence.',
+  WispEnhancement: 'Veteran Passive: Existing and summoned Ice Wisps gain +1 HP, +1 Defence, and 1 Strength (allowing attacks).',
+  SoulAnchor: 'Veteran Passive: Fate Link lasts +1 turn (5 turns total) and Cold Snap heals +1 extra HP (3 HP total).',
+  GlacialFortress: 'Veteran Passive: Ice Weaver gains +1 Defence while any Glacial Wall is active, and cast walls last 8 turns instead of 6.',
+  ExecutionersChill: 'Veteran Passive: Predator\'s Instinct bonus damage increases to +1.5 and Chain of Death deals 1.5 damage.',
+  EyeOfTheBlizzard: 'Veteran Passive: Frost Shower radius increases from 1.5 to 2.0 tiles.',
+  WintersEdge: 'Veteran Passive: Shatterstrike deals +1 bonus damage and Hit and Run can step diagonally as well as orthogonally.',
+  BloodlustFrenzy: 'Veteran Passive: Avalanche Charge deals 2.5 damage and grants +0.3 Agility per enemy hit for 2 turns; basic attacks deal +0.5 bonus damage against Defence-shredded targets.',
+  EnlightenedFocus: 'Veteran Passive: Counter-Stance reflects 2.0 unavoidable damage and heals Glacier Monk for 1.5 HP when activated.'
 };
 
 export const PASSIVE_DESCRIPTIONS = {
@@ -858,6 +867,7 @@ export const PASSIVE_DESCRIPTIONS = {
   snowSoulLinker: UNIT_REGISTRY.snowSoulLinker.passiveDescription,
   ashAshReaper: UNIT_REGISTRY.ashAshReaper.passiveDescription,
   snowGlacialMage: UNIT_REGISTRY.snowGlacialMage.passiveDescription,
+  snowIceWeaver: UNIT_REGISTRY.snowIceWeaver.passiveDescription,
   snowIceWisp: UNIT_REGISTRY.snowIceWisp.passiveDescription,
   snowYeti: UNIT_REGISTRY.snowYeti.passiveDescription,
   snowGlacialBrute: UNIT_REGISTRY.snowGlacialBrute.passiveDescription,

@@ -214,3 +214,38 @@ export function applyDebuffToPiece(target, sourceTeam, debuffSpec = {}, gs) {
 
   return true;
 }
+
+// Late-bound stat accessors registered by utils.js to prevent circular ESM imports
+let _statHelpers = {
+  getEffectiveDefense: null,
+  getEffectiveStrength: null
+};
+
+export function registerStatHelpers(helpers = {}) {
+  if (typeof helpers.getEffectiveDefense === "function") {
+    _statHelpers.getEffectiveDefense = helpers.getEffectiveDefense;
+  }
+  if (typeof helpers.getEffectiveStrength === "function") {
+    _statHelpers.getEffectiveStrength = helpers.getEffectiveStrength;
+  }
+}
+
+export function getEffectiveDefenseSafe(piece, gs) {
+  if (_statHelpers.getEffectiveDefense) {
+    return _statHelpers.getEffectiveDefense(piece, gs);
+  }
+  let def = piece?.def ?? 0;
+  for (const d of gs?.debuffs || []) {
+    if (d && d.pieceId === piece?.id && (d.name === "ShatterfangDef" || d.name === "ArmorShredDef")) {
+      def -= Number(d.amount) || 0;
+    }
+  }
+  return Math.max(0, def);
+}
+
+export function getEffectiveStrengthSafe(piece, gs, opponent = null) {
+  if (_statHelpers.getEffectiveStrength) {
+    return _statHelpers.getEffectiveStrength(piece, gs, opponent);
+  }
+  return Math.max(0, piece?.strength ?? 1);
+}

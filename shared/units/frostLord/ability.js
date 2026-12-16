@@ -63,7 +63,12 @@ export const FrostfallBlessingAbility = {
     if (gs.pieces) {
       gs.pieces.forEach(ally => {
         if (ally.team === p.team && cellIntersectsCircle(ally.row, ally.col, t.r, t.c, radius)) {
-          if (!gs.shields.some(s => s.pieceId === ally.id)) {
+          const existingFrostShield = gs.shields.find(
+            s => s.pieceId === ally.id && s.name === 'FrostShield'
+          );
+          if (existingFrostShield) {
+            existingFrostShield.duration = 2;
+          } else {
             gs.shields.push({
               pieceId: ally.id,
               duration: 2,
@@ -118,15 +123,15 @@ export function handleHelpFromAboveLethal(piece, gs, flashOrContext) {
       flash(`Help From Above! Frost Lord is shielded and bolsters nearby allies.`, piece.team, gs);
     }
 
-    // Emit animation trigger
+    // Emit animation trigger for client Guardian Save VFX & SFX
     if (typeof window === 'undefined' || gs.isLocalSimulation !== true) {
       if (!gs.events) gs.events = [];
       gs.events.push({
-        type: 'ability',
-        abilityKey: 'HelpFromAbove',
-        casterId: piece.id,
-        targetRow: piece.row,
-        targetCol: piece.col
+        type: 'ANIMATION',
+        name: 'GuardianSave',
+        pieceId: piece.id,
+        targetR: piece.row,
+        targetC: piece.col
       });
     }
     return true;

@@ -814,7 +814,12 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
           const isTestCaster = currentGs.testMode && !!C.UNIT_REGISTRY?.[caster.key];
           const maxEffectiveRange = isTestCaster ? 10 : (ability.range !== undefined ? ability.range : 2.5);
           const rangePx = getAnimatedReticleRadius(caster.id, maxEffectiveRange * CS);
-          const radiusPx = (ability.radius || (abilityKey === 'ObsidianPillar' ? 1.0 : 2.0)) * CS;
+          const dynamicRadius = abilityKey === 'FrostShower'
+            ? ((caster.isVeteran || caster.isVeteranEyeOfTheBlizzard) ? 2.0 : 1.5)
+            : abilityKey === 'GroundStomp'
+              ? 1.5
+              : (ability.radius || (abilityKey === 'ObsidianPillar' ? 1.0 : 2.0));
+          const radiusPx = dynamicRadius * CS;
           const isSnow = caster.team === 'snow';
 
           ctx.save();
@@ -1117,6 +1122,82 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
                 ctx.stroke();
                 ctx.restore();
               }
+            } else if (abilityKey === 'FrostShower' || abilityKey === 'GroundStomp') {
+              const targetEnemy = abilityKey === 'GroundStomp' && targetPiece && targetPiece.team !== caster.team ? targetPiece : null;
+              const aoeX = targetEnemy ? (targetEnemy.col + 0.5) * CS : mCx;
+              const aoeY = targetEnemy ? (targetEnemy.row + 0.5) * CS : mCy;
+              const showActivePreview = isValidTarget && (abilityKey === 'FrostShower' || !!targetEnemy);
+              ctx.save();
+              ctx.setLineDash(showActivePreview ? [] : [5, 5]);
+              if (showActivePreview) {
+                const grad = ctx.createRadialGradient(aoeX, aoeY, 0, aoeX, aoeY, radiusPx);
+                grad.addColorStop(0, 'rgba(186, 230, 253, 0.25)');
+                grad.addColorStop(0.75, 'rgba(56, 189, 248, 0.14)');
+                grad.addColorStop(1, 'rgba(14, 165, 233, 0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(aoeX, aoeY, radiusPx, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = abilityKey === 'GroundStomp' ? 'rgba(148, 163, 184, 0.9)' : 'rgba(125, 211, 252, 0.92)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(aoeX, aoeY, radiusPx, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.strokeStyle = '#e0f2fe';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.moveTo(aoeX - 7, aoeY); ctx.lineTo(aoeX + 7, aoeY);
+                ctx.moveTo(aoeX, aoeY - 7); ctx.lineTo(aoeX, aoeY + 7);
+                ctx.stroke();
+              } else {
+                ctx.strokeStyle = isValidTarget ? 'rgba(148, 163, 184, 0.5)' : 'rgba(239, 68, 68, 0.65)';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.arc(aoeX, aoeY, radiusPx, 0, Math.PI * 2);
+                ctx.stroke();
+              }
+              ctx.restore();
+            } else if (abilityKey === 'AvalancheCharge') {
+              ctx.save();
+              const angle = Math.atan2(mCy - cCy, mCx - cCx);
+              if (isValidTarget) {
+                // Charge corridor rush lane
+                ctx.strokeStyle = 'rgba(125, 211, 252, 0.24)';
+                ctx.lineWidth = CS * 1.1;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(cCx, cCy);
+                ctx.lineTo(mCx, mCy);
+                ctx.stroke();
+
+                ctx.strokeStyle = 'rgba(224, 242, 254, 0.85)';
+                ctx.lineWidth = 2.2;
+                ctx.setLineDash([6, 4]);
+                ctx.beginPath();
+                ctx.moveTo(cCx, cCy);
+                ctx.lineTo(mCx, mCy);
+                ctx.stroke();
+
+                ctx.setLineDash([]);
+                ctx.translate(mCx, mCy);
+                ctx.rotate(angle);
+                ctx.fillStyle = '#bae6fd';
+                ctx.beginPath();
+                ctx.moveTo(10, 0);
+                ctx.lineTo(-4, -7);
+                ctx.lineTo(-1, 0);
+                ctx.lineTo(-4, 7);
+                ctx.closePath();
+                ctx.fill();
+              } else {
+                ctx.strokeStyle = 'rgba(239, 68, 68, 0.7)';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([5, 5]);
+                ctx.beginPath();
+                ctx.arc(mCx, mCy, 0.44 * CS, 0, Math.PI * 2);
+                ctx.stroke();
+              }
+              ctx.restore();
             } else if (abilityKey === 'ObsidianPillar') {
               if (isValidTarget) {
                 const targetPiece = C.getPieceAt(mR, mC, currentGs.pieces);
@@ -1357,6 +1438,8 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
       if (Effects.drawFrostShowerAnimations) Effects.drawFrostShowerAnimations(currentGs, dt);
       if (Effects.drawAvalancheChargeAnimations) Effects.drawAvalancheChargeAnimations(currentGs, dt);
       if (Effects.drawChiOrbAnimations) Effects.drawChiOrbAnimations(currentGs, dt);
+      if (Effects.drawShatterstrikeAnimations) Effects.drawShatterstrikeAnimations(currentGs, dt);
+      if (Effects.drawCounterStanceAnimations) Effects.drawCounterStanceAnimations(currentGs, dt);
       if (Effects.drawGlacialBoltAnimations) Effects.drawGlacialBoltAnimations(currentGs, dt);
       if (Effects.drawMagmaBoltAnimations) Effects.drawMagmaBoltAnimations(currentGs, dt);
       if (Effects.drawPummelKnockbackAnimations) Effects.drawPummelKnockbackAnimations(currentGs, dt);
@@ -1430,221 +1513,7 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
         }
       }
 
-      // Track known remnants to detect expiration and trigger smooth thawing exit transition
-      if (!currentGs.gameStarted) {
-        currentGs.knownGlacialRemnants = [];
-        currentGs.dyingGlacialRemnants = [];
-        currentGs.glacialRemnants = [];
-        currentGs.blizzardStorms = [];
-      } else {
-        if (!currentGs.knownGlacialRemnants) currentGs.knownGlacialRemnants = [];
-        if (!currentGs.dyingGlacialRemnants) currentGs.dyingGlacialRemnants = [];
-
-        if (currentGs.glacialRemnants?.length || currentGs.knownGlacialRemnants.length) {
-          const activeRemnantKeys = (currentGs.glacialRemnants || []).map(r => `${r.r},${r.c}`);
-          currentGs.knownGlacialRemnants.forEach(known => {
-            if (!activeRemnantKeys.includes(`${known.r},${known.c}`)) {
-              currentGs.dyingGlacialRemnants.push({ ...known, thawLife: 1.0 });
-            }
-          });
-          currentGs.knownGlacialRemnants = (currentGs.glacialRemnants || []).map(r => ({ ...r }));
-        }
-      }
-
-      // Draw persistent Glacial Fracture Remnants (frost fissures, glassy ice glaze, protruding crystal shards)
-      if (currentGs.glacialRemnants && currentGs.glacialRemnants.length > 0) {
-        currentGs.glacialRemnants.forEach((remnant, rIdx) => {
-          const rCx = (remnant.c + 0.5) * CS;
-          const rCy = (remnant.r + 0.5) * CS;
-          const rRadiusPx = (remnant.radius || 2) * CS;
-          const animTime = performance.now() * 0.0015;
-          const fadeRatio = Math.max(0.35, remnant.duration / (remnant.maxDuration || 3));
-
-          ctx.save();
-
-          // 1. Frosted permafrost ground glaze covering the fractured zone
-          const glazeGrad = ctx.createRadialGradient(rCx, rCy, 0, rCx, rCy, rRadiusPx);
-          const glazePulse = Math.sin(animTime * 1.2 + rIdx) * 0.03;
-          glazeGrad.addColorStop(0, `rgba(224, 242, 254, ${(0.38 + glazePulse) * fadeRatio})`);
-          glazeGrad.addColorStop(0.5, `rgba(56, 189, 248, ${(0.22 + glazePulse * 0.5) * fadeRatio})`);
-          glazeGrad.addColorStop(0.85, `rgba(14, 116, 144, ${(0.14 + glazePulse * 0.3) * fadeRatio})`);
-          glazeGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-          ctx.fillStyle = glazeGrad;
-          ctx.beginPath();
-          ctx.arc(rCx, rCy, rRadiusPx, 0, Math.PI * 2);
-          ctx.fill();
-
-          // 2. Persistent Jagged Permafrost Fissures (Thick, glowing cyan cracks with white cores)
-          if (remnant.crackPaths && remnant.crackPaths.length > 0) {
-            ctx.save();
-            ctx.translate(rCx, rCy);
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-
-            // Pass A: Glowing cyan outer halo
-            ctx.strokeStyle = `rgba(56, 189, 248, ${0.85 * fadeRatio})`;
-            ctx.shadowColor = '#38bdf8';
-            ctx.shadowBlur = 10;
-            ctx.lineWidth = 4 * fadeRatio;
-
-            remnant.crackPaths.forEach(path => {
-              if (path.length < 2) return;
-              ctx.beginPath();
-              ctx.moveTo(path[0].c * CS, path[0].r * CS);
-              for (let pt = 1; pt < path.length; pt++) {
-                ctx.lineTo(path[pt].c * CS, path[pt].r * CS);
-              }
-              ctx.stroke();
-            });
-
-            // Pass B: Crisp white-hot crystalline core
-            ctx.strokeStyle = `rgba(255, 255, 255, ${0.95 * fadeRatio})`;
-            ctx.shadowBlur = 0;
-            ctx.lineWidth = 1.8 * fadeRatio;
-
-            remnant.crackPaths.forEach(path => {
-              if (path.length < 2) return;
-              ctx.beginPath();
-              ctx.moveTo(path[0].c * CS, path[0].r * CS);
-              for (let pt = 1; pt < path.length; pt++) {
-                ctx.lineTo(path[pt].c * CS, path[pt].r * CS);
-              }
-              ctx.stroke();
-            });
-
-            ctx.restore();
-          }
-
-          // 3. Protruding faceted Ice Crystals (Prominent crystalline spires with specular gleam)
-          if (remnant.crystals && remnant.crystals.length > 0) {
-            remnant.crystals.forEach((cryst, cIdx) => {
-              const cX = rCx + cryst.relC * CS;
-              const cY = rCy + cryst.relR * CS;
-              const cSize = (cryst.size || 0.4) * CS * fadeRatio;
-              const glint = (Math.sin(animTime * 2.2 + cIdx * 1.5) + 1) * 0.5;
-
-              ctx.save();
-              ctx.translate(cX, cY);
-              ctx.rotate(cryst.angle || 0);
-
-              // Crystal Shadow / Frost Base
-              ctx.fillStyle = `rgba(14, 116, 144, ${0.4 * fadeRatio})`;
-              ctx.beginPath();
-              ctx.ellipse(0, cSize * 0.25, cSize * 0.6, cSize * 0.2, 0, 0, Math.PI * 2);
-              ctx.fill();
-
-              // Facet A: Brilliant Ice-Cyan highlight
-              ctx.fillStyle = `rgba(224, 242, 254, ${(0.82 + glint * 0.18) * fadeRatio})`;
-              ctx.shadowColor = '#38bdf8';
-              ctx.shadowBlur = 10;
-              ctx.beginPath();
-              ctx.moveTo(0, -cSize);
-              ctx.lineTo(-cSize * 0.45, cSize * 0.3);
-              ctx.lineTo(0, cSize * 0.15);
-              ctx.closePath();
-              ctx.fill();
-
-              // Facet B: Deep Glacial Blue facet
-              ctx.fillStyle = `rgba(56, 189, 248, ${(0.72 + glint * 0.15) * fadeRatio})`;
-              ctx.beginPath();
-              ctx.moveTo(0, -cSize);
-              ctx.lineTo(cSize * 0.45, cSize * 0.3);
-              ctx.lineTo(0, cSize * 0.15);
-              ctx.closePath();
-              ctx.fill();
-
-              // Facet C: Specular spine and diamond facet border
-              ctx.strokeStyle = `rgba(255, 255, 255, ${(0.92 + glint * 0.08) * fadeRatio})`;
-              ctx.lineWidth = 1.4;
-              ctx.beginPath();
-              ctx.moveTo(0, -cSize);
-              ctx.lineTo(0, cSize * 0.15);
-              ctx.moveTo(-cSize * 0.45, cSize * 0.3);
-              ctx.lineTo(0, -cSize);
-              ctx.lineTo(cSize * 0.45, cSize * 0.3);
-              ctx.stroke();
-
-              ctx.restore();
-            });
-          }
-
-          // 4. Floating Frost Motes / Glimmer
-          for (let m = 0; m < 5; m++) {
-            const mAngle = animTime * 0.6 + (m * Math.PI * 2 / 5);
-            const mDist = rRadiusPx * (0.2 + 0.35 * Math.sin(animTime * 0.8 + m));
-            const mX = rCx + Math.cos(mAngle) * mDist;
-            const mY = rCy + Math.sin(mAngle) * mDist - (animTime * 10 % 18);
-            ctx.fillStyle = `rgba(255, 255, 255, ${0.75 * fadeRatio})`;
-            ctx.shadowColor = '#38bdf8';
-            ctx.shadowBlur = 6;
-            ctx.beginPath();
-            ctx.arc(mX, mY, 1.8, 0, Math.PI * 2);
-            ctx.fill();
-          }
-
-          ctx.restore();
-        });
-      }
-
-      // Draw dying / thawing Glacial Fracture Remnants (smooth melting exit transition)
-      for (let dIdx = currentGs.dyingGlacialRemnants.length - 1; dIdx >= 0; dIdx--) {
-        const dying = currentGs.dyingGlacialRemnants[dIdx];
-        dying.thawLife -= 0.024 * envDtScale; // ~40 frames smooth thaw
-        if (dying.thawLife <= 0) {
-          currentGs.dyingGlacialRemnants.splice(dIdx, 1);
-          continue;
-        }
-
-        const rCx = (dying.c + 0.5) * CS;
-        const rCy = (dying.r + 0.5) * CS;
-        const rRadiusPx = (dying.radius || 2) * CS;
-        const fadeRatio = dying.thawLife * 0.35;
-
-        ctx.save();
-        // Fading permafrost ground glaze
-        const glazeGrad = ctx.createRadialGradient(rCx, rCy, 0, rCx, rCy, rRadiusPx);
-        glazeGrad.addColorStop(0, `rgba(224, 242, 254, ${0.35 * fadeRatio})`);
-        glazeGrad.addColorStop(0.6, `rgba(56, 189, 248, ${0.15 * fadeRatio})`);
-        glazeGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-        ctx.fillStyle = glazeGrad;
-        ctx.beginPath();
-        ctx.arc(rCx, rCy, rRadiusPx, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Melting crystals evaporating
-        if (dying.crystals) {
-          dying.crystals.forEach(cryst => {
-            const cX = rCx + cryst.relC * CS;
-            const cY = rCy + cryst.relR * CS;
-            const cSize = (cryst.size || 0.4) * CS * fadeRatio;
-            ctx.save();
-            ctx.translate(cX, cY);
-            ctx.rotate(cryst.angle || 0);
-            ctx.fillStyle = `rgba(224, 242, 254, ${0.7 * fadeRatio})`;
-            ctx.beginPath();
-            ctx.moveTo(0, -cSize);
-            ctx.lineTo(-cSize * 0.4, cSize * 0.3);
-            ctx.lineTo(cSize * 0.4, cSize * 0.3);
-            ctx.closePath();
-            ctx.fill();
-            ctx.restore();
-          });
-        }
-
-        // Rising thaw steam vapor motes
-        for (let s = 0; s < 4; s++) {
-          const steamAngle = (s * Math.PI / 2) + dying.thawLife * 2;
-          const steamDist = rRadiusPx * (0.25 + 0.25 * s);
-          const sX = rCx + Math.cos(steamAngle) * steamDist;
-          const sY = rCy + Math.sin(steamAngle) * steamDist - (1 - dying.thawLife) * 30;
-          ctx.fillStyle = `rgba(224, 242, 254, ${dying.thawLife * 0.45})`;
-          ctx.beginPath();
-          ctx.arc(sX, sY, 2.2 * dying.thawLife, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        ctx.restore();
-      }
+      // Draw persistent Counter-Stance and other ground effects cleanly
       if (Effects.drawFrostfallBlessingAnimations) Effects.drawFrostfallBlessingAnimations(currentGs, dt);
       if (Effects.drawGuardianSaveAnimations) Effects.drawGuardianSaveAnimations(ctx, currentGs, dt);
       if (Effects.drawFateLinkAnimations) Effects.drawFateLinkAnimations(ctx, currentGs, dt);

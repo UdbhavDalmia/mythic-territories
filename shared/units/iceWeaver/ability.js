@@ -3,12 +3,12 @@
  */
 export const GLACIAL_WALL_VALUES = {
   GlacialWall: { cooldown: 6, duration: 6, range: 1.5 },
-  GlacialFortress: { cooldown: 8, duration: 6, range: 1.5 }
+  GlacialFortress: { cooldown: 6, duration: 8, range: 1.5, defBonus: 1 }
 };
 
 export const GLACIAL_WALL_DESCRIPTIONS = {
-  GlacialWall: "Select 3 points (each within 1.5 units of the previous) to create an impassable ice wall arc. Lasts 6 turns.",
-  GlacialFortress: "Upgrades Glacial Wall with enhanced fortress durability."
+  GlacialWall: "Select 3 connected points (each within 1.5 tiles of the caster or previous point) to raise an impassable 6-turn ice wall arc.",
+  GlacialFortress: "Glacial Fortress — Ice Weaver gains +1 Defence while any Glacial Wall is active, and cast walls last 8 turns instead of 6."
 };
 
 export function isValidWallPoint(row, col, gs, rows, cols) {
@@ -28,7 +28,8 @@ export function executeGlacialWallPlacement(rawRow, rawCol, gs, deps) {
   const row = Math.max(0, Math.min(C.ROWS - 1, rawRow - 0.5));
   const col = Math.max(0, Math.min(C.COLS - 1, rawCol - 0.5));
   const piece = gs.selectedPiece;
-  const isVeteranFortress = piece.ability?.isVeteranFortress;
+  const isVeteranFortress = piece?.ability?.isVeteranFortress;
+  if (!piece) return false;
   if (!Array.isArray(gs.wallPoints)) gs.wallPoints = [];
 
   if (isState(GameState.WALL_PLACEMENT_FIRST, gs)) {
@@ -78,12 +79,17 @@ export function executeGlacialWallPlacement(rawRow, rawCol, gs, deps) {
   if (inRange && validAngle && isValidWallPoint(row, col, gs, C.ROWS, C.COLS)) {
     gs.wallPoints.push({ row, col });
     const [pt1, pt2, pt3] = gs.wallPoints;
+    const wallDuration = isVeteranFortress
+      ? GLACIAL_WALL_VALUES.GlacialFortress.duration
+      : C.ABILITY_VALUES.GlacialWall.duration;
     gs.glacialWalls.push({
       type: "glacialArc",
+      team: piece.team,
+      creatorId: piece.id,
       points: [pt1, pt2, pt3],
       row: pt2.row,
       col: pt2.col,
-      duration: C.ABILITY_VALUES.GlacialWall.duration
+      duration: wallDuration
     });
     for (const pt of [pt1, pt2, pt3]) {
       emit(gs, {
@@ -96,7 +102,9 @@ export function executeGlacialWallPlacement(rawRow, rawCol, gs, deps) {
 
     const boardPiece = (gs.pieces || []).find((p) => p.id === piece.id) || piece;
     if (boardPiece.ability) {
-      boardPiece.ability.cooldown = C.ABILITIES.GlacialWall.cooldown;
+      const baseCd = C.ABILITIES.GlacialWall.cooldown;
+      const reduction = boardPiece.cooldownReduction || 0;
+      boardPiece.ability.cooldown = Math.max(1, baseCd - reduction);
     }
     flash("Ice Weaver raised a Glacial Wall!", piece.team, gs);
   } else {

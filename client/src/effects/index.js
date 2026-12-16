@@ -23,7 +23,7 @@ export async function loadUnitEffects() {
   return unitEffectsPromise;
 }
 
-const ANIMATED_UNITS_REGEX = /Lord|Tyrant|Glacial|Prowler|Wisp|Trapper|Spitter|Yeti|Mystic|Strider|Weaver|Shaper|Reaper/;
+const ANIMATED_UNITS_REGEX = /Lord|Tyrant|Glacial|Prowler|Wisp|Trapper|Spitter|Yeti|Mystic|Strider|Weaver|Shaper|Reaper|Archer|Duelist|Ravager|Monk|Brute|SoulLinker/;
 
 // Preload unit effects if active units on board have custom abilities
 export function checkAndPreloadUnitEffects(gs) {
@@ -90,6 +90,11 @@ export const spawnAvalancheChargeEffect = makeSpawnProxy('spawnAvalancheChargeEf
 export const drawAvalancheChargeAnimations = makeDrawProxy('drawAvalancheChargeAnimations');
 export const spawnChiOrbAttackEffect = makeSpawnProxy('spawnChiOrbAttackEffect');
 export const drawChiOrbAnimations = makeDrawProxy('drawChiOrbAnimations');
+export const spawnShatterstrikeEffect = makeSpawnProxy('spawnShatterstrikeEffect');
+export const drawShatterstrikeAnimations = makeDrawProxy('drawShatterstrikeAnimations');
+export const spawnCounterStanceEffect = makeSpawnProxy('spawnCounterStanceEffect');
+export const spawnCounterReflectEffect = makeSpawnProxy('spawnCounterReflectEffect');
+export const drawCounterStanceAnimations = makeDrawProxy('drawCounterStanceAnimations');
 export const spawnGlacialBoltAttackEffect = makeSpawnProxy('spawnGlacialBoltAttackEffect');
 export const drawGlacialBoltAnimations = makeDrawProxy('drawGlacialBoltAnimations');
 export const spawnMagmaBoltAttackEffect = makeSpawnProxy('spawnMagmaBoltAttackEffect');

@@ -135,13 +135,17 @@ export const SummonIceWispAbility = {
     );
     if (currentWisps.length >= 2) return;
     const wisp = createPiece(t.r, t.c, "snowIceWisp", "snow");
+    const hasVeteranMage = (gs.pieces || []).some(
+      (m) => m && m.team === "snow" && m.key === "snowGlacialMage" && (m.isVeteran || m.isVeteranWispEnhancement) && (m.currentHp === undefined || m.currentHp > 0)
+    );
+    const hasWispEnhancement = Boolean(p.isVeteranWispEnhancement || hasVeteranMage);
     const wispPower = Math.max(
       gs.factionPassives?.snow?.ascension?.wispPower || 0,
-      p.isVeteranWispEnhancement ? 1 : 0
+      hasWispEnhancement ? 1 : 0
     );
     wisp.strength = wispPower;
     wisp.power = wispPower;
-    if (p.isVeteran || p.isVeteranWispEnhancement) {
+    if (hasWispEnhancement) {
       wisp.maxHp = (wisp.maxHp || 2) + 1;
       wisp.currentHp = wisp.maxHp;
       wisp.def = (wisp.def ?? 1) + 1;

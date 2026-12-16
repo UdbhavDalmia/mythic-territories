@@ -203,9 +203,12 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
   if (gs.fateLinks) {
     const link = gs.fateLinks.find(fl => fl.targetId === capturedPiece.id);
     if (link) {
-      const soulLinker = gs.pieces.find(p => p.id === link.sourceId);
+      const casterId = link.casterId ?? link.sourceId;
+      const soulLinker = gs.pieces.find(
+        p => p.id === casterId && (p.currentHp === undefined || p.currentHp > 0)
+      );
       if (soulLinker) {
-        const maxHp = soulLinker.maxHp || C.PIECE_TYPES[soulLinker.key]?.stats?.hp || 8;
+        const maxHp = soulLinker.maxHp || C.PIECE_TYPES[soulLinker.key]?.stats?.hp || 9;
         const healAmt = (soulLinker.isVeteran || soulLinker.isVeteranSoulAnchor) ? 3 : 2;
         const missingHp = maxHp - soulLinker.currentHp;
         if (missingHp >= healAmt) {
@@ -228,8 +231,10 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
           c: soulLinker.col
         });
       }
-      gs.fateLinks = gs.fateLinks.filter(fl => fl.targetId !== capturedPiece.id);
     }
+    gs.fateLinks = gs.fateLinks.filter(
+      fl => fl.targetId !== capturedPiece.id && fl.sourceId !== capturedPiece.id && fl.casterId !== capturedPiece.id
+    );
   }
 
   // 3b. Trigger unit death passive handlers (e.g. A Cold Farewell for Ice Wisp)
@@ -509,26 +514,39 @@ export function executeAbility(
     if (abilityKey === "GroundStomp" && target) {
       emit(gameStateLocal, { type: "ANIMATION", name: "GroundStomp", pieceId: piece.id, targetR: target.r, targetC: target.c });
     } else if (abilityKey === "ChainOfDeath" && target) {
-      emit(gameStateLocal, { type: "ANIMATION", name: "ChainOfDeath", pieceId: piece.id, sourceR: oldRow, sourceC: oldCol, targetR: target.r, targetC: target.c });
+      const pull = gameStateLocal.lastChainPull || {};
+      emit(gameStateLocal, {
+        type: "ANIMATION",
+        name: "ChainOfDeath",
+        pieceId: piece.id,
+        targetId: pull.targetId,
+        sourceR: oldRow,
+        sourceC: oldCol,
+        targetR: pull.toR ?? target.r,
+        targetC: pull.toC ?? target.c,
+        fromR: pull.fromR ?? target.r,
+        fromC: pull.fromC ?? target.c,
+        pulled: Boolean(pull.pulled)
+      });
+      gameStateLocal.lastChainPull = null;
     } else if (abilityKey === "FrostShower" && target) {
-      emit(gameStateLocal, { type: "ANIMATION", name: "FrostShower", pieceId: piece.id, targetR: target.r, targetC: target.c });
+      const fsRadius = (piece.isVeteran || piece.isVeteranEyeOfTheBlizzard) ? 2.0 : 1.5;
+      emit(gameStateLocal, { type: "ANIMATION", name: "FrostShower", pieceId: piece.id, targetR: target.r, targetC: target.c, radius: fsRadius });
     } else if (abilityKey === "AvalancheCharge" && target) {
-      emit(gameStateLocal, { type: "ANIMATION", name: "AvalancheCharge", pieceId: piece.id, sourceR: oldRow, sourceC: oldCol, targetR: target.r, targetC: target.c, knocks: gameStateLocal.lastAvalancheKnocks || [] });
+      emit(gameStateLocal, { type: "ANIMATION", name: "AvalancheCharge", pieceId: piece.id, sourceR: oldRow, sourceC: oldCol, targetR: piece.row, targetC: piece.col, knocks: gameStateLocal.lastAvalancheKnocks || [] });
       gameStateLocal.lastAvalancheKnocks = null;
     } else if (abilityKey === "Shatterstrike" && target) {
-      emit(gameStateLocal, { type: "ANIMATION", name: "Shatterstrike", pieceId: piece.id, targetR: target.r, targetC: target.c });
+      emit(gameStateLocal, { type: "ANIMATION", name: "Shatterstrike", pieceId: piece.id, sourceR: oldRow, sourceC: oldCol, targetR: target.r, targetC: target.c });
     } else if (abilityKey === "CounterStance") {
-      emit(gameStateLocal, { type: "ANIMATION", name: "CounterStance", pieceId: piece.id });
+      emit(gameStateLocal, { type: "ANIMATION", name: "CounterStance", pieceId: piece.id, active: Boolean(piece.isCounterStance), r: piece.row, c: piece.col });
     }
     if (abilityKey === "FrenziedDash") {
       emit(gameStateLocal, { type: "ANIMATION", name: "FrenziedDash", pieceId: piece.id, oldRow, oldCol, targetR: target.r, targetC: target.c });
     } else {
       if (abilityKey === "LavaGlob") {
         emit(gameStateLocal, { type: "ANIMATION", name: "LavaGlob", oldRow, oldCol, targetR: target.r, targetC: target.c });
-      } else if (abilityKey === "FateLink") {
-        emit(gameStateLocal, { type: "ANIMATION", name: "FateLink", targetR: target.r, targetC: target.c });
       } else if (abilityKey === "FrostfallBlessing") {
-        emit(gameStateLocal, { type: "ANIMATION", name: "FrostfallBlessing", targetR: target.r, targetC: target.c });
+        emit(gameStateLocal, { type: "ANIMATION", name: "FrostfallBlessing", pieceId: piece.id, targetR: target.r, targetC: target.c });
       } else if (abilityKey === "ReignOfFire") {
         emit(gameStateLocal, { type: "ANIMATION", name: "ReignOfFire", pieceId: piece.id, targetR: target.r, targetC: target.c });
       } else if (abilityKey === "DeathMeteor") {
@@ -546,6 +564,9 @@ export function executeAbility(
   gameStateLocal.pieces.forEach((p) => {
     const oldPos = oldPositions.find((op) => op.id === p.id);
     if (oldPos && (oldPos.r !== p.row || oldPos.c !== p.col)) {
+      if (p.id === piece.id && Math.hypot(oldPos.r - p.row, oldPos.c - p.col) > 0.05) {
+        p.movedThisTurn = true;
+      }
       checkSpecialTerrains(p, p.row, p.col, gameStateLocal);
       const isShrine = C.SHAPES.shrineArea.some(([sr, sc]) => sr === p.row && sc === p.col);
       if (isShrine && gameStateLocal.shrineIsOverloaded && !gameStateLocal.trappedPiece && !p.isTrapped) {
@@ -795,13 +816,23 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
   const startRow = piece.row;
   const startCol = piece.col;
 
+  if (gs.pendingHitAndRun) {
+    if (gs.pendingHitAndRun.pieceId !== piece.id) {
+      return false;
+    }
+    const maxDist = gs.pendingHitAndRun.maxDist ?? 1.05;
+    if (Math.hypot(targetRow - startRow, targetCol - startCol) > maxDist + 0.08) {
+      return false;
+    }
+  }
+
   // 1. Exact grid check for any other piece at destination
   const occupyingPiece = (gs.pieces || []).find(
     (p) => p.id !== piece.id && Math.hypot(p.col - targetCol, p.row - targetRow) < 0.7
   );
 
-  // Pieces can NEVER land on or overlap an allied unit
-  if (occupyingPiece && occupyingPiece.team === piece.team) {
+  // Pieces can NEVER land on or overlap an allied unit (or any unit during Hit and Run reposition)
+  if (occupyingPiece && (occupyingPiece.team === piece.team || gs.pendingHitAndRun)) {
     return false;
   }
 
@@ -956,8 +987,17 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
       });
     }
 
-    if (isCaptureSuccessful(piece, defender, gs)) {
+    if (defender.key === "snowYeti" && (C.isRangedAttacker(piece) || (piece.range ?? C.PIECE_TYPES[piece.key]?.stats?.range ?? 1) > 1.5)) {
+      emit(gs, { type: "ANIMATION", name: "ThickHide", pieceId: defender.id, r: defender.row, c: defender.col });
+    }
+
+    const defenderHpBefore = defender.currentHp;
+    const attackWasFatal = isCaptureSuccessful(piece, defender, gs);
+    let captureSettled = false;
+
+    if (attackWasFatal) {
       const actuallyCaptured = handlePieceCapture(defender, piece, gs);
+      captureSettled = true;
 
       if (!actuallyCaptured) {
         // Intercepted by lethal passives (e.g. Death Meteor)
@@ -1027,6 +1067,56 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
       if ((gs.pieces || []).some((p) => typeof p.currentHp === "number" && p.currentHp <= 0)) {
         resolveDeaths(gs, piece);
       }
+    }
+
+    // Defensive strike-back reactions (Counter-Stance & Chi Resonance Ascension)
+    const tookDamage = attackWasFatal || (typeof defender.currentHp === "number" && typeof defenderHpBefore === "number" && defender.currentHp < defenderHpBefore);
+    if (defender.key === "snowGlacierMonk" && defender.isCounterStance && (piece.currentHp === undefined || piece.currentHp > 0)) {
+      const reflectAmt = (defender.isVeteran || defender.isVeteranEnlightenedFocus) ? 2 : 1.5;
+      applyAbilityDamage(piece, reflectAmt, gs, { sourcePiece: defender });
+      const dazeTurns = piece.team === gs.currentTurn ? 2 : 1;
+      piece.isDazed = true;
+      piece.dazedFor = Math.max(piece.dazedFor || 0, dazeTurns);
+      flash(`Counter-Stance! ${C.PIECE_TYPES[piece.key]?.name || "Attacker"} took ${reflectAmt} reflected damage & is Dazed!`, "snow", gs);
+      emit(gs, {
+        type: "ANIMATION",
+        name: "CounterReflect",
+        pieceId: defender.id,
+        attackerId: piece.id,
+        sourceR: defender.row,
+        sourceC: defender.col,
+        targetR: piece.row,
+        targetC: piece.col,
+        damage: reflectAmt
+      });
+    }
+    if (
+      defender.team === "snow" &&
+      piece.team !== "snow" &&
+      tookDamage &&
+      (gs.factionPassives?.snow?.ascension?.chiResonance || gs.factionPassives?.snow?.ascension?.ChiResonance) &&
+      (piece.currentHp === undefined || piece.currentHp > 0) &&
+      nextRandom(gs) < 0.2
+    ) {
+      applyAbilityDamage(piece, 1, gs, { sourcePiece: defender });
+      flash(`Chi Resonance! Reflected 1 damage to ${C.PIECE_TYPES[piece.key]?.name || "Attacker"}!`, "snow", gs);
+      emit(gs, {
+        type: "ANIMATION",
+        name: "CounterReflect",
+        pieceId: defender.id,
+        attackerId: piece.id,
+        sourceR: defender.row,
+        sourceC: defender.col,
+        targetR: piece.row,
+        targetC: piece.col,
+        damage: 1
+      });
+    }
+    if ((gs.pieces || []).some((p) => typeof p.currentHp === "number" && p.currentHp <= 0)) {
+      resolveDeaths(gs, defender);
+    }
+
+    if (!captureSettled) {
       // Volcanic Slam: Ash melee unit moving >= 2 tiles to attack has 50% chance to Daze target (no knockback)
       if (
         piece.team === "ash" &&
@@ -1200,11 +1290,18 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
     !gs.gameOver &&
     (piece.currentHp === undefined || piece.currentHp > 0)
   ) {
-    gs.pendingHitAndRun = { pieceId: piece.id, maxDist: 1.05 };
-    gs.selectedPieceId = piece.id;
-    setCurrentState(GameState.PIECE_SELECTED, gs);
-    flash("Hit and Run: Select a tile within 1 step to reposition!", "snow", gs);
-    return true;
+    const maxDist = (piece.isVeteran || piece.isVeteranWintersEdge) ? 1.55 : 1.05;
+    const prevPending = gs.pendingHitAndRun;
+    gs.pendingHitAndRun = { pieceId: piece.id, team: piece.team, maxDist };
+    const repositionMoves = getValidMoves(piece, gs);
+    if (repositionMoves.length > 0) {
+      gs.selectedPiece = piece;
+      setCurrentState(GameState.PIECE_SELECTED, gs);
+      emit(gs, { type: "SHOW_ABILITY_PANEL", pieceId: piece.id });
+      flash("Hit and Run: Select a highlighted empty square to reposition (or click Duelist to stay).", "snow", gs);
+      return false;
+    }
+    gs.pendingHitAndRun = prevPending || null;
   }
 
   actionTaken();
@@ -1299,6 +1396,9 @@ function paintTerritoryPath(piece, startRow, startCol, endRow, endCol, gs = game
 function updatePiecePosition(p, r, c, gs = gameState) {
   const startR = p.row;
   const startC = p.col;
+  if (Math.hypot(r - startR, c - startC) > 0.05) {
+    p.movedThisTurn = true;
+  }
   p.row = r;
   p.col = c;
   delete gs._piecesKey;
@@ -1421,6 +1521,8 @@ export function promoteToVeteran(piece, gs = gameState) {
             w.maxHp = (w.maxHp || 2) + 1;
             w.currentHp = (w.currentHp || 2) + 1;
             w.def = (w.def ?? 1) + 1;
+            w.strength = Math.max(w.strength || 0, 1);
+            w.power = Math.max(w.power || 0, 1);
           }
         });
         break;
@@ -1450,6 +1552,15 @@ export function promoteToVeteran(piece, gs = gameState) {
         break;
       case "ExecutionersChill":
         piece.isVeteranExecutionersChill = true;
+        break;
+      case "WintersEdge":
+        piece.isVeteranWintersEdge = true;
+        break;
+      case "BloodlustFrenzy":
+        piece.isVeteranBloodlustFrenzy = true;
+        break;
+      case "EnlightenedFocus":
+        piece.isVeteranEnlightenedFocus = true;
         break;
     }
   }
@@ -1746,11 +1857,23 @@ function syncDazedFlag(p) {
   p.isDazed = p.dazedFor > 0;
 }
 
+export function cancelHitAndRun(gs = gameState) {
+  if (!gs || !gs.pendingHitAndRun) return false;
+  gs.pendingHitAndRun = null;
+  gs.lastMoveIndicator = gs.selectedPiece
+    ? { row: gs.selectedPiece.row, col: gs.selectedPiece.col, life: 1.0 }
+    : gs.lastMoveIndicator;
+  deselectPiece(gs);
+  updateBoardMap(gs);
+  checkTerritoryThresholds(gs);
+  return true;
+}
+
 function startOfTurnUpkeep(team, gs = gameState) {
   if (!gs || !gs.pieces) return;
   gs.pieces.forEach((p) => {
     syncDazedFlag(p);
-    if (p.isSteadfast && !p.hasPermanentSteadfast) {
+    if (p.isSteadfast && !p.hasPermanentSteadfast && !p.isCounterStance) {
       const hardenedIce = (gs.debuffs || []).find(
         (d) => d.pieceId === p.id && d.name === "HardenedIce"
       );
@@ -1758,16 +1881,21 @@ function startOfTurnUpkeep(team, gs = gameState) {
     }
     if (p.team === team) {
       p.isEntrenched = false;
+      p.movedThisTurn = false;
     }
   });
 }
 
 function endOfTurnUpkeep(gs = gameState) {
   if (!gs || !gs.pieces) return;
+  if (gs.pendingHitAndRun?.team === gs.currentTurn) {
+    gs.pendingHitAndRun = null;
+  }
   gs.pieces.forEach((p) => {
     // Clear transient visual flags every end-of-turn
     p.isPhasing = false;
     if (p.team === gs.currentTurn) {
+      p.innerChillActive = !p.movedThisTurn;
       p.turnsOutOfCombat = (p.turnsOutOfCombat || 0) + 1;
       if (p.stuck > 0) p.stuck--;
       if (p.overloadBoost?.duration > 0) p.overloadBoost.duration--;
@@ -2126,6 +2254,31 @@ function endOfTurnUpkeep(gs = gameState) {
     });
   }
 
+  // Tick and revert Iceblade Duelist Shatterstrike Strength steals
+  if (gs.shatterstrikeSteals && gs.shatterstrikeSteals.length > 0) {
+    gs.shatterstrikeSteals = gs.shatterstrikeSteals.filter((st) => {
+      if (!st) return false;
+      const caster = gs.pieces.find((p) => p.id === st.casterId);
+      const target = gs.pieces.find((p) => p.id === st.targetId);
+      const ownerTeam = st.ownerTeam || caster?.team || "snow";
+      if (gs.currentTurn === ownerTeam) {
+        st.duration = (st.duration || 0) - 1;
+      }
+      if (!caster || caster.currentHp <= 0 || st.duration <= 0) {
+        if (target && (target.currentHp === undefined || target.currentHp > 0)) {
+          const restoreAmt = st.targetLoss ?? st.amount ?? 0.5;
+          target.strength = Math.round(((target.strength ?? 1) + restoreAmt) * 10) / 10;
+        }
+        if (caster && (caster.currentHp === undefined || caster.currentHp > 0)) {
+          const loseAmt = st.casterGain ?? st.amount ?? 0.5;
+          caster.strength = Math.max(0.5, Math.round(((caster.strength ?? 2.5) - loseAmt) * 10) / 10);
+        }
+        return false;
+      }
+      return true;
+    });
+  }
+
   // Process any ability-triggered deaths queued this turn (skip if lethal passive already saved the target)
   if (gs.pendingCaptures && gs.pendingCaptures.length > 0) {
     gs.pendingCaptures.forEach(({ capturedId, attackerId }) => {
@@ -2240,9 +2393,6 @@ export function initGame(gs = gameState) {
   gs.frostfallShards = [];
   gs.frostVignette = null;
   gs.farewellVignette = null;
-  gs.glacialRemnants = [];
-  gs.knownGlacialRemnants = [];
-  gs.dyingGlacialRemnants = [];
   gs.blizzardStorms = [];
   gs.glacialFractureAnimations = [];
   gs.glacialFractureZones = [];

@@ -3,7 +3,7 @@
  * - Active: Frost Shower (AoE arrow rain + Frost territory)
  */
 
-import { applyAbilityDamage } from "../../combatHelpers.js";
+import { applyAbilityDamage, getEffectiveDefenseSafe } from "../../combatHelpers.js";
 
 export const FROST_SHOWER_VALUES = {
   cooldown: 6,
@@ -40,7 +40,7 @@ export const FrostShowerAbility = {
     );
 
     for (const enemy of enemies) {
-      const def = enemy.def ?? 0;
+      const def = getEffectiveDefenseSafe(enemy, gs);
       const dmg = Math.max(0, FROST_SHOWER_VALUES.baseDamage - def);
       applyAbilityDamage(enemy, dmg, gs);
     }

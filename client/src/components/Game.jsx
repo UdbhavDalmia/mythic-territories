@@ -709,6 +709,8 @@ export default function Game({ navigateTo }) {
             abilityKey: bestAction.abilityKey,
             target: bestAction.target
           });
+        } else if (bestAction.type === 'cancelHitAndRun') {
+          processLocalAction('CANCEL_HIT_AND_RUN', {});
         }
       }
     };
@@ -740,7 +742,11 @@ export default function Game({ navigateTo }) {
         'WALL_PLACEMENT_SECOND',
         'WALL_PLACEMENT_THIRD'
       ].includes(gs?.currentState);
-      if (gs?.selectedPiece || isTargetingState) {
+      if (gs?.pendingHitAndRun) {
+        e.preventDefault();
+        triggerHaptic('light');
+        sendAction('CANCEL_HIT_AND_RUN', {});
+      } else if (gs?.selectedPiece || isTargetingState) {
         e.preventDefault();
         triggerHaptic('light');
         sendAction('SELECT_PIECE', { pieceId: null });
@@ -767,10 +773,15 @@ export default function Game({ navigateTo }) {
 
     switch (actionType) {
       case 'SELECT_PIECE': {
+        if (nextState.pendingHitAndRun) break;
         const p = find(data.pieceId);
         if (p) Logic.selectPiece(p, nextState); else Logic.deselectPiece(nextState);
         break;
       }
+
+      case 'CANCEL_HIT_AND_RUN':
+        if (Logic.cancelHitAndRun(nextState)) turnEnded = true;
+        break;
 
       case 'MOVE': {
         const mp = find(data.pieceId);
@@ -858,9 +869,6 @@ export default function Game({ navigateTo }) {
           delete nextState._piecesKey;
           delete nextState._voronoiKey;
           Logic.updateVoronoiState(nextState);
-          nextState.glacialRemnants = [];
-          nextState.knownGlacialRemnants = [];
-          nextState.dyingGlacialRemnants = [];
           nextState.blizzardStorms = [];
           nextState.glacialFractureAnimations = [];
           nextState.aColdFarewellAnimations = [];
@@ -982,9 +990,6 @@ export default function Game({ navigateTo }) {
           gs.frostVignette = null;
           gs.deathMeteors = [];
           gs.deathMeteorAnimations = [];
-          gs.glacialRemnants = [];
-          gs.knownGlacialRemnants = [];
-          gs.dyingGlacialRemnants = [];
           gs.blizzardStorms = [];
           gs.glacialFractureAnimations = [];
           gs.aColdFarewellAnimations = [];
@@ -1096,10 +1101,13 @@ export default function Game({ navigateTo }) {
           Effects.spawnGroundStompEffect(anim.targetR, anim.targetC, gs);
         }
         break;
+      case 'ThickHide':
+        soundEngine.playSfx('thickHide');
+        break;
       case 'ChainOfDeath':
         soundEngine.playSfx('chainOfDeath');
         if (Effects.spawnChainOfDeathEffect) {
-          Effects.spawnChainOfDeathEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs);
+          Effects.spawnChainOfDeathEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, anim.targetId);
         }
         break;
       case 'FrostShower':
@@ -1107,7 +1115,7 @@ export default function Game({ navigateTo }) {
         setTimeout(() => soundEngine.playSfx('frostShower', 0.85, { playbackRate: 1.06, pitchJitter: 0.05, pan: 0.15 }), 260);
         setTimeout(() => soundEngine.playSfx('frostShower', 0.75, { playbackRate: 0.96, pitchJitter: 0.05, pan: 0 }), 540);
         if (Effects.spawnFrostShowerEffect) {
-          Effects.spawnFrostShowerEffect(anim.targetR, anim.targetC, gs);
+          Effects.spawnFrostShowerEffect(anim.targetR, anim.targetC, gs, anim.radius || 1.5);
         }
         break;
       case 'AvalancheCharge':
@@ -1118,9 +1126,26 @@ export default function Game({ navigateTo }) {
         break;
       case 'Shatterstrike':
         soundEngine.playSfx('shatterstrike');
+        if (Effects.spawnShatterstrikeEffect) {
+          Effects.spawnShatterstrikeEffect(anim.targetR, anim.targetC, gs, anim.sourceR, anim.sourceC);
+        }
+        { const casterSS = gs.pieces.find(p => p.id === anim.pieceId); if (casterSS) spawnCastAnimation(casterSS, 'Shatterstrike', gs); }
         break;
-      case 'CounterStance':
+      case 'CounterStance': {
         soundEngine.playSfx('counterStance');
+        const monkCS = gs.pieces.find(p => p.id === anim.pieceId);
+        const r = anim.r ?? monkCS?.row;
+        const c = anim.c ?? monkCS?.col;
+        if (Effects.spawnCounterStanceEffect && r != null && c != null) {
+          Effects.spawnCounterStanceEffect(r, c, gs, anim.active !== false);
+        }
+        break;
+      }
+      case 'CounterReflect':
+        soundEngine.playSfx('counterStance', 0.85, { playbackRate: 1.18 });
+        if (Effects.spawnCounterReflectEffect) {
+          Effects.spawnCounterReflectEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, anim.damage);
+        }
         break;
       case 'MeleeAttack':
         {
@@ -1332,9 +1357,6 @@ export default function Game({ navigateTo }) {
       nextGs.frostVignette = null;
       nextGs.deathMeteors = [];
       nextGs.deathMeteorAnimations = [];
-      nextGs.glacialRemnants = [];
-      nextGs.knownGlacialRemnants = [];
-      nextGs.dyingGlacialRemnants = [];
       nextGs.blizzardStorms = [];
       nextGs.glacialFractureAnimations = [];
       nextGs.aColdFarewellAnimations = [];
@@ -1355,6 +1377,26 @@ export default function Game({ navigateTo }) {
     const currentGs = gameStateRef.current || gameState;
     const isMyTurn = isLocal || currentGs?.currentTurn === myTeam;
     if (!isMyTurn || currentGs?.gameOver) return;
+
+    if (currentGs?.pendingHitAndRun) {
+      const hrPiece = currentGs.pieces.find(p => p.id === currentGs.pendingHitAndRun.pieceId);
+      if (!hrPiece) {
+        sendAction('CANCEL_HIT_AND_RUN', {});
+        return;
+      }
+      if (Math.hypot((hrPiece.row + 0.5) - r, (hrPiece.col + 0.5) - c) <= 0.65) {
+        triggerHaptic('light');
+        sendAction('CANCEL_HIT_AND_RUN', {});
+        return;
+      }
+      const validMoves = E.getValidMoves ? E.getValidMoves(hrPiece, currentGs) : [];
+      const matchingCell = validMoves.find(m => Math.abs(r - ((m.row ?? m.r) + 0.5)) <= 0.55 && Math.abs(c - ((m.col ?? m.c) + 0.5)) <= 0.55);
+      if (matchingCell) {
+        triggerHaptic('move');
+        sendAction('MOVE', { pieceId: hrPiece.id, r: matchingCell.row ?? matchingCell.r, c: matchingCell.col ?? matchingCell.c, isHighway: false });
+      }
+      return;
+    }
 
     if (currentGs?.currentState === 'ABILITY_TARGETING' || currentGs?.currentState === 'WALL_PLACEMENT_FIRST' || currentGs?.currentState === 'WALL_PLACEMENT_SECOND' || currentGs?.currentState === 'WALL_PLACEMENT_THIRD') {
       triggerHaptic('ability');
@@ -1467,6 +1509,14 @@ export default function Game({ navigateTo }) {
     const allowedSelectTeam = isLocal ? currentGs.currentTurn : myTeam;
     const isAllowedPiece = currentGs?.testMode || piece.team === allowedSelectTeam;
     const isAbilityTargeting = currentGs?.currentState === 'ABILITY_TARGETING';
+
+    if (currentGs?.pendingHitAndRun) {
+      if (piece.id === currentGs.pendingHitAndRun.pieceId) {
+        triggerHaptic('light');
+        sendAction('CANCEL_HIT_AND_RUN', {});
+      }
+      return;
+    }
 
     if (isAbilityTargeting) {
       triggerHaptic('ability');
@@ -1649,21 +1699,26 @@ export default function Game({ navigateTo }) {
         </div>
       )}
 
-      {/* Ability / Tether Targeting Prompt Action Banner */}
+      {/* Ability / Tether / Hit-and-Run Prompt Action Banner */}
       {(() => {
+        const isHitAndRunPending = !!gameState?.pendingHitAndRun && isMyTurn;
         const isTargeting = gameState?.currentState === 'ABILITY_TARGETING' ||
           gameState?.currentState === 'WALL_PLACEMENT_FIRST' ||
           gameState?.currentState === 'WALL_PLACEMENT_SECOND' ||
           gameState?.currentState === 'WALL_PLACEMENT_THIRD';
 
-        if (!isTargeting || !isMyTurn) return null;
+        if ((!isTargeting && !isHitAndRunPending) || !isMyTurn) return null;
 
         const currentAbilityKey = gameState?.abilityContext?.abilityKey || selectedPiece?.ability?.key;
         const abilityDef = C.ABILITIES[currentAbilityKey] || {};
-        const abilityDisplayName = abilityDef.name || selectedPiece?.ability?.name || 'Target Ability';
+        const abilityDisplayName = isHitAndRunPending
+          ? 'Hit and Run'
+          : (abilityDef.name || selectedPiece?.ability?.name || 'Target Ability');
 
         let promptText = 'Select a target.';
-        if (gameState?.currentState === 'WALL_PLACEMENT_FIRST') {
+        if (isHitAndRunPending) {
+          promptText = 'Select a highlighted square to reposition, or stay here to finish.';
+        } else if (gameState?.currentState === 'WALL_PLACEMENT_FIRST') {
           promptText = 'Select point 1.';
         } else if (gameState?.currentState === 'WALL_PLACEMENT_SECOND') {
           promptText = 'Select point 2.';
@@ -1678,12 +1733,26 @@ export default function Game({ navigateTo }) {
           }
         } else if (currentAbilityKey === 'ObsidianPillar') {
           promptText = 'Select tile, ally, or enemy.';
+        } else if (currentAbilityKey === 'ChainOfDeath') {
+          promptText = 'Select an enemy within Range 3.5 to hook & Daze.';
+        } else if (currentAbilityKey === 'Shatterstrike') {
+          promptText = 'Select an adjacent enemy to bypass DEF & steal STR.';
+        } else if (currentAbilityKey === 'AvalancheCharge') {
+          promptText = 'Select a straight-line target (Range 4) to charge.';
+        } else if (currentAbilityKey === 'FrostShower') {
+          promptText = 'Select any zone within Range 3.2 to rain ice arrows.';
+        } else if (currentAbilityKey === 'GroundStomp') {
+          promptText = 'Select an adjacent enemy to slam & inflict Frostbite.';
+        } else if (currentAbilityKey === 'GlacialFracture') {
+          promptText = 'Select any zone (Range 2.5, Rad 2) to fracture & summon a Wisp.';
+        } else if (currentAbilityKey === 'FrostfallBlessing') {
+          promptText = 'Select any zone (Range 2.5, Rad 2) to bless allies & shield.';
         }
 
         const bannerTeam = selectedPiece?.team || gameState?.currentTurn || 'neutral';
 
         return (
-          <div className="targeting-banner-wrapper" role="region" aria-label="Ability targeting active">
+          <div className="targeting-banner-wrapper" role="region" aria-label={isHitAndRunPending ? 'Hit and Run reposition active' : 'Ability targeting active'}>
             <span className="toast-chain toast-chain-left" aria-hidden="true" />
             <span className="toast-chain toast-chain-right" aria-hidden="true" />
             <div className={`targeting-banner ${bannerTeam}`}>
@@ -1701,12 +1770,16 @@ export default function Game({ navigateTo }) {
                 className="targeting-cancel-btn"
                 onClick={() => {
                   triggerHaptic('light');
-                  sendAction('SELECT_PIECE', { pieceId: null });
+                  if (isHitAndRunPending) {
+                    sendAction('CANCEL_HIT_AND_RUN', {});
+                  } else {
+                    sendAction('SELECT_PIECE', { pieceId: null });
+                  }
                 }}
-                title="Cancel ability targeting"
+                title={isHitAndRunPending ? 'End turn without repositioning' : 'Cancel ability targeting'}
               >
                 <X className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
-                <span>Cancel</span>
+                <span>{isHitAndRunPending ? 'Stay Here' : 'Cancel'}</span>
               </button>
             </div>
           </div>
@@ -1896,7 +1969,7 @@ export default function Game({ navigateTo }) {
                         </button>
                       </>
                     )}
-                    {canDespawn && (
+                    {canDespawn && !gameState?.pendingHitAndRun && (
                       <button
                         id="despawnBtn"
                         className={!isMyTurn ? 'disabled' : ''}
@@ -1904,6 +1977,16 @@ export default function Game({ navigateTo }) {
                         disabled={!isMyTurn}
                       >
                         Despawn
+                      </button>
+                    )}
+                    {gameState?.pendingHitAndRun?.pieceId === selectedPiece?.id && (
+                      <button
+                        id="stayHitAndRunBtn"
+                        className={!isMyTurn ? 'disabled' : ''}
+                        onClick={() => isMyTurn && sendAction('CANCEL_HIT_AND_RUN', {})}
+                        disabled={!isMyTurn}
+                      >
+                        Stay Here (End Turn)
                       </button>
                     )}
                   </div>
@@ -2045,6 +2128,7 @@ export default function Game({ navigateTo }) {
               setHoveredAbilityKey={setHoveredAbilityKey}
               fallenSnow={fallenSnow}
               fallenAsh={fallenAsh}
+              pendingHitAndRun={gameState?.pendingHitAndRun}
             />
           </div>
         </div>

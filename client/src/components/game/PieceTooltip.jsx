@@ -78,6 +78,9 @@ export function generatePieceInfoHtml(piece, gameState) {
     FreezingGaleChill: 'Freezing Gale (-AGI)',
     FreezingGaleAura: 'Freezing Gale Aura (-AGI)',
     BitingCrosswindAgi: 'Biting Crosswind (-AGI)',
+    ShatterfangDef: 'Shatterfang (-DEF)',
+    ArmorShredDef: 'Armor Shred (-DEF)',
+    CripplingEdgeStr: 'Crippling Edge (-STR)',
     Hamstrung: 'Hamstrung'
   };
   const debuffs = [];
@@ -94,17 +97,27 @@ export function generatePieceInfoHtml(piece, gameState) {
 
   const statuses = [];
   if (piece.stuck > 0) statuses.push(`Stuck (${piece.stuck} turns)`);
-  if ((piece.dazedFor ?? 0) > 0) statuses.push(`Dazed (${piece.dazedFor}t)`);
+  if ((piece.dazedFor ?? 0) > 0) statuses.push(`Dazed (${piece.dazedFor} ${piece.dazedFor === 1 ? 'turn' : 'turns'})`);
   else if (piece.isDazed && piece.dazedFor === undefined) statuses.push('Dazed');
   if (piece.hasPriestsWard || piece.hasDefensiveWard) statuses.push("Priest's Ward (Blocks Ability)");
   if (piece.hasPermanentAegis) statuses.push('Permanent Aegis');
+  if (piece.isCounterStance) {
+    const reflectAmt = (piece.isVeteran || piece.isVeteranEnlightenedFocus) ? 2 : 1.5;
+    statuses.push(`Counter-Stance (Steadfast, Reflect ${reflectAmt} dmg + 1-turn Daze)`);
+  }
+  if (piece.key === 'snowGlacierMonk' && piece.innerChillActive) {
+    statuses.push('Inner Chill (+0.5 DEF)');
+  }
+  if (piece.ignoreDefAmount > 0) {
+    statuses.push(`Duelist's Reflex (Ignores ${piece.ignoreDefAmount} DEF)`);
+  }
   if (piece.isTrapped) statuses.push('Trapped by Shrine');
   if (piece.hasDeathMeteorInvincibility) {
     const tLeft = piece.deathMeteorInvincibilityTurns || 1;
-    statuses.push(`Meteor Shield (Lethal damage negated - ${tLeft}t)`);
+    statuses.push(`Meteor Shield (Lethal damage negated - ${tLeft} ${tLeft === 1 ? 'turn' : 'turns'})`);
   } else if (piece.hasHelpFromAboveActive) {
     const tLeft = piece.helpFromAboveActiveTurns || 1;
-    statuses.push(`Divine Shield (Lethal damage negated - ${tLeft}t)`);
+    statuses.push(`Divine Shield (Lethal damage negated - ${tLeft} ${tLeft === 1 ? 'turn' : 'turns'})`);
   }
 
   const SHIELD_LABELS = {
@@ -171,6 +184,10 @@ export function generatePieceInfoHtml(piece, gameState) {
       passiveText = `Frost Duo${activeText}<br><span style="color:#ccc">${handler.split(' — ')[1] || handler}</span>`;
     }
     info += `<div style="margin-top:3px;font-size:11px;line-height:1.3;"><span style="color:#aaffaa">Passive:</span> ${passiveText}</div>`;
+  }
+
+  if (piece.isVeteran && piece.veteranAbility?.key && C.ABILITY_DESCRIPTIONS[piece.veteranAbility.key]) {
+    info += `<div style="margin-top:3px;font-size:11px;line-height:1.3;"><span style="color:#38bdf8">Veteran:</span> <span style="color:#cbd5e1">${C.ABILITY_DESCRIPTIONS[piece.veteranAbility.key]}</span></div>`;
   }
 
   const sel = gameState?.selectedPiece;

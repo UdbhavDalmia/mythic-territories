@@ -18,4 +18,4 @@ export const SOUL_LINKER_IMAGE = "units/soulLinker.webp";
 export const SOUL_LINKER_VALUE = 700;
 export const SOUL_LINKER_ROLE = "Siphoner";
 export const SOUL_LINKER_PASSIVE_DESCRIPTION =
-  'Cold Snap — If the bound enemy dies, the Soul Linker heals 2 HP; excess healing is converted into a 1-damage absorb shield.';
+  'Cold Snap — When the linked enemy dies, Soul Linker heals 2 HP (excess healing becomes a 1-HP Frost Shield).';

@@ -219,7 +219,7 @@ function Board({
     if (!gameState) return null;
     const cells = [];
     const voidSet = new Set((gameState?.voidSquares || []).map(v => `${v.row},${v.col}`));
-    const wallSet = new Set((gameState?.glacialWalls || []).map(w => `${w.row},${w.col}`));
+    const wallSet = new Set((gameState?.glacialWalls || []).filter(w => w.type !== 'glacialArc').map(w => `${w.row},${w.col}`));
     const craterSet = new Set((gameState?.specialTerrains || []).filter(st => st.type === 'crater').map(st => `${Math.round(st.row)},${Math.round(st.col)}`));
     const pieceAt = new Map((gameState?.pieces || []).map(piece => [
       `${Math.floor(piece.row)},${Math.floor(piece.col)}`,

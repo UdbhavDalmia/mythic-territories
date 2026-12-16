@@ -13,4 +13,4 @@ export const ICE_WISP_IMAGE = "units/wisp.webp";
 export const ICE_WISP_VALUE = 50;
 export const ICE_WISP_ROLE = "Minion";
 export const ICE_WISP_PASSIVE_DESCRIPTION =
-  'A Cold Farewell — On death, explodes (Rad 1.5) for 4 turns; allies heal 1 HP/turn and get +1 Strength; enemies lose 0.4 Agility and have Control reduced to 0.';
+  'A Cold Farewell — On death, blasts nearby enemies (Radius 1.5) for 2 damage and leaves a 4-turn storm (allies heal 1 HP/turn & gain +1 Strength; enemies lose 0.4 Agility and drop to 0 Control).';

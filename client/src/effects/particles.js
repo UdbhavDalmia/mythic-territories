@@ -417,9 +417,6 @@ export function initParticles(gameState) {
     gameState.deathMeteorAnimations = [];
     gameState.deathMeteors = [];
     gameState.blizzardStorms = [];
-    gameState.glacialRemnants = [];
-    gameState.knownGlacialRemnants = [];
-    gameState.dyingGlacialRemnants = [];
     gameState.glacialFractureAnimations = [];
     gameState.aColdFarewellAnimations = [];
     gameState.farewellVignette = null;

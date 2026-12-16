@@ -6,17 +6,22 @@ const STOMP_MASS_PROFILES = {
   snowYeti: { liftPx: 10, durationRatio: 0.50, tiltDeg: 2 },
   ashBlazeboundBeast: { liftPx: 11, durationRatio: 0.52, tiltDeg: 3 },
   snowFrostLord: { liftPx: 12, durationRatio: 0.54, tiltDeg: 3 },
-  ashTyrant: { liftPx: 12, durationRatio: 0.54, tiltDeg: 3 },
+  ashAshTyrant: { liftPx: 12, durationRatio: 0.54, tiltDeg: 3 },
   // Medium-heavy units
   ashMagmaShaper: { liftPx: 15, durationRatio: 0.60, tiltDeg: 4 },
   snowIceWeaver: { liftPx: 15, durationRatio: 0.60, tiltDeg: 4 },
+  snowSoulLinker: { liftPx: 17, durationRatio: 0.64, tiltDeg: 4 },
+  snowGlacierMonk: { liftPx: 18, durationRatio: 0.65, tiltDeg: 5 },
+  ashScorchPriest: { liftPx: 20, durationRatio: 0.68, tiltDeg: 5 },
+  ashRiftForger: { liftPx: 22, durationRatio: 0.70, tiltDeg: 6 },
   // Light / agile / ethereal units: high aerial launch, longer hang-time
-  ashReaper: { liftPx: 26, durationRatio: 0.74, tiltDeg: 7 },
+  ashAshReaper: { liftPx: 26, durationRatio: 0.74, tiltDeg: 7 },
   ashAshStrider: { liftPx: 26, durationRatio: 0.74, tiltDeg: 7 },
   ashCinderScout: { liftPx: 26, durationRatio: 0.74, tiltDeg: 7 },
+  ashMagmaProwler: { liftPx: 22, durationRatio: 0.70, tiltDeg: 6 },
+  ashMagmaSpitter: { liftPx: 25, durationRatio: 0.72, tiltDeg: 7 },
   snowIcebladeDuelist: { liftPx: 25, durationRatio: 0.72, tiltDeg: 6 },
-  snowPermafrostRavager: { liftPx: 25, durationRatio: 0.72, tiltDeg: 6 },
-  ashSoulLinker: { liftPx: 24, durationRatio: 0.72, tiltDeg: 6 },
+  snowPermafrostRavager: { liftPx: 23, durationRatio: 0.70, tiltDeg: 5 },
   snowFrostArcher: { liftPx: 24, durationRatio: 0.72, tiltDeg: 6 },
   snowIceWisp: { liftPx: 32, durationRatio: 0.80, tiltDeg: 10 }
 };
@@ -78,6 +83,7 @@ export function spawnGroundStompEffect(targetRow, targetCol, gameState) {
       const dist = Math.hypot(p.row - targetRow, p.col - targetCol);
       return {
         id: p.id,
+        isCounterStance: Boolean(p.isCounterStance),
         ...getGroundStompLiftProfile(p, dist)
       };
     });
@@ -95,24 +101,27 @@ export function spawnGroundStompEffect(targetRow, targetCol, gameState) {
   });
 }
 
-export function drawGroundStompAnimations(ctx, gameState) {
+export function drawGroundStompAnimations(ctx, gameState, dt = 16.67) {
   if (!gameState?.groundStompAnimations?.length) return;
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
   for (let i = gameState.groundStompAnimations.length - 1; i >= 0; i--) {
     const anim = gameState.groundStompAnimations[i];
-    anim.progress = Math.min(1, anim.progress + anim.speed);
+    anim.progress = Math.min(1, anim.progress + anim.speed * dtScale);
     const t = anim.progress;
     const alpha = 1 - t;
 
     // Smoothly lift nearby pieces into the air based on their visual mass and drop them back down
     for (const p of anim.liftedPieces || []) {
-      const el = document.querySelector(`[data-piece-id="${p.id}"]`);
+      const el = typeof document !== 'undefined' ? document.querySelector(`[data-piece-id="${p.id}"]`) : null;
       if (!el) continue;
+      const livePiece = (gameState.pieces || []).find((gp) => gp && gp.id === p.id);
+      const keepFloat = Boolean(livePiece?.isCounterStance || p.isCounterStance);
       const liftT = Math.min(1, t / (p.durationRatio || 0.65));
       if (liftT >= 1) {
-        el.style.transform = '';
+        el.style.transform = keepFloat ? 'translateY(-7px)' : '';
       } else {
         const arc = Math.sin(liftT * Math.PI);
-        const liftY = -arc * (p.liftPx || 18);
+        const liftY = (keepFloat ? -7 : 0) - arc * (p.liftPx || 18);
         const scale = 1 + arc * 0.08;
         const tilt = arc * (p.tiltDeg || 0);
         el.style.transform = `translateY(${liftY.toFixed(1)}px) scale(${scale.toFixed(3)}) rotate(${tilt.toFixed(1)}deg)`;

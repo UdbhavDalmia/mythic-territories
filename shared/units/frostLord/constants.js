@@ -25,4 +25,4 @@ export const FROST_LORD_VALUE = 1000;
 export const FROST_LORD_ROLE = "Tyrant"; // Leader piece in TEAM_PIECES.snow
 
 export const FROST_LORD_PASSIVE_DESCRIPTION = 
-  "Help From Above — Lethal damage is negated; becomes invulnerable for 3 turns and grants nearby allies (Rad 1.5) +1 Strength.";
+  "Help From Above — Once every 10 turns, survives lethal damage at 1 HP: becomes invulnerable for 3 turns (personal STR becomes 3) and grants nearby allies (Range 1.5) +1 Strength.";

@@ -18,4 +18,4 @@ export const FROST_ARCHER_IMAGE = "units/frostArcher.webp";
 export const FROST_ARCHER_VALUE = 450;
 export const FROST_ARCHER_ROLE = "Priest";
 export const FROST_ARCHER_PASSIVE_DESCRIPTION =
-  "Freezing Gale — Basic attacks apply Chill (-0.2 Agility for 2 turns, does not stack). Enemies ending their turn adjacent (Range ≤ 1.5) lose 0.3 Agility.";
+  "Freezing Gale — Basic attacks chill targets (-0.2 Agility for 2 turns, non-stacking). Enemies ending their turn adjacent (Range ≤ 1.5) lose 0.3 Agility for 2 turns.";

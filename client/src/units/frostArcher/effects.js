@@ -95,13 +95,13 @@ export function drawFrostArrowAnimations(ctx, gameState, dt = 16.67) {
 /**
  * Spawns a Frost Shower arrow-rain AoE VFX for Soul Freeze's active ability.
  */
-export function spawnFrostShowerEffect(targetRow, targetCol, gameState) {
+export function spawnFrostShowerEffect(targetRow, targetCol, gameState, radius = 1.5) {
   if (!gameState) return;
   gameState.frostShowerAnimations = gameState.frostShowerAnimations || [];
   gameState.frostShowerAnimations.push({
     x: (targetCol + 0.5) * C.CELL_SIZE,
     y: (targetRow + 0.5) * C.CELL_SIZE,
-    radius: C.CELL_SIZE * 1.5,
+    radius: C.CELL_SIZE * (radius || 1.5),
     progress: 0,
     speed: 0.016
   });

@@ -460,6 +460,18 @@ function getOrderedActions(gameState, team) {
     const possibleActions = [];
     const opponentTeam = team === 'snow' ? 'ash' : 'snow';
 
+    if (gameState.pendingHitAndRun?.team === team) {
+        const hrPiece = (gameState.pieces || []).find((p) => p.id === gameState.pendingHitAndRun.pieceId);
+        if (hrPiece) {
+            getValidMoves(hrPiece, gameState).forEach((move) => {
+                possibleActions.push({ type: 'move', piece: hrPiece, target: move });
+            });
+            possibleActions.push({ type: 'cancelHitAndRun', piece: hrPiece });
+            possibleActions.sort((a, b) => scoreActionHeuristically(b, gameState, team) - scoreActionHeuristically(a, gameState, team));
+            return possibleActions;
+        }
+    }
+
     gameState.pieces
         .filter(p => p.team === team && !p.isDazed && (p.stuck || 0) <= 0)
         .forEach(p => {
@@ -668,6 +680,43 @@ function scoreActionHeuristically(action, gameState, aiTeam) {
                 score += 800 + (C.PIECE_VALUES[targetPiece.key] || 0) * 2;
                 if (targetPiece.key.includes('Lord') || targetPiece.key.includes('Tyrant')) score += 5000;
             }
+        } else if (abilityKey === 'Shatterstrike') {
+            if (targetPiece && targetPiece.team !== team) {
+                const dmg = (action.piece?.strength ?? 2.5) + ((action.piece?.isVeteran || action.piece?.isVeteranWintersEdge) ? 1 : 0);
+                const fatal = (targetPiece.currentHp ?? targetPiece.maxHp ?? 7) <= dmg;
+                score += (fatal ? 1600 : 880) + (C.PIECE_VALUES[targetPiece.key] || 0) * 2;
+                if (targetPiece.key.includes('Tyrant')) score += 4500;
+            }
+        } else if (abilityKey === 'ChainOfDeath') {
+            if (targetPiece && targetPiece.team !== team) {
+                score += 820 + (C.PIECE_VALUES[targetPiece.key] || 0) * 1.5;
+                if (targetPiece.key.includes('Tyrant') || targetPiece.key.includes('Mage') || targetPiece.key.includes('Spitter')) score += 600;
+            }
+        } else if (abilityKey === 'FrostShower' && action.target) {
+            const rad = (action.piece?.isVeteran || action.piece?.isVeteranEyeOfTheBlizzard) ? 2.0 : 1.5;
+            const enemiesHit = (gameState.pieces || []).filter(p => p && p.team !== team && p.currentHp > 0 && Math.hypot(p.row - action.target.r, p.col - action.target.c) <= rad + 0.05);
+            score += enemiesHit.length * 520;
+            if (enemiesHit.length === 0) score -= 900;
+        } else if (abilityKey === 'GroundStomp' && targetPiece && targetPiece.team !== team) {
+            const nearbyEnemies = (gameState.pieces || []).filter(p => p && p.team !== team && p.currentHp > 0 && Math.hypot(p.row - targetPiece.row, p.col - targetPiece.col) <= 1.55);
+            score += nearbyEnemies.length * 500;
+        } else if (abilityKey === 'GlacialFracture' && action.target) {
+            const enemiesHit = (gameState.pieces || []).filter(p => p && p.team !== team && p.currentHp > 0 && Math.hypot(p.row - action.target.r, p.col - action.target.c) <= 2.05);
+            score += enemiesHit.length * 550 + 250;
+        } else if (abilityKey === 'FrostfallBlessing' && action.target) {
+            const enemiesHit = (gameState.pieces || []).filter(p => p && p.team !== team && Math.hypot(p.row - action.target.r, p.col - action.target.c) <= 2.05);
+            const alliesHit = (gameState.pieces || []).filter(p => p && p.team === team && Math.hypot(p.row - action.target.r, p.col - action.target.c) <= 2.05);
+            score += enemiesHit.length * 480 + alliesHit.length * 260;
+        } else if (abilityKey === 'AvalancheCharge' && action.target) {
+            const enemiesInLine = (gameState.pieces || []).filter(p => p && p.team !== team && p.currentHp > 0 && Math.hypot(p.row - action.target.r, p.col - action.target.c) <= 1.5);
+            score += enemiesInLine.length * 460 + 180;
+        } else if (abilityKey === 'CounterStance') {
+            if (!action.piece?.isCounterStance) {
+                const nearbyEnemies = (gameState.pieces || []).filter(p => p && p.team !== team && p.currentHp > 0 && Math.hypot(p.row - action.piece.row, p.col - action.piece.col) <= 3.0);
+                score += nearbyEnemies.length >= 2 ? 750 : (nearbyEnemies.length === 1 ? 420 : -300);
+            } else {
+                score -= 250;
+            }
         } else if (abilityKey === 'ObsidianPillar') {
             if (targetPiece) {
                 if (targetPiece.team === team) {
@@ -680,6 +729,8 @@ function scoreActionHeuristically(action, gameState, aiTeam) {
                 score += 450;
             }
         }
+    } else if (action.type === 'cancelHitAndRun') {
+        score += 120;
     }
     return score;
 }
@@ -688,6 +739,11 @@ function scoreActionHeuristically(action, gameState, aiTeam) {
 function simulateAction(gameState, action) {
     if (action.type === 'move') return simulateMove(gameState, action.piece, action.target);
     if (action.type === 'ability') return simulateAbility(gameState, action.piece, action.abilityKey, action.target);
+    if (action.type === 'cancelHitAndRun') {
+        const tempState = cloneStateForSimulation(gameState, { cloneAll: false });
+        tempState.pendingHitAndRun = null;
+        return tempState;
+    }
     return gameState;
 }
 
@@ -772,9 +828,10 @@ function simulateMove(gameState, piece, target) {
     return tempState;
 }
 
-// Worker-side stub for createPiece (used only by SummonIceWisp in simulations).
+// Worker-side stub for createPiece (used by SummonIceWisp / GlacialFracture in simulations).
 function workerCreatePiece(r, c, key, team) {
     const properties = C.PIECE_TYPES[key] || {};
+    const stats = properties.stats || {};
     return {
         id: workerPieceIdCounter++,
         row: r,
@@ -782,6 +839,13 @@ function workerCreatePiece(r, c, key, team) {
         key,
         team,
         power: properties.power,
+        maxHp: stats.hp ?? 2,
+        currentHp: stats.hp ?? 2,
+        def: stats.def ?? 1,
+        strength: stats.strength ?? 1,
+        range: stats.range ?? 1,
+        agility: stats.agility ?? 2,
+        control: stats.control ?? 0.4,
         ability: {}
     };
 }

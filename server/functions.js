@@ -377,11 +377,17 @@ async function dispatchAction(uid, input) {
             break;
           case 'MOVE':
             turnEnded = Logic.movePiece(piece, Number(data.r), Number(data.c), !!data.isHighway, state);
-            if (!turnEnded && state.gameOver !== true && !state.pendingAscension) {
+            if (!turnEnded && state.gameOver !== true && !state.pendingAscension && !state.pendingHitAndRun) {
               throw new HttpsError('failed-precondition', 'Move could not be executed.');
             }
             break;
+          case 'CANCEL_HIT_AND_RUN':
+            if (Logic.cancelHitAndRun(state)) turnEnded = true;
+            break;
           case 'ABILITY': {
+            if (state.pendingHitAndRun) {
+              throw new HttpsError('failed-precondition', 'Complete or cancel Hit and Run reposition first.');
+            }
             if (!isPieceAlive(piece) || piece.team !== player.team) {
               throw new HttpsError('permission-denied', 'Invalid caster.');
             }
@@ -428,6 +434,9 @@ async function dispatchAction(uid, input) {
             break;
           }
           case 'HANDLE_CLICK':
+            if (state.pendingHitAndRun) {
+              throw new HttpsError('failed-precondition', 'Complete or cancel Hit and Run reposition first.');
+            }
             turnEnded = Logic.handleAbilityClick(Number(data.r), Number(data.c), state);
             break;
           case 'ASCENSION_CHOICE':

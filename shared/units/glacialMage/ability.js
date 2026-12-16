@@ -77,11 +77,12 @@ export function executeGlacialFracture(piece, target, gameStateLocal, createPiec
     }
   }
 
-  // 3. Check wisp resonance limit
+  // 3. Check wisp resonance limit (never refund turn action after AoE damage & terrain creation)
   const currentWisps = (gameStateLocal.pieces || []).filter(p => p.key === "snowIceWisp" && p.team === piece.team && p.currentHp > 0);
   if (currentWisps.length >= GLACIAL_FRACTURE_VALUES.wispCap) {
-    flash("Glacial Mage Resonance Maxed: No further Wisps can be sustained", "snow", gameStateLocal);
-    return false; // Preserves turn action
+    emitFn(gameStateLocal, { type: "ANIMATION", name: "GlacialFracture", pieceId: piece.id, targetR: target.r, targetC: target.c });
+    flash("Glacial Mage Resonance Maxed: Fracture struck without extra Wisp.", "snow", gameStateLocal);
+    return true;
   }
 
   // 4. Spawn Ice Wisp logic at optimal open continuous location
@@ -95,7 +96,13 @@ export function executeGlacialFracture(piece, target, gameStateLocal, createPiec
         const tr = Math.round((target.r + r) * 10) / 10;
         const tc = Math.round((target.c + c) * 10) / 10;
         const isBlocked = (gameStateLocal.pieces || []).some(p => Math.hypot(p.row - tr, p.col - tc) < 0.7) ||
-          (gameStateLocal.glacialWalls || []).some(w => Math.hypot(w.row - tr, w.col - tc) < 0.6) ||
+          (gameStateLocal.glacialWalls || []).some(w => {
+            if (w.duration !== undefined && w.duration <= 0) return false;
+            if (w.type === "glacialArc" && Array.isArray(w.points)) {
+              return w.points.some(pt => Math.hypot(pt.row - tr, pt.col - tc) < 0.65);
+            }
+            return Math.hypot(w.row - tr, w.col - tc) < 0.6;
+          }) ||
           (gameStateLocal.voidSquares || []).some(v => Math.hypot(v.row - tr, v.col - tc) < 0.6);
         if (inBoundsFn(Math.round(tr), Math.round(tc)) && !isBlocked) {
           if (enemiesCaught.length > 0) {
@@ -139,9 +146,9 @@ export function executeGlacialFracture(piece, target, gameStateLocal, createPiec
       newWisp.currentHp = newWisp.maxHp;
     }
     gameStateLocal.pieces.push(newWisp);
-    emitFn(gameStateLocal, { type: "ANIMATION", name: "GlacialFracture", targetR: target.r, targetC: target.c, wispId: newWisp.id });
+    emitFn(gameStateLocal, { type: "ANIMATION", name: "GlacialFracture", pieceId: piece.id, targetR: target.r, targetC: target.c, wispId: newWisp.id });
   } else {
-    emitFn(gameStateLocal, { type: "ANIMATION", name: "GlacialFracture", targetR: target.r, targetC: target.c });
+    emitFn(gameStateLocal, { type: "ANIMATION", name: "GlacialFracture", pieceId: piece.id, targetR: target.r, targetC: target.c });
   }
   return true;
 }

@@ -23,7 +23,8 @@ function GameActionDrawer({
   sendAction,
   setHoveredAbilityKey,
   fallenSnow = [],
-  fallenAsh = []
+  fallenAsh = [],
+  pendingHitAndRun = null
 }) {
   const [activeTab, setActiveTab] = useState('abilities');
 
@@ -264,13 +265,22 @@ function GameActionDrawer({
                             </button>
                           </>
                         )}
-                        {canDespawn && (
+                        {canDespawn && !pendingHitAndRun && (
                           <button 
                             className="ability-btn-mobile" 
                             onClick={() => { if (isMyTurn) { sendAction('DESPAWN', { pieceId: selectedPiece.id }); setDrawerExpanded(false); } }}
                             disabled={!isMyTurn}
                           >
                             Despawn
+                          </button>
+                        )}
+                        {pendingHitAndRun?.pieceId === selectedPiece?.id && (
+                          <button
+                            className="ability-btn-mobile primary-action"
+                            onClick={() => { if (isMyTurn) { sendAction('CANCEL_HIT_AND_RUN', {}); setDrawerExpanded(false); } }}
+                            disabled={!isMyTurn}
+                          >
+                            Stay Here (End Turn)
                           </button>
                         )}
                       </div>

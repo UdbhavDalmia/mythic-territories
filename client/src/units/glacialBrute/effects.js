@@ -3,7 +3,7 @@ import * as C from '@shared/constants.js';
 /**
  * Spawns a chained ice-hook VFX for Glacial Brute's Chain of Death.
  */
-export function spawnChainOfDeathEffect(sourceRow, sourceCol, targetRow, targetCol, gameState) {
+export function spawnChainOfDeathEffect(sourceRow, sourceCol, targetRow, targetCol, gameState, targetId = null) {
   if (!gameState) return;
   gameState.chainOfDeathAnimations = gameState.chainOfDeathAnimations || [];
   const startX = (sourceCol + 0.5) * C.CELL_SIZE;
@@ -13,9 +13,11 @@ export function spawnChainOfDeathEffect(sourceRow, sourceCol, targetRow, targetC
   const caster = (gameState.pieces || []).find(
     (p) => p && Math.hypot(p.row - sourceRow, p.col - sourceCol) < 0.7
   );
-  const pulledEnemy = (gameState.pieces || []).find(
-    (p) => p && caster && p.team !== caster.team && Math.hypot(p.row - sourceRow, p.col - sourceCol) <= 1.6
-  );
+  const pulledEnemy = targetId != null
+    ? (gameState.pieces || []).find((p) => p && p.id === targetId) || null
+    : (gameState.pieces || []).find(
+        (p) => p && caster && p.team !== caster.team && Math.hypot(p.row - sourceRow, p.col - sourceCol) <= 1.6
+      );
 
   gameState.chainOfDeathAnimations.push({
     startX,
@@ -44,7 +46,7 @@ export function drawChainOfDeathAnimations(ctx, gameState) {
       const ex = (anim.pulledEnemy.col + 0.5) * C.CELL_SIZE;
       const ey = (anim.pulledEnemy.row + 0.5) * C.CELL_SIZE;
       const offsetScale = t < 0.4 ? 1 : Math.max(0, 1 - (t - 0.4) / 0.6);
-      const el = document.querySelector(`[data-piece-id="${anim.pulledEnemy.id}"]`);
+      const el = typeof document !== 'undefined' ? document.querySelector(`[data-piece-id="${anim.pulledEnemy.id}"]`) : null;
       if (el) {
         el.style.transform = t >= 1
           ? ''
