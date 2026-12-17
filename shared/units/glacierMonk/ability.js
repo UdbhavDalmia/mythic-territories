@@ -7,6 +7,7 @@ export const COUNTER_STANCE_VALUES = {
   cooldown: 4,
   duration: 999,
   defBoost: 2,
+  rangedAttackRange: 2.5,
   reflectDamage: 1.5,
   veteranReflectDamage: 2,
   veteranHeal: 1.5
@@ -35,6 +36,7 @@ export const CounterStanceAbility = {
       );
       p.isSteadfast = Boolean(p.hasPermanentSteadfast || hasHardenedIce);
       p.def = Math.max(0, Math.round(((p.def ?? 1.5) - COUNTER_STANCE_VALUES.defBoost) * 10) / 10);
+      p.range = 1.5;
       if (Array.isArray(gs.counterStances)) {
         gs.counterStances = gs.counterStances.filter((cs) => cs.pieceId !== p.id);
       }
@@ -47,6 +49,7 @@ export const CounterStanceAbility = {
     p.counterStanceHit = false;
     p.isSteadfast = true;
     p.def = Math.round(((p.def ?? 1.5) + COUNTER_STANCE_VALUES.defBoost) * 10) / 10;
+    p.range = COUNTER_STANCE_VALUES.rangedAttackRange;
 
     if (isVet) {
       const maxHp = p.maxHp ?? 7;

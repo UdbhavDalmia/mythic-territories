@@ -875,6 +875,9 @@ export function getPieceMoveRadius(piece, gameState) {
 export function getPieceAttackRadius(piece, gameState) {
   if (!piece) return 0;
   if (!C.isRangedAttacker(piece)) return getPieceMoveRadius(piece, gameState);
+  if (piece.key === "snowGlacierMonk" && piece.isCounterStance) {
+    return Math.max(2.5, typeof piece.range === "number" ? piece.range : 2.5);
+  }
   return typeof piece.range === "number" ? piece.range : (C.PIECE_TYPES[piece.key]?.stats?.range || 2);
 }
 

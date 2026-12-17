@@ -229,13 +229,13 @@ export const UNIT_PROFILES = {
       name: "Glacier Monk",
       title: "Calm center of the levitating tempest",
       role: "Mystic",
-      portrait: "/units/glacierMonk.webp",
-      stats: { HP: 7, DEF: 1.5, STR: 2.5, RNG: 2.5, AGI: 1.3 },
+      portrait: "/units/sprites/glacierMonk/idle.webp",
+      stats: { HP: 7, DEF: 1.5, STR: 2.5, RNG: 1.5, AGI: 1.3 },
       abilities: [
         {
           name: "Counter-Stance",
           type: "Active",
-          desc: "Toggle stance: levitates in place (cannot move, can still attack at range), gaining +2 Defence and push immunity (Steadfast). Attackers take 1.5 unavoidable damage and are Dazed for 1 turn. Cast again to exit."
+          desc: "Toggle stance: levitates in place (cannot move; attacks become ranged at 2.5 range), gaining +2 Defence and push immunity (Steadfast). Attackers take 1.5 unavoidable damage and are Dazed for 1 turn. Cast again to exit."
         },
         {
           name: "Inner Chill",

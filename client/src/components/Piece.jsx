@@ -1,5 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { loadGsap } from '../services/gsap.js';
+import { getMotionPreference } from '../services/motionPreference.js';
+import {
+  getSpriteFrameStyle,
+  getSpriteSheetConfig,
+  hasNearbyEnemy,
+  playSpriteSheet,
+  preloadSpriteSheet,
+  subscribeAmbientIdle,
+} from '../services/spriteSheets.js';
 import { IMAGES, PIECE_TYPES } from '@shared/constants.js';
 import { getEffectiveStrength } from '@shared/utils.js';
 import { ArrowDown, ArrowUp, Award, GitMerge, Lock, Shield, Swords, ZapOff } from "lucide-react";
@@ -36,11 +45,24 @@ function Piece({
   
   const [damageTexts, setDamageTexts] = useState([]);
   const damageTimersRef = useRef(new Set());
+  const [spriteAnim, setSpriteAnim] = useState(null);
+  const [ambientFrame, setAmbientFrame] = useState(null);
+  const spriteCancelRef = useRef(null);
+  const spriteDelayTimerRef = useRef(null);
+
+  useEffect(() => {
+    for (const action of ['idle', 'idleLoop', 'move', 'alert', 'toAlert', 'counterStance', 'counterStanceAlert', 'toCounterStance', 'meleeAttack', 'rangedAttack', 'projectile']) {
+      const cfg = getSpriteSheetConfig(piece.key, action);
+      if (cfg?.src) preloadSpriteSheet(cfg.src);
+    }
+  }, [piece.key]);
 
   useEffect(() => {
     return () => {
       damageTimersRef.current.forEach(t => clearTimeout(t));
       damageTimersRef.current.clear();
+      if (spriteDelayTimerRef.current) clearTimeout(spriteDelayTimerRef.current);
+      if (spriteCancelRef.current) spriteCancelRef.current();
     };
   }, []);
 
@@ -81,6 +103,109 @@ function Piece({
       });
     }
   }, []);
+
+  // 1b. Play idle <-> alert transition sprite sheet when nearby enemy state flips
+  const isCounterStance = !!piece.isCounterStance;
+  const prevCounterStanceRef = useRef(isCounterStance);
+  const alertSheetCfg = getSpriteSheetConfig(piece.key, 'alert');
+  const isEnemyNearby = alertSheetCfg
+    ? hasNearbyEnemy(piece, gameState, alertSheetCfg.radius)
+    : false;
+  const prevEnemyNearbyRef = useRef(isEnemyNearby);
+  const prevRangedTriggerRef = useRef(piece.rangedAttackTrigger);
+
+  useEffect(() => {
+    const trigger = piece.rangedAttackTrigger;
+    if (!trigger || trigger === prevRangedTriggerRef.current) return;
+    prevRangedTriggerRef.current = trigger;
+    if (getMotionPreference() === 'reduced') return;
+
+    const rangedSheet = getSpriteSheetConfig(piece.key, 'rangedAttack');
+    if (!rangedSheet) return;
+    if (spriteCancelRef.current) spriteCancelRef.current();
+
+    spriteCancelRef.current = playSpriteSheet({
+      config: rangedSheet,
+      durationMs: 560,
+      onFrame: (frameIndex) => {
+        setSpriteAnim({ config: rangedSheet, frameIndex, flipX: false });
+      },
+      onComplete: () => {
+        spriteCancelRef.current = null;
+        setSpriteAnim(null);
+      },
+    });
+  }, [piece.rangedAttackTrigger, piece.key]);
+  const idleLoopCfg = getSpriteSheetConfig(piece.key, 'idleLoop');
+  const shouldPlayAmbientIdle = Boolean(
+    idleLoopCfg &&
+    !spriteAnim &&
+    !isCounterStance &&
+    !isEnemyNearby &&
+    getMotionPreference() !== 'reduced'
+  );
+
+  useEffect(() => {
+    if (!shouldPlayAmbientIdle || !idleLoopCfg) {
+      setAmbientFrame(null);
+      return;
+    }
+    return subscribeAmbientIdle({
+      config: idleLoopCfg,
+      unitId: piece.id,
+      onFrame: (frameIndex) => setAmbientFrame(frameIndex),
+    });
+  }, [shouldPlayAmbientIdle, idleLoopCfg, piece.id]);
+
+  useEffect(() => {
+    const wasCounter = prevCounterStanceRef.current;
+    prevCounterStanceRef.current = isCounterStance;
+    if (wasCounter === isCounterStance) return;
+    if (getMotionPreference() === 'reduced') return;
+
+    const toCounterSheet = getSpriteSheetConfig(piece.key, 'toCounterStance');
+    if (!toCounterSheet) return;
+    if (spriteCancelRef.current) spriteCancelRef.current();
+
+    spriteCancelRef.current = playSpriteSheet({
+      config: toCounterSheet,
+      durationMs: 600,
+      reverse: !isCounterStance,
+      onFrame: (frameIndex) => {
+        setSpriteAnim({ config: toCounterSheet, frameIndex, flipX: false });
+      },
+      onComplete: () => {
+        spriteCancelRef.current = null;
+        setSpriteAnim(null);
+      },
+    });
+  }, [isCounterStance, piece.key]);
+
+  useEffect(() => {
+    const wasNearby = prevEnemyNearbyRef.current;
+    prevEnemyNearbyRef.current = isEnemyNearby;
+    if (wasNearby === isEnemyNearby) return;
+    if (isCounterStance) return;
+    if (getMotionPreference() === 'reduced') return;
+
+    const toAlertSheet = getSpriteSheetConfig(piece.key, 'toAlert');
+    if (!toAlertSheet) return;
+    // Do not interrupt an active walk cycle
+    if (spriteCancelRef.current) return;
+
+    spriteCancelRef.current = playSpriteSheet({
+      config: toAlertSheet,
+      durationMs: 520,
+      reverse: !isEnemyNearby,
+      onFrame: (frameIndex) => {
+        setSpriteAnim({ config: toAlertSheet, frameIndex, flipX: false });
+      },
+      onComplete: () => {
+        spriteCancelRef.current = null;
+        setSpriteAnim(null);
+      },
+    });
+  }, [isEnemyNearby, isCounterStance, piece.key]);
 
   useEffect(() => {
     if (prevIsSummoning.current && !piece.isSummoning && innerRef.current) {
@@ -144,19 +269,57 @@ function Piece({
       });
       prevCoords.current = { row: piece.row, col: piece.col };
     } else if (moved) {
+      const rawDx = piece.col - prevCoords.current.col;
+      const rawDy = piece.row - prevCoords.current.row;
+      const visualDx = isLocalTeamAsh ? -rawDx : rawDx;
+      const visualDy = isLocalTeamAsh ? -rawDy : rawDy;
+      const isBackwardMove = visualDx < 0 || (visualDx === 0 && visualDy > 0);
+      const stepCount = Math.max(1, Math.round(Math.hypot(rawDx, rawDy)));
+      const moveDelay = piece.knockbackDelay || 0;
+      const moveSheet = getMotionPreference() !== 'reduced'
+        ? getSpriteSheetConfig(piece.key, 'move')
+        : null;
+      const moveDuration = moveSheet
+        ? Math.min(2.2, 0.95 + (stepCount - 1) * 0.45)
+        : 0.38;
+
+      if (moveSheet) {
+        if (spriteDelayTimerRef.current) clearTimeout(spriteDelayTimerRef.current);
+        if (spriteCancelRef.current) spriteCancelRef.current();
+        const shouldFlip = Boolean(moveSheet.allowFlip && visualDx < 0);
+        const startSprite = () => {
+          spriteCancelRef.current = playSpriteSheet({
+            config: moveSheet,
+            durationMs: moveDuration * 1000,
+            stepCount,
+            reverse: !shouldFlip && isBackwardMove,
+            onFrame: (frameIndex) => {
+              setSpriteAnim({ config: moveSheet, frameIndex, flipX: shouldFlip });
+            },
+            onComplete: () => {
+              spriteCancelRef.current = null;
+              setSpriteAnim(null);
+            },
+          });
+        };
+        if (moveDelay > 0) {
+          spriteDelayTimerRef.current = setTimeout(startSprite, moveDelay * 1000);
+        } else {
+          startSprite();
+        }
+      }
+
       getGsap().then(gsap => {
         if (!pieceRef.current) return;
-        const moveDelay = piece.knockbackDelay || 0;
         if (piece.knockbackDelay) piece.knockbackDelay = 0;
-        // Animate movement from previous position with subtle step-lift
         gsap.to(pieceRef.current, {
           left: `${targetLeft}%`,
           top: `${targetTop}%`,
           delay: moveDelay,
-          duration: 0.38,
-          ease: "power3.out"
+          duration: moveDuration,
+          ease: moveSheet ? "none" : "power3.out"
         });
-        if (innerRef.current && !piece.meleeLungeTarget) {
+        if (innerRef.current && !piece.meleeLungeTarget && !moveSheet) {
           gsap.timeline()
             .to(innerRef.current, { scale: 1.07, duration: 0.16, ease: "power1.out" })
             .to(innerRef.current, { scale: 1.0, duration: 0.22, ease: "power2.out" });
@@ -211,6 +374,23 @@ function Piece({
   // 4. Lunge Attack Trigger on innerRef
   useEffect(() => {
     if (piece.isPhasing || piece.isAnimating) {
+      if (piece.meleeLungeTarget && getMotionPreference() !== 'reduced') {
+        const meleeSheet = getSpriteSheetConfig(piece.key, 'meleeAttack');
+        if (meleeSheet) {
+          if (spriteCancelRef.current) spriteCancelRef.current();
+          spriteCancelRef.current = playSpriteSheet({
+            config: meleeSheet,
+            durationMs: 460,
+            onFrame: (frameIndex) => {
+              setSpriteAnim({ config: meleeSheet, frameIndex, flipX: false });
+            },
+            onComplete: () => {
+              spriteCancelRef.current = null;
+              setSpriteAnim(null);
+            },
+          });
+        }
+      }
       if (innerRef.current) {
         const lungeTarget = piece.meleeLungeTarget;
         const isLocalTeamAsh = isAsh !== undefined ? isAsh : gameState?.playerTeam === 'ash';
@@ -290,6 +470,20 @@ function Piece({
   };
 
   const getImgSource = () => {
+    if (piece.isCounterStance) {
+      const counterAlertSheet = getSpriteSheetConfig(piece.key, 'counterStanceAlert');
+      if (counterAlertSheet?.src && isEnemyNearby) {
+        return counterAlertSheet.src;
+      }
+      const counterSheet = getSpriteSheetConfig(piece.key, 'counterStance');
+      if (counterSheet?.src) {
+        return counterSheet.src;
+      }
+    }
+    const alertSheet = getSpriteSheetConfig(piece.key, 'alert');
+    if (alertSheet?.src && hasNearbyEnemy(piece, gameState, alertSheet.radius)) {
+      return alertSheet.src;
+    }
     const src = IMAGES[piece.key] || '/units/wisp.webp';
     return src.startsWith('/') ? src : `/${src}`;
   };
@@ -570,18 +764,37 @@ function Piece({
           piece.isSummoning ? 'opacity-0 scale-50' : 'opacity-100 scale-100'
         } ${idleClass}`}
       >
-        {/* Unit Face Portrait Image */}
+        {/* Unit Face Portrait Image (hidden instantly while multi-frame sprite sheet is active) */}
         <img 
           src={getImgSource()} 
           alt={piece.name} 
           decoding="async"
           draggable="false"
-          className={`w-full h-full object-contain pointer-events-none transition-all duration-150 ${
+          className={`w-full h-full object-contain pointer-events-none transition-transform duration-150 ${
+            (spriteAnim || (shouldPlayAmbientIdle && ambientFrame !== null)) ? 'invisible' : ''
+          } ${
             isSelected 
               ? (isSnow ? 'scale-105 drop-shadow-[0_0_12px_rgba(56,189,248,0.85)]' : 'scale-105 drop-shadow-[0_0_12px_rgba(249,115,22,0.85)]')
               : 'hover:scale-105 hover:drop-shadow-[0_0_10px_rgba(255,255,255,0.4)]'
           }`} 
         />
+
+        {/* Active Multi-Frame Sprite Sheet Layer (action transitions or shared ambient idle) */}
+        {(spriteAnim || (shouldPlayAmbientIdle && ambientFrame !== null)) && (
+          <div
+            aria-hidden="true"
+            style={
+              spriteAnim
+                ? getSpriteFrameStyle(spriteAnim.config, spriteAnim.frameIndex, spriteAnim.flipX)
+                : getSpriteFrameStyle(idleLoopCfg, ambientFrame, false)
+            }
+            className={`absolute inset-0 w-full h-full pointer-events-none ${
+              isSelected
+                ? (isSnow ? 'scale-105 drop-shadow-[0_0_12px_rgba(56,189,248,0.85)]' : 'scale-105 drop-shadow-[0_0_12px_rgba(249,115,22,0.85)]')
+                : ''
+            }`}
+          />
+        )}
 
         {/* Shield Overlay Glow Ring */}
         {activeShield && (
@@ -600,10 +813,10 @@ function Piece({
                 <div
                   key={key}
                   title={title}
-                  className={`h-4 min-w-4 px-0.5 rounded-full border flex items-center justify-center gap-0.5 shadow-[0_1px_4px_rgba(0,0,0,0.85)] ${cls}`}
+                  className={`h-2.5 min-w-2.5 sm:h-3.5 sm:min-w-3.5 md:h-4 md:min-w-4 px-0.5 rounded-full border flex items-center justify-center gap-0.5 shadow-[0_1px_4px_rgba(0,0,0,0.85)] ${cls}`}
                 >
-                  <Icon className="w-2.5 h-2.5 shrink-0" strokeWidth={2.5} aria-hidden="true" />
-                  {label && <span className="text-[8px] font-black leading-none pr-0.5">{label}</span>}
+                  <Icon className="w-1.5 h-1.5 sm:w-2 sm:h-2 md:w-2.5 md:h-2.5 shrink-0" strokeWidth={2.5} aria-hidden="true" />
+                  {label && <span className="text-[6px] sm:text-[7px] md:text-[8px] font-black leading-none pr-0.5">{label}</span>}
                 </div>
               ))}
             </div>
@@ -612,7 +825,7 @@ function Piece({
             <ThreatBadge
               tier={threatTier}
               team={piece.team}
-              className="w-6 h-6 sm:w-7 sm:h-7 shrink-0 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]"
+              className="w-3.5 h-3.5 sm:w-5 sm:h-5 md:w-6 md:h-6 shrink-0 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]"
             />
           )}
         </div>
@@ -671,6 +884,7 @@ export default React.memo(Piece, (prev, next) => {
       p1.isAnimating !== p2.isAnimating ||
       p1.isSummoning !== p2.isSummoning ||
       p1.meleeLungeTarget !== p2.meleeLungeTarget ||
+      p1.rangedAttackTrigger !== p2.rangedAttackTrigger ||
       p1.isPhasing !== p2.isPhasing ||
       p1.shrineBoost !== p2.shrineBoost ||
       p1.anchorBoost !== p2.anchorBoost ||
@@ -698,6 +912,16 @@ export default React.memo(Piece, (prev, next) => {
 
   // Check if threat tier changed for badge display
   if (getThreatTier(prev.piece, prev.gameState) !== getThreatTier(next.piece, next.gameState)) {
+    return false;
+  }
+
+  // Check if nearby-enemy alert pose state changed
+  const nextAlert = getSpriteSheetConfig(next.piece?.key, 'alert');
+  if (
+    nextAlert &&
+    hasNearbyEnemy(prev.piece, prev.gameState, nextAlert.radius) !==
+      hasNearbyEnemy(next.piece, next.gameState, nextAlert.radius)
+  ) {
     return false;
   }
 

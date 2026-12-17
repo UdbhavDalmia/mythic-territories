@@ -27,5 +27,8 @@ export * from './roomCode.js';
 // Procedural Sprite & Cast Animator
 export * from './spriteAnimator.js';
 
+// Multi-frame Sprite Sheet Registry & Player
+export * from './spriteSheets.js';
+
 // Multiplayer Service Dynamic Loader (preserves code splitting)
 export const loadMultiplayer = () => import('./multiplayer.js');

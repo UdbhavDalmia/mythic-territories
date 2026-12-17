@@ -6,6 +6,7 @@ const root = process.cwd();
 const roomCode = await import(path.resolve(root, 'client/src/services/roomCode.js'));
 const territory = await import(path.resolve(root, 'client/src/services/gameTerritory.js'));
 const animator = await import(path.resolve(root, 'client/src/services/spriteAnimator.js'));
+const spriteSheets = await import(path.resolve(root, 'client/src/services/spriteSheets.js'));
 const haptics = await import(path.resolve(root, 'client/src/services/haptics.js'));
 const { soundEngine } = await import(path.resolve(root, 'client/src/sounds/soundEngine.js'));
 
@@ -217,5 +218,140 @@ describe('Client services: animation, haptics, and audio settings', () => {
     const count = states.length;
     soundEngine.setSfxMuted(false);
     assert.equal(states.length, count);
+  });
+});
+
+describe('Client services: multi-frame sprite sheets', () => {
+  test('looks up Glacier Monk movement sprite sheet config', () => {
+    const cfg = spriteSheets.getSpriteSheetConfig('snowGlacierMonk', 'move');
+    assert.ok(cfg);
+    assert.equal(cfg.cols, 2);
+    assert.equal(cfg.rows, 2);
+    assert.equal(cfg.frameCount, 4);
+    assert.equal(spriteSheets.getSpriteSheetConfig('unknownUnit', 'move'), null);
+    assert.equal(spriteSheets.getSpriteSheetConfig('snowGlacierMonk', 'unknownAction'), null);
+  });
+
+  test('computes grid frame CSS background styles and horizontal flip', () => {
+    const cfg = { src: '/units/sprites/glacierMonk/move.webp', cols: 2, rows: 2, frameCount: 4 };
+    const f0 = spriteSheets.getSpriteFrameStyle(cfg, 0, false);
+    assert.equal(f0.backgroundSize, '200% 200%');
+    assert.equal(f0.backgroundPosition, '0% 0%');
+    assert.equal(f0.transform, undefined);
+
+    const f2 = spriteSheets.getSpriteFrameStyle(cfg, 2, true);
+    assert.equal(f2.backgroundPosition, '0% 100%');
+    assert.equal(f2.transform, 'scaleX(-1)');
+
+    const f3 = spriteSheets.getSpriteFrameStyle(cfg, 3, false);
+    assert.equal(f3.backgroundPosition, '100% 100%');
+
+    // Wraps out-of-range frame index cleanly
+    const f4 = spriteSheets.getSpriteFrameStyle(cfg, 4, false);
+    assert.equal(f4.backgroundPosition, '0% 0%');
+  });
+
+  test('playSpriteSheet emits initial frame and supports cancellation', () => {
+    const cfg = spriteSheets.getSpriteSheetConfig('snowGlacierMonk', 'move');
+    const seen = [];
+    const cancel = spriteSheets.playSpriteSheet({
+      config: cfg,
+      durationMs: 360,
+      stepCount: 1,
+      onFrame: (idx) => seen.push(idx),
+    });
+    assert.deepEqual(seen, [0]);
+    cancel();
+  });
+
+  test('detects nearby living enemies for alert idle pose', () => {
+    const alertCfg = spriteSheets.getSpriteSheetConfig('snowGlacierMonk', 'alert');
+    assert.ok(alertCfg);
+    assert.equal(alertCfg.src, '/units/sprites/glacierMonk/alert.webp');
+
+    const monk = { id: 'm1', team: 'snow', row: 5, col: 5 };
+    assert.equal(spriteSheets.hasNearbyEnemy(monk, { pieces: [monk] }, alertCfg.radius), false);
+    assert.equal(
+      spriteSheets.hasNearbyEnemy(monk, { pieces: [monk, { id: 'e1', team: 'ash', row: 5, col: 7, currentHp: 5 }] }, alertCfg.radius),
+      true
+    );
+    assert.equal(
+      spriteSheets.hasNearbyEnemy(monk, { pieces: [monk, { id: 'e2', team: 'ash', row: 5, col: 6, currentHp: 0 }] }, alertCfg.radius),
+      false
+    );
+    assert.equal(
+      spriteSheets.hasNearbyEnemy(monk, { pieces: [monk, { id: 'e3', team: 'ash', row: 1, col: 1, currentHp: 5 }] }, alertCfg.radius),
+      false
+    );
+  });
+
+  test('toAlert transition config exists and supports reverse playback', () => {
+    const toAlertCfg = spriteSheets.getSpriteSheetConfig('snowGlacierMonk', 'toAlert');
+    assert.ok(toAlertCfg);
+    assert.equal(toAlertCfg.src, '/units/sprites/glacierMonk/toAlert.webp');
+    assert.equal(toAlertCfg.frameCount, 4);
+
+    const seen = [];
+    const cancel = spriteSheets.playSpriteSheet({
+      config: toAlertCfg,
+      durationMs: 420,
+      reverse: true,
+      onFrame: (idx) => seen.push(idx),
+    });
+    assert.deepEqual(seen, [3]);
+    cancel();
+  });
+
+  test('counterStance, counterStanceAlert, and toCounterStance configs exist for Glacier Monk', () => {
+    const idleCfg = spriteSheets.getSpriteSheetConfig('snowGlacierMonk', 'counterStance');
+    const alertCfg = spriteSheets.getSpriteSheetConfig('snowGlacierMonk', 'counterStanceAlert');
+    const transCfg = spriteSheets.getSpriteSheetConfig('snowGlacierMonk', 'toCounterStance');
+    assert.ok(idleCfg);
+    assert.equal(idleCfg.src, '/units/sprites/glacierMonk/counterIdle.webp');
+    assert.ok(alertCfg);
+    assert.equal(alertCfg.src, '/units/sprites/glacierMonk/counterAlert.webp');
+    assert.ok(transCfg);
+    assert.equal(transCfg.src, '/units/sprites/glacierMonk/toCounterStance.webp');
+    assert.equal(transCfg.cols, 3);
+    assert.equal(transCfg.rows, 3);
+    assert.equal(transCfg.frameCount, 9);
+  });
+
+  test('idleLoop config and shared subscribeAmbientIdle ticker emit and clean up', () => {
+    const loopCfg = spriteSheets.getSpriteSheetConfig('snowGlacierMonk', 'idleLoop');
+    assert.ok(loopCfg);
+    assert.equal(loopCfg.src, '/units/sprites/glacierMonk/idleLoop.webp');
+    assert.equal(loopCfg.frameCount, 4);
+
+    const seen = [];
+    const unsub = spriteSheets.subscribeAmbientIdle({
+      config: loopCfg,
+      unitId: 'monk_1',
+      onFrame: (idx) => seen.push(idx),
+    });
+    assert.equal(seen.length, 1);
+    assert.ok(seen[0] >= 0 && seen[0] < 4);
+    unsub();
+  });
+
+  test('rangedAttack, meleeAttack, and projectile configs exist for Glacier Monk', () => {
+    const atkCfg = spriteSheets.getSpriteSheetConfig('snowGlacierMonk', 'rangedAttack');
+    const meleeCfg = spriteSheets.getSpriteSheetConfig('snowGlacierMonk', 'meleeAttack');
+    const projCfg = spriteSheets.getSpriteSheetConfig('snowGlacierMonk', 'projectile');
+    assert.ok(atkCfg);
+    assert.equal(atkCfg.src, '/units/sprites/glacierMonk/rangedAttack.webp');
+    assert.equal(atkCfg.cols, 3);
+    assert.equal(atkCfg.rows, 3);
+    assert.equal(atkCfg.frameCount, 9);
+    assert.ok(meleeCfg);
+    assert.equal(meleeCfg.src, '/units/sprites/glacierMonk/meleeAttack.webp');
+    assert.equal(meleeCfg.cols, 3);
+    assert.equal(meleeCfg.rows, 3);
+    assert.equal(meleeCfg.frameCount, 9);
+    assert.ok(projCfg);
+    assert.equal(projCfg.src, '/units/sprites/glacierMonk/projectile.webp');
+    assert.equal(projCfg.cols, 2);
+    assert.equal(projCfg.rows, 2);
+    assert.equal(projCfg.frameCount, 4);
   });
 });

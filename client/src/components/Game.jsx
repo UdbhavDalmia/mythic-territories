@@ -1080,19 +1080,25 @@ export default function Game({ navigateTo }) {
               });
             };
           }
+          const casterRanged = gs.pieces.find(p => p.id === anim.pieceId);
           if (anim.name === 'IceShardsAttack') {
             Effects.spawnIceShardsAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact);
           } else if (anim.name === 'FrostArrowAttack') {
             Effects.spawnFrostArrowAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact);
           } else if (anim.name === 'ChiOrbAttack') {
-            Effects.spawnChiOrbAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact);
+            // Delay projectile launch to Frame 6 (index 5 of 9 in 560ms ≈ 310ms) inside drawChiOrbAnimations
+            Effects.spawnChiOrbAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact, casterRanged ? 310 : 0);
           } else if (anim.name === 'GlacialBoltAttack') {
             Effects.spawnGlacialBoltAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact);
           } else {
             Effects.spawnMagmaBoltAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact);
           }
-          const casterRanged = gs.pieces.find(p => p.id === anim.pieceId);
-          if (casterRanged) spawnCastAnimation(casterRanged, anim.name, gs);
+          if (casterRanged) {
+            if (anim.name === 'ChiOrbAttack') {
+              casterRanged.rangedAttackTrigger = `${anim.pieceId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+            }
+            spawnCastAnimation(casterRanged, anim.name, gs);
+          }
         }
         break;
       case 'GroundStomp':

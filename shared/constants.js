@@ -20,11 +20,13 @@ export const RANGED_ATTACKER_KEYS = new Set([
   "snowGlacialMage",
   "snowIceWeaver",
   "snowFrostArcher",
-  "snowGlacierMonk",
   "ashMagmaShaper"
 ]);
 export const isRangedAttacker = (pieceOrKey) => {
   const key = typeof pieceOrKey === "string" ? pieceOrKey : pieceOrKey?.key;
+  if (key === "snowGlacierMonk" && typeof pieceOrKey === "object" && pieceOrKey?.isCounterStance) {
+    return true;
+  }
   return RANGED_ATTACKER_KEYS.has(key);
 };
 
