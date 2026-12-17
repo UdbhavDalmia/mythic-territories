@@ -249,6 +249,8 @@ describe('Client services: multi-frame sprite sheets', () => {
     // Wraps out-of-range frame index cleanly
     const f4 = spriteSheets.getSpriteFrameStyle(cfg, 4, false);
     assert.equal(f4.backgroundPosition, '0% 0%');
+    assert.equal(f4.willChange, 'background-position');
+    assert.equal(spriteSheets.getSpriteFramePosition(cfg, 3), '100% 100%');
   });
 
   test('playSpriteSheet emits initial frame and supports cancellation', () => {

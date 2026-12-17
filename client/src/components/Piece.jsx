@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { loadGsap } from '../services/gsap.js';
 import { getMotionPreference } from '../services/motionPreference.js';
 import {
+  getSpriteFramePosition,
   getSpriteFrameStyle,
   getSpriteSheetConfig,
   hasNearbyEnemy,
@@ -46,15 +47,20 @@ function Piece({
   const [damageTexts, setDamageTexts] = useState([]);
   const damageTimersRef = useRef(new Set());
   const [spriteAnim, setSpriteAnim] = useState(null);
-  const [ambientFrame, setAmbientFrame] = useState(null);
+  const spriteLayerRef = useRef(null);
   const spriteCancelRef = useRef(null);
   const spriteDelayTimerRef = useRef(null);
 
-  useEffect(() => {
-    for (const action of ['idle', 'idleLoop', 'move', 'alert', 'toAlert', 'counterStance', 'counterStanceAlert', 'toCounterStance', 'meleeAttack', 'rangedAttack', 'projectile']) {
+  const preloadActions = (actions) => {
+    for (const action of actions) {
       const cfg = getSpriteSheetConfig(piece.key, action);
       if (cfg?.src) preloadSpriteSheet(cfg.src);
     }
+  };
+
+  // Eagerly decode only core baseline sprites on mount
+  useEffect(() => {
+    preloadActions(['idle', 'idleLoop', 'move', 'meleeAttack']);
   }, [piece.key]);
 
   useEffect(() => {
@@ -114,28 +120,52 @@ function Piece({
   const prevEnemyNearbyRef = useRef(isEnemyNearby);
   const prevRangedTriggerRef = useRef(piece.rangedAttackTrigger);
 
+  // Staged lazy preloading for combat/stance sheets
   useEffect(() => {
-    const trigger = piece.rangedAttackTrigger;
-    if (!trigger || trigger === prevRangedTriggerRef.current) return;
-    prevRangedTriggerRef.current = trigger;
-    if (getMotionPreference() === 'reduced') return;
+    if (isSelected || isEnemyNearby) {
+      preloadActions(['alert', 'toAlert', 'counterStance', 'toCounterStance']);
+    }
+  }, [isSelected, isEnemyNearby, piece.key]);
 
-    const rangedSheet = getSpriteSheetConfig(piece.key, 'rangedAttack');
-    if (!rangedSheet) return;
+  useEffect(() => {
+    if (isCounterStance) {
+      preloadActions(['counterStanceAlert', 'rangedAttack', 'projectile']);
+    }
+  }, [isCounterStance, piece.key]);
+
+  // Shared zero-rerender action sheet player: updates DOM backgroundPosition directly
+  const startActionSheet = (config, { durationMs, stepCount, reverse = false, flipX = false } = {}) => {
+    if (!config) return;
     if (spriteCancelRef.current) spriteCancelRef.current();
-
+    let mounted = false;
     spriteCancelRef.current = playSpriteSheet({
-      config: rangedSheet,
-      durationMs: 560,
+      config,
+      durationMs,
+      stepCount,
+      reverse,
       onFrame: (frameIndex) => {
-        setSpriteAnim({ config: rangedSheet, frameIndex, flipX: false });
+        if (!mounted) {
+          mounted = true;
+          setSpriteAnim({ config, frameIndex, flipX });
+        } else if (spriteLayerRef.current) {
+          spriteLayerRef.current.style.backgroundPosition = getSpriteFramePosition(config, frameIndex);
+        }
       },
       onComplete: () => {
         spriteCancelRef.current = null;
         setSpriteAnim(null);
       },
     });
+  };
+
+  useEffect(() => {
+    const trigger = piece.rangedAttackTrigger;
+    if (!trigger || trigger === prevRangedTriggerRef.current) return;
+    prevRangedTriggerRef.current = trigger;
+    if (getMotionPreference() === 'reduced') return;
+    startActionSheet(getSpriteSheetConfig(piece.key, 'rangedAttack'), { durationMs: 560 });
   }, [piece.rangedAttackTrigger, piece.key]);
+
   const idleLoopCfg = getSpriteSheetConfig(piece.key, 'idleLoop');
   const shouldPlayAmbientIdle = Boolean(
     idleLoopCfg &&
@@ -146,14 +176,15 @@ function Piece({
   );
 
   useEffect(() => {
-    if (!shouldPlayAmbientIdle || !idleLoopCfg) {
-      setAmbientFrame(null);
-      return;
-    }
+    if (!shouldPlayAmbientIdle || !idleLoopCfg) return;
     return subscribeAmbientIdle({
       config: idleLoopCfg,
       unitId: piece.id,
-      onFrame: (frameIndex) => setAmbientFrame(frameIndex),
+      onFrame: (frameIndex) => {
+        if (spriteLayerRef.current) {
+          spriteLayerRef.current.style.backgroundPosition = getSpriteFramePosition(idleLoopCfg, frameIndex);
+        }
+      },
     });
   }, [shouldPlayAmbientIdle, idleLoopCfg, piece.id]);
 
@@ -162,22 +193,9 @@ function Piece({
     prevCounterStanceRef.current = isCounterStance;
     if (wasCounter === isCounterStance) return;
     if (getMotionPreference() === 'reduced') return;
-
-    const toCounterSheet = getSpriteSheetConfig(piece.key, 'toCounterStance');
-    if (!toCounterSheet) return;
-    if (spriteCancelRef.current) spriteCancelRef.current();
-
-    spriteCancelRef.current = playSpriteSheet({
-      config: toCounterSheet,
+    startActionSheet(getSpriteSheetConfig(piece.key, 'toCounterStance'), {
       durationMs: 600,
       reverse: !isCounterStance,
-      onFrame: (frameIndex) => {
-        setSpriteAnim({ config: toCounterSheet, frameIndex, flipX: false });
-      },
-      onComplete: () => {
-        spriteCancelRef.current = null;
-        setSpriteAnim(null);
-      },
     });
   }, [isCounterStance, piece.key]);
 
@@ -187,23 +205,11 @@ function Piece({
     if (wasNearby === isEnemyNearby) return;
     if (isCounterStance) return;
     if (getMotionPreference() === 'reduced') return;
-
-    const toAlertSheet = getSpriteSheetConfig(piece.key, 'toAlert');
-    if (!toAlertSheet) return;
     // Do not interrupt an active walk cycle
     if (spriteCancelRef.current) return;
-
-    spriteCancelRef.current = playSpriteSheet({
-      config: toAlertSheet,
+    startActionSheet(getSpriteSheetConfig(piece.key, 'toAlert'), {
       durationMs: 520,
       reverse: !isEnemyNearby,
-      onFrame: (frameIndex) => {
-        setSpriteAnim({ config: toAlertSheet, frameIndex, flipX: false });
-      },
-      onComplete: () => {
-        spriteCancelRef.current = null;
-        setSpriteAnim(null);
-      },
     });
   }, [isEnemyNearby, isCounterStance, piece.key]);
 
@@ -280,7 +286,7 @@ function Piece({
         ? getSpriteSheetConfig(piece.key, 'move')
         : null;
       const moveDuration = moveSheet
-        ? Math.min(2.2, 0.95 + (stepCount - 1) * 0.45)
+        ? Math.min(1.87, 0.81 + (stepCount - 1) * 0.38)
         : 0.38;
 
       if (moveSheet) {
@@ -288,18 +294,11 @@ function Piece({
         if (spriteCancelRef.current) spriteCancelRef.current();
         const shouldFlip = Boolean(moveSheet.allowFlip && visualDx < 0);
         const startSprite = () => {
-          spriteCancelRef.current = playSpriteSheet({
-            config: moveSheet,
+          startActionSheet(moveSheet, {
             durationMs: moveDuration * 1000,
             stepCount,
             reverse: !shouldFlip && isBackwardMove,
-            onFrame: (frameIndex) => {
-              setSpriteAnim({ config: moveSheet, frameIndex, flipX: shouldFlip });
-            },
-            onComplete: () => {
-              spriteCancelRef.current = null;
-              setSpriteAnim(null);
-            },
+            flipX: shouldFlip,
           });
         };
         if (moveDelay > 0) {
@@ -375,21 +374,7 @@ function Piece({
   useEffect(() => {
     if (piece.isPhasing || piece.isAnimating) {
       if (piece.meleeLungeTarget && getMotionPreference() !== 'reduced') {
-        const meleeSheet = getSpriteSheetConfig(piece.key, 'meleeAttack');
-        if (meleeSheet) {
-          if (spriteCancelRef.current) spriteCancelRef.current();
-          spriteCancelRef.current = playSpriteSheet({
-            config: meleeSheet,
-            durationMs: 460,
-            onFrame: (frameIndex) => {
-              setSpriteAnim({ config: meleeSheet, frameIndex, flipX: false });
-            },
-            onComplete: () => {
-              spriteCancelRef.current = null;
-              setSpriteAnim(null);
-            },
-          });
-        }
+        startActionSheet(getSpriteSheetConfig(piece.key, 'meleeAttack'), { durationMs: 460 });
       }
       if (innerRef.current) {
         const lungeTarget = piece.meleeLungeTarget;
@@ -771,7 +756,7 @@ function Piece({
           decoding="async"
           draggable="false"
           className={`w-full h-full object-contain pointer-events-none transition-transform duration-150 ${
-            (spriteAnim || (shouldPlayAmbientIdle && ambientFrame !== null)) ? 'invisible' : ''
+            (spriteAnim || shouldPlayAmbientIdle) ? 'invisible' : ''
           } ${
             isSelected 
               ? (isSnow ? 'scale-105 drop-shadow-[0_0_12px_rgba(56,189,248,0.85)]' : 'scale-105 drop-shadow-[0_0_12px_rgba(249,115,22,0.85)]')
@@ -780,13 +765,14 @@ function Piece({
         />
 
         {/* Active Multi-Frame Sprite Sheet Layer (action transitions or shared ambient idle) */}
-        {(spriteAnim || (shouldPlayAmbientIdle && ambientFrame !== null)) && (
+        {(spriteAnim || shouldPlayAmbientIdle) && (
           <div
+            ref={spriteLayerRef}
             aria-hidden="true"
             style={
               spriteAnim
                 ? getSpriteFrameStyle(spriteAnim.config, spriteAnim.frameIndex, spriteAnim.flipX)
-                : getSpriteFrameStyle(idleLoopCfg, ambientFrame, false)
+                : getSpriteFrameStyle(idleLoopCfg, 0, false)
             }
             className={`absolute inset-0 w-full h-full pointer-events-none ${
               isSelected

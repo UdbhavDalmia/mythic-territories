@@ -65,6 +65,24 @@ export function preloadSpriteSheet(src) {
 }
 
 /**
+ * Compute just the CSS `backgroundPosition` string for a given frame index.
+ * Used for zero-rerender direct DOM updates during ambient/action loops.
+ * @param {object} config – { cols, rows, frameCount }
+ * @param {number} frameIndex – 0-based frame index
+ * @returns {string} e.g. '0% 100%'
+ */
+export function getSpriteFramePosition(config, frameIndex) {
+  if (!config || !config.cols || !config.rows) return '0% 0%';
+  const totalFrames = Math.max(1, config.frameCount || config.cols * config.rows);
+  const clamped = ((Math.floor(frameIndex) % totalFrames) + totalFrames) % totalFrames;
+  const col = clamped % config.cols;
+  const row = Math.floor(clamped / config.cols);
+  const xPercent = config.cols > 1 ? (col / (config.cols - 1)) * 100 : 0;
+  const yPercent = config.rows > 1 ? (row / (config.rows - 1)) * 100 : 0;
+  return `${xPercent}% ${yPercent}%`;
+}
+
+/**
  * Compute CSS background styles to display a single frame from a grid sprite sheet.
  * @param {object} config – { src, cols, rows, frameCount }
  * @param {number} frameIndex – 0-based frame index
@@ -74,19 +92,12 @@ export function preloadSpriteSheet(src) {
 export function getSpriteFrameStyle(config, frameIndex, flipX = false) {
   if (!config || !config.src || !config.cols || !config.rows) return null;
 
-  const totalFrames = Math.max(1, config.frameCount || config.cols * config.rows);
-  const clamped = ((Math.floor(frameIndex) % totalFrames) + totalFrames) % totalFrames;
-  const col = clamped % config.cols;
-  const row = Math.floor(clamped / config.cols);
-
-  const xPercent = config.cols > 1 ? (col / (config.cols - 1)) * 100 : 0;
-  const yPercent = config.rows > 1 ? (row / (config.rows - 1)) * 100 : 0;
-
   return {
     backgroundImage: `url("${config.src}")`,
     backgroundSize: `${config.cols * 100}% ${config.rows * 100}%`,
-    backgroundPosition: `${xPercent}% ${yPercent}%`,
+    backgroundPosition: getSpriteFramePosition(config, frameIndex),
     backgroundRepeat: 'no-repeat',
+    willChange: 'background-position',
     transform: flipX ? 'scaleX(-1)' : undefined,
   };
 }

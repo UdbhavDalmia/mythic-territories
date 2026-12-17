@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mythic-cache-v3';
+const CACHE_NAME = 'mythic-cache-v4';
 const PRECACHE_URLS = [
   '/fonts/almendra-sc-latin.woff2',
   '/fonts/rye-latin.woff2',
@@ -36,7 +36,7 @@ async function cacheFirst(request) {
 
 async function staleWhileRevalidate(request) {
   const cached = await caches.match(request);
-  const update = fetch(request)
+  const update = fetch(request, { cache: 'no-cache' })
     .then(async (response) => {
       if (response.ok && response.type === 'basic') {
         const cache = await caches.open(CACHE_NAME);

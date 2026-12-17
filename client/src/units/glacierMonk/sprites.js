@@ -22,7 +22,7 @@ export const glacierMonkSprites = {
     cols: 2,
     rows: 2,
     frameCount: 4,
-    fps: 4,
+    fps: 5,
     loop: true,
   },
   alert: {

@@ -92,6 +92,15 @@
         ]
       },
       {
+        "source": "/units/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=300, must-revalidate"
+          }
+        ]
+      },
+      {
         "source": "**/*.@(webp|png|jpg|jpeg|gif|svg|ico|avif|woff2|woff)",
         "headers": [
           {

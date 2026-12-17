@@ -942,7 +942,7 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
         targetC: defender.col
       };
       emit(gs, rangedAttackEvent);
-    } else if (piece.key === "snowGlacierMonk") {
+    } else if (piece.key === "snowGlacierMonk" && piece.isCounterStance) {
       rangedAttackEvent = {
         type: "ANIMATION",
         name: "ChiOrbAttack",
