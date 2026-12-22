@@ -1,14 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { IcebladeDuelistUnit, SHATTERSTRIKE_VALUES } from './index.js';
-import { ASCENSION_CHOICES, PIECE_TYPES, TEAM_PIECES } from '../../constants.js';
+import { ASCENSION_CHOICES, PIECE_TYPES } from '../../constants.js';
 import { executeAscensionChoice } from '../../ascension.js';
 
 describe('Iceblade Duelist Unit (snowIcebladeDuelist)', () => {
   it('registers with key snowIcebladeDuelist, name Iceblade Duelist, and updated stats', () => {
     assert.equal(IcebladeDuelistUnit.key, 'snowIcebladeDuelist');
     assert.equal(IcebladeDuelistUnit.name, 'Iceblade Duelist');
-    assert.equal(IcebladeDuelistUnit.role, 'Skirmisher');
     assert.deepEqual(PIECE_TYPES.snowIcebladeDuelist.stats, {
       hp: 7,
       def: 1,
@@ -17,7 +16,6 @@ describe('Iceblade Duelist Unit (snowIcebladeDuelist)', () => {
       agility: 2.3,
       control: 0.5
     });
-    assert.equal(TEAM_PIECES.snow.Skirmisher, 'snowIcebladeDuelist');
   });
 
   it('Shatterstrike deals Strength damage ignoring Defence and steals 0.5 Strength for 2 turns', () => {
@@ -39,7 +37,7 @@ describe('Iceblade Duelist Unit (snowIcebladeDuelist)', () => {
     assert.equal(ASCENSION_CHOICES.snowIcebladeDuelist.B.key, 'CripplingEdge');
 
     const gsA = {
-      pendingAscension: { sacrificedPieceId: 'id1', sacrificedPieceKey: 'snowIcebladeDuelist', role: 'Skirmisher', team: 'snow' },
+      pendingAscension: { sacrificedPieceId: 'id1', sacrificedPieceKey: 'snowIcebladeDuelist', team: 'snow' },
       pieces: [
         { id: 'id1', key: 'snowIcebladeDuelist', team: 'snow', agility: 2.3, currentHp: 7 },
         { id: 'fa1', key: 'snowFrostArcher', team: 'snow', agility: 2.0, currentHp: 7 },
@@ -53,7 +51,7 @@ describe('Iceblade Duelist Unit (snowIcebladeDuelist)', () => {
     assert.equal(gsA.pieces[2].agility, 1.3);
 
     const gsB = {
-      pendingAscension: { sacrificedPieceId: 'id1', sacrificedPieceKey: 'snowIcebladeDuelist', role: 'Skirmisher', team: 'snow' },
+      pendingAscension: { sacrificedPieceId: 'id1', sacrificedPieceKey: 'snowIcebladeDuelist', team: 'snow' },
       pieces: [],
       factionPassives: { snow: { ascension: {} }, ash: { ascension: {} } }
     };

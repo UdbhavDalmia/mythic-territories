@@ -244,7 +244,7 @@ export default function Notes({ navigateTo }) {
           <div
             id={versionId(upcomingPatch.version)}
             className={`mb-10 pb-8 border-b border-slate-800/80 relative scroll-mt-24 transition-all duration-300 ${
-              targetedVersion === upcomingPatch.version ? 'ring-1 ring-amber-400/50 rounded-xl px-4 -mx-4 bg-amber-400/5 shadow-[0_0_20px_rgba(245,158,11,0.1)]' : ''
+              targetedVersion === upcomingPatch.version ? 'ring-1 ring-inset ring-amber-400/50 rounded-xl px-4 pt-4 -mx-4 bg-amber-400/5 shadow-[0_0_20px_rgba(245,158,11,0.1)]' : ''
             }`}
           >
             <div className="flex items-center justify-between gap-4">
@@ -270,7 +270,7 @@ export default function Notes({ navigateTo }) {
               <div className="note-accordion-inner">
                 <div className="note-accordion-content pt-5">
                   <ul className="space-y-3 border-l-2 border-amber-400/50 pl-4 ml-1 text-xs text-slate-200">
-                    {upcomingPatch.highlights.map((change, index) => <ChangeRow key={`roadmap-${index}`} text={change.text} />)}
+                    {upcomingPatch.highlights.map((change, index) => <ChangeRow key={`roadmap-${index}`} text={change.text} type={change.type} />)}
                   </ul>
                 </div>
               </div>
@@ -309,8 +309,8 @@ export default function Notes({ navigateTo }) {
             </button>
           </div>
 
-          <div className={`note-accordion-wrapper ${showArchive ? 'open' : ''}`}>
-            <div className="note-accordion-inner">
+          <div className={`note-accordion-wrapper -mx-4 ${showArchive ? 'open' : ''}`}>
+            <div className="note-accordion-inner px-4 py-2">
               <div className="note-accordion-content pt-4">
                 <div className="divide-y divide-slate-800">
                   {HISTORICAL_PATCHES.map((patch) => (

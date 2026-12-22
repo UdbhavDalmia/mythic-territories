@@ -22,7 +22,7 @@ describe('Regression suite: Engine, API, Services, Audio, VFX, and Docs fixes', 
     const yeti = { id: 'y1', key: 'snowYeti', team: 'snow', row: 4, col: 4, currentHp: 11, maxHp: 11, def: 3, strength: 3.5, agility: 1.3, range: 1.5 };
     const brute = { id: 'gb1', key: 'snowGlacialBrute', team: 'snow', row: 3, col: 4, currentHp: 10, maxHp: 10, def: 2, strength: 4, agility: 1.5, range: 1.5 };
     const shaper = { id: 'ms1', key: 'ashMagmaShaper', team: 'ash', row: 4, col: 7, currentHp: 7, maxHp: 7, def: 1, strength: 2.5, agility: 1.9, range: 3 };
-    const ashTarget = { id: 'a1', key: 'ashMagmaProwler', team: 'ash', row: 3, col: 5, currentHp: 3, maxHp: 8, def: 2, strength: 3, agility: 3, range: 1, isDazed: true, dazedFor: 1 };
+    const ashTarget = { id: 'a1', key: 'ashMagmaProwler', team: 'ash', row: 3, col: 5, currentHp: 3, maxHp: 8, def: 2, strength: 3, agility: 3, range: 1, isRooted: true, rootedFor: 1 };
 
     const gs = createBaseGameState();
     gs.pieces = [yeti, brute, shaper, ashTarget];
@@ -125,10 +125,10 @@ describe('Regression suite: Engine, API, Services, Audio, VFX, and Docs fixes', 
     const { GlacialBruteUnit } = await import(path.resolve(rootDir, 'shared/units/glacialBrute/index.js'));
     assert.equal(getEffectiveDefense(y, { pieces: [y], debuffs: [] }), 4); // 3 base + 1 Permafrost Plating
 
-    const dazedEnemy = { id: 'de1', key: 'ashMagmaProwler', team: 'ash', row: 4, col: 5, def: 0, currentHp: 8, maxHp: 8, isDazed: true, dazedFor: 1 };
-    assert.equal(computeCombatDamage(gb, dazedEnemy, { pieces: [gb, dazedEnemy], debuffs: [] }), 5.5); // 4 base + 1.5 Executioner's Chill
-    GlacialBruteUnit.abilities.ChainOfDeath.effect(gb, { r: 4, c: 5 }, { pieces: [gb, dazedEnemy] });
-    assert.equal(dazedEnemy.currentHp, 6.5); // 8 - (1 + 0.5)
+    const rootedEnemy = { id: 'de1', key: 'ashMagmaProwler', team: 'ash', row: 4, col: 5, def: 0, currentHp: 8, maxHp: 8, isRooted: true, rootedFor: 1 };
+    assert.equal(computeCombatDamage(gb, rootedEnemy, { pieces: [gb, rootedEnemy], debuffs: [] }), 5.5); // 4 base + 1.5 Executioner's Chill
+    GlacialBruteUnit.abilities.ChainOfDeath.effect(gb, { r: 4, c: 5 }, { pieces: [gb, rootedEnemy] });
+    assert.equal(rootedEnemy.currentHp, 6.5); // 8 - (1 + 0.5)
   });
 
   test('api/roomCommand handles new origins, max-age CORS header, and auth guards', async () => {
@@ -284,11 +284,8 @@ describe('Regression suite: Engine, API, Services, Audio, VFX, and Docs fixes', 
     }
   });
 
-  test('Particles territory cache invalidates on in-place Set mutation and ashStrider resets shadowBlur', async () => {
+  test('Particles territory cache invalidates on in-place Set mutation', async () => {
     const { drawParticles, initParticles } = await import(path.resolve(rootDir, 'client/src/effects/particles.js'));
-    const { drawScorchedRetreatAnimations } = await import(
-      path.resolve(rootDir, 'client/src/effects/units/ashStrider.js')
-    );
 
     const ctx = createMockContext2D();
     const gs = createBaseGameState();
@@ -308,22 +305,6 @@ describe('Regression suite: Engine, API, Services, Audio, VFX, and Docs fixes', 
     drawParticles(ctx, gs, 16.67);
     assert.ok(gs.snowParticles.length >= 8);
     assert.ok(gs.snowParticles.every((p) => p.y >= 8 * 92 - 20 && p.x >= 8 * 92 - 20));
-
-    // ashStrider resets shadowBlur and handles splicing during reverse particle loop
-    gs.retreatAnimations = [{
-      piece: { key: 'ashAshStrider', isRetreating: true },
-      x: 100, y: 100, targetX: 200, targetY: 100,
-      progress: 0.96,
-      ghosts: [],
-      particles: [
-        { x: 100, y: 100, vx: 1, vy: 1, alpha: 0.01, size: 2 },
-        { x: 110, y: 110, vx: 1, vy: 1, alpha: 0.5, size: 2 },
-        { x: 120, y: 120, vx: 1, vy: 1, alpha: 0.01, size: 2 }
-      ]
-    }];
-    drawScorchedRetreatAnimations(ctx, gs, 16.67);
-    assert.equal(ctx.shadowBlur, 0);
-    assert.equal(gs.retreatAnimations[0].particles.length, 1);
   });
 
   test('guideData, llms.txt, and well-known manifests reflect live roster and game modes', async () => {
@@ -339,12 +320,12 @@ describe('Regression suite: Engine, API, Services, Audio, VFX, and Docs fixes', 
     assert.ok(guideSrc.includes(`HP: ${PIECE_TYPES.snowFrostArcher.stats.hp}, DEF: ${PIECE_TYPES.snowFrostArcher.stats.def}, STR: ${PIECE_TYPES.snowFrostArcher.stats.strength}`));
 
     for (const role of ['Yeti', 'Glacial Brute', 'Frost Archer']) {
-      assert.ok(guideSrc.includes(`role: "${role}"`), `ASCENSION_ROLES missing ${role}`);
+      assert.ok(guideSrc.includes(`unit: "${role}"`), `ASCENSION_ROLES missing ${role}`);
     }
 
     assert.equal(guideSrc.includes('Strength minus Defense'), false);
     assert.equal(guideSrc.includes('Strength minus defender Defense'), false);
-    assert.ok(guideSrc.includes('6 / (Defense + 6)'));
+    assert.ok(guideSrc.includes('6 / (DEF + 6)'));
 
     const llms = fs.readFileSync(path.resolve(rootDir, 'client/public/llms.txt'), 'utf8');
     assert.match(llms, /Coming Soon/i);

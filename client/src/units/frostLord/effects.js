@@ -447,15 +447,6 @@ export function drawFrostfallBlessingAnimations(ctx, gameState) {
   }
 }
 
-
-export function drawHelpFromAboveFog(ctx, gameState) {
-  // Emptied: legacy fog removed
-}
-
-export function drawHelpFromAboveVapors(ctx, gameState) {
-  // Emptied: legacy vapors removed
-}
-
 // ============================================================
 // REIGN OF FIRE — Fire streams from Ash Tyrant to target zone
 // ============================================================

@@ -97,8 +97,8 @@ describe('Base Stat & Combat Rework', () => {
     const gs = makeState();
     const ranged = { id: 'r', key: 'snowGlacialMage', team: 'snow', strength: 4, agility: 1.4, range: 3.5, row: 0, col: 0 };
     const slowAdj = { id: 'd1', key: 'ashAshTyrant', team: 'ash', def: 0, agility: 1.4, currentHp: 12, maxHp: 12, row: 1, col: 0 };
-    const fastAdj = { id: 'd2', key: 'ashAshStrider', team: 'ash', def: 0, agility: 3.5, currentHp: 10, maxHp: 10, row: 1, col: 0 };
-    const fastFar = { id: 'd3', key: 'ashAshStrider', team: 'ash', def: 0, agility: 3.5, currentHp: 10, maxHp: 10, row: 3, col: 0 };
+    const fastAdj = { id: 'd2', key: 'ashAshblade', team: 'ash', def: 0, agility: 3.5, currentHp: 10, maxHp: 10, row: 1, col: 0 };
+    const fastFar = { id: 'd3', key: 'ashAshblade', team: 'ash', def: 0, agility: 3.5, currentHp: 10, maxHp: 10, row: 3, col: 0 };
 
     // Point-Blank only: 4 * 0.85 = 3.4
     assert.equal(computeCombatDamage(ranged, slowAdj, gs), 3.4);

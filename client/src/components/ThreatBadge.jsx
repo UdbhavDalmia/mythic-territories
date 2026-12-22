@@ -21,7 +21,7 @@ export function getThreatTier(piece, gameState) {
   else baseTier = 7;
 
   const baseStats = PIECE_TYPES[piece.key]?.stats || {};
-  const baseStr = baseStats.strength ?? piece.power ?? 2;
+  const baseStr = baseStats.strength ?? 2;
   const baseDef = baseStats.def ?? 1;
   const effStr = getEffectiveStrength(piece, gameState) ?? baseStr;
   const effDef = getEffectiveDefense(piece, gameState) ?? baseDef;

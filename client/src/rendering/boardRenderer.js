@@ -118,7 +118,7 @@ export function renderTerritoryLayer(bgCtx, currentGs, isAshLocal, arg4, arg5, a
 
         const pieces = currentGs?.pieces || [];
         const piecesKey = currentGs?._piecesKey || (currentGs ? (currentGs._piecesKey = pieces
-          .map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.power},${p.isVeteran ? 1 : 0}`)
+          .map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.isVeteran ? 1 : 0}`)
           .join('|')) : '');
         let terrainKey = '';
         const st = currentGs?.specialTerrains;
@@ -233,7 +233,7 @@ export function renderTerritoryLayer(bgCtx, currentGs, isAshLocal, arg4, arg5, a
           });
         }
 
-        // --- Ground Layer: Special Terrains (Permanent Crater Black Mass, Magma Shards, Icy Ground) ---
+        // --- Ground Layer: Special Terrains (Permanent Crater Black Mass, Magma Shards) ---
         if (currentGs.specialTerrains && currentGs.specialTerrains.length > 0) {
           currentGs.specialTerrains.forEach(t => {
             const cx = (t.col + 0.5) * CS;
@@ -816,9 +816,11 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
           const rangePx = getAnimatedReticleRadius(caster.id, maxEffectiveRange * CS);
           const dynamicRadius = abilityKey === 'FrostShower'
             ? ((caster.isVeteran || caster.isVeteranEyeOfTheBlizzard) ? 2.0 : 1.5)
-            : abilityKey === 'GroundStomp'
-              ? 1.5
-              : (ability.radius || (abilityKey === 'ObsidianPillar' ? 1.0 : 2.0));
+            : abilityKey === 'FireStorm'
+              ? ((caster.isVeteran || caster.isVeteranHeartOfTheInferno) ? 2.0 : 1.5)
+              : abilityKey === 'GroundStomp'
+                ? 1.5
+                : (ability.radius || (abilityKey === 'ObsidianPillar' ? 1.0 : 2.0));
           const radiusPx = dynamicRadius * CS;
           const isSnow = caster.team === 'snow';
 
@@ -1122,11 +1124,11 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
                 ctx.stroke();
                 ctx.restore();
               }
-            } else if (abilityKey === 'FrostShower' || abilityKey === 'GroundStomp') {
+            } else if (abilityKey === 'FrostShower' || abilityKey === 'FireStorm' || abilityKey === 'GroundStomp') {
               const targetEnemy = abilityKey === 'GroundStomp' && targetPiece && targetPiece.team !== caster.team ? targetPiece : null;
               const aoeX = targetEnemy ? (targetEnemy.col + 0.5) * CS : mCx;
               const aoeY = targetEnemy ? (targetEnemy.row + 0.5) * CS : mCy;
-              const showActivePreview = isValidTarget && (abilityKey === 'FrostShower' || !!targetEnemy);
+              const showActivePreview = isValidTarget && (abilityKey === 'FrostShower' || abilityKey === 'FireStorm' || !!targetEnemy);
               ctx.save();
               ctx.setLineDash(showActivePreview ? [] : [5, 5]);
               if (showActivePreview) {
@@ -1300,7 +1302,7 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
                       ctx.textAlign = 'center';
                       ctx.shadowColor = 'rgba(0,0,0,0.85)';
                       ctx.shadowBlur = 4;
-                      ctx.fillText(canMove ? 'KNOCKBACK' : 'COLLISION (DAZE)', mCx, mCy + tgtR + 12);
+                      ctx.fillText(canMove ? 'KNOCKBACK' : 'COLLISION (ROOT)', mCx, mCy + tgtR + 12);
                     }
                     ctx.restore();
                   }
@@ -1423,26 +1425,22 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
       if (Effects.drawParticles) Effects.drawParticles(currentGs, dt);
       if (Effects.drawGroundEffectParticles) Effects.drawGroundEffectParticles(currentGs);
       if (Effects.drawProjectiles) Effects.drawProjectiles(currentGs, dt);
-      if (Effects.drawHelpFromAboveFog) Effects.drawHelpFromAboveFog(ctx, currentGs);
-      if (Effects.drawHelpFromAboveVapors) Effects.drawHelpFromAboveVapors(ctx, currentGs);
-
       // Draw specific ability special animation ticks
-      if (Effects.drawFrenziedDashAnimations) Effects.drawFrenziedDashAnimations(currentGs, dt);
       if (Effects.drawSummonWispAnimations) Effects.drawSummonWispAnimations(currentGs, dt);
-      if (Effects.drawLavaGlobAnimations) Effects.drawLavaGlobAnimations(currentGs, dt);
       if (Effects.drawGlacialWallAnimations) Effects.drawGlacialWallAnimations(currentGs, dt);
       if (Effects.drawIceShardsAnimations) Effects.drawIceShardsAnimations(currentGs, dt);
       if (Effects.drawFrostArrowAnimations) Effects.drawFrostArrowAnimations(currentGs, dt);
       if (Effects.drawGroundStompAnimations) Effects.drawGroundStompAnimations(currentGs, dt);
       if (Effects.drawChainOfDeathAnimations) Effects.drawChainOfDeathAnimations(currentGs, dt);
       if (Effects.drawFrostShowerAnimations) Effects.drawFrostShowerAnimations(currentGs, dt);
+      if (Effects.drawFireOrbAnimations) Effects.drawFireOrbAnimations(currentGs, dt);
+      if (Effects.drawFireStormAnimations) Effects.drawFireStormAnimations(currentGs, dt);
       if (Effects.drawAvalancheChargeAnimations) Effects.drawAvalancheChargeAnimations(currentGs, dt);
       if (Effects.drawChiOrbAnimations) Effects.drawChiOrbAnimations(currentGs, dt);
       if (Effects.drawShatterstrikeAnimations) Effects.drawShatterstrikeAnimations(currentGs, dt);
       if (Effects.drawCounterStanceAnimations) Effects.drawCounterStanceAnimations(currentGs, dt);
       if (Effects.drawGlacialBoltAnimations) Effects.drawGlacialBoltAnimations(currentGs, dt);
       if (Effects.drawMagmaBoltAnimations) Effects.drawMagmaBoltAnimations(currentGs, dt);
-      if (Effects.drawPummelKnockbackAnimations) Effects.drawPummelKnockbackAnimations(currentGs, dt);
       if (Effects.drawVentAnimations) Effects.drawVentAnimations(currentGs, dt);
       if (Effects.drawAColdFarewellAnimations) Effects.drawAColdFarewellAnimations(currentGs, dt);
       if (Effects.drawObsidianPillarAnimations) Effects.drawObsidianPillarAnimations(currentGs, dt);

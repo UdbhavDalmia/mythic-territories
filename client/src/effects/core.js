@@ -22,7 +22,6 @@ export function getEffectsCtx() {
 
 export const drawAttackTexts = (gs, dt) => Particles.drawAttackTexts(ctx, gs, dt);
 export const drawGroundEffectParticles = gs => Terrain.drawGroundEffectParticles(ctx, gs);
-export const drawMarkOfCinderSparks = (gs, dt) => Particles.drawMarkOfCinderSparks(ctx, gs, dt);
 export const drawParticles = (gs, dt) => Particles.drawParticles(ctx, gs, dt);
 export const drawProjectiles = (gs, dt) => Particles.drawProjectiles(ctx, gs, dt);
 
@@ -97,7 +96,6 @@ export function renderEffects(ctxParam) {
 export const drawGlacialWallBlock = (...a) => Terrain.drawGlacialWallBlock(...a);
 export const drawBurningGroundBlock = (...a) => Terrain.drawBurningGroundBlock(...a);
 export const drawSnareTrapBlock = (...a) => Terrain.drawSnareTrapBlock(...a);
-export const drawIcyGroundBlock = (...a) => Terrain.drawIcyGroundBlock(...a);
 export const drawMagmaShardsBlock = (...a) => Terrain.drawMagmaShardsBlock(...a);
 
 // ── Ability cast-frame animations ──

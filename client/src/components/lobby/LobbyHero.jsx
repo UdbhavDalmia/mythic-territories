@@ -20,15 +20,15 @@ function LobbyHero({
   };
 
   return (
-    <main className="relative z-10 w-full grow flex flex-col items-center justify-center px-4 py-6 text-center">
+    <main className="relative z-10 w-full grow flex flex-col items-center justify-center px-4 py-3 sm:py-6 text-center">
       <RecoverableSessionBanner
         recoverableSession={recoverableSession}
         handleResumeSession={handleResumeSession}
         handleAbandonSession={handleAbandonSession}
       />
 
-      <div className="flex flex-col items-center mb-4 sm:mb-8 text-center">
-        <div className="mb-3 sm:mb-5 flex items-center gap-3 font-label-caps text-[10px] sm:text-xs tracking-[0.3em] text-on-surface-variant">
+      <div className="flex flex-col items-center mb-2 sm:mb-8 text-center">
+        <div className="mb-2 sm:mb-5 flex items-center gap-3 font-label-caps text-[10px] sm:text-xs tracking-[0.3em] text-on-surface-variant">
           <span className="h-px w-8 bg-ice-light/50" />
           <Swords className="h-3.5 w-3.5 text-ember-gold" aria-hidden="true" />
           Frost versus Ash
@@ -51,7 +51,7 @@ function LobbyHero({
         </h1>
         <p
           ref={subtitleRef}
-          className="home-subtitle mt-3 sm:mt-5 max-w-2xl text-sm sm:text-xl md:text-2xl leading-relaxed text-slate-200/90"
+          className="home-subtitle mt-2 sm:mt-5 max-w-2xl text-sm sm:text-xl md:text-2xl leading-relaxed text-slate-200/90"
         >
           Command{' '}
           <span className="home-subtitle-frost">
@@ -78,7 +78,13 @@ function LobbyHero({
           </span>
           <ChevronRight className="h-5 w-5 text-ember-gold transition-transform group-hover:translate-x-1" aria-hidden="true" />
         </button>
-        <p className="mt-4 font-label-caps text-[10px] sm:text-xs tracking-[0.22em] text-on-surface-variant/70">
+        <p
+          className="mt-2.5 sm:mt-4 font-label-caps text-[10px] sm:text-xs font-semibold tracking-[0.22em]"
+          style={{
+            color: '#fff4d6',
+            textShadow: '0 1px 2px rgba(0,0,0,1), 0 0 6px rgba(0,0,0,0.95), 0 2px 12px rgba(0,0,0,0.95)'
+          }}
+        >
           Local and online battles
         </p>
       </div>

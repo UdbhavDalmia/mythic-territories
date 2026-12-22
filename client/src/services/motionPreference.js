@@ -3,13 +3,15 @@
  * In-memory caching avoids repeated localStorage reads and media-query evaluations.
  */
 
+import { getSetting, setSetting } from './cookies.js';
+
 let cachedMotionMode = null;
 
 export function getMotionPreference() {
   if (cachedMotionMode !== null) return cachedMotionMode;
   if (typeof window === 'undefined') return 'full';
   try {
-    const saved = localStorage.getItem('mythic_motion_mode');
+    const saved = getSetting('mythic_motion_mode');
     if (saved === 'full' || saved === 'reduced') {
       cachedMotionMode = saved;
       return cachedMotionMode;
@@ -30,7 +32,7 @@ export function applyMotionPreference(mode) {
     document.documentElement.classList.remove('reduced-motion');
   }
   try {
-    localStorage.setItem('mythic_motion_mode', mode);
+    setSetting('mythic_motion_mode', mode);
   } catch {
     // Graceful fallback on restricted storage
   }

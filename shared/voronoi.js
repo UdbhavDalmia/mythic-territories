@@ -26,7 +26,7 @@ export const MAP_BOUNDS = {
  */
 export function getPieceInfluenceRadius(piece, synergy = null, gameState = null) {
   if (!piece) return 1.4;
-  const strength = Number(piece.strength ?? piece.stats?.strength ?? piece.power) || 2;
+  const strength = Number(piece.strength ?? piece.stats?.strength) || 2;
   const control = gameState
     ? getEffectiveControl(piece, gameState)
     : Number(piece.stats?.control ?? piece.control) || 0.1;
@@ -69,7 +69,7 @@ export function getPieceTerritoryWeight(piece, synergy = null, gameState = null)
     : Number(piece.stats?.control ?? piece.control) || 0.1;
   const strength = gameState
     ? getEffectiveStrength(piece, gameState)
-    : Number(piece.strength ?? piece.stats?.strength ?? piece.power) || 2;
+    : Number(piece.strength ?? piece.stats?.strength) || 2;
   const isLeader = piece.key && (piece.key.includes('Lord') || piece.key.includes('Tyrant'));
   
   // Weight in normalized [0, 10] space (where tile spacing is 1.0)
@@ -193,7 +193,7 @@ export function computePowerDiagram(pieces = [], bounds = MAP_BOUNDS, gameState 
       weight,
       radius,
       synergy,
-      // Bounded territory: starts with an influence envelope around unit according to power
+      // Bounded territory: starts with an influence envelope around unit according to strength
       polygon: basePoly,
       // Visual rendering polygon: only clipped against opposing factions so friendly units merge organically
       renderPolygon: basePoly.slice(),
@@ -454,7 +454,7 @@ export function isPointInPolygon(px, py, poly) {
 }
 
 /**
- * Maps grid positions (r, c) to the owning faction based on the Voronoi power field.
+ * Maps grid positions (r, c) to the owning faction based on the Voronoi influence field.
  * Only positions covered by a unit's territorial envelope are occupied; unoccupied
  * terrain remains neutral.
  */

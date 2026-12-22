@@ -6,7 +6,6 @@ describe('Frost Lord Unit Domain Tests', () => {
   it('manifest contains correct metadata, stats, and abilities', () => {
     assert.equal(FrostLordUnit.key, 'snowFrostLord');
     assert.equal(FrostLordUnit.team, 'snow');
-    assert.equal(FrostLordUnit.role, 'Tyrant');
     assert.equal(FrostLordUnit.stats.stats.hp, 13);
     assert.equal(FrostLordUnit.stats.stats.strength, 4.5);
     assert.ok(FrostLordUnit.abilities.FrostfallBlessing);

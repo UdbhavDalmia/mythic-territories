@@ -1,6 +1,6 @@
 /* ==========================================================================
    SECTION 1: POWER CALCULATION (LEGACY)
-   Determines a unit's true combat power by aggregating base stats, boosts,
+   Determines a unit's true combat strength by aggregating base stats, boosts,
    debuffs, terrain modifiers, and faction passives.
    Kept for badge rendering, AI scoring, and backwards-compatibility.
    ========================================================================== */
@@ -50,11 +50,11 @@ export function getEffectivePower(
     piece.stuck > 0 ||
     piece.isTrapped ||
     piece.isCounterStance ||
-    (piece.key === "snowIceWisp" && (piece.power || 0) <= 0)
+    (piece.key === "snowIceWisp" && (piece.strength || 0) <= 0)
   )
     return 0;
 
-  let basePower = safe(piece.power);
+  let basePower = safe(piece.strength);
   const powerDynamicStats = getUnitDynamicStats(piece, gameState);
   if (powerDynamicStats?.strengthOverride !== undefined) {
     basePower = powerDynamicStats.strengthOverride;
@@ -65,17 +65,10 @@ export function getEffectivePower(
   (gameState.temporaryBoosts || [])
     .filter((b) => b.pieceId === piece.id)
     .forEach((b) => {
-      if (
-        ["FrostArmor", "KindleArmor", "AegisDefense"].includes(b.name) &&
-        combatRole !== "defending"
-      )
-        return;
-      else if (b.name === "HuntersRage" && combatRole !== "attacking") return;
-      else base += safe(b.amount);
+      if (b.name === "AegisDefense" && combatRole !== "defending") return;
+      base += safe(b.amount);
     });
 
-  if ((gameState.markedPieces || []).some((m) => m.targetId === piece.id))
-    base -= C.ABILITY_VALUES.MarkOfCinder?.powerDebuff || 0;
   (gameState.debuffs || [])
     .filter((x) => x.pieceId === piece.id)
     .forEach((d) => {
@@ -98,23 +91,6 @@ export function getEffectivePower(
   )
     base -= C.TERRITORY_PASSIVES.DEBUFF_AMOUNT;
 
-  const oppTeam = piece.team === "snow" ? "ash" : "snow";
-  for (let r = -1; r <= 1; r++)
-    for (let c = -1; c <= 1; c++) {
-      if (r === 0 && c === 0) continue;
-      const adj = C.getPieceAt(
-        piece.row + r,
-        piece.col + c,
-        gameState.pieces
-      );
-      if (
-        adj?.team === oppTeam &&
-        adj.ability?.name === "Chilling Aura" &&
-        adj.ability.active
-      )
-        base -= C.ABILITY_VALUES.ChillingAura?.powerDebuff || 0;
-    }
-
   if (
     combatRole === "defending" &&
     gameState.factionPassives[piece.team]?.ascension?.HomeFieldAdvantage
@@ -136,7 +112,7 @@ export function getEffectivePower(
       (gameState.debuffs || []).some((d) => d.pieceId === opponent.id) ||
       (gameState.markedPieces || []).some((m) => m.targetId === opponent.id) ||
       opponent.stuck > 0 ||
-      opponent.isDazed
+      opponent.isRooted
     )
       base += C.ANCHOR_AURA_POWER;
   }
@@ -158,25 +134,26 @@ const SYNERGY_TIERS = {
   snowGlacialMage: "apex",
   ashAshTyrant: "apex",
   ashAshReaper: "apex",
-  ashMagmaSpitter: "apex",
+  ashObsidianBinder: "apex",
   // Middle 4 (Vanguard) per faction
   snowFrostArcher: "vanguard",
   snowYeti: "vanguard",
   snowGlacialBrute: "vanguard",
   snowIceWeaver: "vanguard",
   ashScorchPriest: "vanguard",
-  ashBlazeboundBeast: "vanguard",
-  ashMagmaProwler: "vanguard",
   ashMagmaShaper: "vanguard",
+  ashFurnaceGolem: "vanguard",
+  ashSlagMortar: "vanguard",
   // Bottom 3 (Light) per faction
   snowGlacierMonk: "light",
   snowIcebladeDuelist: "light",
   snowPermafrostRavager: "light",
-  ashRiftForger: "light",
-  ashAshStrider: "light",
-  ashCinderScout: "light",
+  ashAshblade: "light",
+  ashAshMimic: "light",
+  ashBloodWing: "light",
   // Summons
-  snowIceWisp: "summon"
+  snowIceWisp: "summon",
+  ashAshClone: "summon"
 };
 
 export function getSynergyTier(piece) {
@@ -354,9 +331,19 @@ export function getEffectiveStrength(piece, gameState, opponent = null) {
 
   // Base from strength stat
   let str = safe(piece.strength, 1);
-  const dynamicStats = getUnitDynamicStats(piece, gameState);
+  const dynamicStats = getUnitDynamicStats(piece, gameState, opponent);
   if (dynamicStats?.strengthOverride !== undefined) {
     str = dynamicStats.strengthOverride;
+  }
+  if (
+    opponent &&
+    typeof opponent.currentHp === "number" &&
+    opponent.currentHp > 0 &&
+    opponent.currentHp <= (opponent.maxHp || 1) * 0.5 &&
+    gameState?.factionPassives?.[piece.team]?.ascension?.ruthlessPursuit &&
+    getSynergyTier(piece) === "light"
+  ) {
+    str += 0.5;
   }
 
   // Formation Synergy for weaker units
@@ -375,14 +362,13 @@ export function getEffectiveStrength(piece, gameState, opponent = null) {
     .filter((b) => b.pieceId === piece.id)
     .forEach((b) => {
       if (
-        b.name === "FrostArmor" ||
-        b.name === "KindleArmor" ||
         b.name === "AegisDefense" ||
-        b.name === "BloodlustAgi"
+        b.name === "BloodlustAgi" ||
+        b.name === "CinderReflex" ||
+        b.stat === "def"
       )
         return; // DEF-only / AGI-only boosts don't affect STR
-      else if (b.name === "HuntersRage") str += safe(b.amount); // always adds to STR
-      else str += safe(b.amount);
+      str += safe(b.amount);
     });
 
   // Dynamic Unit Passive Stats (e.g. Frost Duo)
@@ -410,23 +396,6 @@ export function getEffectiveStrength(piece, gameState, opponent = null) {
       else if (d.type === "frostbite" && d.strDebuff > 0) str -= safe(d.strDebuff);
     });
 
-  if ((gameState.markedPieces || []).some((m) => m.targetId === piece.id))
-    str -= C.ABILITY_VALUES.MarkOfCinder?.powerDebuff || 0;
-
-  // Chilling Aura debuff from adjacent enemies
-  const oppTeam = piece.team === "snow" ? "ash" : "snow";
-  for (let r = -1; r <= 1; r++)
-    for (let c = -1; c <= 1; c++) {
-      if (r === 0 && c === 0) continue;
-      const adj = C.getPieceAt(piece.row + r, piece.col + c, gameState?.pieces || []);
-      if (
-        adj?.team === oppTeam &&
-        adj.ability?.name === "Chilling Aura" &&
-        adj.ability.active
-      )
-        str -= C.ABILITY_VALUES.ChillingAura?.powerDebuff || 0;
-    }
-
   // TargetedWeakness faction passive — bonus STR when attacking debuffed targets
   if (
     gameState?.factionPassives?.[piece.team]?.ascension?.TargetedWeakness &&
@@ -436,7 +405,7 @@ export function getEffectiveStrength(piece, gameState, opponent = null) {
       (gameState.debuffs || []).some((d) => d.pieceId === opponent.id) ||
       (gameState.markedPieces || []).some((m) => m.targetId === opponent.id) ||
       opponent.stuck > 0 ||
-      opponent.isDazed
+      opponent.isRooted
     )
       str += C.ANCHOR_AURA_POWER;
   }
@@ -463,16 +432,11 @@ export function getEffectiveDefense(piece, gameState) {
   // Shrine and anchor boosts also apply to defense
   def += safe(piece.shrineBoost) + safe(piece.anchorBoost);
 
-  // FrostArmor / KindleArmor / AegisDefense specifically boost defense
+  // AegisDefense specifically boosts defense
   (gameState?.temporaryBoosts || [])
     .filter((b) => b.pieceId === piece.id)
     .forEach((b) => {
-      if (
-        b.name === "FrostArmor" ||
-        b.name === "KindleArmor" ||
-        b.name === "AegisDefense"
-      )
-        def += safe(b.amount);
+      if (b.name === "AegisDefense") def += safe(b.amount);
     });
 
   // Ice Weaver Veteran (Glacial Fortress): +1 Defense while a Glacial Wall is active
@@ -516,10 +480,15 @@ export function getEffectiveDefense(piece, gameState) {
     }
   }
 
-  // Shatterfang / ArmorShred debuffs reduce Defence
+  // Shatterfang / ArmorShred / Scorch Priest debuffs reduce Defence
   for (const d of gameState?.debuffs || []) {
     if (!d || d.pieceId !== piece.id) continue;
-    if (d.name === "ShatterfangDef" || d.name === "ArmorShredDef") {
+    if (
+      d.name === "ShatterfangDef" ||
+      d.name === "ArmorShredDef" ||
+      d.name === "HeatWaveScorch" ||
+      d.name === "FireStormScorch"
+    ) {
       def -= safe(d.amount);
     }
   }
@@ -585,9 +554,9 @@ export function getEffectiveControl(piece, gameState) {
     }
   }
 
-  // Glacial Spread Ascension: +0.3 Territory Control for Snow units
+  // Glacial Spread Ascension: +0.1 Territory Control for Snow units
   if (gameState?.factionPassives?.[piece.team]?.ascension?.GlacialSpread) {
-    ctrl += 0.3;
+    ctrl += 0.1;
   }
 
   // Apply AColdFarewell Control Lock debuffs
@@ -658,19 +627,33 @@ export function computeCombatDamage(attacker, defender, gameState) {
     dmg = Math.max(0.1, dmg - 1);
   }
 
+  // Smokescreen (Ash Mimic Option B Ascension): Ash units take 0.5 less damage from ranged attacks (Range >= 2.5)
+  const defenderAsc = gameState?.factionPassives?.[defender?.team]?.ascension;
+  if (defender?.team === "ash" && defenderAsc?.smokescreen && attackerRange >= 2.5) {
+    dmg = Math.max(0.1, dmg - 0.5);
+  }
+
   // Predator's Instinct (Glacial Brute passive): +1 bonus damage (+1.5 with Executioner's Chill Veteran)
-  const isDefenderDazed = Boolean(defender?.isDazed) || (defender?.dazedFor || 0) > 0;
+  const isDefenderRooted = Boolean(defender?.isRooted) || (defender?.rootedFor || 0) > 0;
   if (attacker?.key === "snowGlacialBrute") {
     const defMaxHp = defender?.maxHp ?? C.PIECE_TYPES[defender?.key]?.stats?.hp ?? 5;
     const defCurHp = typeof defender?.currentHp === "number" ? defender.currentHp : defMaxHp;
-    if (isDefenderDazed || defCurHp < defMaxHp * 0.5) {
+    if (isDefenderRooted || defCurHp < defMaxHp * 0.5) {
       dmg += (attacker.isVeteran || attacker.isVeteranExecutionersChill) ? 1.5 : 1;
     }
   }
 
-  // Shattered Guard (Glacial Brute Option B Ascension): +1 bonus damage vs Dazed enemies
-  if ((attackerAsc?.shatteredGuard || attackerAsc?.ShatteredGuard) && isDefenderDazed) {
+  // Shattered Guard (Glacial Brute Option B Ascension): +1 bonus damage vs Rooted enemies
+  if ((attackerAsc?.shatteredGuard || attackerAsc?.ShatteredGuard) && isDefenderRooted) {
     dmg += 1;
+  }
+
+  // Iron Shackles (Obsidian Binder Option B Ascension): +0.5 bonus damage vs Rooted or Tethered enemies
+  const isDefenderTethered = (gameState?.moltenTethers || []).some(
+    (mt) => mt && mt.duration > 0 && (mt.unitAId === defender?.id || mt.unitBId === defender?.id)
+  );
+  if (attackerAsc?.ironShackles && (isDefenderRooted || isDefenderTethered)) {
+    dmg += 0.5;
   }
 
   // Bloodlust Frenzy (Permafrost Ravager Veteran): +0.5 bonus damage against targets with shredded Defence
@@ -808,9 +791,27 @@ export function getEffectiveAgility(piece, gameState) {
     agi += dynamicStats.agilityBonus;
   }
 
-  // Glacial Spread Ascension: +0.2 Agility for Snow units
+  // Glacial Spread Ascension: +0.1 Agility for Snow units
   if (gameState?.factionPassives?.[piece.team]?.ascension?.GlacialSpread) {
-    agi += 0.2;
+    agi += 0.1;
+  }
+
+  // Phantom Vanguard (Ash Mimic Option A Ascension): +0.3 Agility for Tier-1 Ash units
+  if (
+    piece.team === "ash" &&
+    gameState?.factionPassives?.ash?.ascension?.phantomVanguard &&
+    getSynergyTier(piece) === "light"
+  ) {
+    agi += 0.3;
+  }
+
+  // Night Lunge (Blood Wing Option A Ascension): +0.1 Agility for Ash Tyrant and Tier-1 Ash units
+  if (
+    piece.team === "ash" &&
+    gameState?.factionPassives?.ash?.ascension?.nightLunge &&
+    (piece.key === "ashAshTyrant" || getSynergyTier(piece) === "light")
+  ) {
+    agi += 0.1;
   }
 
   // Apply temporary Agility boosts (e.g. Bloodlust Frenzy)
@@ -830,7 +831,8 @@ export function getEffectiveAgility(piece, gameState) {
         debuff.name === "ColdFarewellAgi" ||
         debuff.name === "FreezingGaleChill" ||
         debuff.name === "FreezingGaleAura" ||
-        debuff.name === "BitingCrosswindAgi"
+        debuff.name === "BitingCrosswindAgi" ||
+        debuff.name === "MoltenTetherAgi"
       ) {
         agi -= safe(debuff.amount);
       } else if (debuff.type === "frostbite" && debuff.agiDebuff > 0) {
@@ -882,7 +884,7 @@ export function getPieceAttackRadius(piece, gameState) {
 }
 
 export function getValidMoves(piece, gameState) {
-  if (!piece || piece.stuck > 0 || (piece.dazedFor ?? 0) > 0 || (piece.isDazed && piece.dazedFor === undefined) || piece.isTrapped) return [];
+  if (!piece || piece.stuck > 0 || (piece.rootedFor ?? 0) > 0 || (piece.isRooted && piece.rootedFor === undefined) || piece.isTrapped) return [];
   const moves = [],
     boardMap = gameState.pieces || [],
     debuffs = gameState.debuffs || [];

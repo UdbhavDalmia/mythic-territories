@@ -91,7 +91,7 @@ export function getPushbackDistance(target, baseDistance, gs) {
   if (target.key === "snowYeti" || target.isSteadfast || target.hasPermanentSteadfast) return 0;
   let ctrl = typeof target.control === "number" ? target.control : 0.1;
   if (gs?.factionPassives?.[target.team]?.ascension?.GlacialSpread) {
-    ctrl += 0.3;
+    ctrl += 0.1;
   }
   if (ctrl >= 1.0) return Math.max(0, baseDistance - 1);
   return baseDistance;
@@ -160,7 +160,7 @@ export function applyDebuffToPiece(target, sourceTeam, debuffSpec = {}, gs) {
     sourceTeam === "ash" &&
     gs.factionPassives?.snow?.ascension?.PermafrostAnchor
   ) {
-    if (nextRandom(gs) < 0.1) {
+    if (nextRandom(gs) < 0.25) {
       if (!gs.events) gs.events = [];
       gs.events.push({ type: "ANIMATION", name: "PermafrostResist", pieceId: target.id, r: target.row, c: target.col });
       return false;
@@ -168,18 +168,23 @@ export function applyDebuffToPiece(target, sourceTeam, debuffSpec = {}, gs) {
   }
 
   const kind = debuffSpec.type || "debuff";
-  if (kind === "daze") {
+  let isRefresh = false;
+  if (kind === "root") {
     if (target.isSteadfast) return false;
-    target.isDazed = true;
-    target.dazedFor = Math.max(target.dazedFor || 0, debuffSpec.duration || 1);
+    isRefresh = Boolean(target.isRooted && (target.rootedFor || 0) > 0);
+    target.isRooted = true;
+    target.rootedFor = Math.max(target.rootedFor || 0, debuffSpec.duration || 1);
   } else if (kind === "stuck") {
     if (target.isSteadfast) return false;
+    isRefresh = (target.stuck || 0) > 0;
     target.stuck = Math.max(target.stuck || 0, debuffSpec.duration || 1);
   } else if (kind === "marked") {
     gs.markedPieces = gs.markedPieces || [];
+    isRefresh = gs.markedPieces.some((m) => m.targetId === target.id && (m.duration || 0) > 0);
     gs.markedPieces.push({ targetId: target.id, duration: debuffSpec.duration || 2 });
   } else if (kind === "frostbite") {
     gs.debuffs = gs.debuffs || [];
+    isRefresh = gs.debuffs.some((d) => d.pieceId === target.id && d.type === "frostbite" && (d.duration || 0) > 0);
     gs.debuffs = gs.debuffs.filter((d) => !(d.pieceId === target.id && d.type === "frostbite"));
     gs.debuffs.push({
       pieceId: target.id,
@@ -191,21 +196,24 @@ export function applyDebuffToPiece(target, sourceTeam, debuffSpec = {}, gs) {
     });
   } else if (kind === "debuffEntry") {
     gs.debuffs = gs.debuffs || [];
+    const entryName = debuffSpec.name || "Debuff";
+    isRefresh = gs.debuffs.some((d) => d.pieceId === target.id && d.name === entryName && (d.duration || 0) > 0);
     gs.debuffs.push({
       pieceId: target.id,
-      name: debuffSpec.name || "Debuff",
+      name: entryName,
       amount: debuffSpec.amount || 0,
       duration: debuffSpec.duration || 1
     });
   }
 
-  // Soul Tax: Enemies debuffed by Ash take 1 unavoidable damage in all cases
+  // Soul Tax: Enemies newly debuffed by Ash take 0.5 unavoidable damage (ignores refreshes; bypasses Defence and Shields)
   if (
+    !isRefresh &&
     sourceTeam === "ash" &&
     target.team !== "ash" &&
     gs.factionPassives?.ash?.ascension?.SoulTax
   ) {
-    applyAbilityDamage(target, 1, gs, { bypassShields: true });
+    applyAbilityDamage(target, 0.5, gs, { bypassShields: true });
     if (target.currentHp <= 0) {
       gs.pendingCaptures = gs.pendingCaptures || [];
       gs.pendingCaptures.push({ capturedId: target.id, attackerId: null });

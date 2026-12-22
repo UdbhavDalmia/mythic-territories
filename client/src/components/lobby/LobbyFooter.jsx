@@ -19,8 +19,8 @@ function LobbyFooter({
   }, []);
 
   return (
-    <footer className="relative z-10 w-full flex flex-col items-center px-6 md:px-12 py-6 bg-gradient-to-t from-void-black via-void-black/80 to-transparent gap-5 font-label-caps">
-      <nav ref={footerLinksRef} aria-label="Game resources" className="flex flex-wrap justify-center gap-2 sm:gap-3 items-center">
+    <footer className="relative z-10 w-full flex flex-col items-center px-3 sm:px-6 md:px-12 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:py-6 mb-2 sm:mb-0 bg-gradient-to-t from-void-black via-void-black/80 to-transparent gap-2.5 sm:gap-5 font-label-caps">
+      <nav ref={footerLinksRef} aria-label="Game resources" className="flex flex-wrap justify-center gap-1.5 sm:gap-3 items-center">
         <a
           href="/notes"
           className="home-resource-link relative"
@@ -58,7 +58,7 @@ function LobbyFooter({
         </button>
       </nav>
       <div className="text-[10px] sm:text-xs tracking-wider text-on-surface-variant/60">
-        © 2026 Mythic Territories
+        © 2025–2026 Mythic Territories
       </div>
     </footer>
   );

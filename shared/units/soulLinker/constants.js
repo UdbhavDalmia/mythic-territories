@@ -4,7 +4,6 @@
 export const SOUL_LINKER_STATS = {
   key: "snowSoulLinker",
   name: "Soul Linker",
-  power: 3,
   stats: { hp: 9, def: 2, strength: 3, range: 1.4, agility: 1.8, control: 0.9 },
   ability: { name: "Fate Link", key: "FateLink" },
   veteranAbility: {
@@ -16,6 +15,5 @@ export const SOUL_LINKER_STATS = {
 
 export const SOUL_LINKER_IMAGE = "units/soulLinker.webp";
 export const SOUL_LINKER_VALUE = 700;
-export const SOUL_LINKER_ROLE = "Siphoner";
 export const SOUL_LINKER_PASSIVE_DESCRIPTION =
   'Cold Snap — When the linked enemy dies, Soul Linker heals 2 HP (excess healing becomes a 1-HP Frost Shield).';

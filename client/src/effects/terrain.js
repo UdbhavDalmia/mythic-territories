@@ -280,26 +280,6 @@ export function drawGlacialWallBlock(ctx, row, col, cellSize, gameState, duratio
   ctx.stroke();
 }
 
-export function drawIcyGroundBlock(ctx, row, col, cellSize) {
-  const x = col * cellSize; const y = row * cellSize;
-  // Simplified icy tile rendering without matrix save/restore overhead
-  const bgGradient = ctx.createLinearGradient(x, y, x + cellSize, y + cellSize);
-  bgGradient.addColorStop(0, 'rgba(110, 210, 255, 0.28)');
-  bgGradient.addColorStop(1, 'rgba(30, 120, 200, 0.6)');
-  ctx.fillStyle = bgGradient; ctx.fillRect(x, y, cellSize, cellSize);
-
-  // Light crack accents
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)'; ctx.lineWidth = 1; ctx.beginPath();
-  ctx.moveTo(x + cellSize * 0.2, y + cellSize * 0.2);
-  ctx.lineTo(x + cellSize * 0.8, y + cellSize * 0.35);
-  ctx.lineTo(x + cellSize * 0.3, y + cellSize * 0.7);
-  ctx.stroke();
-
-  // Subtle sheen without expensive composite operations
-  ctx.fillStyle = 'rgba(255,255,255,0.08)';
-  ctx.fillRect(x + cellSize * 0.05, y + cellSize * 0.05, cellSize * 0.25, cellSize * 0.6);
-}
-
 export function drawSnareTrapBlock(ctx, row, col, cellSize, age, team, playerTeam) {
   const isOwnTrap = team === playerTeam;
   if (!isOwnTrap && age >= 2) return;

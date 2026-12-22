@@ -80,11 +80,13 @@ export function generatePieceInfoHtml(piece, gameState) {
     BitingCrosswindAgi: 'Biting Crosswind (-AGI)',
     ShatterfangDef: 'Shatterfang (-DEF)',
     ArmorShredDef: 'Armor Shred (-DEF)',
+    HeatWaveScorch: 'Heat Wave (-DEF)',
+    FireStormScorch: 'Fire Storm (-DEF)',
     CripplingEdgeStr: 'Crippling Edge (-STR)',
     Hamstrung: 'Hamstrung'
   };
   const debuffs = [];
-  if ((gameState?.markedPieces || []).some(m => m.targetId === piece.id)) debuffs.push(`Marked (-${C.ABILITY_VALUES.MarkOfCinder.powerDebuff})`);
+  if ((gameState?.markedPieces || []).some(m => m.targetId === piece.id)) debuffs.push('Marked');
   (gameState?.debuffs || []).filter(d => d.pieceId === piece.id).forEach(debuff => {
     const label = DEBUFF_LABELS[debuff.name] || C.ABILITIES[debuff.name]?.name || debuff.name || 'Debuff';
     if (debuff.type === 'frostbite') {
@@ -97,16 +99,20 @@ export function generatePieceInfoHtml(piece, gameState) {
 
   const statuses = [];
   if (piece.stuck > 0) statuses.push(`Stuck (${piece.stuck} turns)`);
-  if ((piece.dazedFor ?? 0) > 0) statuses.push(`Dazed (${piece.dazedFor} ${piece.dazedFor === 1 ? 'turn' : 'turns'})`);
-  else if (piece.isDazed && piece.dazedFor === undefined) statuses.push('Dazed');
+  if ((piece.rootedFor ?? 0) > 0) statuses.push(`Rooted (${piece.rootedFor} ${piece.rootedFor === 1 ? 'turn' : 'turns'})`);
+  else if (piece.isRooted && piece.rootedFor === undefined) statuses.push('Rooted');
   if (piece.hasPriestsWard || piece.hasDefensiveWard) statuses.push("Priest's Ward (Blocks Ability)");
   if (piece.hasPermanentAegis) statuses.push('Permanent Aegis');
   if (piece.isCounterStance) {
     const reflectAmt = (piece.isVeteran || piece.isVeteranEnlightenedFocus) ? 2 : 1.5;
-    statuses.push(`Counter-Stance (Steadfast, Reflect ${reflectAmt} dmg + 1-turn Daze)`);
+    statuses.push(`Counter-Stance (Steadfast, Reflect ${reflectAmt} dmg + 1-turn Root)`);
   }
   if (piece.key === 'snowGlacierMonk' && piece.innerChillActive) {
     statuses.push('Inner Chill (+0.5 DEF)');
+  }
+  if (piece.key === 'ashFurnaceGolem') {
+    const maxHeat = (piece.isVeteran || piece.isVeteranPressurizedCore) ? 4 : 3;
+    statuses.push(`Heat: ${piece.heat || 0}/${maxHeat}`);
   }
   if (piece.ignoreDefAmount > 0) {
     statuses.push(`Duelist's Reflex (Ignores ${piece.ignoreDefAmount} DEF)`);

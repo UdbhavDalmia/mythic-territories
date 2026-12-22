@@ -20,7 +20,10 @@ export const RANGED_ATTACKER_KEYS = new Set([
   "snowGlacialMage",
   "snowIceWeaver",
   "snowFrostArcher",
-  "ashMagmaShaper"
+  "ashMagmaShaper",
+  "ashScorchPriest",
+  "ashSlagMortar",
+  "ashObsidianBinder"
 ]);
 export const isRangedAttacker = (pieceOrKey) => {
   const key = typeof pieceOrKey === "string" ? pieceOrKey : pieceOrKey?.key;
@@ -37,16 +40,17 @@ export const isRangedAttacker = (pieceOrKey) => {
    ========================================================================== */
 export const BOARD_IMAGE_KEYS = ["gameBackgroundSnow", "gameBackgroundAsh"];
 export const IMAGES = {
-  ashAshStrider: "units/blazeRunner.webp",
   ashAshTyrant: UNIT_REGISTRY.ashAshTyrant.image,
-  ashBlazeboundBeast: "units/hellHound.webp",
-  ashCinderScout: "units/cinderScout.webp",
-  ashMagmaProwler: "units/magmaProwler.webp",
-  ashMagmaSpitter: "units/magmaSpitter.webp",
+  ashAshblade: UNIT_REGISTRY.ashAshblade.image,
+  ashFurnaceGolem: UNIT_REGISTRY.ashFurnaceGolem.image,
+  ashObsidianBinder: UNIT_REGISTRY.ashObsidianBinder.image,
+  ashSlagMortar: UNIT_REGISTRY.ashSlagMortar.image,
+  ashAshMimic: UNIT_REGISTRY.ashAshMimic.image,
+  ashAshClone: UNIT_REGISTRY.ashAshMimic.image,
+  ashBloodWing: UNIT_REGISTRY.ashBloodWing.image,
   ashMagmaShaper: UNIT_REGISTRY.ashMagmaShaper.image,
-  ashRiftForger: "units/riftForger.webp",
   ashAshReaper: UNIT_REGISTRY.ashAshReaper.image,
-  ashScorchPriest: "units/scorchPriest.webp",
+  ashScorchPriest: UNIT_REGISTRY.ashScorchPriest.image,
   gameBackgroundAsh: "images/bg-game2.webp",
   gameBackgroundSnow: "images/bg-game.webp",
   iceShardsProjectile: "images/iceShardsProjectile.webp",
@@ -331,79 +335,20 @@ export { ABILITIES, ABILITY_VALUES };
 
 /* ==========================================================================
    SECTION 6: UNIT & FACTION REGISTRY
-   Base power values, ability assignments, and cost/value metrics.
+   Base stats, ability assignments, and cost/value metrics.
    ========================================================================== */
 export const PIECE_TYPES = {
-  ashAshStrider: {
-    name: "Ash Strider",
-    power: 1,
-    stats: { hp: 6, def: 1, strength: 2, range: 1, agility: 4, control: 0.1 },
-    ability: { name: "Scorched Retreat", key: "ScorchedRetreat" },
-    veteranAbility: {
-      key: "TacticalSwapAsh",
-      cooldown: ABILITY_VALUES.TacticalSwapAsh.cooldown
-    }
-  },
   ashAshTyrant: UNIT_REGISTRY.ashAshTyrant.stats,
-  ashBlazeboundBeast: {
-    name: "Blazebound Beast",
-    power: 3,
-    stats: { hp: 10, def: 3, strength: 3, range: 1, agility: 3, control: 0.1 },
-    ability: { name: "Hunter's Rage", key: "HuntersRage" },
-    veteranAbility: {
-      key: "BlazeLunge",
-      cooldown: ABILITY_VALUES.BlazeLunge.cooldown
-    }
-  },
-  ashCinderScout: {
-    name: "Cinder Scout",
-    power: 2,
-    stats: { hp: 6, def: 1, strength: 2, range: 1, agility: 4, control: 0.1 },
-    ability: { name: "Kindle Armor", key: "KindleArmor" },
-    veteranAbility: {
-      key: "CinderSurge",
-      cooldown: ABILITY_VALUES.CinderSurge.cooldown
-    }
-  },
-  ashMagmaProwler: {
-    name: "Magma Prowler",
-    power: 3,
-    stats: { hp: 8, def: 2, strength: 3, range: 1, agility: 3, control: 0.1 },
-    ability: { name: "Frenzied Dash", key: "FrenziedDash" },
-    veteranAbility: { name: "Frenzied Dash", key: "FrenziedDash" },
-  },
-  ashMagmaSpitter: {
-    name: "Magma Spitter",
-    power: 5,
-    stats: { hp: 6, def: 0, strength: 5, range: 4, agility: 2, control: 0.1 },
-    ability: { name: "Lava Glob", key: "LavaGlob" },
-    veteranAbility: {
-      key: "VolatileCinder",
-      cooldown: ABILITY_VALUES.VolatileCinder.cooldown
-    }
-  },
+  ashAshblade: UNIT_REGISTRY.ashAshblade.stats,
+  ashFurnaceGolem: UNIT_REGISTRY.ashFurnaceGolem.stats,
+  ashObsidianBinder: UNIT_REGISTRY.ashObsidianBinder.stats,
+  ashSlagMortar: UNIT_REGISTRY.ashSlagMortar.stats,
+  ashAshMimic: UNIT_REGISTRY.ashAshMimic.stats,
+  ashAshClone: UNIT_REGISTRY.ashAshMimic.cloneStats,
+  ashBloodWing: UNIT_REGISTRY.ashBloodWing.stats,
   ashMagmaShaper: UNIT_REGISTRY.ashMagmaShaper.stats,
-  ashRiftForger: {
-    name: "Rift Forger",
-    power: 2,
-    stats: { hp: 7, def: 1, strength: 2, range: 2, agility: 2.4, control: 0.6 },
-    ability: { name: "Unstable Ground", key: "UnstableGround" },
-    veteranAbility: {
-      key: "RiftBurst",
-      cooldown: ABILITY_VALUES.RiftBurst?.cooldown ?? 5
-    }
-  },
   ashAshReaper: UNIT_REGISTRY.ashAshReaper.stats,
-  ashScorchPriest: {
-    name: "Scorch Priest",
-    power: 2,
-    stats: { hp: 7, def: 1, strength: 2, range: 2, agility: 2, control: 0.1 },
-    ability: { name: "Mark of Cinder", key: "MarkOfCinder" },
-    veteranAbility: {
-      key: "SoulfireBurst",
-      cooldown: ABILITY_VALUES.SoulfireBurst.cooldown
-    }
-  },
+  ashScorchPriest: UNIT_REGISTRY.ashScorchPriest.stats,
   snowIcebladeDuelist: UNIT_REGISTRY.snowIcebladeDuelist.stats,
   snowGlacialMage: UNIT_REGISTRY.snowGlacialMage.stats,
   snowPermafrostRavager: UNIT_REGISTRY.snowPermafrostRavager.stats,
@@ -418,16 +363,17 @@ export const PIECE_TYPES = {
 };
 
 export const PIECE_VALUES = {
-  ashAshStrider: 150,
   ashAshTyrant: UNIT_REGISTRY.ashAshTyrant.value,
-  ashBlazeboundBeast: 300,
-  ashCinderScout: 150,
-  ashMagmaProwler: 300,
-  ashMagmaSpitter: 500,
+  ashAshblade: UNIT_REGISTRY.ashAshblade.value,
+  ashFurnaceGolem: UNIT_REGISTRY.ashFurnaceGolem.value,
+  ashObsidianBinder: UNIT_REGISTRY.ashObsidianBinder.value,
+  ashSlagMortar: UNIT_REGISTRY.ashSlagMortar.value,
+  ashAshMimic: UNIT_REGISTRY.ashAshMimic.value,
+  ashAshClone: 0,
+  ashBloodWing: UNIT_REGISTRY.ashBloodWing.value,
   ashMagmaShaper: UNIT_REGISTRY.ashMagmaShaper.value,
-  ashRiftForger: 250,
   ashAshReaper: UNIT_REGISTRY.ashAshReaper.value,
-  ashScorchPriest: 450,
+  ashScorchPriest: UNIT_REGISTRY.ashScorchPriest.value,
   snowIcebladeDuelist: UNIT_REGISTRY.snowIcebladeDuelist.value,
   snowGlacialMage: UNIT_REGISTRY.snowGlacialMage.value,
   snowPermafrostRavager: UNIT_REGISTRY.snowPermafrostRavager.value,
@@ -441,33 +387,6 @@ export const PIECE_VALUES = {
   snowSoulLinker: UNIT_REGISTRY.snowSoulLinker.value
 };
 
-export const TEAM_PIECES = {
-  ash: {
-    Brawler: "ashBlazeboundBeast",
-    Mage: "ashMagmaSpitter",
-    Mystic: UNIT_REGISTRY.ashMagmaShaper.key,
-    Priest: "ashScorchPriest",
-    Shaper: "ashRiftForger",
-    Siphoner: UNIT_REGISTRY.ashAshReaper.key,
-    Skirmisher: "ashAshStrider",
-    Striker: "ashCinderScout",
-    Tyrant: UNIT_REGISTRY.ashAshTyrant.key,
-    Warrior: "ashMagmaProwler"
-  },
-  snow: {
-    Brawler: UNIT_REGISTRY.snowYeti.key,
-    Mage: UNIT_REGISTRY.snowGlacialMage.key,
-    Mystic: UNIT_REGISTRY.snowGlacierMonk.key,
-    Priest: UNIT_REGISTRY.snowFrostArcher.key,
-    Shaper: UNIT_REGISTRY.snowIceWeaver.key,
-    Siphoner: UNIT_REGISTRY.snowSoulLinker.key,
-    Skirmisher: UNIT_REGISTRY.snowIcebladeDuelist.key,
-    Striker: UNIT_REGISTRY.snowPermafrostRavager.key,
-    Tyrant: UNIT_REGISTRY.snowFrostLord.key,
-    Warrior: UNIT_REGISTRY.snowGlacialBrute.key
-  }
-};
-
 /* ==========================================================================
    SECTION 7: MAP GENERATION & ASCENSION LOGIC
    Default starting layouts, territory parsing, and the dynamic buffs 
@@ -475,16 +394,16 @@ export const TEAM_PIECES = {
    ========================================================================== */
 export const SHAPES = {
   bottomLayout: [
-    [9, 0, "Tyrant"],
-    [9, 1, "Siphoner"],
-    [9, 2, "Brawler"],
-    [9, 3, "Shaper"],
-    [8, 0, "Mage"],
-    [8, 1, "Priest"],
-    [8, 2, "Skirmisher"],
-    [7, 0, "Warrior"],
-    [7, 1, "Striker"],
-    [6, 0, "Mystic"]
+    [9, 0, "snowFrostLord"],
+    [9, 1, "snowSoulLinker"],
+    [9, 2, "snowYeti"],
+    [9, 3, "snowIceWeaver"],
+    [8, 0, "snowGlacialMage"],
+    [8, 1, "snowFrostArcher"],
+    [8, 2, "snowIcebladeDuelist"],
+    [7, 0, "snowGlacialBrute"],
+    [7, 1, "snowPermafrostRavager"],
+    [6, 0, "snowGlacierMonk"]
   ],
   riftAreas: [],
   shrineArea: [
@@ -494,16 +413,16 @@ export const SHAPES = {
     [5, 5]
   ],
   topLayout: [
-    [0, 9, "Tyrant"],
-    [0, 8, "Brawler"],
-    [0, 7, "Shaper"],
-    [0, 6, "Priest"],
-    [1, 9, "Mage"],
-    [1, 8, "Siphoner"],
-    [1, 7, "Skirmisher"],
-    [2, 9, "Warrior"],
-    [2, 8, "Striker"],
-    [3, 9, "Mystic"]
+    [0, 9, "ashAshTyrant"],
+    [0, 8, "ashAshReaper"],
+    [0, 7, "ashFurnaceGolem"],
+    [1, 9, "ashObsidianBinder"],
+    [1, 8, "ashScorchPriest"],
+    [1, 7, "ashSlagMortar"],
+    [2, 9, "ashAshMimic"],
+    [2, 8, "ashAshblade"],
+    [2, 7, "ashBloodWing"],
+    [3, 9, "ashMagmaShaper"]
   ]
 };
 
@@ -520,7 +439,7 @@ export const ASCENSION_CHOICES = {
     },
     B: {
       name: "Cold Harvest",
-      passive: "Faction Passive: When an enemy unit dies, 1 random non-Leader, non-Wisp Snow teammate gains a 3-HP absorb shield.",
+      passive: "Faction Passive: When an enemy unit dies, 1 random non-Leader, non-Wisp Snow teammate gains a 1.5-HP absorb shield.",
       key: "ColdHarvest"
     }
   },
@@ -535,7 +454,7 @@ export const ASCENSION_CHOICES = {
     },
     B: {
       name: "Glacial Spread",
-      passive: "Faction Passive: All Snow units permanently gain +0.2 Agility and +0.3 Territory Control.",
+      passive: "Faction Passive: All Snow units permanently gain +0.1 Agility and +0.1 Territory Control.",
       key: "GlacialSpread"
     }
   },
@@ -550,7 +469,7 @@ export const ASCENSION_CHOICES = {
     },
     B: {
       name: "Permafrost Anchor",
-      passive: "Faction Passive: All Snow units gain a 10% chance to resist Ash team debuffs.",
+      passive: "Faction Passive: All Snow units gain a 25% chance to resist Ash team debuffs.",
       key: "PermafrostAnchor"
     }
   },
@@ -565,7 +484,7 @@ export const ASCENSION_CHOICES = {
     },
     B: {
       name: "Soul Tax",
-      passive: "Faction Passive: Enemies debuffed by Ash immediately take 1 unavoidable damage in all cases.",
+      passive: "Faction Passive: Enemies newly debuffed by Ash immediately take 0.5 unavoidable damage (ignores refreshes; bypasses Defence and Shields).",
       key: "SoulTax"
     }
   },
@@ -580,8 +499,113 @@ export const ASCENSION_CHOICES = {
     },
     B: {
       name: "Volcanic Slam",
-      passive: "Faction Passive: Whenever an Ash unit moves at least 2 tiles and attacks, it has a 50% chance to Daze the target for 1 turn.",
+      passive: "Faction Passive: Whenever an Ash unit moves at least 2 tiles and attacks, it has a 50% chance to Root the target for 1 turn.",
       key: "VolcanicSlam"
+    }
+  },
+  ashScorchPriest: {
+    unitName: "Scorch Priest",
+    A: {
+      name: "Ember Blessing",
+      team: {
+        ash: "Ash Tyrant and all ranged Ash allies (Range ≥ 2.5) permanently gain +0.5 Strength."
+      },
+      key: "EmberBlessing"
+    },
+    B: {
+      name: "Wildfire",
+      passive: "Faction Passive: All Ash damaging abilities deal +0.5 bonus damage.",
+      key: "Wildfire"
+    }
+  },
+  ashFurnaceGolem: {
+    unitName: "Furnace Golem",
+    A: {
+      name: "Afterburn",
+      team: {
+        ash: "Ash Tyrant and Melee Ash allies gain +0.5 Strength on their next attack after taking damage."
+      },
+      key: "Afterburn"
+    },
+    B: {
+      name: "Volatile Ash",
+      passive: "Faction Passive: Whenever an Ash unit is killed by a melee attack, it deals 1.0 unavoidable damage to the attacker.",
+      key: "VolatileAsh"
+    }
+  },
+  ashAshblade: {
+    unitName: "Ashblade",
+    A: {
+      name: "Ruthless Pursuit",
+      team: {
+        ash: "All Tier-1 Ash allies gain +0.5 Strength when attacking enemies at ≤50% HP."
+      },
+      key: "RuthlessPursuit"
+    },
+    B: {
+      name: "Cinder Reflex",
+      passive: "Faction Passive: Whenever an Ash unit scores a kill, it gains +1.0 Defence until the end of the opponent's next turn.",
+      key: "CinderReflex"
+    }
+  },
+  ashObsidianBinder: {
+    unitName: "Obsidian Binder",
+    A: {
+      name: "Shared Agony",
+      team: {
+        ash: "Whenever an Ash ability damages a debuffed enemy, deal 0.5 splash damage to 1 adjacent enemy."
+      },
+      key: "SharedAgony"
+    },
+    B: {
+      name: "Iron Shackles",
+      passive: "Faction Passive: Enemies Rooted or Tethered by Ash take +0.5 bonus damage from all Ash attacks.",
+      key: "IronShackles"
+    }
+  },
+  ashSlagMortar: {
+    unitName: "Slag Mortar",
+    A: {
+      name: "Shrapnel Shells",
+      team: {
+        ash: "All ranged Ash units (Range ≥ 2.5) deal 0.5 splash damage to 1 adjacent enemy on hit."
+      },
+      key: "ShrapnelShells"
+    },
+    B: {
+      name: "Siegebreaker",
+      passive: "Faction Passive: Ash attacks and abilities deal +1.0 bonus damage against Glacial Walls and shielded enemies.",
+      key: "Siegebreaker"
+    }
+  },
+  ashAshMimic: {
+    unitName: "Ash Mimic",
+    A: {
+      name: "Phantom Vanguard",
+      team: {
+        ash: "All Tier-1 Ash units permanently gain +0.3 Agility."
+      },
+      key: "PhantomVanguard"
+    },
+    B: {
+      name: "Smokescreen",
+      passive: "Faction Passive: Ash units take 0.5 less damage from ranged attacks (Range ≥ 2.5).",
+      key: "Smokescreen"
+    }
+  },
+  ashBloodWing: {
+    unitName: "Blood Wing",
+    A: {
+      name: "Night Lunge",
+      team: {
+        ash: "Ash Tyrant and Tier-1 Ash allies permanently gain +0.1 Agility."
+      },
+      key: "NightLunge"
+    },
+    B: {
+      name: "Siphoning Embers",
+      passive: "Faction Passive: Ash units heal 0.5 HP whenever they score a kill.",
+      key: "SiphoningEmbers"
     }
   },
   snowYeti: {
@@ -589,7 +613,7 @@ export const ASCENSION_CHOICES = {
     A: {
       name: "Avalanche Vanguard",
       team: {
-        snow: "Frost Lord and all melee Snow allies (Range ≤ 1.5) permanently gain +1 HP and +0.5 Strength."
+        snow: "Frost Lord and all melee Snow allies (Range ≤ 1.5) permanently gain +0.5 Strength."
       },
       key: "AvalancheVanguard"
     },
@@ -610,7 +634,7 @@ export const ASCENSION_CHOICES = {
     },
     B: {
       name: "Shattered Guard",
-      passive: "Faction Passive: Attacks by Snow units against Dazed enemies deal +1 bonus damage.",
+      passive: "Faction Passive: Attacks by Snow units against Rooted enemies deal +1 bonus damage.",
       key: "ShatteredGuard"
     }
   },
@@ -619,7 +643,7 @@ export const ASCENSION_CHOICES = {
     A: {
       name: "Tailwind of Winter",
       team: {
-        snow: "All ranged Snow allies (Range ≥ 2.5, excluding Frost Lord) permanently gain +0.3 Agility and +0.5 Range."
+        snow: "All ranged Snow allies (Range ≥ 2.5, excluding Frost Lord) permanently gain +0.5 Agility and +0.5 Range."
       },
       key: "TailwindOfWinter"
     },
@@ -673,174 +697,14 @@ export const ASCENSION_CHOICES = {
       passive: "Faction Passive: Whenever any Snow unit takes damage from an enemy attack, there is a 20% chance to reflect 1 damage back to the attacker.",
       key: "ChiResonance"
     }
-  },
-
-  // ─── Legacy Role-Keyed Ascensions (For Non-Reworked Units) ────────────────
-  Shaper: {
-    A: {
-      name: "Master of Creation",
-      team: {
-        snow: "Leader gains Mini-Glacial Wall.",
-        ash: "Leader gains Mini-Unstable Ground."
-      },
-      key: "MasterOfCreation"
-    },
-    B: {
-      name: "Territorial Claim",
-      passive: "Faction Passive: Capture +2 adjacent squares on kill.",
-      key: "TerritorialClaim"
-    }
-  },
-  Brawler: {
-    A: {
-      name: "Unstoppable Force",
-      team: {
-        snow: "Rampaging Yeti gains Steadfast (Immune to Daze, Stuck, Push/Pull).",
-        ash: "Blazebound Beast gains Steadfast (Immune to Daze, Stuck, Push/Pull)."
-      },
-      key: "UnstoppableForce"
-    },
-    B: {
-      name: "Vengeance",
-      passive: "Faction Passive: Enemy is Marked for 2 turns on vanquish.",
-      key: "Vengeance"
-    }
-  },
-  Skirmisher: {
-    A: {
-      name: "Lethal Precision",
-      team: {
-        snow: "Arctic Trapper gains +1 Power.",
-        ash: "Ash Strider Base Power becomes 2."
-      },
-      key: "LethalPrecision"
-    },
-    B: {
-      name: "Hit and Run",
-      passive:
-        "Faction Passive: New capture grants Entrenched (wins combat tie).",
-      key: "HitAndRun"
-    }
-  },
-  Mystic: {
-    A: {
-      name: "Elemental Harmony",
-      team: {
-        snow: "Hoarfrost Mystic: Frigid Path leaves an extended frost hazard.",
-        ash: "Scorch Priest / Magma Shaper: Mark of Cinder deals 1 damage on application."
-      },
-      key: "ElementalHarmony"
-    },
-    B: {
-      name: "Arcane Attunement",
-      passive: "Faction Passive: Siphoners may draw energy on friendly territory.",
-      key: "ArcaneAttunement"
-    }
-  },
-  Siphoner: {
-    A: {
-      name: "Arcane Attunement",
-      team: {
-        snow: "Soul Linker empowers allied defenses on link.",
-        ash: "Ash Reaper empowers offensive pressure on toll."
-      },
-      key: "ArcaneAttunement"
-    },
-    B: {
-      name: "Vengeance",
-      passive: "Faction Passive: Enemy is Marked for 2 turns on vanquish.",
-      key: "Vengeance"
-    }
-  },
-  Mage: {
-    A: {
-      name: "Primal Power",
-      team: {
-        snow: "Glacial Mage: Summoned Ice Wisps start with 1 Power.",
-        ash: "Magma Spitter: Lava Glob can target units up to Power 3."
-      },
-      key: "PrimalPower"
-    },
-    B: {
-      name: "Magical Supremacy",
-      passive: "Faction Passive: Lose combat tie: Banished, -1 Power, Dazed.",
-      key: "MagicalSupremacy"
-    }
-  },
-  Striker: {
-    A: {
-      name: "Acrobatic Tactics",
-      team: {
-        snow: "Frostbite Stalker is Acrobat (jumps over ally).",
-        ash: "Cinder Scout: Acrobat (jumps over ally)."
-      },
-      key: "AcrobaticTactics"
-    },
-    B: {
-      name: "Targeted Weakness",
-      passive:
-        "Faction Passive: Attack debuffed enemy gains +1 Power (Attacking only).",
-      key: "TargetedWeakness"
-    }
-  },
-  Warrior: {
-    A: {
-      name: "Rampage",
-      team: {
-        snow: "Glacial Brute: Gains Rampage offensive charge momentum.",
-        ash: "Magma Prowler: Frenzied Dash jumps over allies."
-      },
-      key: "Rampage"
-    },
-    B: {
-      name: "Home-Field Advantage",
-      passive:
-        "Faction Passive: Units defending on starting squares gain +1 Power.",
-      key: "HomeFieldAdvantage"
-    }
-  },
-  Priest: {
-    A: {
-      name: "Leader's Ward",
-      team: {
-        snow: "Frost Lord gains Priest's Ward (blocks first enemy ability).",
-        ash: "Ash Tyrant gains Priest's Ward (blocks first enemy ability)."
-      },
-      key: "LeadersWard"
-    },
-    B: {
-      name: "Martyrdom",
-      passive:
-        "Faction Passive: Vanquished unit Dazes the attacker for 2 turns.",
-      key: "Martyrdom"
-    }
   }
 };
 
 export const ABILITY_DESCRIPTIONS = {
-  ScorchedRetreat: 'Move 1 square backward and create an Unstable Ground hazard on the square you left.',
-  HuntersRage: 'Gain +1 Power (attacking only) for 2 rounds.',
-  KindleArmor: 'Grants an adjacent ally +1 Power (defending only) for 2 rounds.',
   SummonIceWisp: 'Summons an Ice Wisp (STR 0, HP 2, CTRL 0.4; STR 1 when Glacial Mage is Veteran) to an empty square within 4 squares.',
-  Hamstring: 'An adjacent enemy cannot move diagonally for 1 round.',
-  FrostArmor: 'Gain +1 Defense/Power (defending only) for 3 turns.',
   GlacialWall: 'Select 3 connected points (each within 1.5 tiles of the caster or previous point) to raise an impassable 6-turn ice wall arc (8 turns when Veteran).',
-  FrenziedDash: 'Move 2 squares in a straight line to an empty square. Cannot capture.',
-  LavaGlob: 'Deals 1 permanent damage to an enemy with base power 1 or 2, within 4 squares.',
   ObsidianPillar: 'Spawns an Obsidian Pillar: deals damage and pushback to enemies, works as cover, and forms an Obsidian Shield when targeting allies.',
-  Pummel: 'Pushes an adjacent enemy back 1-2 squares and Dazes them.',
   UnstableGround: 'Make an empty square within 4 squares hazardous.',
-  MarkOfCinder: 'Mark an enemy within 2 squares, reducing its power by 1. Lasts 3 turns.',
-  ChillingAura: 'Activates an aura that reduces the power of adjacent enemies by 1. Lasts 3 turns.',
-  DistractingRoar: 'Reduce effective power of an adjacent enemy by 1 for 1 round.',
-  BlazeLunge: 'Move up to 2 squares in a straight line to an empty square adjacent to an enemy.',
-  CinderSurge: 'Removes all debuffs from an adjacent friendly unit.',
-  IcyShift: 'Swap positions with any unit within 2 squares; both are Dazed for 1 turn.',
-  FrostStomp: 'Daze any adjacent enemy unit for 1 turn.',
-  GlacialBeacon: 'Target empty square within 3; next enemy there is Dazed 1 turn.',
-  VolatileCinder: 'Deals 1 permanent damage to an enemy within 3 squares Marked by Cinder.',
-  HardenedIce: 'Grants an adjacent ally Steadfast for 2 full rounds.',
-  SoulfireBurst: 'Detonates a nearby Unstable Ground, dealing 1 damage to adjacent units.',
   FrostfallBlessing: 'Blesses a target area (Range 2.5, Radius 2) for 5 turns: deals 2 damage/turn to enemies, heals non-Leader allies 1 HP/turn, and grants allies a 1-HP Frost Shield (2 turns) on cast.',
   ReignOfFire: 'Directional cone (Range 2.5) deals 2 damage to enemies; deals 1 damage to allies but grants them +2 Strength for 3 turns.',
   FateLink: 'Links an ally and an enemy (both within Range 3) for 4 turns: any damage the ally takes is also dealt directly to the enemy.',
@@ -849,15 +713,27 @@ export const ABILITY_DESCRIPTIONS = {
   GroundStomp: 'Stomps the target area (Radius 1.5), dealing 2 damage to enemies caught inside and applying Frostbite (-0.5 Strength, -0.3 Agility for 2 turns).',
   ChainOfDeath: 'Hurls a chained ice hook (Range 3.5), pulling the enemy adjacent to Glacial Brute, dealing 1 damage (1.5 Veteran), and Dazing them for 1 turn.',
   FrostShower: 'Rains ice arrows (Range 3.2, Radius 1.5; Radius 2.0 Veteran), dealing 4 base damage minus target Defence and claiming the center tile for Frost.',
+  FireStorm: 'Calls down sacred fire (Range 3.2, Radius 1.5; Radius 2.0 Veteran), dealing 4 base damage minus target Defence, scorching -1 Defence for 2 turns, and creating Unstable Ground on the center tile.',
+  FurnaceBeam: 'Fires an infinite-range straight-line beam across the board (Cooldown 4, requires ≥1 Heat), dealing (2 + 0.5 × Heat) damage reduced by target Defence (6 / (DEF + 6), min 0.5) to all enemies in the line and consuming all Heat.',
+  PressurizedCore: 'Veteran Passive: Max Heat increases from 3 to 4 (up to 3.5 Strength), and Furnace Beam heals 0.5 HP per Heat spent.',
+  ExecutionersMomentum: 'Veteran Passive: Scoring a kill heals 1.5 HP and increases Fade Into Ash disengage range from 1.5 to 2.5 tiles.',
+  MoltenTether: 'Links an enemy within 3 tiles to another enemy within 2.5 tiles (or Obsidian Binder), yanking the second 1 tile closer. For 2 turns (3 Veteran), linked units cannot move >2 tiles apart, lose 0.5 Agility (-0.8 Veteran), and echo 50% (65% Veteran) damage. If either dies, Chain Snap deals 2.0 unavoidable damage and Roots the survivor for 1 turn.',
+  SoulforgedLinks: 'Veteran Passive: Molten Tether lasts 3 turns, echoes 65% damage, and slows by -0.8 Agility.',
+  HeavyPayload: 'Veteran Passive: Slag Mortar splash damage increases from 0.8 to 1.2 and minimum blind-spot range shrinks from 1.5 to 1.2 tiles.',
+  ShadowProjection: 'Spawns an Ash Clone (3 HP, 1 Def, 3 turns; 4 HP, 1.5 Def, 4 turns Veteran) on an adjacent empty tile. The Clone marches 1 tile toward the nearest enemy each turn; if destroyed, the attacker is Rooted for 1 turn and takes 1.0 unavoidable burn damage (1.5 Veteran).',
+  DoubleVision: 'Veteran Passive: Ash Clone has 4 HP, 1.5 Def, lasts 4 turns, and Backfire deals 1.5 damage.',
+  CinderSwarm: 'Sends a wave of night-embers in a line (Range 2.5, Cooldown 3), dealing 1.5 damage (2.0 Veteran) to enemies hit and healing 0.5 HP (0.8 Veteran) per enemy hit.',
+  CreepyHarvest: 'Veteran Passive: Cinder Swarm deals 2.0 damage and heals 0.8 HP per enemy hit.',
   Shatterstrike: 'Strikes an adjacent enemy, ignoring 100% of enemy Defence (+1 bonus damage when Veteran) and stealing 0.5 Strength for 2 turns.',
   AvalancheCharge: 'Charges in a straight line (up to Range 4), smashing Glacial Walls and Obsidian Pillars, dealing 2 damage (2.5 Veteran), and knocking enemies aside 1 tile.',
-  CounterStance: 'Toggle stance: levitates in place (cannot move, can still attack at range), gaining +2 Defence and push immunity (Steadfast). Attackers take 1.5 unavoidable damage (2.0 Veteran) and are Dazed for 1 turn. Cast again to exit.',
+  CounterStance: 'Toggle stance: levitates in place (cannot move, can still attack at range), gaining +2 Defence and push immunity (Steadfast). Attackers take 1.5 unavoidable damage (2.0 Veteran) and are Rooted for 1 turn. Cast again to exit.',
   PermafrostPlating: 'Veteran Passive: Yeti permanently gains +1 Defence.',
   WispEnhancement: 'Veteran Passive: Existing and summoned Ice Wisps gain +1 HP, +1 Defence, and 1 Strength (allowing attacks).',
   SoulAnchor: 'Veteran Passive: Fate Link lasts +1 turn (5 turns total) and Cold Snap heals +1 extra HP (3 HP total).',
   GlacialFortress: 'Veteran Passive: Ice Weaver gains +1 Defence while any Glacial Wall is active, and cast walls last 8 turns instead of 6.',
   ExecutionersChill: 'Veteran Passive: Predator\'s Instinct bonus damage increases to +1.5 and Chain of Death deals 1.5 damage.',
   EyeOfTheBlizzard: 'Veteran Passive: Frost Shower radius increases from 1.5 to 2.0 tiles.',
+  HeartOfTheInferno: 'Veteran Passive: Fire Storm radius increases from 1.5 to 2.0 tiles, and Heat Wave aura burn increases from 0.5 to 1.0 damage.',
   WintersEdge: 'Veteran Passive: Shatterstrike deals +1 bonus damage and Hit and Run can step diagonally as well as orthogonally.',
   BloodlustFrenzy: 'Veteran Passive: Avalanche Charge deals 2.5 damage and grants +0.3 Agility per enemy hit for 2 turns; basic attacks deal +0.5 bonus damage against Defence-shredded targets.',
   EnlightenedFocus: 'Veteran Passive: Counter-Stance reflects 2.0 unavoidable damage and heals Glacier Monk for 1.5 HP when activated.'
@@ -876,7 +752,13 @@ export const PASSIVE_DESCRIPTIONS = {
   snowFrostArcher: UNIT_REGISTRY.snowFrostArcher.passiveDescription,
   snowIcebladeDuelist: UNIT_REGISTRY.snowIcebladeDuelist.passiveDescription,
   snowPermafrostRavager: UNIT_REGISTRY.snowPermafrostRavager.passiveDescription,
-  snowGlacierMonk: UNIT_REGISTRY.snowGlacierMonk.passiveDescription
+  snowGlacierMonk: UNIT_REGISTRY.snowGlacierMonk.passiveDescription,
+  ashScorchPriest: UNIT_REGISTRY.ashScorchPriest.passiveDescription,
+  ashFurnaceGolem: UNIT_REGISTRY.ashFurnaceGolem.passiveDescription,
+  ashAshblade: UNIT_REGISTRY.ashAshblade.passiveDescription,
+  ashSlagMortar: UNIT_REGISTRY.ashSlagMortar.passiveDescription,
+  ashAshMimic: UNIT_REGISTRY.ashAshMimic.passiveDescription,
+  ashBloodWing: UNIT_REGISTRY.ashBloodWing.passiveDescription
 };
 
 export { UNIT_REGISTRY, getUnit } from './units/registry.js';

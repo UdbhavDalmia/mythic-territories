@@ -24,7 +24,7 @@ export function updateVoronoiState(gs = gameState, force = false) {
   if (!gs || !gs.pieces) return;
   const ascFlags = `${gs.factionPassives?.snow?.ascension?.GlacialSpread ? 1 : 0}`;
   const newPiecesKey = `${ascFlags}|` + gs.pieces
-    .map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.power},${getEffectiveControl(p, gs)},${getEffectiveStrength(p, gs)},${p.isVeteran ? 1 : 0}`)
+    .map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${getEffectiveControl(p, gs)},${getEffectiveStrength(p, gs)},${p.isVeteran ? 1 : 0}`)
     .join('|');
   if (!force && gs._voronoiKey === newPiecesKey && gs.voronoiData && Array.isArray(gs.voronoiData.cells) && gs.snowTerritory && gs.ashTerritory) {
     gs._piecesKey = newPiecesKey;
@@ -99,9 +99,9 @@ export function checkSpecialTerrains(p, r, c, gs = gameState) {
   if (trapIndex !== -1) {
     const trap = gs.specialTerrains[trapIndex];
     if (trap.type === "beacon" && p.team !== "snow") {
-      p.isDazed = true;
-      p.dazedFor = Math.max(p.dazedFor || 0, 2);
-      flash(`${C.PIECE_TYPES[p.key].name} triggered a Glacial Beacon and is Dazed!`, "neutral", gs);
+      p.isRooted = true;
+      p.rootedFor = Math.max(p.rootedFor || 0, 2);
+      flash(`${C.PIECE_TYPES[p.key].name} triggered a Glacial Beacon and is Rooted!`, "neutral", gs);
       gs.specialTerrains.splice(trapIndex, 1);
     } else if (trap.type === "magmaShards" && p.team === "snow") {
       applyAbilityDamage(p, 1, gs);
@@ -192,8 +192,8 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
     attacker &&
     !attacker.isSteadfast
   ) {
-    attacker.isDazed = true;
-    attacker.dazedFor = 2;
+    attacker.isRooted = true;
+    attacker.rootedFor = 2;
   }
   if (gs.factionPassives[capturedPiece.team]?.ascension?.Vengeance && attacker) {
     gs.markedPieces.push({ targetId: attacker.id, duration: 2 });
@@ -237,12 +237,48 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
     );
   }
 
+  // 3a-2. Chain Snap (Molten Tether): if a tethered unit dies, deal 2.0 unavoidable damage & 1-turn Rooted to survivor
+  if (Array.isArray(gs.moltenTethers) && gs.moltenTethers.length > 0) {
+    const snapped = gs.moltenTethers.filter(
+      (mt) => mt && (mt.unitAId === capturedPiece.id || mt.unitBId === capturedPiece.id)
+    );
+    gs.moltenTethers = gs.moltenTethers.filter(
+      (mt) => mt && mt.unitAId !== capturedPiece.id && mt.unitBId !== capturedPiece.id
+    );
+    for (const mt of snapped) {
+      const partnerId = mt.unitAId === capturedPiece.id ? mt.unitBId : mt.unitAId;
+      const partner = (gs.pieces || []).find((p) => p && p.id === partnerId);
+      if (partner && (partner.currentHp === undefined || partner.currentHp > 0) && partner.team !== mt.team) {
+        applyAbilityDamage(partner, 2.0, gs, { bypassShields: false, noTetherEcho: true });
+        partner.rootedFor = Math.max(partner.rootedFor || 0, 1);
+        partner.isRooted = true;
+        flash(`Chain Snap! ${C.PIECE_TYPES[partner.key]?.name || 'Unit'} takes 2.0 damage and is Rooted!`, mt.team, gs);
+      }
+    }
+  }
+
   // 3b. Trigger unit death passive handlers (e.g. A Cold Farewell for Ice Wisp)
   handleUnitDeath(capturedPiece, attacker, gs, {
     flash,
     emit,
+    applyDamage: (enemy, dmg, opts) => applyAbilityDamage(enemy, dmg, gs, opts),
     onKill: (dead, killer, state) => handlePieceCapture(dead, killer, state)
   });
+
+  // 3b-2. Backfire (Ash Clone): destroying an Ash Clone Roots attacker for 1 turn, deals burn damage, and starts Mimic cooldown
+  if (capturedPiece.key === "ashAshClone") {
+    const owner = (gs.pieces || []).find((p) => p && p.id === capturedPiece.cloneOwnerId);
+    if (owner?.ability?.key === "ShadowProjection") {
+      owner.ability.cooldown = 4;
+    }
+    if (attacker && attacker.team !== capturedPiece.team && (attacker.currentHp === undefined || attacker.currentHp > 0)) {
+      const burnDmg = capturedPiece.backfireDamage ?? 1.0;
+      applyAbilityDamage(attacker, burnDmg, gs, { bypassShields: false });
+      attacker.rootedFor = Math.max(attacker.rootedFor || 0, 1);
+      attacker.isRooted = true;
+      flash(`Backfire! ${C.PIECE_TYPES[attacker.key]?.name || 'Enemy'} is Rooted and takes ${burnDmg} burn damage!`, capturedPiece.team, gs);
+    }
+  }
 
   // Drop Magma Shards if captured unit has ObsidianPillarShield
   const activeShield = gs.shields && gs.shields.find(s => s.pieceId === capturedPiece.id && s.name === 'ObsidianPillarShield');
@@ -283,7 +319,7 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
     }
   }
 
-  // 4d. Cold Harvest: on enemy death, 1 random non-Leader, non-Wisp Snow teammate gains a 3-HP absorb shield
+  // 4d. Cold Harvest: on enemy death, 1 random non-Leader, non-Wisp Snow teammate gains a 1.5-HP absorb shield
   if (capturedPiece.team === "ash" && gs.factionPassives?.snow?.ascension?.ColdHarvest) {
     const eligible = gs.pieces.filter(
       (p) =>
@@ -300,14 +336,14 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
       const shieldData = {
         pieceId: chosen.id,
         name: "ColdHarvestShield",
-        hp: 3,
-        maxHp: 3,
+        hp: 1.5,
+        maxHp: 1.5,
         duration: 999,
         permanent: true
       };
       if (existingIdx !== -1) gs.shields[existingIdx] = shieldData;
       else gs.shields.push(shieldData);
-      flash(`Cold Harvest! ${C.PIECE_TYPES[chosen.key]?.name || "Ally"} gains a 3-HP shield.`, "snow", gs);
+      flash(`Cold Harvest! ${C.PIECE_TYPES[chosen.key]?.name || "Ally"} gains a 1.5-HP shield.`, "snow", gs);
     }
   }
 
@@ -327,9 +363,9 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
 // ============================================================================
 export function activateAbility(piece, unleashCostOrKey = 0, gs = gameState) {
   if (!piece) return false;
-  if ((piece.stuck || 0) > 0 || (piece.dazedFor ?? 0) > 0 || (piece.isDazed && piece.dazedFor === undefined)) {
+  if ((piece.stuck || 0) > 0 || (piece.rootedFor ?? 0) > 0 || (piece.isRooted && piece.rootedFor === undefined)) {
     flash(
-      "This unit cannot use abilities while stuck or dazed.",
+      "This unit cannot use abilities while stuck or rooted.",
       piece.team,
       gs
     );
@@ -392,8 +428,18 @@ export function activateAbility(piece, unleashCostOrKey = 0, gs = gameState) {
     return false;
   }
 
-  if (!ability.requiresTargeting)
+  if (!ability.requiresTargeting) {
+    if (ability.canUse && !ability.canUse(piece, gs)) {
+      flash(`${ability.name} cannot be used right now.`, piece.team, gs);
+      return false;
+    }
     return executeAbility(piece, null, abilityKeyToUse, gs);
+  }
+
+  if (ability.canUse && !ability.canUse(piece, gs)) {
+    flash(`${ability.name} requires at least 1 Heat.`, piece.team, gs);
+    return false;
+  }
 
   ensureSets(gs);
   gs.abilityContext = { piece, abilityKey: abilityKeyToUse };
@@ -431,35 +477,6 @@ export function executeAbility(
   }
   ensureSets(gameStateLocal);
 
-  if (abilityKey === "IcyShift" || abilityKey === "TacticalSwapAsh") {
-    if (!target) return false;
-    const targetPiece = C.getPieceAt(
-      target.r,
-      target.c,
-      gameStateLocal.pieces
-    );
-    if (!targetPiece) return false;
-    const pieceRow = piece.row,
-      pieceCol = piece.col;
-    updatePiecePosition(piece, targetPiece.row, targetPiece.col, gameStateLocal);
-    updatePiecePosition(targetPiece, pieceRow, pieceCol, gameStateLocal);
-    piece.isDazed = true;
-    piece.dazedFor = C.ABILITY_VALUES[abilityKey].duration;
-    targetPiece.isDazed = true;
-    targetPiece.dazedFor = C.ABILITY_VALUES[abilityKey].duration;
-    piece.secondaryAbilityCooldown = C.ABILITY_VALUES[abilityKey].cooldown;
-    flash(
-      `${C.PIECE_TYPES[piece.key].name} swaps with ${C.PIECE_TYPES[targetPiece.key].name
-      }!`,
-      piece.team,
-      gameStateLocal
-    );
-    if (!isAiTurn) deselectPiece(gameStateLocal);
-    updateBoardMap(gameStateLocal);
-    checkTerritoryThresholds(gameStateLocal);
-    return true;
-  }
-
   const oldPositions = gameStateLocal.pieces.map((p) => ({
     id: p.id,
     r: p.row,
@@ -481,31 +498,34 @@ export function executeAbility(
 
   // 2. EFFECT EXECUTION
   if (!blocked) {
-    if (piece.isVeteranSiphonCharge && abilityKey === "SiphonCharge") {
-      const mainAbilityKey = C.PIECE_TYPES[piece.key].ability.key;
-      piece.power = Math.max(0, piece.power - (C.ABILITY_VALUES?.SiphonCharge?.permDamageCost || 1));
-      if (piece.ability?.key === mainAbilityKey) {
-        piece.ability.cooldown = 0;
-      }
-      piece.secondaryAbilityCooldown = 0;
-      flash(`${C.PIECE_TYPES[piece.key].name} recharges ${C.ABILITIES[mainAbilityKey]?.name || 'ability'}!`, piece.team, gameStateLocal);
-      if (!isAiTurn) deselectPiece(gameStateLocal);
-      updateBoardMap(gameStateLocal);
-      return true;
-    }
-
     const oldRow = piece.row, oldCol = piece.col;
 
     // Execute standard or special effects
-    if (abilityKey === "Pummel" && targetPiece) {
-      const tgtOldR = targetPiece.row, tgtOldC = targetPiece.col;
-      ability.effect(piece, target, gameStateLocal, (r, c, k, t) => createPiece(r, c, k, t, gameStateLocal));
-      if (targetPiece.row !== tgtOldR || targetPiece.col !== tgtOldC) {
-        emit(gameStateLocal, { type: "ANIMATION", name: "PummelKnockback", targetPieceId: targetPiece.id, attackerR: oldRow, attackerC: oldCol, oldRow: tgtOldR, oldCol: tgtOldC, newRow: targetPiece.row, newCol: targetPiece.col });
-      }
-    } else if (abilityKey === "GlacialFracture") {
+    if (abilityKey === "GlacialFracture") {
       const success = executeGlacialFracture(piece, target, gameStateLocal, (r, c, k, t) => createPiece(r, c, k, t, gameStateLocal), { flash, emit, inBounds });
       if (success === false) return false;
+    } else if (abilityKey === "FurnaceBeam" && target) {
+      const beamRes = ability.effect(piece, target, gameStateLocal, {
+        applyDamage: (enemy, dmg, opts) => applyAbilityDamage(enemy, dmg, gameStateLocal, opts)
+      });
+      resolveDeaths(gameStateLocal, piece);
+      if (beamRes) {
+        emit(gameStateLocal, {
+          type: "ANIMATION",
+          name: "FurnaceBeam",
+          pieceId: piece.id,
+          sourceR: oldRow,
+          sourceC: oldCol,
+          dr: beamRes.dr,
+          dc: beamRes.dc,
+          heatSpent: beamRes.heatSpent
+        });
+      }
+    } else if (abilityKey === "CinderSwarm" && target) {
+      ability.effect(piece, target, gameStateLocal, {
+        applyDamage: (enemy, dmg, opts) => applyAbilityDamage(enemy, dmg, gameStateLocal, opts)
+      });
+      resolveDeaths(gameStateLocal, piece);
     } else if (ability.effect) {
       ability.effect(piece, target, gameStateLocal, (r, c, k, t) => createPiece(r, c, k, t, gameStateLocal));
     }
@@ -532,6 +552,9 @@ export function executeAbility(
     } else if (abilityKey === "FrostShower" && target) {
       const fsRadius = (piece.isVeteran || piece.isVeteranEyeOfTheBlizzard) ? 2.0 : 1.5;
       emit(gameStateLocal, { type: "ANIMATION", name: "FrostShower", pieceId: piece.id, targetR: target.r, targetC: target.c, radius: fsRadius });
+    } else if (abilityKey === "FireStorm" && target) {
+      const fireRadius = (piece.isVeteran || piece.isVeteranHeartOfTheInferno) ? 2.0 : 1.5;
+      emit(gameStateLocal, { type: "ANIMATION", name: "FireStorm", pieceId: piece.id, targetR: target.r, targetC: target.c, radius: fireRadius });
     } else if (abilityKey === "AvalancheCharge" && target) {
       emit(gameStateLocal, { type: "ANIMATION", name: "AvalancheCharge", pieceId: piece.id, sourceR: oldRow, sourceC: oldCol, targetR: piece.row, targetC: piece.col, knocks: gameStateLocal.lastAvalancheKnocks || [] });
       gameStateLocal.lastAvalancheKnocks = null;
@@ -540,12 +563,8 @@ export function executeAbility(
     } else if (abilityKey === "CounterStance") {
       emit(gameStateLocal, { type: "ANIMATION", name: "CounterStance", pieceId: piece.id, active: Boolean(piece.isCounterStance), r: piece.row, c: piece.col });
     }
-    if (abilityKey === "FrenziedDash") {
-      emit(gameStateLocal, { type: "ANIMATION", name: "FrenziedDash", pieceId: piece.id, oldRow, oldCol, targetR: target.r, targetC: target.c });
-    } else {
-      if (abilityKey === "LavaGlob") {
-        emit(gameStateLocal, { type: "ANIMATION", name: "LavaGlob", oldRow, oldCol, targetR: target.r, targetC: target.c });
-      } else if (abilityKey === "FrostfallBlessing") {
+    {
+      if (abilityKey === "FrostfallBlessing") {
         emit(gameStateLocal, { type: "ANIMATION", name: "FrostfallBlessing", pieceId: piece.id, targetR: target.r, targetC: target.c });
       } else if (abilityKey === "ReignOfFire") {
         emit(gameStateLocal, { type: "ANIMATION", name: "ReignOfFire", pieceId: piece.id, targetR: target.r, targetC: target.c });
@@ -803,8 +822,8 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
   if (
     gs.gameOver ||
     !piece ||
-    (piece.dazedFor ?? 0) > 0 ||
-    (piece.isDazed && piece.dazedFor === undefined) ||
+    (piece.rootedFor ?? 0) > 0 ||
+    (piece.isRooted && piece.rootedFor === undefined) ||
     (piece.stuck || 0) > 0 ||
     piece.isTrapped ||
     piece.team !== gs.currentTurn
@@ -846,6 +865,12 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
   let finalTargetRow = targetRow;
 
   if (defender) {
+    if (piece.key === "ashSlagMortar") {
+      const minR = (piece.isVeteran || piece.isVeteranHeavyPayload) ? 1.2 : 1.5;
+      if (Math.hypot(defender.row - startRow, defender.col - startCol) <= minR) {
+        return false;
+      }
+    }
     finalTargetCol = defender.col;
     finalTargetRow = defender.row;
   }
@@ -856,6 +881,7 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
 
   const isActualHighway = isHighwayMove;
   let addedBoost = false;
+  let ashbladeScoredKill = false;
 
   const actionTaken = () => {
     gs.lastMoveIndicator = { row: piece.row, col: piece.col, life: 1.0 };
@@ -889,6 +915,25 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
       updatePiecePosition(piece, targetRow, targetCol, gs);
       piece.isTrapped = true;
       gs.trappedPiece = piece.id;
+      if (
+        ashbladeScoredKill &&
+        !gs.gameOver &&
+        (piece.currentHp === undefined || piece.currentHp > 0)
+      ) {
+        const maxDist = (piece.isVeteran || piece.isVeteranExecutionersMomentum) ? 2.55 : 1.55;
+        const prevPending = gs.pendingHitAndRun;
+        gs.pendingHitAndRun = { pieceId: piece.id, team: piece.team, maxDist };
+        const disengageMoves = getValidMoves(piece, gs);
+        if (disengageMoves.length > 0) {
+          gs.selectedPiece = piece;
+          setCurrentState(GameState.PIECE_SELECTED, gs);
+          emit(gs, { type: "SHOW_ABILITY_PANEL", pieceId: piece.id });
+          flash("Fade Into Ash: Select a highlighted empty square to disengage (or click Ashblade to stay).", "ash", gs);
+          return false;
+        }
+        gs.pendingHitAndRun = prevPending || null;
+      }
+
       actionTaken();
       return true;
     }
@@ -904,22 +949,22 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
       if (!los.hasLos) return false;
     }
 
-    const defenderSnapshot = C.isRangedAttacker(piece)
+    const defenderSnapshot = defender
       ? {
-          id: defender.id,
-          key: defender.key,
-          name: defender.name,
-          team: defender.team,
-          row: defender.row,
-          col: defender.col,
-          currentHp: defender.currentHp,
-          maxHp: defender.maxHp,
-          power: defender.power,
-          isDyingPreview: true
-        }
+        id: defender.id,
+        key: defender.key,
+        name: defender.name,
+        team: defender.team,
+        row: defender.row,
+        col: defender.col,
+        currentHp: defender.currentHp,
+        maxHp: defender.maxHp,
+        isDyingPreview: true
+      }
       : null;
 
     let rangedAttackEvent = null;
+    let meleeAttackEvent = null;
     if (piece.key === "snowIceWeaver") {
       rangedAttackEvent = {
         type: "ANIMATION",
@@ -975,8 +1020,19 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
         targetC: defender.col
       };
       emit(gs, rangedAttackEvent);
+    } else if (piece.key === "ashScorchPriest") {
+      rangedAttackEvent = {
+        type: "ANIMATION",
+        name: "FireOrbAttack",
+        pieceId: piece.id,
+        sourceR: startRow,
+        sourceC: startCol,
+        targetR: defender.row,
+        targetC: defender.col
+      };
+      emit(gs, rangedAttackEvent);
     } else {
-      emit(gs, {
+      meleeAttackEvent = {
         type: "ANIMATION",
         name: "MeleeAttack",
         pieceId: piece.id,
@@ -984,7 +1040,8 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
         sourceC: startCol,
         targetR: defender.row,
         targetC: defender.col
-      });
+      };
+      emit(gs, meleeAttackEvent);
     }
 
     if (defender.key === "snowYeti" && (C.isRangedAttacker(piece) || (piece.range ?? C.PIECE_TYPES[piece.key]?.stats?.range ?? 1) > 1.5)) {
@@ -993,6 +1050,13 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
 
     const defenderHpBefore = defender.currentHp;
     const attackWasFatal = isCaptureSuccessful(piece, defender, gs);
+    piece.attackedThisTurn = true;
+    if (piece.key === "ashFurnaceGolem" && (piece.heat || 0) > 0) {
+      piece.heat = Math.max(0, (piece.heat || 0) - 1);
+    }
+    if (piece.key === "ashBloodWing") {
+      piece.coiledCharges = 0;
+    }
     let captureSettled = false;
 
     if (attackWasFatal) {
@@ -1009,6 +1073,9 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
         if (rangedAttackEvent && defenderSnapshot) {
           rangedAttackEvent.isFatal = true;
           rangedAttackEvent.capturedPiece = defenderSnapshot;
+        } else if (meleeAttackEvent && defenderSnapshot) {
+          meleeAttackEvent.isFatal = true;
+          meleeAttackEvent.capturedPiece = defenderSnapshot;
         }
         const color = defender.team === "ash" ? "#ff4400" : "#00ccff";
         emit(gs, {
@@ -1022,6 +1089,24 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
 
         if (gs.factionPassives[piece.team].ascension.HitAndRun)
           piece.isEntrenched = true;
+        if (gs.factionPassives[piece.team]?.ascension?.cinderReflex) {
+          gs.temporaryBoosts = gs.temporaryBoosts || [];
+          gs.temporaryBoosts.push({
+            pieceId: piece.id,
+            stat: "def",
+            amount: 1.0,
+            duration: 1,
+            team: piece.team === "ash" ? "snow" : "ash",
+            name: "CinderReflex"
+          });
+        }
+        if (piece.key === "ashAshblade") {
+          ashbladeScoredKill = true;
+          if (piece.isVeteran || piece.isVeteranExecutionersMomentum) {
+            const maxHp = piece.maxHp ?? 6;
+            piece.currentHp = Math.min(maxHp, Math.round(((piece.currentHp ?? maxHp) + 1.5) * 10) / 10);
+          }
+        }
 
         if (piece.readyForVeteranPromotion) {
           piece.readyForVeteranPromotion = false;
@@ -1069,15 +1154,31 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
       }
     }
 
+    // Slag Mortar post-impact AoE splash (hits all enemies within 1.5 tiles, including surviving primary target)
+    if (piece.key === "ashSlagMortar") {
+      const splashDmg = (piece.isVeteran || piece.isVeteranHeavyPayload) ? 1.2 : 0.8;
+      (gs.pieces || []).forEach((enemy) => {
+        if (
+          enemy &&
+          enemy.team !== piece.team &&
+          (enemy.currentHp === undefined || enemy.currentHp > 0) &&
+          Math.hypot(enemy.row - targetRow, enemy.col - targetCol) <= 1.55
+        ) {
+          applyAbilityDamage(enemy, splashDmg, gs, { bypassShields: false });
+        }
+      });
+      resolveDeaths(gs, piece);
+    }
+
     // Defensive strike-back reactions (Counter-Stance & Chi Resonance Ascension)
     const tookDamage = attackWasFatal || (typeof defender.currentHp === "number" && typeof defenderHpBefore === "number" && defender.currentHp < defenderHpBefore);
     if (defender.key === "snowGlacierMonk" && defender.isCounterStance && (piece.currentHp === undefined || piece.currentHp > 0)) {
       const reflectAmt = (defender.isVeteran || defender.isVeteranEnlightenedFocus) ? 2 : 1.5;
       applyAbilityDamage(piece, reflectAmt, gs, { sourcePiece: defender });
-      const dazeTurns = piece.team === gs.currentTurn ? 2 : 1;
-      piece.isDazed = true;
-      piece.dazedFor = Math.max(piece.dazedFor || 0, dazeTurns);
-      flash(`Counter-Stance! ${C.PIECE_TYPES[piece.key]?.name || "Attacker"} took ${reflectAmt} reflected damage & is Dazed!`, "snow", gs);
+      const rootTurns = piece.team === gs.currentTurn ? 2 : 1;
+      piece.isRooted = true;
+      piece.rootedFor = Math.max(piece.rootedFor || 0, rootTurns);
+      flash(`Counter-Stance! ${C.PIECE_TYPES[piece.key]?.name || "Attacker"} took ${reflectAmt} reflected damage & is Rooted!`, "snow", gs);
       emit(gs, {
         type: "ANIMATION",
         name: "CounterReflect",
@@ -1117,7 +1218,7 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
     }
 
     if (!captureSettled) {
-      // Volcanic Slam: Ash melee unit moving >= 2 tiles to attack has 50% chance to Daze target (no knockback)
+      // Volcanic Slam: Ash melee unit moving >= 2 tiles to attack has 50% chance to Root target (no knockback)
       if (
         piece.team === "ash" &&
         !C.isRangedAttacker(piece) &&
@@ -1126,11 +1227,28 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
       ) {
         const moveDist = Math.hypot(targetRow - startRow, targetCol - startCol);
         if (moveDist >= 2.0 && nextRandom(gs) < 0.5) {
-          applyDebuffToPiece(defender, "ash", { type: "daze", duration: 1 }, gs);
-          flash(`Volcanic Slam! ${C.PIECE_TYPES[defender.key]?.name || "Enemy"} is Dazed!`, "ash", gs);
+          applyDebuffToPiece(defender, "ash", { type: "root", duration: 1 }, gs);
+          flash(`Volcanic Slam! ${C.PIECE_TYPES[defender.key]?.name || "Enemy"} is Rooted!`, "ash", gs);
         }
       }
-      // Freezing Gale (Frost Archer): basic attacks apply -0.2 Agility for 2 turns (non-stacking)
+      // Heat Wave (Scorch Priest): basic attacks scorch targets (-0.3 Defence for 2 turns, non-stacking)
+      if (
+        piece.key === "ashScorchPriest" &&
+        (defender.currentHp === undefined || defender.currentHp > 0)
+      ) {
+        gs.debuffs = gs.debuffs || [];
+        const existingScorch = gs.debuffs.find(d => d.pieceId === defender.id && d.name === "HeatWaveScorch");
+        if (existingScorch) {
+          existingScorch.duration = Math.max(existingScorch.duration || 0, 2);
+        } else {
+          applyDebuffToPiece(defender, "ash", {
+            type: "debuffEntry",
+            name: "HeatWaveScorch",
+            amount: 0.3,
+            duration: 2
+          }, gs);
+        }
+      }
       if (
         piece.key === "snowFrostArcher" &&
         (defender.currentHp === undefined || defender.currentHp > 0)
@@ -1304,6 +1422,25 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
     gs.pendingHitAndRun = prevPending || null;
   }
 
+  if (
+    ashbladeScoredKill &&
+    !gs.gameOver &&
+    (piece.currentHp === undefined || piece.currentHp > 0)
+  ) {
+    const maxDist = (piece.isVeteran || piece.isVeteranExecutionersMomentum) ? 2.55 : 1.55;
+    const prevPending = gs.pendingHitAndRun;
+    gs.pendingHitAndRun = { pieceId: piece.id, team: piece.team, maxDist };
+    const disengageMoves = getValidMoves(piece, gs);
+    if (disengageMoves.length > 0) {
+      gs.selectedPiece = piece;
+      setCurrentState(GameState.PIECE_SELECTED, gs);
+      emit(gs, { type: "SHOW_ABILITY_PANEL", pieceId: piece.id });
+      flash("Fade Into Ash: Select a highlighted empty square to disengage (or click Ashblade to stay).", "ash", gs);
+      return false;
+    }
+    gs.pendingHitAndRun = prevPending || null;
+  }
+
   actionTaken();
   return true;
 }
@@ -1461,7 +1598,6 @@ export function createPiece(r, c, key, team, gs = gameState) {
     row: r,
     col: c,
     key,
-    power: properties.power ?? stats.strength,
     maxHp: stats.hp,
     currentHp: stats.hp,
     def: stats.def,
@@ -1486,8 +1622,7 @@ export function createPiece(r, c, key, team, gs = gameState) {
     vanquishes: 0,
     secondaryAbilityKey: veteranAbility.key || null,
     secondaryAbilityCooldown: 0,
-    isVeteranWispEnhancement: false,
-    isVeteranSiphonCharge: false
+    isVeteranWispEnhancement: false
   };
   return piece;
 }
@@ -1522,7 +1657,6 @@ export function promoteToVeteran(piece, gs = gameState) {
             w.currentHp = (w.currentHp || 2) + 1;
             w.def = (w.def ?? 1) + 1;
             w.strength = Math.max(w.strength || 0, 1);
-            w.power = Math.max(w.power || 0, 1);
           }
         });
         break;
@@ -1538,14 +1672,11 @@ export function promoteToVeteran(piece, gs = gameState) {
       case "GlacialFortress":
         if (piece.ability) piece.ability.isVeteranFortress = true;
         break;
-      case "VolatileForge":
-        if (piece.ability) piece.ability.isVeteranForge = true;
-        break;
-      case "SiphonCharge":
-        piece.isVeteranSiphonCharge = true;
-        break;
       case "EyeOfTheBlizzard":
         piece.isVeteranEyeOfTheBlizzard = true;
+        break;
+      case "HeartOfTheInferno":
+        piece.isVeteranHeartOfTheInferno = true;
         break;
       case "PermafrostPlating":
         piece.isVeteranPermafrostPlating = true;
@@ -1611,29 +1742,6 @@ export function executeSacrifice(piece, gs = gameState) {
   if (piece.key === "snowFrostLord" || piece.key === "ashAshTyrant" || piece.key === "snowIceWisp") {
     return false;
   }
-  const roles = {
-    snowIceWeaver: "Shaper",
-    ashRiftForger: "Shaper",
-    snowYeti: "Brawler",
-    ashBlazeboundBeast: "Brawler",
-    snowIcebladeDuelist: "Skirmisher",
-    ashAshStrider: "Skirmisher",
-    snowGlacierMonk: "Mystic",
-    ashMagmaShaper: "Mystic",
-    // Bug 1.4 fix: Updated from deprecated snowVoidChanter/ashRiftWarden
-    snowSoulLinker: "Siphoner",
-    ashAshReaper: "Siphoner",
-    snowGlacialMage: "Mage",
-    ashMagmaSpitter: "Mage",
-    snowFrostArcher: "Priest",
-    ashScorchPriest: "Priest",
-    snowPermafrostRavager: "Striker",
-    ashCinderScout: "Striker",
-    snowGlacialBrute: "Warrior",
-    ashMagmaProwler: "Warrior"
-  };
-  const role = UNIT_REGISTRY[piece.key]?.role || roles[piece.key] || "Other";
-  if (role === "Other" || role === "Tyrant" || role === "Minion") return false;
   flash(
     `Sacrificing ${C.PIECE_TYPES[piece.key].name} for Ascension!`,
     piece.team,
@@ -1644,7 +1752,6 @@ export function executeSacrifice(piece, gs = gameState) {
   gs.shrineIsOverloaded = false;
   gs.pendingAscension = {
     team: piece.team,
-    role,
     sacrificedPieceId: piece.id,
     sacrificedPieceKey: piece.key
   };
@@ -1712,9 +1819,10 @@ export function executeRelease(piece, gs = gameState) {
     piece.team,
     gs
   );
-  piece.power = Math.max(0, piece.power - 1);
-  piece.isDazed = true;
-  piece.dazedFor = 2;
+  piece.hp = Math.max(1, (piece.hp ?? 1) - 2);
+  piece.strength = Math.max(0.5, (piece.strength ?? 0.5) - 1);
+  piece.isRooted = true;
+  piece.rootedFor = 3;
   piece.isTrapped = false;
   resetShrine(gs);
   deselectPiece(gs);
@@ -1762,9 +1870,9 @@ export function consumeCore(piece, r, c, gs = gameState) {
   if (core.type === "ruby") {
     piece.rubyCores = piece.rubyCores || 0;
     if (piece.rubyCores < 2) {
-      piece.power += 1;
+      piece.strength = (piece.strength ?? 1) + 1;
       piece.rubyCores++;
-      msg = `${C.PIECE_TYPES[piece.key].name} gained +1 Permanent Power!`;
+      msg = `${C.PIECE_TYPES[piece.key].name} gained +1 Permanent Strength!`;
     } else {
       if (!gs.temporaryBoosts) gs.temporaryBoosts = [];
       gs.temporaryBoosts.push({
@@ -1851,10 +1959,10 @@ export function consumeCore(piece, r, c, gs = gameState) {
 // ============================================================================
 // TURN MANAGEMENT & GAME LOOP
 // ============================================================================
-function syncDazedFlag(p) {
+function syncRootedFlag(p) {
   if (!p) return;
-  p.dazedFor = Math.max(0, Number(p.dazedFor) || 0);
-  p.isDazed = p.dazedFor > 0;
+  p.rootedFor = Math.max(0, Number(p.rootedFor) || 0);
+  p.isRooted = p.rootedFor > 0;
 }
 
 export function cancelHitAndRun(gs = gameState) {
@@ -1872,18 +1980,66 @@ export function cancelHitAndRun(gs = gameState) {
 function startOfTurnUpkeep(team, gs = gameState) {
   if (!gs || !gs.pieces) return;
   gs.pieces.forEach((p) => {
-    syncDazedFlag(p);
+    syncRootedFlag(p);
     if (p.isSteadfast && !p.hasPermanentSteadfast && !p.isCounterStance) {
-      const hardenedIce = (gs.debuffs || []).find(
-        (d) => d.pieceId === p.id && d.name === "HardenedIce"
-      );
-      if (!hardenedIce || hardenedIce.duration <= 0) p.isSteadfast = false;
+      p.isSteadfast = false;
     }
     if (p.team === team) {
       p.isEntrenched = false;
       p.movedThisTurn = false;
+      p.attackedThisTurn = false;
     }
   });
+
+  // Ash Clone autonomous march (1 tile toward nearest living enemy at start of Ash turn)
+  const expiredCloneIds = new Set();
+  gs.pieces.forEach((p) => {
+    if (!p || p.key !== "ashAshClone" || p.team !== team) return;
+    if (typeof p.currentHp === "number" && p.currentHp <= 0) return;
+    if (typeof p.cloneTurns === "number") {
+      p.cloneTurns -= 1;
+      if (p.cloneTurns <= 0) {
+        expiredCloneIds.add(p.id);
+        const owner = gs.pieces.find((u) => u && u.id === p.cloneOwnerId);
+        if (owner?.ability?.key === "ShadowProjection") {
+          owner.ability.cooldown = 4;
+        }
+        return;
+      }
+    }
+    const enemies = gs.pieces.filter(
+      (e) => e && e.team !== p.team && (e.currentHp === undefined || e.currentHp > 0)
+    );
+    if (enemies.length === 0) return;
+    let nearest = enemies[0];
+    let bestD = Math.hypot(nearest.row - p.row, nearest.col - p.col);
+    for (let i = 1; i < enemies.length; i++) {
+      const d = Math.hypot(enemies[i].row - p.row, enemies[i].col - p.col);
+      if (d < bestD) {
+        bestD = d;
+        nearest = enemies[i];
+      }
+    }
+    const stepR = p.row + Math.sign(nearest.row - p.row);
+    const stepC = p.col + Math.sign(nearest.col - p.col);
+    const rows = gs.boardRows || 10;
+    const cols = gs.boardCols || 10;
+    const occupied = gs.pieces.some(
+      (u) => u && u.id !== p.id && Math.round(u.row) === stepR && Math.round(u.col) === stepC && (u.currentHp === undefined || u.currentHp > 0)
+    );
+    if (stepR >= 0 && stepR < rows && stepC >= 0 && stepC < cols && !occupied) {
+      updatePiecePosition(p, stepR, stepC, gs);
+    }
+    // Tag-burn: if Clone is now adjacent to nearest enemy, deal tagBurnDamage
+    if (Math.hypot(nearest.row - p.row, nearest.col - p.col) <= 1.55) {
+      const tagDmg = p.tagBurnDamage ?? 0.5;
+      applyAbilityDamage(nearest, tagDmg, gs, { bypassShields: false });
+      flash(`Ash Clone tags ${C.PIECE_TYPES[nearest.key]?.name || 'Enemy'} for ${tagDmg} burn damage!`, p.team, gs);
+    }
+  });
+  if (expiredCloneIds.size > 0) {
+    gs.pieces = gs.pieces.filter((p) => p && !expiredCloneIds.has(p.id));
+  }
 }
 
 function endOfTurnUpkeep(gs = gameState) {
@@ -1896,10 +2052,26 @@ function endOfTurnUpkeep(gs = gameState) {
     p.isPhasing = false;
     if (p.team === gs.currentTurn) {
       p.innerChillActive = !p.movedThisTurn;
+      if (p.key === "ashFurnaceGolem" && !p.attackedThisTurn) {
+        const hasNearbyEnemy = (gs.pieces || []).some(
+          (e) =>
+            e &&
+            e.team !== p.team &&
+            (e.currentHp === undefined || e.currentHp > 0) &&
+            Math.hypot(e.row - p.row, e.col - p.col) <= 3.1
+        );
+        if (hasNearbyEnemy) {
+          const maxHeat = (p.isVeteran || p.isVeteranPressurizedCore) ? 4 : 3;
+          p.heat = Math.min(maxHeat, (p.heat || 0) + 1);
+        }
+      }
+      if (p.key === "ashBloodWing" && !p.attackedThisTurn) {
+        p.coiledCharges = Math.min(2, (p.coiledCharges || 0) + 1);
+      }
       p.turnsOutOfCombat = (p.turnsOutOfCombat || 0) + 1;
       if (p.stuck > 0) p.stuck--;
       if (p.overloadBoost?.duration > 0) p.overloadBoost.duration--;
-      if (p.dazedFor > 0) p.dazedFor--;
+      if (p.rootedFor > 0) p.rootedFor--;
       // Active duration is tracked separately from the cooldown timer.
       if (p.helpFromAboveActiveTurns > 0) {
         p.helpFromAboveActiveTurns--;
@@ -1942,9 +2114,9 @@ function endOfTurnUpkeep(gs = gameState) {
   });
 
   // Synchronize boolean state to the numeric duration for all pieces. This avoids
-  // cases where UI/logic disagree about whether a piece is dazed after a turn flip.
+  // cases where UI/logic disagree about whether a piece is rooted after a turn flip.
   gs.pieces.forEach((p) => {
-    syncDazedFlag(p);
+    syncRootedFlag(p);
   });
 
   const aliveIds = new Set(gs.pieces.map((p) => p.id));
@@ -2010,6 +2182,31 @@ function endOfTurnUpkeep(gs = gameState) {
           }, gs);
         }
       }
+    }
+  }
+
+  // Scorch Priest Passive (Heat Wave): Enemies ending their turn adjacent (Range <= 1.5) take 0.5 unavoidable burn (1.0 Veteran)
+  const liveScorchPriests = (gs.pieces || []).filter(
+    (sp) => sp && sp.key === "ashScorchPriest" && !sp.isTrapped && (sp.currentHp === undefined || sp.currentHp > 0)
+  );
+  if (liveScorchPriests.length > 0) {
+    let anyKilled = false;
+    for (const p of gs.pieces) {
+      if (!p || p.team !== gs.currentTurn || p.team === "ash") continue;
+      if (typeof p.currentHp === "number" && p.currentHp <= 0) continue;
+      const nearbyPriests = liveScorchPriests.filter((sp) => Math.hypot(p.row - sp.row, p.col - sp.col) <= 1.55);
+      if (nearbyPriests.length > 0) {
+        const hasVetPriest = nearbyPriests.some((sp) => sp.isVeteran || sp.isVeteranHeartOfTheInferno);
+        const burnDmg = hasVetPriest ? 1.0 : 0.5;
+        if (typeof p.currentHp === "number") {
+          p.currentHp = Math.max(0, Math.round((p.currentHp - burnDmg) * 10) / 10);
+          if (p.currentHp <= 0) anyKilled = true;
+        }
+        emit(gs, { type: "ANIMATION", name: "HeatWaveBurn", targetR: p.row, targetC: p.col, damage: burnDmg });
+      }
+    }
+    if (anyKilled) {
+      resolveDeaths(gs, null);
     }
   }
 
@@ -2374,6 +2571,7 @@ export function initGame(gs = gameState) {
   gs.territoryCaptureTurn = {};
   gs.glacialWalls = [];
   gs.fateLinks = [];
+  gs.moltenTethers = [];
   gs.fateLinkAnimations = [];
   gs.markedPieces = [];
   gs.unstableGrounds = [];
@@ -2427,15 +2625,11 @@ export function initGame(gs = gameState) {
   const snowSetup = C.SHAPES.bottomLayout;
   const ashSetup = C.SHAPES.topLayout;
 
-  snowSetup.forEach(([r, c, pieceType]) =>
-    gs.pieces.push(
-      createPiece(r, c, C.TEAM_PIECES.snow[pieceType], "snow", gs)
-    )
+  snowSetup.forEach(([r, c, pieceKey]) =>
+    gs.pieces.push(createPiece(r, c, pieceKey, "snow", gs))
   );
-  ashSetup.forEach(([r, c, pieceType]) =>
-    gs.pieces.push(
-      createPiece(r, c, C.TEAM_PIECES.ash[pieceType], "ash", gs)
-    )
+  ashSetup.forEach(([r, c, pieceKey]) =>
+    gs.pieces.push(createPiece(r, c, pieceKey, "ash", gs))
   );
   // Base territories are seeded entirely by the pieces' starting positions
 

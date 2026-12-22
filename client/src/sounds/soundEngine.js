@@ -7,6 +7,8 @@
  * - Real-time volume control, persistent localStorage preferences, and reactive hooks
  */
 
+import { getSetting, setSetting } from '../services/cookies.js';
+
 const STORAGE_KEYS = {
   BGM_VOLUME: 'mythic_bgm_volume',
   BGM_MUTED: 'mythic_bgm_muted',
@@ -71,16 +73,14 @@ class SoundEngine {
   }
 
   _loadFloat(key, fallback) {
-    if (typeof localStorage === 'undefined') return fallback;
-    const val = localStorage.getItem(key);
+    const val = getSetting(key);
     if (val === null) return fallback;
     const parsed = parseFloat(val);
     return Number.isFinite(parsed) ? Math.min(Math.max(parsed, 0), 1) : fallback;
   }
 
   _loadBool(key, fallback) {
-    if (typeof localStorage === 'undefined') return fallback;
-    const val = localStorage.getItem(key);
+    const val = getSetting(key);
     if (val === null) return fallback;
     return val === 'true';
   }
@@ -308,9 +308,7 @@ class SoundEngine {
   setBgmVolume(volume) {
     const clamped = Math.max(0, Math.min(1, volume));
     this.bgmVolume = clamped;
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.BGM_VOLUME, clamped.toString());
-    }
+    setSetting(STORAGE_KEYS.BGM_VOLUME, clamped.toString());
 
     if (this.ctx && this.bgmGain) {
       const now = this.ctx.currentTime;
@@ -329,9 +327,7 @@ class SoundEngine {
    */
   setBgmMuted(muted) {
     this.bgmMuted = Boolean(muted);
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.BGM_MUTED, this.bgmMuted ? 'true' : 'false');
-    }
+    setSetting(STORAGE_KEYS.BGM_MUTED, this.bgmMuted ? 'true' : 'false');
 
     if (this.ctx && this.bgmGain) {
       const now = this.ctx.currentTime;
@@ -492,9 +488,7 @@ class SoundEngine {
   setSfxVolume(volume) {
     const clamped = Math.max(0, Math.min(1, volume));
     this.sfxVolume = clamped;
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.SFX_VOLUME, clamped.toString());
-    }
+    setSetting(STORAGE_KEYS.SFX_VOLUME, clamped.toString());
     if (this.ctx && this.sfxGain) {
       const now = this.ctx.currentTime;
       this.sfxGain.gain.cancelScheduledValues(now);
@@ -509,9 +503,7 @@ class SoundEngine {
 
   setSfxMuted(muted) {
     this.sfxMuted = Boolean(muted);
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(STORAGE_KEYS.SFX_MUTED, this.sfxMuted ? 'true' : 'false');
-    }
+    setSetting(STORAGE_KEYS.SFX_MUTED, this.sfxMuted ? 'true' : 'false');
     if (this.ctx && this.sfxGain) {
       const now = this.ctx.currentTime;
       this.sfxGain.gain.cancelScheduledValues(now);

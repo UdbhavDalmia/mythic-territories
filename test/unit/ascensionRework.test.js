@@ -71,7 +71,7 @@ describe('Unit: Reworked Ascension Paths, Shields & Territory', () => {
     assert.equal(gs.factionPassives.ash.ascension.ExecutionersEdge, true);
   });
 
-  it('Cold Harvest grants 3-HP shield to a random non-Leader, non-Wisp Snow ally on enemy death', () => {
+  it('Cold Harvest grants 1.5-HP shield to a random non-Leader, non-Wisp Snow ally on enemy death', () => {
     const fl = { id: 'fl1', key: 'snowFrostLord', team: 'snow', row: 1, col: 1, currentHp: 12, maxHp: 12 };
     const wisp = { id: 'w1', key: 'snowIceWisp', team: 'snow', row: 2, col: 2, currentHp: 2, maxHp: 2 };
     const iw = { id: 'iw1', key: 'snowIceWeaver', team: 'snow', row: 3, col: 3, currentHp: 7, maxHp: 7, def: 1 };
@@ -83,18 +83,18 @@ describe('Unit: Reworked Ascension Paths, Shields & Territory', () => {
     const shield = gs.shields.find((s) => s.name === 'ColdHarvestShield');
     assert.ok(shield);
     assert.equal(shield.pieceId, 'iw1');
-    assert.equal(shield.hp, 3);
+    assert.equal(shield.hp, 1.5);
 
-    // Verify 3-HP shield absorbs 3 damage cleanly in previewDamage and dealDamage
+    // Verify 1.5-HP shield absorbs 1.5 damage cleanly in previewDamage and dealDamage
     const attacker = { id: 'at1', key: 'ashAshTyrant', team: 'ash', strength: 5, currentHp: 12 };
     const preview = previewDamage(attacker, iw, gs);
-    assert.equal(preview.dmg, 1.3); // 5 * 6 / (1 + 6) = 4.3, minus 3 shield = 1.3
+    assert.equal(preview.dmg, 2.8); // 5 * 6 / (1 + 6) = 4.3, minus 1.5 shield = 2.8
     dealDamage(attacker, iw, gs);
-    assert.equal(iw.currentHp, 5.7);
+    assert.equal(iw.currentHp, 4.2);
     assert.equal(gs.shields.some((s) => s.name === 'ColdHarvestShield'), false);
   });
 
-  it('Glacial Spread increases Agility by +0.2, Control by +0.3, and shifts Voronoi territory', () => {
+  it('Glacial Spread increases Agility by +0.1, Control by +0.1, and shifts Voronoi territory', () => {
     const fl = { id: 'fl1', key: 'snowFrostLord', team: 'snow', row: 4, col: 3, currentHp: 12, agility: 1.8, control: 1.3, strength: 5, power: 5 };
     const at = { id: 'at1', key: 'ashAshTyrant', team: 'ash', row: 4, col: 7, currentHp: 12, agility: 1.8, control: 1.3, strength: 5, power: 5 };
     const gs = makeBaseState([fl, at]);
@@ -106,8 +106,8 @@ describe('Unit: Reworked Ascension Paths, Shields & Territory', () => {
     gs.factionPassives.snow.ascension.GlacialSpread = true;
     Logic.updateVoronoiState(gs);
 
-    assert.equal(getEffectiveAgility(fl, gs), Number((baseAgi + 0.2).toFixed(2)));
-    assert.equal(getEffectiveControl(fl, gs), Number((baseCtrl + 0.3).toFixed(2)));
+    assert.equal(getEffectiveAgility(fl, gs), Number((baseAgi + 0.1).toFixed(2)));
+    assert.equal(getEffectiveControl(fl, gs), Number((baseCtrl + 0.1).toFixed(2)));
     assert.ok(gs.voronoiData.frostArea > beforeVoronoi.frostArea);
   });
 
@@ -171,7 +171,7 @@ describe('Unit: Reworked Ascension Paths, Shields & Territory', () => {
   });
 
   it('Executioners Edge ignores DEF only for base Strength 1 or 2 against <= 50% max HP', () => {
-    const rf = { id: 'rf1', key: 'ashRiftForger', team: 'ash', strength: 2, row: 4, col: 2 };
+    const rf = { id: 'rf1', key: 'ashSlagMortar', team: 'ash', strength: 2, row: 5, col: 2 };
     const ar = { id: 'ar1', key: 'ashAshReaper', team: 'ash', strength: 3, row: 0, col: 0 };
     const targetHalf = { id: 'fl1', key: 'snowFrostLord', team: 'snow', currentHp: 6, maxHp: 12, def: 3, row: 3, col: 2 };
     const targetHealthy = { id: 'fl2', key: 'snowFrostLord', team: 'snow', currentHp: 7, maxHp: 12, def: 3, row: 3, col: 3 };
@@ -186,38 +186,38 @@ describe('Unit: Reworked Ascension Paths, Shields & Territory', () => {
     assert.equal(previewDamage(ar, targetHalf, gs).dmg, 2.3);
   });
 
-  it('Permafrost Anchor resists Ash debuffs 10% and prevents Soul Tax when resisted', () => {
+  it('Permafrost Anchor resists Ash debuffs 25% and prevents Soul Tax when resisted', () => {
     const snowUnit = { id: 'iw1', key: 'snowIceWeaver', team: 'snow', currentHp: 7, maxHp: 7, row: 4, col: 4 };
     const gs = makeBaseState([snowUnit]);
     gs.factionPassives.snow.ascension.PermafrostAnchor = true;
     gs.factionPassives.ash.ascension.SoulTax = true;
 
-    // Roll 0.05 (< 0.10): resisted -> no daze, no Soul Tax damage
-    gs._rngQueue = [0.05];
-    const resistedResult = Logic.applyDebuffToPiece(snowUnit, 'ash', { type: 'daze', duration: 1 }, gs);
+    // Roll 0.20 (< 0.25): resisted -> no root, no Soul Tax damage
+    gs._rngQueue = [0.2];
+    const resistedResult = Logic.applyDebuffToPiece(snowUnit, 'ash', { type: 'root', duration: 1 }, gs);
     assert.equal(resistedResult, false);
-    assert.equal(snowUnit.isDazed, undefined);
+    assert.equal(snowUnit.isRooted, undefined);
     assert.equal(snowUnit.currentHp, 7);
 
-    // Roll 0.50 (>= 0.10): debuff lands -> dazed AND Soul Tax deals 1 unavoidable damage
+    // Roll 0.50 (>= 0.25): debuff lands -> rooted AND Soul Tax deals 0.5 unavoidable damage
     gs._rngQueue = [0.5];
-    const landedResult = Logic.applyDebuffToPiece(snowUnit, 'ash', { type: 'daze', duration: 1 }, gs);
+    const landedResult = Logic.applyDebuffToPiece(snowUnit, 'ash', { type: 'root', duration: 1 }, gs);
     assert.equal(landedResult, true);
-    assert.equal(snowUnit.isDazed, true);
-    assert.equal(snowUnit.currentHp, 6);
+    assert.equal(snowUnit.isRooted, true);
+    assert.equal(snowUnit.currentHp, 6.5);
   });
 
-  it('Volcanic Slam has 50% chance to Daze on >= 2 tile move-attack with no knockback', () => {
+  it('Volcanic Slam has 50% chance to Root on >= 2 tile move-attack with no knockback', () => {
     const ar = { id: 'ar1', key: 'ashAshReaper', team: 'ash', row: 2, col: 2, currentHp: 8, maxHp: 8, strength: 3, def: 2, agility: 3, power: 3 };
     const sl = { id: 'sl1', key: 'snowSoulLinker', team: 'snow', row: 4, col: 2, currentHp: 8, maxHp: 8, strength: 3, def: 2, agility: 1.8, power: 3 };
     const gs = makeBaseState([ar, sl]);
     gs.currentTurn = 'ash';
     gs.factionPassives.ash.ascension.VolcanicSlam = true;
-    gs._rngQueue = [0.2]; // < 0.50 -> triggers Daze
+    gs._rngQueue = [0.2]; // < 0.50 -> triggers Root
 
     const moved = Logic.movePiece(ar, 4, 2, false, gs);
     assert.equal(moved, true);
-    assert.equal(sl.isDazed, true);
+    assert.equal(sl.isRooted, true);
     assert.equal(sl.row, 4);
     assert.equal(sl.col, 2);
   });

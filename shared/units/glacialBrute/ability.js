@@ -1,6 +1,6 @@
 /**
  * Glacial Brute Abilities
- * - Active: ChainOfDeath (Pull 1 tile, 1.5 damage, Daze 1 turn)
+ * - Active: ChainOfDeath (Pull 1 tile, 1.5 damage, Root 1 turn)
  */
 
 import { applyAbilityDamage, applyDebuffToPiece, getPushbackDistance } from "../../combatHelpers.js";
@@ -13,7 +13,7 @@ export const CHAIN_OF_DEATH_VALUES = {
   cooldown: 5,
   range: 3.5,
   damage: 1,
-  dazeDuration: 1
+  rootDuration: 1
 };
 
 function getPieceAt(r, c, pieces = []) {
@@ -90,11 +90,11 @@ export const ChainOfDeathAbility = {
       toC: enemy.col
     };
 
-    // Apply Daze for 1 turn
+    // Apply Root for 1 turn
     applyDebuffToPiece(
       enemy,
       p.team,
-      { type: "daze", duration: CHAIN_OF_DEATH_VALUES.dazeDuration },
+      { type: "root", duration: CHAIN_OF_DEATH_VALUES.rootDuration },
       gs
     );
   }

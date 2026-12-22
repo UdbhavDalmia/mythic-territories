@@ -8,9 +8,9 @@ function AscensionModal({ gameState, sendAction, isLocal = true, myTeam = null }
   useDialogFocus(Boolean(pending), dialogRef);
   if (!pending) return null;
 
-  const roleChoices = C.ASCENSION_CHOICES[pending.sacrificedPieceKey] || C.ASCENSION_CHOICES[pending.role];
-  const choices = roleChoices ? [roleChoices.A, roleChoices.B].filter(Boolean) : [];
-  const headerTitle = roleChoices?.unitName || pending.role;
+  const unitChoices = C.ASCENSION_CHOICES[pending.sacrificedPieceKey];
+  const choices = unitChoices ? [unitChoices.A, unitChoices.B].filter(Boolean) : [];
+  const headerTitle = unitChoices?.unitName || pending.sacrificedPieceKey;
   const isSnow = pending.team === 'snow';
   const canChoose = isLocal || !myTeam || pending.team === myTeam;
 

@@ -6,7 +6,6 @@ describe('Glacial Mage Unit Domain Tests', () => {
   it('manifest contains correct metadata, stats, and abilities', () => {
     assert.equal(GlacialMageUnit.key, 'snowGlacialMage');
     assert.equal(GlacialMageUnit.team, 'snow');
-    assert.equal(GlacialMageUnit.role, 'Mage');
     assert.equal(GlacialMageUnit.stats.stats.hp, 7);
     assert.ok(GlacialMageUnit.abilities.GlacialFracture);
     assert.ok(typeof GlacialMageUnit.handlers.getDynamicStats === 'function');
@@ -24,7 +23,7 @@ describe('Glacial Mage Unit Domain Tests', () => {
 
     const createdPieces = [];
     const createPiece = (r, c, key, team) => {
-      const p = { id: 'w1', row: r, col: c, key, team, currentHp: 1, power: 0 };
+      const p = { id: 'w1', row: r, col: c, key, team, currentHp: 1, strength: 0 };
       createdPieces.push(p);
       return p;
     };

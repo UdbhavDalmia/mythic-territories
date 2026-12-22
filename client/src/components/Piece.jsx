@@ -5,6 +5,7 @@ import {
   getSpriteFramePosition,
   getSpriteFrameStyle,
   getSpriteSheetConfig,
+  getSpriteSheetDurationMs,
   hasNearbyEnemy,
   playSpriteSheet,
   preloadSpriteSheet,
@@ -24,12 +25,12 @@ const getGsap = () => {
   });
 };
 
-function Piece({ 
-  piece, 
-  gameState, 
-  isSelected, 
+function Piece({
+  piece,
+  gameState,
+  isSelected,
   isAsh,
-  onClick, 
+  onClick,
   onLungeComplete,
   onMouseEnter,
   onMouseLeave,
@@ -43,13 +44,16 @@ function Piece({
   const prevCoords = useRef({ row: piece.row, col: piece.col });
   const prevHp = useRef(getPieceInitialHp(piece));
   const handledMeteorOriginRef = useRef(null);
-  
+
   const [damageTexts, setDamageTexts] = useState([]);
   const damageTimersRef = useRef(new Set());
   const [spriteAnim, setSpriteAnim] = useState(null);
   const spriteLayerRef = useRef(null);
   const spriteCancelRef = useRef(null);
   const spriteDelayTimerRef = useRef(null);
+  const meleeDelayTimerRef = useRef(null);
+  const lastMoveRef = useRef({ movedAt: 0, durationMs: 0 });
+  const prevDyingActiveRef = useRef(false);
 
   const preloadActions = (actions) => {
     for (const action of actions) {
@@ -60,7 +64,7 @@ function Piece({
 
   // Eagerly decode only core baseline sprites on mount
   useEffect(() => {
-    preloadActions(['idle', 'idleLoop', 'move', 'meleeAttack']);
+    preloadActions(['idle', 'move', 'meleeAttack']);
   }, [piece.key]);
 
   useEffect(() => {
@@ -68,6 +72,7 @@ function Piece({
       damageTimersRef.current.forEach(t => clearTimeout(t));
       damageTimersRef.current.clear();
       if (spriteDelayTimerRef.current) clearTimeout(spriteDelayTimerRef.current);
+      if (meleeDelayTimerRef.current) clearTimeout(meleeDelayTimerRef.current);
       if (spriteCancelRef.current) spriteCancelRef.current();
     };
   }, []);
@@ -101,8 +106,8 @@ function Piece({
     if (innerRef.current) {
       getGsap().then(gsap => {
         if (innerRef.current) {
-          gsap.fromTo(innerRef.current, 
-            { scale: 0, opacity: 0 }, 
+          gsap.fromTo(innerRef.current,
+            { scale: 0, opacity: 0 },
             { scale: 1, opacity: 1, duration: 0.3, ease: "back.out(1.5)" }
           );
         }
@@ -134,7 +139,7 @@ function Piece({
   }, [isCounterStance, piece.key]);
 
   // Shared zero-rerender action sheet player: updates DOM backgroundPosition directly
-  const startActionSheet = (config, { durationMs, stepCount, reverse = false, flipX = false } = {}) => {
+  const startActionSheet = (config, { durationMs, stepCount, reverse = false, flipX = false, onComplete } = {}) => {
     if (!config) return;
     if (spriteCancelRef.current) spriteCancelRef.current();
     let mounted = false;
@@ -154,6 +159,7 @@ function Piece({
       onComplete: () => {
         spriteCancelRef.current = null;
         setSpriteAnim(null);
+        if (onComplete) onComplete();
       },
     });
   };
@@ -163,8 +169,24 @@ function Piece({
     if (!trigger || trigger === prevRangedTriggerRef.current) return;
     prevRangedTriggerRef.current = trigger;
     if (getMotionPreference() === 'reduced') return;
-    startActionSheet(getSpriteSheetConfig(piece.key, 'rangedAttack'), { durationMs: 560 });
+    const rangedCfg = getSpriteSheetConfig(piece.key, 'rangedAttack');
+    startActionSheet(rangedCfg, { durationMs: getSpriteSheetDurationMs(rangedCfg) });
   }, [piece.rangedAttackTrigger, piece.key]);
+
+  useEffect(() => {
+    if (isEnemyNearby || piece.isDyingPreview) {
+      preloadActions(['death']);
+    }
+  }, [isEnemyNearby, piece.isDyingPreview, piece.key]);
+
+  useEffect(() => {
+    if (!piece.isDyingActive || prevDyingActiveRef.current) return;
+    prevDyingActiveRef.current = true;
+    if (getMotionPreference() === 'reduced') return;
+    const deathCfg = getSpriteSheetConfig(piece.key, 'death');
+    if (!deathCfg) return;
+    startActionSheet(deathCfg, { durationMs: getSpriteSheetDurationMs(deathCfg) });
+  }, [piece.isDyingActive, piece.key]);
 
   const idleLoopCfg = getSpriteSheetConfig(piece.key, 'idleLoop');
   const shouldPlayAmbientIdle = Boolean(
@@ -172,6 +194,8 @@ function Piece({
     !spriteAnim &&
     !isCounterStance &&
     !isEnemyNearby &&
+    !piece.isDyingPreview &&
+    !piece.isDyingActive &&
     getMotionPreference() !== 'reduced'
   );
 
@@ -193,8 +217,9 @@ function Piece({
     prevCounterStanceRef.current = isCounterStance;
     if (wasCounter === isCounterStance) return;
     if (getMotionPreference() === 'reduced') return;
-    startActionSheet(getSpriteSheetConfig(piece.key, 'toCounterStance'), {
-      durationMs: 600,
+    const toCounterCfg = getSpriteSheetConfig(piece.key, 'toCounterStance');
+    startActionSheet(toCounterCfg, {
+      durationMs: getSpriteSheetDurationMs(toCounterCfg),
       reverse: !isCounterStance,
     });
   }, [isCounterStance, piece.key]);
@@ -207,8 +232,9 @@ function Piece({
     if (getMotionPreference() === 'reduced') return;
     // Do not interrupt an active walk cycle
     if (spriteCancelRef.current) return;
-    startActionSheet(getSpriteSheetConfig(piece.key, 'toAlert'), {
-      durationMs: 520,
+    const toAlertCfg = getSpriteSheetConfig(piece.key, 'toAlert');
+    startActionSheet(toAlertCfg, {
+      durationMs: getSpriteSheetDurationMs(toAlertCfg),
       reverse: !isEnemyNearby,
     });
   }, [isEnemyNearby, isCounterStance, piece.key]);
@@ -233,7 +259,7 @@ function Piece({
       pieceRef.current.style.transform = '';
     }
     const isLocalTeamAsh = isAsh !== undefined ? isAsh : gameState?.playerTeam === 'ash';
-    
+
     // Target percentage calculations
     let targetLeft = piece.col * 10;
     let targetTop = piece.row * 10;
@@ -246,7 +272,7 @@ function Piece({
 
     // Check if position actually changed
     const moved = prevCoords.current.row !== piece.row || prevCoords.current.col !== piece.col;
-    
+
     if (piece.deathMeteorOrigin && handledMeteorOriginRef.current !== piece.deathMeteorOrigin) {
       handledMeteorOriginRef.current = piece.deathMeteorOrigin;
       const origR = piece.deathMeteorOrigin.row;
@@ -286,8 +312,12 @@ function Piece({
         ? getSpriteSheetConfig(piece.key, 'move')
         : null;
       const moveDuration = moveSheet
-        ? Math.min(1.87, 0.81 + (stepCount - 1) * 0.38)
+        ? Math.min(2.3, 1.02 + (stepCount - 1) * 0.48)
         : 0.38;
+      lastMoveRef.current = {
+        movedAt: typeof performance !== 'undefined' ? performance.now() : Date.now(),
+        durationMs: (moveDelay + moveDuration) * 1000
+      };
 
       if (moveSheet) {
         if (spriteDelayTimerRef.current) clearTimeout(spriteDelayTimerRef.current);
@@ -296,7 +326,6 @@ function Piece({
         const startSprite = () => {
           startActionSheet(moveSheet, {
             durationMs: moveDuration * 1000,
-            stepCount,
             reverse: !shouldFlip && isBackwardMove,
             flipX: shouldFlip,
           });
@@ -345,7 +374,7 @@ function Piece({
     if (currentHp < prevHp.current) {
       const diff = Number((prevHp.current - currentHp).toFixed(1));
       const id = Math.random();
-      
+
       setDamageTexts(prev => [...prev, { id, val: `-${diff}` }]);
 
       // Hit jolt animation on innerRef without displacing cell position
@@ -359,7 +388,7 @@ function Piece({
             .to(innerRef.current, { x: 0, duration: 0.04, ease: "power1.out" });
         });
       }
-      
+
       // Clear damage text after animation
       const dmgTimer = setTimeout(() => {
         damageTimersRef.current.delete(dmgTimer);
@@ -373,8 +402,27 @@ function Piece({
   // 4. Lunge Attack Trigger on innerRef
   useEffect(() => {
     if (piece.isPhasing || piece.isAnimating) {
-      if (piece.meleeLungeTarget && getMotionPreference() !== 'reduced') {
-        startActionSheet(getSpriteSheetConfig(piece.key, 'meleeAttack'), { durationMs: 460 });
+      const meleeSheet = piece.meleeLungeTarget && getMotionPreference() !== 'reduced'
+        ? getSpriteSheetConfig(piece.key, 'meleeAttack')
+        : null;
+      if (meleeSheet) {
+        if (meleeDelayTimerRef.current) clearTimeout(meleeDelayTimerRef.current);
+        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        const remainingMoveMs = Math.max(0, (lastMoveRef.current.movedAt + lastMoveRef.current.durationMs) - now);
+        const triggerMelee = () => {
+          startActionSheet(meleeSheet, {
+            durationMs: getSpriteSheetDurationMs(meleeSheet),
+            onComplete: () => {
+              if (onLungeComplete) onLungeComplete(piece.id);
+            },
+          });
+        };
+        if (remainingMoveMs > 16) {
+          meleeDelayTimerRef.current = setTimeout(triggerMelee, remainingMoveMs);
+        } else {
+          triggerMelee();
+        }
+        return;
       }
       if (innerRef.current) {
         const lungeTarget = piece.meleeLungeTarget;
@@ -481,10 +529,10 @@ function Piece({
     ? getThreatTier(piece, gameState)
     : null;
 
-  const baseStr = PIECE_TYPES[piece.key]?.stats?.strength ?? piece.power ?? 2;
+  const baseStr = PIECE_TYPES[piece.key]?.stats?.strength ?? 2;
   const effStr = getEffectiveStrength(piece, gameState) ?? baseStr;
   const isStuck = (piece.stuck || 0) > 0 || piece.isStuck;
-  const isDazed = (piece.dazedFor ?? 0) > 0 || (piece.isDazed && piece.dazedFor === undefined);
+  const isRooted = (piece.rootedFor ?? 0) > 0 || (piece.isRooted && piece.rootedFor === undefined);
 
   const statusBadges = [];
   if (isStuck) {
@@ -495,10 +543,10 @@ function Piece({
       Icon: Lock
     });
   }
-  if (isDazed) {
+  if (isRooted) {
     statusBadges.push({
-      key: 'dazed',
-      title: 'Dazed',
+      key: 'rooted',
+      title: 'Rooted',
       cls: 'bg-amber-950/90 border-amber-400/90 text-amber-200',
       Icon: ZapOff
     });
@@ -592,7 +640,7 @@ function Piece({
   const idleClass = isSelected ? '' : (isSnow ? 'piece-snow-idle' : 'piece-ash-idle');
 
   return (
-    <div 
+    <div
       ref={pieceRef}
       data-piece-id={piece.id}
       aria-hidden="true"
@@ -626,14 +674,14 @@ function Piece({
 
       {/* Meteor Shield (Invulnerability) 3D Glowing Spherical Energy Orb */}
       {piece.hasDeathMeteorInvincibility && (
-        <div 
+        <div
           className="absolute inset-[-12px] rounded-full pointer-events-none z-30 overflow-visible"
           style={{
             animation: 'shieldSpawnIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards'
           }}
         >
           {/* 1. Volumetric Shaded Glass Sphere Shell */}
-          <div 
+          <div
             className="absolute inset-0 rounded-full"
             style={{
               background: 'radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.45) 0%, rgba(254, 240, 138, 0.22) 22%, rgba(245, 158, 11, 0.08) 52%, rgba(217, 119, 6, 0.25) 78%, rgba(250, 204, 21, 0.85) 96%, rgba(255, 255, 240, 0.95) 100%)',
@@ -642,7 +690,7 @@ function Piece({
             }}
           />
           {/* 2. Distinct Top-Left Specular Highlight Glint */}
-          <div 
+          <div
             className="absolute rounded-full"
             style={{
               width: '44%',
@@ -655,7 +703,7 @@ function Piece({
             }}
           />
           {/* 3. Bottom-Right Subtle Fresnel Rim Glow */}
-          <div 
+          <div
             className="absolute rounded-full"
             style={{
               width: '48%',
@@ -672,14 +720,14 @@ function Piece({
 
       {/* Frost Lord Help From Above (Divine Shield) 3D Glowing Spherical Energy Orb */}
       {piece.hasHelpFromAboveActive && (
-        <div 
+        <div
           className="absolute inset-[-12px] rounded-full pointer-events-none z-30 overflow-visible"
           style={{
             animation: 'shieldSpawnIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards'
           }}
         >
           {/* 1. Volumetric Shaded Glacial Glass Sphere Shell */}
-          <div 
+          <div
             className="absolute inset-0 rounded-full"
             style={{
               background: 'radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.5) 0%, rgba(186, 230, 253, 0.25) 22%, rgba(56, 189, 248, 0.08) 52%, rgba(14, 116, 144, 0.25) 78%, rgba(56, 189, 248, 0.85) 96%, rgba(240, 249, 255, 0.95) 100%)',
@@ -688,7 +736,7 @@ function Piece({
             }}
           />
           {/* 2. Distinct Top-Left Specular Highlight Glint */}
-          <div 
+          <div
             className="absolute rounded-full"
             style={{
               width: '44%',
@@ -701,7 +749,7 @@ function Piece({
             }}
           />
           {/* 3. Bottom-Right Subtle Fresnel Rim Glow */}
-          <div 
+          <div
             className="absolute rounded-full"
             style={{
               width: '48%',
@@ -718,7 +766,7 @@ function Piece({
 
       {/* Shattering Shield Break Animation */}
       {shieldBreaking && (
-        <div 
+        <div
           className="absolute inset-[-10px] rounded-full pointer-events-none z-30 overflow-visible"
           style={{
             animation: 'shieldShatterOut 0.65s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards',
@@ -733,7 +781,7 @@ function Piece({
 
       {/* Floating Damage Text List */}
       {damageTexts.map(t => (
-        <span 
+        <span
           key={t.id}
           ref={handleDamageTextMount}
           className="absolute z-40 text-red-500 font-display-lg font-black text-lg sm:text-2xl drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)] pointer-events-none"
@@ -743,25 +791,22 @@ function Piece({
       ))}
 
       {/* Inner Visual Container for clean rendering and transformations */}
-      <div 
+      <div
         ref={innerRef}
-        className={`relative w-full h-full flex items-center justify-center transition-all duration-500 ease-out ${
-          piece.isSummoning ? 'opacity-0 scale-50' : 'opacity-100 scale-100'
-        } ${idleClass}`}
+        className={`relative w-full h-full flex items-center justify-center transition-all duration-500 ease-out ${piece.isSummoning ? 'opacity-0 scale-50' : 'opacity-100 scale-100'
+          } ${idleClass}`}
       >
         {/* Unit Face Portrait Image (hidden instantly while multi-frame sprite sheet is active) */}
-        <img 
-          src={getImgSource()} 
-          alt={piece.name} 
+        <img
+          src={getImgSource()}
+          alt={piece.name}
           decoding="async"
           draggable="false"
-          className={`w-full h-full object-contain pointer-events-none transition-transform duration-150 ${
-            (spriteAnim || shouldPlayAmbientIdle) ? 'invisible' : ''
-          } ${
-            isSelected 
+          className={`w-full h-full object-contain pointer-events-none transition-transform duration-150 ${(spriteAnim || shouldPlayAmbientIdle) ? 'invisible' : ''
+            } ${isSelected
               ? (isSnow ? 'scale-105 drop-shadow-[0_0_12px_rgba(56,189,248,0.85)]' : 'scale-105 drop-shadow-[0_0_12px_rgba(249,115,22,0.85)]')
               : 'hover:scale-105 hover:drop-shadow-[0_0_10px_rgba(255,255,255,0.4)]'
-          }`} 
+            }`}
         />
 
         {/* Active Multi-Frame Sprite Sheet Layer (action transitions or shared ambient idle) */}
@@ -774,21 +819,19 @@ function Piece({
                 ? getSpriteFrameStyle(spriteAnim.config, spriteAnim.frameIndex, spriteAnim.flipX)
                 : getSpriteFrameStyle(idleLoopCfg, 0, false)
             }
-            className={`absolute inset-0 w-full h-full pointer-events-none ${
-              isSelected
+            className={`absolute inset-0 w-full h-full pointer-events-none ${isSelected
                 ? (isSnow ? 'scale-105 drop-shadow-[0_0_12px_rgba(56,189,248,0.85)]' : 'scale-105 drop-shadow-[0_0_12px_rgba(249,115,22,0.85)]')
                 : ''
-            }`}
+              }`}
           />
         )}
 
         {/* Shield Overlay Glow Ring */}
         {activeShield && (
-          <div className={`absolute inset-0 rounded-full border-2 animate-pulse pointer-events-none ${
-            activeShield.name === 'ObsidianPillarShield' 
-              ? 'border-purple-500 shadow-[0_0_15px_rgba(168,85,247,0.95)]' 
+          <div className={`absolute inset-0 rounded-full border-2 animate-pulse pointer-events-none ${activeShield.name === 'ObsidianPillarShield'
+              ? 'border-purple-500 shadow-[0_0_15px_rgba(168,85,247,0.95)]'
               : 'border-yellow-200 shadow-[0_0_12px_rgba(253,224,71,0.8)]'
-          }`} />
+            }`} />
         )}
 
         {/* Threat / Tier SVG Badge + Compact SVG Status Badges (All in One Top-Right Line) */}
@@ -816,16 +859,44 @@ function Piece({
           )}
         </div>
 
+        {/* Furnace Golem Heat Bar */}
+        {piece.key === 'ashFurnaceGolem' && (() => {
+          const maxHeat = (piece.isVeteran || piece.isVeteranPressurizedCore) ? 4 : 3;
+          const curHeat = Math.max(0, Math.min(maxHeat, piece.heat || 0));
+          return (
+            <div
+              className="absolute bottom-[10px] left-[18%] right-[18%] h-[4px] flex gap-[2px] z-30 pointer-events-none"
+              aria-label={`Heat ${curHeat} of ${maxHeat}`}
+            >
+              {Array.from({ length: maxHeat }, (_, idx) => {
+                const filled = idx < curHeat;
+                return (
+                  <div
+                    key={idx}
+                    className="flex-1 h-full rounded-[1px] border border-black/70 transition-all duration-200"
+                    style={{
+                      background: filled
+                        ? 'linear-gradient(90deg, #f97316, #fbbf24)'
+                        : 'rgba(0, 0, 0, 0.72)',
+                      boxShadow: filled ? '0 0 6px rgba(251, 146, 60, 0.85)' : 'none',
+                    }}
+                  />
+                );
+              })}
+            </div>
+          );
+        })()}
+
         {/* HP Bar */}
         <div className="absolute bottom-1 left-[15%] right-[15%] h-[5px] bg-black/80 rounded-xs overflow-hidden z-30 border border-white/10 shadow-inner">
-          <div 
-            className="h-full transition-all duration-300 ease-out" 
-            style={{ 
+          <div
+            className="h-full transition-all duration-300 ease-out"
+            style={{
               width: `${Math.max(0, Math.min(100, ((piece.currentHp || 0) / maxHp) * 100))}%`,
-              background: ((piece.currentHp || 0) / maxHp) > 0.6 
-                ? 'linear-gradient(90deg, #22c55e, #4ade80)' 
-                : ((piece.currentHp || 0) / maxHp) > 0.3 
-                  ? 'linear-gradient(90deg, #eab308, #facc15)' 
+              background: ((piece.currentHp || 0) / maxHp) > 0.6
+                ? 'linear-gradient(90deg, #22c55e, #4ade80)'
+                : ((piece.currentHp || 0) / maxHp) > 0.3
+                  ? 'linear-gradient(90deg, #eab308, #facc15)'
                   : 'linear-gradient(90deg, #ef4444, #f87171)'
             }}
           />
@@ -853,21 +924,23 @@ export default React.memo(Piece, (prev, next) => {
       p1.col !== p2.col ||
       p1.currentHp !== p2.currentHp ||
       p1.maxHp !== p2.maxHp ||
-      p1.power !== p2.power ||
+      p1.strength !== p2.strength ||
       p1.hasHelpFromAboveActive !== p2.hasHelpFromAboveActive ||
       p1.hasDeathMeteorInvincibility !== p2.hasDeathMeteorInvincibility ||
       p1.isStuck !== p2.isStuck ||
       p1.stuck !== p2.stuck ||
-      p1.isDazed !== p2.isDazed ||
-      p1.dazedFor !== p2.dazedFor ||
+      p1.isRooted !== p2.isRooted ||
+      p1.rootedFor !== p2.rootedFor ||
       p1.isTrapped !== p2.isTrapped ||
       p1.isCounterStance !== p2.isCounterStance ||
+      p1.heat !== p2.heat ||
       p1.isVeteran !== p2.isVeteran ||
       p1.isEntrenched !== p2.isEntrenched ||
       p1.isSteadfast !== p2.isSteadfast ||
       p1.hasPriestsWard !== p2.hasPriestsWard ||
       p1.hasPermanentAegis !== p2.hasPermanentAegis ||
       p1.isAnimating !== p2.isAnimating ||
+      p1.isDyingActive !== p2.isDyingActive ||
       p1.isSummoning !== p2.isSummoning ||
       p1.meleeLungeTarget !== p2.meleeLungeTarget ||
       p1.rangedAttackTrigger !== p2.rangedAttackTrigger ||
@@ -906,7 +979,7 @@ export default React.memo(Piece, (prev, next) => {
   if (
     nextAlert &&
     hasNearbyEnemy(prev.piece, prev.gameState, nextAlert.radius) !==
-      hasNearbyEnemy(next.piece, next.gameState, nextAlert.radius)
+    hasNearbyEnemy(next.piece, next.gameState, nextAlert.radius)
   ) {
     return false;
   }

@@ -1,30 +1,28 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { YetiUnit, GROUND_STOMP_VALUES } from './index.js';
-import { ASCENSION_CHOICES, PIECE_TYPES, TEAM_PIECES } from '../../constants.js';
+import { ASCENSION_CHOICES, PIECE_TYPES } from '../../constants.js';
 import { executeAscensionChoice } from '../../ascension.js';
 
 describe('Yeti Unit (snowYeti)', () => {
   it('registers with key snowYeti, name Yeti, and Balanced Bruiser stats', () => {
     assert.equal(YetiUnit.key, 'snowYeti');
     assert.equal(YetiUnit.name, 'Yeti');
-    assert.equal(YetiUnit.role, 'Brawler');
     assert.equal(PIECE_TYPES.snowYeti.name, 'Yeti');
     assert.deepEqual(PIECE_TYPES.snowYeti.stats, {
-      hp: 11,
+      hp: 10,
       def: 3,
-      strength: 3.5,
+      strength: 3,
       range: 1.5,
       agility: 1.3,
       control: 0.6
     });
-    assert.equal(TEAM_PIECES.snow.Brawler, 'snowYeti');
   });
 
   it('Ground Stomp damages target and adjacent enemies and applies Frostbite', () => {
     const yeti = { id: 'y1', key: 'snowYeti', team: 'snow', row: 4, col: 4, currentHp: 11, maxHp: 11 };
-    const e1 = { id: 'e1', key: 'ashAshStrider', team: 'ash', row: 4, col: 5, currentHp: 6, maxHp: 6 };
-    const e2 = { id: 'e2', key: 'ashCinderScout', team: 'ash', row: 5, col: 5, currentHp: 5, maxHp: 5 };
+    const e1 = { id: 'e1', key: 'ashAshblade', team: 'ash', row: 4, col: 5, currentHp: 6, maxHp: 6 };
+    const e2 = { id: 'e2', key: 'ashAshMimic', team: 'ash', row: 5, col: 5, currentHp: 5, maxHp: 5 };
     const farEnemy = { id: 'e3', key: 'ashMagmaShaper', team: 'ash', row: 7, col: 7, currentHp: 7, maxHp: 7 };
     const gs = { pieces: [yeti, e1, e2, farEnemy], debuffs: [] };
 
@@ -42,7 +40,7 @@ describe('Yeti Unit (snowYeti)', () => {
     assert.equal(ASCENSION_CHOICES.snowYeti.B.key, 'BrittleImpact');
 
     const gsA = {
-      pendingAscension: { sacrificedPieceId: 'y1', sacrificedPieceKey: 'snowYeti', role: 'Brawler', team: 'snow' },
+      pendingAscension: { sacrificedPieceId: 'y1', sacrificedPieceKey: 'snowYeti', team: 'snow' },
       pieces: [
         { id: 'y1', key: 'snowYeti', team: 'snow', currentHp: 11, maxHp: 11, strength: 3.5, range: 1.5 },
         { id: 'fl', key: 'snowFrostLord', team: 'snow', currentHp: 12, maxHp: 12, strength: 4.5, range: 1.5 },
@@ -51,12 +49,12 @@ describe('Yeti Unit (snowYeti)', () => {
       factionPassives: { snow: { ascension: {} }, ash: { ascension: {} } }
     };
     executeAscensionChoice(gsA, 'PathA');
-    assert.equal(gsA.pieces[1].maxHp, 13);
+    assert.equal(gsA.pieces[1].maxHp, 12);
     assert.equal(gsA.pieces[1].strength, 5);
     assert.equal(gsA.pieces[2].maxHp, 7);
 
     const gsB = {
-      pendingAscension: { sacrificedPieceId: 'y1', sacrificedPieceKey: 'snowYeti', role: 'Brawler', team: 'snow' },
+      pendingAscension: { sacrificedPieceId: 'y1', sacrificedPieceKey: 'snowYeti', team: 'snow' },
       pieces: [],
       factionPassives: { snow: { ascension: {} }, ash: { ascension: {} } }
     };

@@ -4,13 +4,15 @@
  * In-memory caching avoids synchronous localStorage reads during rapid touch/interaction loops.
  */
 
+import { getSetting, setSetting } from './cookies.js';
+
 let cachedHapticsEnabled = null;
 
 export function getHapticsEnabled() {
   if (cachedHapticsEnabled !== null) return cachedHapticsEnabled;
   if (typeof window === 'undefined') return true;
   try {
-    const val = localStorage.getItem('mt_haptics_enabled');
+    const val = getSetting('mt_haptics_enabled');
     cachedHapticsEnabled = val === null ? true : val === 'true';
   } catch {
     cachedHapticsEnabled = true;
@@ -22,7 +24,7 @@ export function setHapticsEnabled(enabled) {
   cachedHapticsEnabled = !!enabled;
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem('mt_haptics_enabled', enabled ? 'true' : 'false');
+    setSetting('mt_haptics_enabled', enabled ? 'true' : 'false');
   } catch {
     // Graceful no-op on restricted storage
   }

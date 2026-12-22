@@ -166,7 +166,7 @@ export default function Settings({ navigateTo }) {
                 role="radio"
                 aria-checked={motionMode === 'full'}
                 onClick={() => handleSelectMotion('full')}
-                className={`relative z-10 min-h-11 w-20 py-1.5 text-xs font-semibold rounded-md transition-colors duration-200 cursor-pointer text-center ${
+                className={`relative z-10 min-h-8 w-20 py-1 text-xs font-semibold rounded-md transition-colors duration-200 cursor-pointer text-center ${
                   motionMode === 'full' ? 'text-slate-950' : 'text-slate-300 hover:text-white'
                 }`}
               >
@@ -177,7 +177,7 @@ export default function Settings({ navigateTo }) {
                 role="radio"
                 aria-checked={motionMode === 'reduced'}
                 onClick={() => handleSelectMotion('reduced')}
-                className={`relative z-10 min-h-11 w-20 py-1.5 text-xs font-semibold rounded-md transition-colors duration-200 cursor-pointer text-center ${
+                className={`relative z-10 min-h-8 w-20 py-1 text-xs font-semibold rounded-md transition-colors duration-200 cursor-pointer text-center ${
                   motionMode === 'reduced' ? 'text-slate-950' : 'text-slate-300 hover:text-white'
                 }`}
               >

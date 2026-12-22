@@ -16,6 +16,13 @@ import { FrostArcherUnit } from './frostArcher/index.js';
 import { IcebladeDuelistUnit } from './icebladeDuelist/index.js';
 import { PermafrostRavagerUnit } from './permafrostRavager/index.js';
 import { GlacierMonkUnit } from './glacierMonk/index.js';
+import { ScorchPriestUnit } from './scorchPriest/index.js';
+import { FurnaceGolemUnit } from './furnaceGolem/index.js';
+import { AshbladeUnit } from './ashblade/index.js';
+import { ObsidianBinderUnit } from './obsidianBinder/index.js';
+import { SlagMortarUnit } from './slagMortar/index.js';
+import { AshMimicUnit } from './ashMimic/index.js';
+import { BloodWingUnit } from './bloodWing/index.js';
 
 export const UNIT_REGISTRY = {
   snowFrostLord: FrostLordUnit,
@@ -31,7 +38,14 @@ export const UNIT_REGISTRY = {
   snowFrostArcher: FrostArcherUnit,
   snowIcebladeDuelist: IcebladeDuelistUnit,
   snowPermafrostRavager: PermafrostRavagerUnit,
-  snowGlacierMonk: GlacierMonkUnit
+  snowGlacierMonk: GlacierMonkUnit,
+  ashScorchPriest: ScorchPriestUnit,
+  ashFurnaceGolem: FurnaceGolemUnit,
+  ashAshblade: AshbladeUnit,
+  ashObsidianBinder: ObsidianBinderUnit,
+  ashSlagMortar: SlagMortarUnit,
+  ashAshMimic: AshMimicUnit,
+  ashBloodWing: BloodWingUnit
 };
 
 /**
@@ -80,11 +94,11 @@ export function handleUnitDeath(piece, attacker, gs, context = {}) {
 /**
  * Retrieves dynamic stats (e.g. bonus strength, agility, control) computed by a unit's domain handlers.
  */
-export function getUnitDynamicStats(piece, gs) {
+export function getUnitDynamicStats(piece, gs, opponent = null) {
   if (!piece) return null;
   const unit = UNIT_REGISTRY[piece.key];
   if (unit?.handlers?.getDynamicStats) {
-    return unit.handlers.getDynamicStats(piece, gs);
+    return unit.handlers.getDynamicStats(piece, gs, opponent);
   }
   return null;
 }

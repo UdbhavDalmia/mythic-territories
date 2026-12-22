@@ -1,13 +1,8 @@
 /**
  * Unit Effect Animations Module
- * Exports all unit-specific visual effect animations directly from unit packages
- * and legacy non-reworked unit folders.
+ * Exports all unit-specific visual effect animations directly from unit packages.
  */
 export * from './units/helpers.js';
-export * from './units/magmaProwler.js';
-export * from './units/magmaSpitter.js';
-export * from './units/ashStrider.js';
-export * from './units/rampagingYeti.js';
 export * from './units/shrineVent.js';
 export * from './units/shieldBreak.js';
 
@@ -26,3 +21,4 @@ export * from '@frostArcherClient/effects.js';
 export * from '@icebladeDuelistClient/effects.js';
 export * from '@permafrostRavagerClient/effects.js';
 export * from '@glacierMonkClient/effects.js';
+export * from '../units/scorchPriest/effects.js';

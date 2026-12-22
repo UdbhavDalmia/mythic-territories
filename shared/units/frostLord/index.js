@@ -5,7 +5,6 @@ import {
   FROST_LORD_STATS, 
   FROST_LORD_IMAGE, 
   FROST_LORD_VALUE, 
-  FROST_LORD_ROLE,
   FROST_LORD_PASSIVE_DESCRIPTION 
 } from './constants.js';
 
@@ -24,7 +23,6 @@ export const FrostLordUnit = {
   name: "Frost Lord",
   image: FROST_LORD_IMAGE,
   value: FROST_LORD_VALUE,
-  role: FROST_LORD_ROLE,
   stats: FROST_LORD_STATS,
   passiveDescription: FROST_LORD_PASSIVE_DESCRIPTION,
   abilities: {

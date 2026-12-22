@@ -2,7 +2,6 @@ import {
   ICE_WISP_STATS, 
   ICE_WISP_IMAGE, 
   ICE_WISP_VALUE, 
-  ICE_WISP_ROLE,
   ICE_WISP_PASSIVE_DESCRIPTION 
 } from './constants.js';
 
@@ -20,7 +19,6 @@ export const IceWispUnit = {
   name: "Ice Wisp",
   image: ICE_WISP_IMAGE,
   value: ICE_WISP_VALUE,
-  role: ICE_WISP_ROLE,
   stats: ICE_WISP_STATS,
   passiveDescription: ICE_WISP_PASSIVE_DESCRIPTION,
   abilities: {
@@ -33,7 +31,7 @@ export const IceWispUnit = {
   },
   handlers: {
     onDeath: handleColdFarewellDeath,
-    cannotAttack: (piece) => (piece.strength ?? piece.power ?? 0) <= 0
+    cannotAttack: (piece) => (piece.strength ?? 0) <= 0
   }
 };
 

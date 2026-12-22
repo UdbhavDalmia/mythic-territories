@@ -100,7 +100,7 @@ function Board({
       if (bgCtx) {
         const pieces = currentGs?.pieces || [];
         const piecesKey = currentGs?._piecesKey || (currentGs ? (currentGs._piecesKey = pieces
-          .map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.power},${p.isVeteran ? 1 : 0}`)
+          .map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.isVeteran ? 1 : 0}`)
           .join('|')) : '');
         let terrainKey = '';
         const st = currentGs.specialTerrains;
@@ -209,7 +209,7 @@ function Board({
       `Row ${r + 1}, column ${c + 1}.`,
       `${info.name || piece.name || 'Unit'}, ${piece.team}.`,
       `Health ${piece.currentHp ?? piece.hp ?? 0} of ${piece.maxHp ?? info.hp ?? piece.hp ?? 0}.`,
-      `Power ${piece.power ?? info.power ?? 0}.`,
+      `Strength ${piece.strength ?? info.stats?.strength ?? 0}.`,
       ability ? `Ability: ${ability}.` : ''
     ].filter(Boolean).join(' ');
   }, [gameState, isAsh, keyboardIndex]);

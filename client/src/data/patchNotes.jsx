@@ -17,10 +17,10 @@ export const PATCHES = [
     tags: ["Upcoming", "Major Overhaul"],
     colorTheme: "ice",
     highlights: [
-      { text: "Battlefield Rebirth: The ancient arena awakens anew. The entire tactical combat engine has been forged from the ground up to empower relentless strategic mastery.", icon: "grid_view", color: "text-ice-light font-bold" },
-      { text: "Legion Remaster: Every warrior of Frost and Ash rises with reborn power — fine-tuned combat stats, deadlier abilities, and game-changing synergies.", icon: "military_tech", color: "text-ember-gold font-bold" },
-      { text: "Dynamic Board Dominion: Control the flow of war with refined tile mechanics, fluid pathfinding, and high-stakes positioning that rewards every tactical gambit.", icon: "grid_on", color: "text-secondary font-bold" },
-      { text: "Ascendant Visual Spectacle: Witness clash animations with luminous particles, sizzling elemental trails, and visceral impact feedback worthy of legends.", icon: "auto_awesome", color: "text-magma-core font-bold" }
+      { text: "Combat Engine: Reworked core tactical combat flow and turn mechanics.", type: "Reworked", icon: "grid_view", color: "text-ice-light font-bold" },
+      { text: "Faction Rosters: Reworked Frost and Ash unit stats, abilities, and synergies.", type: "Reworked", icon: "military_tech", color: "text-ember-gold font-bold" },
+      { text: "Board Mechanics: Reworked tile interactions and positioning rules.", type: "Reworked", icon: "grid_on", color: "text-secondary font-bold" },
+      { text: "Visual Effects: Reworked animations, particles, and impact feedback.", type: "Reworked", icon: "auto_awesome", color: "text-magma-core font-bold" }
     ]
   },
   {
@@ -30,9 +30,9 @@ export const PATCHES = [
     tags: ["Latest", "Update"],
     colorTheme: "ice",
     highlights: [
-      { text: "Arena of Destiny: Step into a breathtaking 3D perspective Clash arena where opposing elemental legions face off before the horn of battle sounds.", icon: "celebration", color: "text-ice-light" },
-      { text: "Lords of Legend: Behold the Frost Lord and Ash Tyrant in majestic humanoid grandeur, replacing modest cards with fearsome war commanders.", icon: "portrait", color: "text-ice-light" },
-      { text: "Obsidian Void Splendor: Dark, atmospheric cosmic vistas envelop the user experience with obsidian styling and shimmering stellar dust.", icon: "palette", color: "text-ice-light" }
+      { text: "3D Clash Arena: Added a new 3D perspective arena intro for matches.", type: "Added", icon: "celebration", color: "text-ice-light" },
+      { text: "Commander Visuals: Reworked Frost Lord and Ash Tyrant artwork and models.", type: "Reworked", icon: "portrait", color: "text-ice-light" },
+      { text: "UI Theme: Reworked overall interface styling to a darker obsidian theme.", type: "Reworked", icon: "palette", color: "text-ice-light" }
     ]
   },
   {
@@ -42,10 +42,9 @@ export const PATCHES = [
     tags: ["Multiplayer"],
     colorTheme: "magma",
     highlights: [
-      { text: "Global Warfront: Challenge warlords worldwide. Real-time multiplayer lets you forge lobbies and duel friends in elemental supremacy.", icon: "language", color: "text-magma-core" },
-      { text: "AI Reconditioning: The artificial mind temporarily retreats into the crucible, preparing to return smarter, deadlier, and more cunning.", icon: "smart_toy", color: "text-magma-core" },
-      { text: "Vanguard Matchmaking: Initial online warfare is unleashed with lightning-fast lobby syncing and robust network resilience.", icon: "rate_review", color: "text-magma-core" },
-      { text: "Tactical Mobile Command: Command your legions on the go with a touch-optimized mobile interface and responsive haptic controls.", icon: "devices", color: "text-magma-core" }
+      { text: "Online Multiplayer: Added real-time online rooms and matchmaking.", type: "Added", icon: "language", color: "text-magma-core" },
+      { text: "AI Mode: Removed AI mode temporarily from the lobby while being reworked.", type: "Removed", icon: "smart_toy", color: "text-magma-core" },
+      { text: "Mobile Controls: Added touch-friendly layout and haptic feedback.", type: "Added", icon: "devices", color: "text-magma-core" }
     ]
   },
   {
@@ -55,11 +54,11 @@ export const PATCHES = [
     tags: ["Major Milestone"],
     colorTheme: "gold",
     highlights: [
-      { text: "The Abyssal Forge: Holding uncontested Rift dominance awakens the Forge, gifting your legion priceless Elemental Cores and expanding dimensional cracks.", icon: "security", color: "text-ember-gold" },
-      { text: "Void Collapse: When contested conduits fracture under intense pressure for 3 rounds, reality snaps — erasing contested territory from existence.", icon: "volcano", color: "text-magma-core" },
-      { text: "Sacred Ascension: Offer a trapped soul at the altar to unlock game-altering Ascension destinies unique to each warrior's class.", icon: "star", color: "text-ice-light" },
-      { text: "Veteran Ranks: Blood-tested warriors who slay multiple foes ascend to Veteran glory, unlocking legendary passive talents.", icon: "military_tech", color: "text-ember-gold" },
-      { text: "Leader Sovereignty: Channeled ultimates cloak Commanders in radiant auras that turn the tide of entire skirmishes.", icon: "energy_savings_leaf", color: "text-secondary" }
+      { text: "Abyssal Forge: Added Rift dominance rewards and Elemental Cores.", type: "Added", icon: "security", color: "text-ember-gold" },
+      { text: "Void Collapse: Added territory collapse when contested conduits expire.", type: "Added", icon: "volcano", color: "text-magma-core" },
+      { text: "Sacred Ascension: Added unit ascension paths at the altar.", type: "Added", icon: "star", color: "text-ice-light" },
+      { text: "Veteran Ranks: Added veteran upgrades for units with multiple eliminations.", type: "Added", icon: "military_tech", color: "text-ember-gold" },
+      { text: "Leader Auras: Reworked commander ultimate visual effects and auras.", type: "Reworked", icon: "energy_savings_leaf", color: "text-secondary" }
     ]
   }
 ];
@@ -71,8 +70,8 @@ export const HISTORICAL_PATCHES = [
     date: "12/11/2025",
     colorTheme: "ice",
     bullets: [
-      { prefix: "Specialist Overhaul: This major update overhauls the core tactical gameplay and AI. Standard units are replaced by a new roster of unique specialists, each bringing new active abilities and strategic roles to the battlefield.", color: "text-ice-light" },
-      { prefix: "Contested Conduit: The Conduit Link no longer breaks when an enemy steps on a rift. Instead, it becomes \"Contested,\" reducing the Anchor power boost from +2 to +1 until the enemy is removed.", color: "text-ice-light" }
+      { prefix: "Specialist Roster: Reworked standard units into unique specialist roles.", type: "Reworked", color: "text-ice-light" },
+      { prefix: "Contested Conduit: Reworked Conduit Link behavior when an enemy enters a rift.", type: "Reworked", color: "text-ice-light" }
     ]
   },
   {
@@ -81,9 +80,9 @@ export const HISTORICAL_PATCHES = [
     date: "08/11/2025",
     colorTheme: "magma",
     bullets: [
-      { prefix: "Shrine Rework - The Primal Sacrifice: The Overloaded Shrine now \"Traps\" a unit. The owner can then choose to \"Sacrifice\" it (faction-wide +1 Power buff) or \"Release\" it (-1 perm power & Daze).", color: "text-magma-core" },
-      { prefix: "Steal the Sacrifice: While a unit is Trapped, an opponent can move onto the Shrine to \"Steal\" the sacrifice, claiming the buff for their team.", color: "text-magma-core" },
-      { prefix: "New Synergies: Ignition Point (Mark of Cinder + Lava Glob) and Conduit of Frost (Chilling Aura + Glacial Wall) have been discovered.", color: "text-magma-core" }
+      { prefix: "Shrine Trap & Sacrifice: Reworked Overloaded Shrine into a trap and choice mechanic.", type: "Reworked", color: "text-magma-core" },
+      { prefix: "Steal Sacrifice: Added the ability for opponents to claim a trapped sacrifice.", type: "Added", color: "text-magma-core" },
+      { prefix: "Ability Synergies: Added new cross-ability elemental synergies.", type: "Added", color: "text-magma-core" }
     ]
   },
   {
@@ -92,9 +91,9 @@ export const HISTORICAL_PATCHES = [
     date: "30/10/2025",
     colorTheme: "gold",
     bullets: [
-      { prefix: "Challenge the Architect: Face the maker of your world! Test your strategies against a formidable AI opponent designed to push your tactical skills to the limit.", color: "text-ember-gold" },
-      { prefix: "Enhanced Battlefield Visuals: Witness the clash of elements like never before! Major abilities and game states now feature significantly upgraded animations and particle effects.", color: "text-ember-gold" },
-      { prefix: "Gameplay & Balance Refinements: Key adjustments have been made to abilities and mechanics for improved strategic depth, including changes to Glacial Step, Shrine Overload, Lava Glob, and Unstable Ground cooldowns.", color: "text-ember-gold" }
+      { prefix: "AI Opponent: Added single-player AI battle mode.", type: "Added", color: "text-ember-gold" },
+      { prefix: "Battlefield Visuals: Reworked ability animations and particle effects.", type: "Reworked", color: "text-ember-gold" },
+      { prefix: "Balance Pass: Reworked cooldowns and balance across key abilities.", type: "Reworked", color: "text-ember-gold" }
     ]
   },
   {
@@ -103,9 +102,9 @@ export const HISTORICAL_PATCHES = [
     date: "10/10/2025",
     colorTheme: "ice",
     bullets: [
-      { prefix: "Mobile UI Overhaul: The mobile layout has been re-ordered for a more intuitive flow, with various UI bugs fixed.", color: "text-ice-light" },
-      { prefix: "Shrine Stalemate: Added a 'Stalemate' outcome if the Shrine's 'Energy Nova' destroys both leaders at once.", color: "text-ice-light" },
-      { prefix: "Balance Change - Rift Assault: This ability now inflicts 'Rift Shock' on the user, leaving them 'Dazed' for one turn to add more strategic counter-play.", color: "text-ice-light" }
+      { prefix: "Mobile UI: Reworked mobile layout order and fixed display issues.", type: "Reworked", color: "text-ice-light" },
+      { prefix: "Shrine Stalemate: Added a draw outcome when both leaders fall simultaneously.", type: "Added", color: "text-ice-light" },
+      { prefix: "Rift Assault: Reworked ability downside to include a turn penalty.", type: "Reworked", color: "text-ice-light" }
     ]
   },
   {
@@ -114,9 +113,9 @@ export const HISTORICAL_PATCHES = [
     date: "07/10/2025",
     colorTheme: "gold",
     bullets: [
-      { prefix: "Total Visual Remaster: Every warrior on the battlefield has been reborn with stunning, all-new high-quality artwork.", color: "text-ember-gold" },
-      { prefix: "Play Anywhere Interface: The game now fully supports all screen sizes, from mobile phones to desktops. The entire user interface has been redesigned.", color: "text-ember-gold" },
-      { prefix: "The Awakened Conduit: Occupying both rifts forms a Conduit Link, unlocking incredible new strategies: Conduit Highway (teleport friendly units across the map between linked rifts) and Empowered Anchors (the two pieces holding rifts gain +2 Power and defensive passives).", color: "text-ember-gold" }
+      { prefix: "Unit Artwork: Reworked all unit portraits and visual assets.", type: "Reworked", color: "text-ember-gold" },
+      { prefix: "Responsive UI: Reworked interface to support mobile and desktop screens.", type: "Reworked", color: "text-ember-gold" },
+      { prefix: "Conduit Link: Added linked rift teleportation and anchor buffs.", type: "Added", color: "text-ember-gold" }
     ]
   },
   {
@@ -125,9 +124,9 @@ export const HISTORICAL_PATCHES = [
     date: "28/09/2025",
     colorTheme: "magma",
     bullets: [
-      { prefix: "Arcane Rifts: Mysterious zones pulse with unpredictable energy that evolves as the war wages on.", color: "text-magma-core" },
-      { prefix: "The Shrine Crucible: The central Shrine now demands sacrifice. Spilled blood awakens it, and stepping on its Overloaded soil may infuse you with power or trigger a cataclysmic nova!", color: "text-magma-core" },
-      { prefix: "Event Log: Added an in-game event log to keep track of major battlefield actions and history.", color: "text-magma-core" }
+      { prefix: "Arcane Rifts: Added dynamic rift zones to the battlefield.", type: "Added", color: "text-magma-core" },
+      { prefix: "Shrine Crucible: Reworked the central shrine with overload effects.", type: "Reworked", color: "text-magma-core" },
+      { prefix: "Event Log: Added an in-game log for major match actions.", type: "Added", color: "text-magma-core" }
     ]
   },
   {
@@ -136,8 +135,8 @@ export const HISTORICAL_PATCHES = [
     date: "22/09/2025",
     colorTheme: "ice",
     bullets: [
-      { prefix: "Visual Theme Update: A stunning aesthetic upgrade enhances the battlefield, breathing new life into every clash.", color: "text-ice-light" },
-      { prefix: "Timer System: A new competitive play timer forces commanders to make split-second decisions where every moment counts.", color: "text-ice-light" }
+      { prefix: "Visual Theme: Reworked the battlefield's overall visual style.", type: "Reworked", color: "text-ice-light" },
+      { prefix: "Turn Timer: Added a competitive play timer.", type: "Added", color: "text-ice-light" }
     ]
   },
   {
@@ -146,46 +145,32 @@ export const HISTORICAL_PATCHES = [
     date: "21/09/2025",
     colorTheme: "gold",
     bullets: [
-      { prefix: "Core War Forged: Take command of mythical armies and clash for dominion over shifting lands.", color: "text-ember-gold" }
+      { prefix: "Initial Release: Added core turn-based tactical combat between Frost and Ash.", type: "Added", color: "text-ember-gold" }
     ]
   }
 ];
 
 const CATEGORY_STYLES = {
-  New: {
+  Added: {
     icon: Plus,
     className: 'border-ice-light/25 bg-ice-light/10 text-ice-light'
   },
-  Balance: {
+  Reworked: {
     icon: SlidersHorizontal,
     className: 'border-ember-gold/25 bg-ember-gold/10 text-ember-gold'
-  },
-  Fixed: {
-    icon: Wrench,
-    className: 'border-emerald-300/25 bg-emerald-300/10 text-emerald-300'
   },
   Removed: {
     icon: Minus,
     className: 'border-magma-core/25 bg-magma-core/10 text-magma-core'
-  },
-  Improved: {
-    icon: Sparkles,
-    className: 'border-violet-300/25 bg-violet-300/10 text-violet-300'
-  },
-  Notice: {
-    icon: CircleAlert,
-    className: 'border-on-surface-variant/25 bg-on-surface-variant/10 text-on-surface-variant'
   }
 };
 
-const getCategory = (text) => {
+const getCategory = (text, explicitType) => {
+  if (explicitType && CATEGORY_STYLES[explicitType]) return explicitType;
   const value = text.toLowerCase();
-  if (value.includes('removed') || value.includes('removal')) return 'Removed';
-  if (value.includes('fix') || value.includes('polish') || value.includes('latency')) return 'Fixed';
-  if (value.includes('balance') || value.includes('rework') || value.includes('overhaul')) return 'Balance';
-  if (value.includes('new ') || value.includes('added') || value.includes('introduced')) return 'New';
-  if (value.includes('note:') || value.includes('notes:')) return 'Notice';
-  return 'Improved';
+  if (value.includes('removed') || value.includes('removal') || value.includes('deleted')) return 'Removed';
+  if (value.includes('added') || value.includes('new ') || value.includes('introduced')) return 'Added';
+  return 'Reworked';
 };
 
 const splitChange = (text) => {
@@ -206,8 +191,8 @@ const getScope = (text) => {
 
 export const versionId = (version) => `version-${String(version).replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase()}`;
 
-export function ChangeRow({ text }) {
-  const category = getCategory(text);
+export function ChangeRow({ text, type }) {
+  const category = getCategory(text, type);
   const scope = getScope(text);
   const { title, description } = splitChange(text);
   const categoryStyle = CATEGORY_STYLES[category];
@@ -233,13 +218,13 @@ export function ChangeRow({ text }) {
 }
 
 export function ReleaseCard({ patch, expanded, onToggle, onViewRules, featured = false, archived = false, targeted = false }) {
-  const changes = patch.highlights?.map((item) => item.text) || patch.bullets?.map((item) => item.prefix) || [];
-  const summary = changes.length ? splitChange(changes[0]).description : '';
+  const changes = patch.highlights?.map((item) => ({ text: item.text, type: item.type })) || patch.bullets?.map((item) => ({ text: item.prefix, type: item.type })) || [];
+  const summary = changes.length ? splitChange(changes[0].text).description : '';
 
   return (
     <article
       id={versionId(patch.version)}
-      className={`scroll-mt-24 group transition-all duration-300 ${targeted ? 'ring-1 ring-amber-400/50 rounded-xl px-4 -mx-4 bg-amber-400/5 shadow-[0_0_20px_rgba(245,158,11,0.1)]' : ''}`}
+      className={`scroll-mt-24 group transition-all duration-300 ${targeted ? 'ring-1 ring-inset ring-amber-400/50 rounded-xl px-4 -mx-4 bg-amber-400/5 shadow-[0_0_20px_rgba(245,158,11,0.1)]' : ''}`}
     >
       <button
         className="w-full py-5 text-left focus:outline-hidden cursor-pointer flex items-start justify-between gap-4"
@@ -290,7 +275,7 @@ export function ReleaseCard({ patch, expanded, onToggle, onViewRules, featured =
         <div className="note-accordion-inner">
           <div className="note-accordion-content pb-6 pt-1 text-slate-200">
             <ul className="space-y-3.5 border-l-2 border-slate-700/80 pl-4 ml-1">
-              {changes.map((change, index) => <ChangeRow key={`${patch.version}-${index}`} text={change} />)}
+              {changes.map((change, index) => <ChangeRow key={`${patch.version}-${index}`} text={change.text} type={change.type} />)}
             </ul>
             {onViewRules && (
               <div className="mt-4 flex justify-end">

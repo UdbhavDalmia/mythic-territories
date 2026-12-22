@@ -6,7 +6,6 @@ describe('Soul Linker Unit Domain Tests', () => {
   it('manifest contains correct metadata, stats, and abilities', () => {
     assert.equal(SoulLinkerUnit.key, 'snowSoulLinker');
     assert.equal(SoulLinkerUnit.team, 'snow');
-    assert.equal(SoulLinkerUnit.role, 'Siphoner');
     assert.equal(SoulLinkerUnit.stats.stats.hp, 9);
     assert.ok(SoulLinkerUnit.abilities.FateLink);
   });

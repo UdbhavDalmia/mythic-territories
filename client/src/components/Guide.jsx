@@ -4,6 +4,7 @@ import { getMotionPreference } from '../services/motionPreference.js';
 import '@/styles/rules.css';
 import { ArrowDown, ArrowLeft, ArrowUp, Award, GitMerge, Lock, ZapOff } from "lucide-react";
 import ThreatBadge from './ThreatBadge.jsx';
+import FrostLordCard from './guide/FrostLordCard.jsx';
 import { BookOpen } from "lucide-react";
 import { Clock3 } from "lucide-react";
 import { Flame } from "lucide-react";
@@ -400,8 +401,7 @@ export default function Guide({ navigateTo }) {
                     { term: 'Agility', definition: 'How far a unit can move; having ≥ 1.5 more Agility than an attacker triggers Glancing (-15% damage).', icon: Footprints },
                     { term: 'Strength & Defense', definition: 'Combat stats modified by boosts, status, and terrain. Defense reduces damage by DEF / (DEF + 6).', icon: Zap },
                     { term: 'Control', definition: 'Expands territory influence; heavier units with Control ≥ 1.0 resist 1 tile of pushback.', icon: Map },
-                    { term: 'Territory', definition: 'Claimed squares showing your faction’s control and presence across the map.', icon: Map },
-                    { term: 'Dazed', definition: 'The unit cannot act this turn.', icon: Shield }
+                    { term: 'Territory', definition: 'Claimed squares showing your faction’s control and presence across the map.', icon: Flag }
                   ].map((item) => {
                     const Icon = item.icon;
                     return (
@@ -430,19 +430,21 @@ export default function Guide({ navigateTo }) {
                   </p>
                 </div>
 
-                <div className="space-y-3 rounded-lg border border-slate-800 bg-slate-950/60 p-4">
+                <div className="space-y-3 rounded-lg border border-slate-700/60 bg-slate-800/40 p-4">
                   <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                     Threat / Tier Rating (0–7) — Unit Tier + Live Buffs, Veteran, Shield &amp; Low-HP Modifiers
                   </div>
                   <div className="space-y-2.5">
                     {['snow', 'ash'].map((team) => (
-                      <div key={team} className="flex flex-wrap items-center gap-2.5">
-                        <span className={`w-12 text-xs font-bold uppercase tracking-wider ${team === 'snow' ? 'text-sky-300' : 'text-orange-300'}`}>
+                      <div key={team} className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+                        <span className={`sm:w-12 shrink-0 text-xs font-bold uppercase tracking-wider ${team === 'snow' ? 'text-sky-300' : 'text-orange-300'}`}>
                           {team}
                         </span>
-                        {[0, 1, 2, 3, 4, 5, 6, 7].map((tier) => (
-                          <ThreatBadge key={`${team}-${tier}`} tier={tier} team={team} className="w-8 h-8 sm:w-9 sm:h-9" />
-                        ))}
+                        <div className="flex-1 grid grid-cols-8 place-items-center gap-1 sm:gap-2">
+                          {[0, 1, 2, 3, 4, 5, 6, 7].map((tier) => (
+                            <ThreatBadge key={`${team}-${tier}`} tier={tier} team={team} className="w-7 h-7 sm:w-9 sm:h-9 lg:w-10 lg:h-10" />
+                          ))}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -452,7 +454,7 @@ export default function Guide({ navigateTo }) {
                   {BADGE_LEGEND.map((item) => {
                     const Icon = BADGE_ICON_MAP[item.icon] || Shield;
                     return (
-                      <div key={item.name} className="flex items-start gap-2.5 rounded-lg border border-slate-800/90 bg-slate-950/50 px-3 py-2.5">
+                      <div key={item.name} className="flex items-start gap-2.5 rounded-lg border border-slate-700/60 bg-slate-800/35 px-3 py-2.5">
                         <div className={`mt-0.5 h-5 min-w-5 px-1 rounded-full border flex items-center justify-center gap-0.5 shrink-0 ${item.cls}`}>
                           <Icon className="w-3 h-3 shrink-0" strokeWidth={2.5} aria-hidden="true" />
                           {item.label && <span className="text-[9px] font-black leading-none pr-0.5">{item.label}</span>}
@@ -494,7 +496,7 @@ export default function Guide({ navigateTo }) {
                 </h2>
 
                 <div className="divide-y divide-slate-800/80">
-                  {COMMON_RULES.map((rule) => {
+                  {COMMON_RULES.filter((rule) => rule.title !== '3-Tier Formation Synergy').map((rule) => {
                     const Icon = rule.icon;
                     return (
                       <article id={`rule-${toRulebookId(rule.title)}`} key={rule.title} className="py-4.5 flex items-start gap-4 scroll-mt-36">
@@ -511,6 +513,40 @@ export default function Guide({ navigateTo }) {
                 </div>
               </section>
 
+              {/* 3-Tier Formation Synergy Section */}
+              <section id="rule-3-tier-formation-synergy" className="pt-6 border-t border-slate-800 scroll-mt-36">
+                <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-slate-400">Positioning &amp; Grouping</span>
+                <h2 className="font-almendra text-2xl sm:text-3xl font-bold text-white tracking-wide mt-0.5 mb-2">
+                  3-Tier Formation Synergy
+                </h2>
+                <p className="text-xs leading-relaxed text-slate-300 max-w-3xl mb-6">
+                  Units within 2.5 tiles form tactical synergies (Ice Wisps excluded).
+                </p>
+
+                <div className="grid gap-6 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-800">
+                  <div className="pt-4 md:pt-0 md:pr-5">
+                    <h3 className="font-almendra text-lg font-bold text-amber-300 tracking-wide mb-2">Apex (Top 3)</h3>
+                    <p className="text-xs leading-relaxed text-slate-300">
+                      Gain no grouping buffs themselves, but enable stronger Vanguard and Combined Arms formations.
+                    </p>
+                  </div>
+                  <div className="pt-4 md:pt-0 md:px-5">
+                    <h3 className="font-almendra text-lg font-bold text-sky-300 tracking-wide mb-2">Vanguards (Middle 4)</h3>
+                    <p className="text-xs leading-relaxed text-slate-300">
+                      Gain <span className="text-white font-semibold">+1 Strength</span>, <span className="text-white font-semibold">+1 Defense</span>, and <span className="text-white font-semibold">+0.1 Control</span> near an Apex or 2 other Vanguards.
+                    </p>
+                  </div>
+                  <div className="pt-4 md:pt-0 md:pl-5">
+                    <h3 className="font-almendra text-lg font-bold text-emerald-300 tracking-wide mb-2">Light (Bottom 3)</h3>
+                    <ul className="space-y-1.5 text-xs leading-relaxed text-slate-300">
+                      <li><span className="text-white font-semibold">Together:</span> +0.2 Control.</li>
+                      <li><span className="text-white font-semibold">+ Vanguard:</span> +1 Defense, +0.2 Control.</li>
+                      <li><span className="text-white font-semibold">Combined Arms:</span> +1 Strength, +1 Defense, +0.3 Control.</li>
+                    </ul>
+                  </div>
+                </div>
+              </section>
+
               {/* Dynamic Combat & Territory Section */}
               <section className="pt-6 border-t border-slate-800">
                 <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-slate-400">Attacking & Board</span>
@@ -520,7 +556,7 @@ export default function Guide({ navigateTo }) {
 
                 <div className="grid gap-8 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-800">
                   {/* Combat */}
-                  <div id="rule-effective-power" className="pr-0 md:pr-6 scroll-mt-36 space-y-4">
+                  <div id="rule-effective-strength" className="pr-0 md:pr-6 scroll-mt-36 space-y-4">
                     <div className="flex items-center gap-2.5">
                       <Swords className="h-5 w-5 text-rose-400" aria-hidden="true" />
                       <h3 className="font-almendra text-xl font-bold text-white tracking-wide">Attacking Enemies</h3>
@@ -584,7 +620,7 @@ export default function Guide({ navigateTo }) {
                     </div>
                     <div className="border-l-2 border-rose-400/50 pl-3 py-0.5">
                       <span className="font-semibold text-rose-300">Release:</span>
-                      <span className="text-slate-300 ml-1.5">Free the trapped unit: lose 1 Power and skip 3 turns.</span>
+                      <span className="text-slate-300 ml-1.5">Free the trapped unit: lose 2 HP, 1 Strength, and become Rooted for 3 turns.</span>
                     </div>
                   </div>
                   <button className="text-xs font-semibold text-amber-400 hover:text-amber-300 transition-colors cursor-pointer inline-flex items-center gap-1 pt-1" onClick={() => setActiveTab('ASCENSION')}>
@@ -605,7 +641,7 @@ export default function Guide({ navigateTo }) {
                     </div>
                     <div className="divide-y divide-slate-800/80">
                       {TERRAIN_RULES.map((terrain) => (
-                        <div id={`terrain-${toRulebookId(terrain.name)}`} key={terrain.name} className="py-2.5 scroll-mt-36">
+                        <div id={`terrain-${toRulebookId(terrain.name)}`} key={terrain.name} className="py-4 scroll-mt-36">
                           <h4 className={`font-almendra text-sm font-bold tracking-wide ${terrain.color}`}>{terrain.name}</h4>
                           <p className="mt-0.5 text-xs text-slate-300 leading-relaxed">{terrain.description}</p>
                         </div>
@@ -619,9 +655,9 @@ export default function Guide({ navigateTo }) {
                       <Shield className="h-5 w-5 text-amber-400" aria-hidden="true" />
                       <h3 className="font-almendra text-xl font-bold text-white tracking-wide">Status Reference</h3>
                     </div>
-                    <div className="divide-y divide-slate-800/80">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1">
                       {STATUS_RULES.map((status) => (
-                        <div id={`status-${toRulebookId(status.name)}`} key={status.name} className="py-2.5 scroll-mt-36">
+                        <div id={`status-${toRulebookId(status.name)}`} key={status.name} className="py-2.5 border-b border-slate-800/60 scroll-mt-36">
                           <h4 className={`font-almendra text-sm font-bold tracking-wide ${status.color}`}>{status.name}</h4>
                           <p className="mt-0.5 text-xs text-slate-300 leading-relaxed">{status.description}</p>
                         </div>
@@ -643,19 +679,21 @@ export default function Guide({ navigateTo }) {
                   </p>
                 </div>
 
-                <div className="space-y-3 rounded-lg border border-slate-800 bg-slate-950/60 p-4">
+                <div className="space-y-3 rounded-lg border border-slate-700/60 bg-slate-800/40 p-4">
                   <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                     Threat / Tier Rating (0–7) — Unit Tier + Live Buffs, Veteran, Shield &amp; Low-HP Modifiers
                   </div>
                   <div className="space-y-2.5">
                     {['snow', 'ash'].map((team) => (
-                      <div key={team} className="flex flex-wrap items-center gap-2.5">
-                        <span className={`w-12 text-xs font-bold uppercase tracking-wider ${team === 'snow' ? 'text-sky-300' : 'text-orange-300'}`}>
+                      <div key={team} className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+                        <span className={`sm:w-12 shrink-0 text-xs font-bold uppercase tracking-wider ${team === 'snow' ? 'text-sky-300' : 'text-orange-300'}`}>
                           {team}
                         </span>
-                        {[0, 1, 2, 3, 4, 5, 6, 7].map((tier) => (
-                          <ThreatBadge key={`${team}-${tier}`} tier={tier} team={team} className="w-8 h-8 sm:w-9 sm:h-9" />
-                        ))}
+                        <div className="flex-1 grid grid-cols-8 place-items-center gap-1 sm:gap-2">
+                          {[0, 1, 2, 3, 4, 5, 6, 7].map((tier) => (
+                            <ThreatBadge key={`${team}-${tier}`} tier={tier} team={team} className="w-7 h-7 sm:w-9 sm:h-9 lg:w-10 lg:h-10" />
+                          ))}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -665,7 +703,7 @@ export default function Guide({ navigateTo }) {
                   {BADGE_LEGEND.map((item) => {
                     const Icon = BADGE_ICON_MAP[item.icon] || Shield;
                     return (
-                      <div key={item.name} className="flex items-start gap-2.5 rounded-lg border border-slate-800/90 bg-slate-950/50 px-3 py-2.5">
+                      <div key={item.name} className="flex items-start gap-2.5 rounded-lg border border-slate-700/60 bg-slate-800/35 px-3 py-2.5">
                         <div className={`mt-0.5 h-5 min-w-5 px-1 rounded-full border flex items-center justify-center gap-0.5 shrink-0 ${item.cls}`}>
                           <Icon className="w-3 h-3 shrink-0" strokeWidth={2.5} aria-hidden="true" />
                           {item.label && <span className="text-[9px] font-black leading-none pr-0.5">{item.label}</span>}
@@ -701,10 +739,10 @@ export default function Guide({ navigateTo }) {
 
               {/* Roles List - Clean Line-Separated Entries */}
               <div className="divide-y divide-slate-800/80">
-                {ASCENSION_ROLES.map((r) => (
-                  <article id={`ascension-${toRulebookId(r.role)}`} key={r.role} className="py-6 scroll-mt-36">
+                {[...ASCENSION_ROLES].sort((a, b) => a.unit.localeCompare(b.unit)).map((r) => (
+                  <article id={`ascension-${toRulebookId(r.unit)}`} key={r.unit} className="py-6 scroll-mt-36">
                     <div className="flex items-center justify-between gap-4 mb-3">
-                      <h2 className="text-lg font-semibold text-white tracking-wide">{r.role}</h2>
+                      <h2 className="text-lg font-semibold text-white tracking-wide">{r.unit}</h2>
                       <div className="flex gap-3 text-xs">
                         {r.faction === 'snow' && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-400/10 border border-cyan-400/25 text-cyan-300 font-medium">
@@ -748,9 +786,9 @@ export default function Guide({ navigateTo }) {
 
           {/* ═══════════════════════════ UNITS TAB ═══════════════════════════ */}
           {activeTab === 'UNITS' && (
-            <div key={activeFaction} className="space-y-12 guide-panel-enter">
+            <div className="space-y-12">
               <div className="border-b border-slate-800 pb-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
-                <div>
+                <div key={activeFaction} className="guide-panel-enter">
                   <div className={`flex items-center gap-2 mb-2 ${activeFaction === 'snow' ? 'text-cyan-400' : 'text-rose-400'}`}>
                     {activeFaction === 'snow' ? <Snowflake className="h-4 w-4" aria-hidden="true" /> : <Flame className="h-4 w-4" aria-hidden="true" />}
                     <span className="text-xs uppercase tracking-widest font-semibold">Unit Catalog</span>
@@ -778,7 +816,7 @@ export default function Guide({ navigateTo }) {
                   <button
                     role="radio"
                     aria-checked={activeFaction === 'snow'}
-                    className={`relative z-10 min-h-11 flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-md text-xs font-medium transition-colors duration-200 cursor-pointer ${
+                    className={`relative z-10 min-h-8 flex items-center justify-center gap-1.5 px-4 py-1 rounded-md text-xs font-medium transition-colors duration-200 cursor-pointer ${
                       activeFaction === 'snow'
                         ? 'text-slate-950 font-semibold'
                         : 'text-slate-300 hover:text-white'
@@ -791,7 +829,7 @@ export default function Guide({ navigateTo }) {
                   <button
                     role="radio"
                     aria-checked={activeFaction === 'ash'}
-                    className={`relative z-10 min-h-11 flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-md text-xs font-medium transition-colors duration-200 cursor-pointer ${
+                    className={`relative z-10 min-h-8 flex items-center justify-center gap-1.5 px-4 py-1 rounded-md text-xs font-medium transition-colors duration-200 cursor-pointer ${
                       activeFaction === 'ash'
                         ? 'text-white font-semibold'
                         : 'text-slate-300 hover:text-white'
@@ -805,8 +843,11 @@ export default function Guide({ navigateTo }) {
               </div>
 
               {/* Units Grid - Clean Line-Separated Entries with Portrait and Stats */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+              <div key={activeFaction} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 guide-panel-enter">
                 {UNIT_PROFILES[activeFaction].map((unit) => (
+                  unit.name === 'Frost Lord' ? (
+                    <FrostLordCard key={`${activeFaction}-${unit.name}`} unit={unit} />
+                  ) : (
                   <article
                     id={`unit-${activeFaction}-${toRulebookId(unit.name)}`}
                     key={`${activeFaction}-${unit.name}`}
@@ -822,15 +863,6 @@ export default function Guide({ navigateTo }) {
                           decoding="async"
                           className="w-32 h-32 object-contain hover:scale-105 transition-transform duration-300"
                         />
-                        <div className="absolute top-2.5 left-2.5">
-                          <span className={`text-[10px] font-semibold px-2 py-0.5 rounded border uppercase tracking-wide ${
-                            activeFaction === 'snow'
-                              ? 'bg-cyan-950/70 text-cyan-300 border-cyan-500/30'
-                              : 'bg-rose-950/70 text-rose-300 border-rose-500/30'
-                          }`}>
-                            {unit.role}
-                          </span>
-                        </div>
                       </div>
 
                       {/* Name & Title */}
@@ -869,6 +901,7 @@ export default function Guide({ navigateTo }) {
                       </div>
                     </div>
                   </article>
+                  )
                 ))}
               </div>
             </div>

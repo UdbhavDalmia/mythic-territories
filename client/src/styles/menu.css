@@ -119,6 +119,16 @@
   outline: none;
 }
 
+@media (max-width: 639px) {
+  .home-resource-link {
+    min-height: 36px;
+    gap: 0.35rem;
+    padding: 0.45rem 0.65rem;
+    font-size: 0.625rem;
+    letter-spacing: 0.05em;
+  }
+}
+
 .home-grid {
   background-image:
     linear-gradient(rgba(137, 206, 255, 0.04) 1px, transparent 1px),

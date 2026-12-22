@@ -57,7 +57,7 @@ describe('Integration: Gameplay Flow, Simulations & Win/Defeat Conditions', () =
       Logic.initGame(gs);
 
       const brute = gs.pieces.find(p => p.key === 'snowGlacialBrute');
-      const beast = gs.pieces.find(p => p.key === 'ashBlazeboundBeast');
+      const beast = gs.pieces.find(p => p.key === 'ashFurnaceGolem');
       assert.ok(brute);
       assert.ok(beast);
 

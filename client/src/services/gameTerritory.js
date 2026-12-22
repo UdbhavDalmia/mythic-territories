@@ -1,7 +1,5 @@
 import { computePowerDiagram } from '@shared/voronoi.js';
-import { TEAM_PIECES } from '@shared/constants.js';
-
-export const INITIAL_SNOW_KEYS = TEAM_PIECES?.snow ? Object.values(TEAM_PIECES.snow) : [
+export const INITIAL_SNOW_KEYS = [
   'snowFrostLord',
   'snowSoulLinker',
   'snowYeti',
@@ -14,16 +12,16 @@ export const INITIAL_SNOW_KEYS = TEAM_PIECES?.snow ? Object.values(TEAM_PIECES.s
   'snowGlacierMonk'
 ];
 
-export const INITIAL_ASH_KEYS = TEAM_PIECES?.ash ? Object.values(TEAM_PIECES.ash) : [
+export const INITIAL_ASH_KEYS = [
   'ashAshTyrant',
-  'ashAshReaper',
-  'ashBlazeboundBeast',
-  'ashRiftForger',
-  'ashMagmaSpitter',
   'ashScorchPriest',
-  'ashAshStrider',
-  'ashMagmaProwler',
-  'ashCinderScout',
+  'ashAshReaper',
+  'ashObsidianBinder',
+  'ashFurnaceGolem',
+  'ashSlagMortar',
+  'ashAshblade',
+  'ashAshMimic',
+  'ashBloodWing',
   'ashMagmaShaper'
 ];
 
@@ -36,9 +34,9 @@ let lastTerritoryCache = {
 export function calculateDynamicTerritoryAreas(gs) {
   if (!gs || !gs.pieces || gs.pieces.length === 0) return { snow: 50.0, ash: 50.0, neutral: 0.0 };
   
-  // Fast cache check: piece id, coordinates, hp, power
+  // Fast cache check: piece id, coordinates, hp
   const piecesKey = gs._piecesKey || gs.pieces
-    .map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.power},${p.isVeteran ? 1 : 0}`)
+    .map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.isVeteran ? 1 : 0}`)
     .join('|');
   if (!gs._piecesKey && !Object.isFrozen(gs)) {
     gs._piecesKey = piecesKey;

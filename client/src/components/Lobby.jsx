@@ -801,25 +801,28 @@ export default function Lobby({ navigateTo, onWarm }) {
         className="fixed inset-0 z-0"
         style={{ position: 'fixed', top: 0, right: 0, bottom: 0, left: 0, width: '100%', height: '100%', zIndex: 0, overflow: 'hidden', pointerEvents: 'none' }}
       >
-        <img
-          src="/images/menu-bg.webp"
-          alt="Mythic Territories"
-          className="w-full h-full object-cover object-center animate-slow-zoom pointer-events-none select-none"
-          style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center', transformOrigin: 'center', display: 'block', pointerEvents: 'none' }}
-          fetchPriority="high"
-          decoding="async"
+        <picture className="w-full h-full block pointer-events-none select-none">
+          <source media="(max-width: 767px) and (orientation: portrait)" srcSet="/images/menu-bg-mobile.webp" />
+          <img
+            src="/images/menu-bg.webp"
+            alt="Mythic Territories"
+            className="w-full h-full object-cover object-center pointer-events-none select-none"
+            style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center', display: 'block', pointerEvents: 'none', filter: 'saturate(1.24) contrast(1.1) brightness(1.04)' }}
+            fetchPriority="high"
+            decoding="async"
+          />
+        </picture>
+        <div
+          className="absolute inset-0"
+          style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, background: 'linear-gradient(to top, rgba(11, 16, 25, 0.88) 0%, transparent 34%, transparent 78%, rgba(11, 16, 25, 0.42) 100%)', pointerEvents: 'none' }}
         />
         <div
-          className="absolute inset-0 bg-gradient-to-t from-void-black via-transparent to-void-black/60"
-          style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, background: 'linear-gradient(to top, #0B1019, transparent 50%, rgba(11, 16, 25, 0.6))', pointerEvents: 'none' }}
+          className="absolute inset-0"
+          style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, background: 'radial-gradient(ellipse at 50% 48%, rgba(8, 12, 20, 0.36) 0%, transparent 62%)', pointerEvents: 'none' }}
         />
-        <div
-          className="absolute inset-0 bg-void-black/20"
-          style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(11, 16, 25, 0.2)', pointerEvents: 'none' }}
-        />
-        <div className="absolute inset-y-0 left-0 w-1/2 bg-[radial-gradient(circle_at_0%_55%,rgba(137,206,255,0.2),transparent_64%)]" />
-        <div className="absolute inset-y-0 right-0 w-1/2 bg-[radial-gradient(circle_at_100%_55%,rgba(239,68,68,0.18),transparent_64%)]" />
-        <div className="home-grid absolute inset-0 opacity-20" />
+        <div className="absolute inset-y-0 left-0 w-1/2 bg-[radial-gradient(circle_at_0%_55%,rgba(56,189,248,0.22),transparent_64%)]" />
+        <div className="absolute inset-y-0 right-0 w-1/2 bg-[radial-gradient(circle_at_100%_55%,rgba(249,115,22,0.22),transparent_64%)]" />
+        <div className="home-grid absolute inset-0 opacity-15" />
       </div>
 
       {/* ── SCREEN 1: MAIN MENU HERO & FOOTER ── */}

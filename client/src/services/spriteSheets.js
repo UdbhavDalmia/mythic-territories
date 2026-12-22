@@ -18,7 +18,7 @@ const preloadedSheets = new Map();
 /**
  * Look up a sprite sheet descriptor for a unit key and action state.
  * @param {string} unitKey – e.g. 'snowGlacierMonk'
- * @param {'idle'|'idleLoop'|'move'|'attack'|'meleeAttack'|'rangedAttack'|'projectile'|'ability'|'alert'|'toAlert'|'counterStance'|'counterStanceAlert'|'toCounterStance'} action
+ * @param {'idle'|'idleLoop'|'move'|'attack'|'meleeAttack'|'rangedAttack'|'projectile'|'ability'|'death'|'alert'|'toAlert'|'counterStance'|'counterStanceAlert'|'toCounterStance'} action
  * @returns {object|null}
  */
 export function getSpriteSheetConfig(unitKey, action) {
@@ -117,12 +117,30 @@ export function getSpriteFrameStyle(config, frameIndex, flipX = false) {
  * @param {function} [opts.onComplete] – called once when durationMs elapses
  * @returns {function} cancel function
  */
+export function getSpriteSheetDurationMs(config) {
+  if (!config) return 0;
+  if (Array.isArray(config.frameDurations) && config.frameDurations.length > 0) {
+    return config.frameDurations.reduce((sum, ms) => sum + ms, 0);
+  }
+  const totalFrames = Array.isArray(config.frames) && config.frames.length > 0
+    ? config.frames.length
+    : Math.max(1, config.frameCount || (config.cols || 1) * (config.rows || 1));
+  const fps = Math.max(0.1, config.fps || 10);
+  return Math.round((totalFrames / fps) * 1000);
+}
+
 export function playSpriteSheet({ config, durationMs, stepCount, reverse = false, onFrame, onComplete }) {
   if (!config || !onFrame) return () => {};
 
-  const totalFrames = Math.max(1, config.frameCount || config.cols * config.rows);
-  const fps = Math.max(1, config.fps || 10);
-  const fallbackDuration = totalFrames * (1000 / fps);
+  const customFrames = Array.isArray(config.frames) && config.frames.length > 0 ? config.frames : null;
+  const totalFrames = customFrames ? customFrames.length : Math.max(1, config.frameCount || config.cols * config.rows);
+  const frameDurations = !stepCount && Array.isArray(config.frameDurations) && config.frameDurations.length === totalFrames
+    ? config.frameDurations
+    : null;
+  const fps = Math.max(0.1, config.fps || 10);
+  const fallbackDuration = frameDurations
+    ? frameDurations.reduce((sum, ms) => sum + ms, 0)
+    : totalFrames * (1000 / fps);
   const totalDuration = Math.max(1000 / fps, durationMs || fallbackDuration);
 
   // If stepCount is given, complete `stepCount` full cycles across totalDuration
@@ -139,7 +157,18 @@ export function playSpriteSheet({ config, durationMs, stepCount, reverse = false
     const seqIdx = config.loop
       ? rawIndex % totalFrames
       : Math.min(totalFrames - 1, rawIndex);
-    return reverse ? totalFrames - 1 - seqIdx : seqIdx;
+    const orderedIdx = reverse ? totalFrames - 1 - seqIdx : seqIdx;
+    return customFrames ? customFrames[orderedIdx] : orderedIdx;
+  };
+
+  const resolveRawIndex = (elapsed) => {
+    if (!frameDurations) return Math.floor(elapsed / frameDurationMs);
+    let acc = 0;
+    for (let i = 0; i < frameDurations.length; i++) {
+      acc += frameDurations[i];
+      if (elapsed < acc) return i;
+    }
+    return frameDurations.length - 1;
   };
 
   const step = (now) => {
@@ -151,7 +180,7 @@ export function playSpriteSheet({ config, durationMs, stepCount, reverse = false
       return;
     }
 
-    const rawIndex = Math.floor(elapsed / frameDurationMs);
+    const rawIndex = resolveRawIndex(elapsed);
     const frameIndex = resolveFrame(rawIndex);
 
     if (frameIndex !== lastFrame) {

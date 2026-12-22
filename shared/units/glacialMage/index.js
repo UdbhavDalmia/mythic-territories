@@ -2,7 +2,6 @@ import {
   GLACIAL_MAGE_STATS, 
   GLACIAL_MAGE_IMAGE, 
   GLACIAL_MAGE_VALUE, 
-  GLACIAL_MAGE_ROLE,
   GLACIAL_MAGE_PASSIVE_DESCRIPTION 
 } from './constants.js';
 
@@ -19,7 +18,6 @@ export const GlacialMageUnit = {
   name: "Glacial Mage",
   image: GLACIAL_MAGE_IMAGE,
   value: GLACIAL_MAGE_VALUE,
-  role: GLACIAL_MAGE_ROLE,
   stats: GLACIAL_MAGE_STATS,
   passiveDescription: GLACIAL_MAGE_PASSIVE_DESCRIPTION,
   abilities: {

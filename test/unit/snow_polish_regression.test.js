@@ -53,7 +53,7 @@ describe('Snow Team Deep Polish & Balance Regression Suite', () => {
     const gs = makeCleanState('snow');
     const sl = gs.pieces.find((p) => p.key === 'snowSoulLinker');
     const ally = gs.pieces.find((p) => p.key === 'snowYeti');
-    const enemy = gs.pieces.find((p) => p.key === 'ashAshStrider');
+    const enemy = gs.pieces.find((p) => p.key === 'ashAshblade');
     sl.row = 4; sl.col = 4; sl.currentHp = 5;
     ally.row = 4; ally.col = 3; ally.currentHp = 6;
     enemy.row = 4; enemy.col = 6; enemy.currentHp = 1;
@@ -84,7 +84,7 @@ describe('Snow Team Deep Polish & Balance Regression Suite', () => {
   test('Glacial Mage: GlacialFracture at 2-wisp cap deals damage, emits pieceId, and consumes cooldown (no exploit)', () => {
     const gs = makeCleanState('snow');
     const mage = gs.pieces.find((p) => p.key === 'snowGlacialMage');
-    const enemy = gs.pieces.find((p) => p.key === 'ashAshStrider');
+    const enemy = gs.pieces.find((p) => p.key === 'ashAshblade');
     mage.row = 5; mage.col = 5;
     enemy.row = 3; enemy.col = 4; enemy.currentHp = 6;
     const w1 = Logic.createPiece(8, 1, 'snowIceWisp', 'snow', gs);
@@ -127,7 +127,7 @@ describe('Snow Team Deep Polish & Balance Regression Suite', () => {
     const gs = makeCleanState('ash');
     const yeti = gs.pieces.find((p) => p.key === 'snowYeti');
     const brute = gs.pieces.find((p) => p.key === 'snowGlacialBrute');
-    const spitter = gs.pieces.find((p) => p.key === 'ashMagmaSpitter');
+    const spitter = gs.pieces.find((p) => p.key === 'ashSlagMortar');
     yeti.row = 4; yeti.col = 4;
     brute.row = 8; brute.col = 4;
     spitter.row = 4; spitter.col = 7;
@@ -154,10 +154,10 @@ describe('Snow Team Deep Polish & Balance Regression Suite', () => {
     isolatePieces(gs, [archer, monk]);
     Logic.promoteToVeteran(archer, gs);
 
-    UNIT_REGISTRY.snowGlacierMonk.abilities.CounterStance.effect(monk, null, gs); // def becomes 3.5
+    UNIT_REGISTRY.snowGlacierMonk.abilities.CounterStance.effect(monk, null, gs); // def becomes 3.0
     Logic.executeAbility(archer, { r: 5, c: 5 }, 'FrostShower', gs);
-    // 4 baseDamage - 3.5 CounterStance DEF = 0.5 damage -> HP 6.5
-    assert.equal(monk.currentHp, 6.5);
+    // 4 baseDamage - 3.0 CounterStance DEF = 1.0 damage -> HP 6.0
+    assert.equal(monk.currentHp, 6);
     const fsAnim = gs.events.find((e) => e.type === 'ANIMATION' && e.name === 'FrostShower');
     assert.equal(fsAnim?.radius, 2.0);
 
@@ -172,7 +172,7 @@ describe('Snow Team Deep Polish & Balance Regression Suite', () => {
   test('Iceblade Duelist: Hit & Run interactive reposition, Shatterstrike steal expiry, WintersEdge Veteran, DuelistsReflex ignoreDef', () => {
     const gs = makeCleanState('snow');
     const duelist = gs.pieces.find((p) => p.key === 'snowIcebladeDuelist');
-    const enemy = gs.pieces.find((p) => p.key === 'ashAshStrider');
+    const enemy = gs.pieces.find((p) => p.key === 'ashAshblade');
     duelist.row = 4; duelist.col = 4; duelist.strength = 2.5;
     enemy.row = 4; enemy.col = 5; enemy.currentHp = 6; enemy.maxHp = 6; enemy.strength = 2; enemy.def = 2;
     isolatePieces(gs, [duelist, enemy]);
@@ -221,7 +221,7 @@ describe('Snow Team Deep Polish & Balance Regression Suite', () => {
     const gs = makeCleanState('snow');
     const rav = gs.pieces.find((p) => p.key === 'snowPermafrostRavager');
     const yetiEn = gs.pieces.find((p) => p.key === 'snowYeti');
-    const enemy = gs.pieces.find((p) => p.key === 'ashAshStrider');
+    const enemy = gs.pieces.find((p) => p.key === 'ashAshblade');
     rav.row = 4; rav.col = 2; rav.strength = 3.5;
     enemy.row = 4; enemy.col = 4; enemy.def = 2; enemy.currentHp = 6; enemy.maxHp = 6;
     yetiEn.team = 'ash'; yetiEn.row = 5; yetiEn.col = 4; yetiEn.currentHp = 11; yetiEn.def = 3;
@@ -254,10 +254,10 @@ describe('Snow Team Deep Polish & Balance Regression Suite', () => {
     assert.ok(Utils.getEffectiveAgility(rav, gs) > baseAgi, 'BloodlustFrenzy grants Agility boost per hit');
   });
 
-  test('Glacier Monk: Inner Chill, Counter-Stance Steadfast/reflect/Daze, EnlightenedFocus Veteran, ChiResonance Ascension', () => {
+  test('Glacier Monk: Inner Chill, Counter-Stance Steadfast/reflect/Root, EnlightenedFocus Veteran, ChiResonance Ascension', () => {
     const gs = makeCleanState('snow');
     const monk = gs.pieces.find((p) => p.key === 'snowGlacierMonk');
-    const strider = gs.pieces.find((p) => p.key === 'ashAshStrider');
+    const strider = gs.pieces.find((p) => p.key === 'ashAshblade');
     monk.row = 4; monk.col = 4; monk.currentHp = 5;
     strider.row = 4; strider.col = 5; strider.currentHp = 6;
     isolatePieces(gs, [monk, strider]);
@@ -265,33 +265,33 @@ describe('Snow Team Deep Polish & Balance Regression Suite', () => {
     Logic.promoteToVeteran(monk, gs);
     assert.equal(monk.isVeteranEnlightenedFocus, true);
     Logic.executeAbility(monk, null, 'CounterStance', gs);
-    assert.equal(monk.currentHp, 6.5, 'Enlightened Focus heals 1.5 HP when toggling Counter-Stance ON');
+    assert.equal(monk.currentHp, 6, 'Enlightened Focus heals 1.0 HP when toggling Counter-Stance ON');
     assert.equal(Utils.getPieceMoveRadius(monk, gs), 0, 'getPieceMoveRadius returns 0 in Counter-Stance');
     assert.equal(Utils.getValidMoves(monk, gs).every((m) => m.row === strider.row && m.col === strider.col), true);
 
-    // HardenedIce Steadfast survives toggling Counter-Stance OFF
-    gs.debuffs.push({ pieceId: monk.id, name: 'HardenedIce', duration: 2 });
+    // Permanent Steadfast survives toggling Counter-Stance OFF
+    monk.hasPermanentSteadfast = true;
     Logic.executeAbility(monk, null, 'CounterStance', gs);
     assert.equal(monk.isCounterStance, false);
-    assert.equal(monk.isSteadfast, true, 'HardenedIce Steadfast preserved when exiting Counter-Stance');
-    gs.debuffs = [];
+    assert.equal(monk.isSteadfast, true, 'Permanent Steadfast preserved when exiting Counter-Stance');
+    monk.hasPermanentSteadfast = false;
     Logic.executeAbility(monk, null, 'CounterStance', gs);
 
     Logic.switchTurn(gs); // Snow turn ended without Monk moving -> Inner Chill active, Steadfast preserved!
     assert.equal(monk.innerChillActive, true);
     assert.equal(monk.isSteadfast, true);
-    assert.equal(Utils.getEffectiveDefense(monk, gs), 4); // 1.5 base + 2 stance + 0.5 Inner Chill
+    assert.equal(Utils.getEffectiveDefense(monk, gs), 3.5); // 1.5 base + 1.5 stance + 0.5 Inner Chill
 
     Logic.movePiece(strider, 4, 4, false, gs);
     assert.equal(strider.currentHp, 4, 'Veteran Counter-Stance reflects 2 unavoidable damage');
-    assert.equal(strider.isDazed, true);
-    Logic.switchTurn(gs); // Ash turn ends -> attacker stays dazed through upcoming Ash turn
-    assert.equal(strider.dazedFor, 1);
+    assert.equal(strider.isRooted, true);
+    Logic.switchTurn(gs); // Ash turn ends -> attacker stays rooted through upcoming Ash turn
+    assert.equal(strider.rootedFor, 1);
 
     // ChiResonance Ascension deterministic trigger (supports both lowercase & PascalCase keys)
     const gsChi = makeCleanState('ash');
     const target = gsChi.pieces.find((p) => p.key === 'snowYeti');
-    const attacker = gsChi.pieces.find((p) => p.key === 'ashAshStrider');
+    const attacker = gsChi.pieces.find((p) => p.key === 'ashAshblade');
     target.row = 4; target.col = 4;
     attacker.row = 4; attacker.col = 5; attacker.currentHp = 6;
     isolatePieces(gsChi, [target, attacker]);
@@ -341,7 +341,7 @@ describe('Snow Team Deep Polish & Balance Regression Suite', () => {
       assert.ok(guideSrc.includes(`name: "${expected}"`), `Guide missing Snow unit: ${expected}`);
     }
     for (const expectedAsc of ['Iceblade Duelist', 'Permafrost Ravager', 'Glacier Monk']) {
-      assert.ok(guideSrc.includes(`role: "${expectedAsc}"`), `Guide Ascension list missing: ${expectedAsc}`);
+      assert.ok(guideSrc.includes(`unit: "${expectedAsc}"`), `Guide Ascension list missing: ${expectedAsc}`);
     }
 
     // Tooltip Veteran & passive status contracts

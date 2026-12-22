@@ -71,15 +71,15 @@ function FactionSelectionOverlay({
               {currentRoomId && (
                 <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2.5 mb-3 md:mb-10 w-full max-w-xl">
                   {/* Realm code badge + copy */}
-                  <div className="flex items-center gap-1.5 sm:gap-2 bg-void-black/80 backdrop-blur-md px-2.5 sm:px-3.5 py-1 rounded-xl border border-ember-gold/30 shadow-md">
-                    <Shield className="h-3 w-3 text-ember-gold" />
+                  <div className="flex items-center gap-1.5 sm:gap-2 bg-void-black/80 backdrop-blur-md px-2.5 sm:px-3 py-1.5 rounded-xl border border-ember-gold/30 shadow-md">
+                    <Shield className="h-3 w-3 text-ember-gold shrink-0" />
                     <span className="text-[9px] sm:text-[11px] font-label-caps text-ember-gold/80 tracking-wider">REALM</span>
                     <strong className="font-mono text-[11px] sm:text-xs text-pure-snow tracking-wider px-1.5 py-0.5 rounded-md bg-ember-gold/10 border border-ember-gold/25">
                       {currentRoomId}
                     </strong>
                     <button
                       type="button"
-                      className="ml-1 min-h-10 px-3 text-[9px] sm:text-[10px] bg-ember-gold/15 hover:bg-ember-gold/30 border border-ember-gold/40 text-ember-gold hover:text-pure-snow rounded-lg cursor-pointer transition-all active:scale-95 font-label-caps flex items-center gap-1 shadow-xs"
+                      className="ml-0.5 min-h-7 px-2.5 py-0.5 text-[9px] sm:text-[10px] bg-ember-gold/15 hover:bg-ember-gold/30 border border-ember-gold/40 text-ember-gold hover:text-pure-snow rounded-md cursor-pointer transition-all active:scale-95 font-label-caps flex items-center gap-1 shadow-xs"
                       onClick={() => handleCopyInviteLink(currentRoomId)}
                       title="Copy Realm Invite Link"
                     >
@@ -89,7 +89,7 @@ function FactionSelectionOverlay({
                   </div>
 
                   {/* Opponent Status Pill */}
-                  <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-xl bg-void-black/70 border border-outline/20 backdrop-blur-xs text-[9px] sm:text-[11px] font-label-caps tracking-wider shadow-inner">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-void-black/70 border border-outline/20 backdrop-blur-xs text-[9px] sm:text-[11px] font-label-caps tracking-wider shadow-inner">
                     <span className={`inline-block h-1.5 w-1.5 sm:h-2 sm:w-2 rounded-full ${playersList.length >= 2 ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-amber-400 animate-pulse'}`} />
                     <span className={playersList.length >= 2 ? 'text-emerald-400 font-semibold' : 'text-on-surface-variant flex items-center gap-1.5'}>
                       {playersList.length >= 2 ? (

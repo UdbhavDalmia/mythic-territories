@@ -176,14 +176,14 @@ export const ObsidianPillarAbility = {
         if (gs.snowTerritory) gs.snowTerritory.delete(pillarPos);
         if (gs.territoryCaptureTurn) gs.territoryCaptureTurn[pillarPos] = gs.turnCount;
       } else {
-        applyDebuffToPiece(tp, p.team, { type: "daze", duration: 2 }, gs);
+        applyDebuffToPiece(tp, p.team, { type: "root", duration: 2 }, gs);
 
         const blocker = getPieceAt(destR, destC, gs.pieces);
         if (blocker && blocker.team !== p.team) {
-          applyDebuffToPiece(blocker, p.team, { type: "daze", duration: 2 }, gs);
+          applyDebuffToPiece(blocker, p.team, { type: "root", duration: 2 }, gs);
         } else if (blocker && !blocker.isSteadfast) {
-          blocker.isDazed = true;
-          blocker.dazedFor = Math.max(blocker.dazedFor || 0, 2);
+          blocker.isRooted = true;
+          blocker.rootedFor = Math.max(blocker.rootedFor || 0, 2);
         }
 
         emit(gs, {

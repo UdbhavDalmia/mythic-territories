@@ -33,6 +33,7 @@ import * as C from '@shared/constants.js';
 import * as E from '@shared/utils.js';
 import * as Effects from '@/effects';
 import { spawnCastAnimation } from '../services/spriteAnimator.js';
+import { getSpriteSheetConfig, getSpriteSheetDurationMs } from '../services/spriteSheets.js';
 import {
   getOrCreatePlayerId,
   saveActiveSession,
@@ -594,7 +595,7 @@ export default function Game({ navigateTo }) {
   }, [gameState?.selectedPiece?.id]);
 
   const piecesKey = useMemo(() => {
-    return gameState?._piecesKey || (gameState?.pieces ? gameState.pieces.map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.power},${p.isVeteran ? 1 : 0}`).join('|') : '');
+    return gameState?._piecesKey || (gameState?.pieces ? gameState.pieces.map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.isVeteran ? 1 : 0}`).join('|') : '');
   }, [gameState?.pieces, gameState?._piecesKey]);
   const terrScores = useMemo(() => calculateDynamicTerritoryAreas(gameState), [gameState, piecesKey]);
   const { fallenSnow, fallenAsh } = useMemo(() => getFallenUnits(gameState?.pieces), [piecesKey]);
@@ -1011,10 +1012,6 @@ export default function Game({ navigateTo }) {
       case 'VentEffect':
         Effects.spawnVentEffect(anim.r, anim.c, anim.team, gs);
         break;
-      case 'FrenziedDash':
-        const dashPiece = gs.pieces.find(p => p.id === anim.pieceId);
-        Effects.spawnFrenziedDashEffect(dashPiece, anim.oldRow, anim.oldCol, anim.targetR, anim.targetC, gs);
-        break;
       case 'GuardianSave':
         const savedPiece = gs.pieces.find(p => p.id === anim.pieceId);
         Effects.spawnGuardianSaveEffect(savedPiece, gs);
@@ -1024,15 +1021,6 @@ export default function Game({ navigateTo }) {
         const wisp = gs.pieces.find(p => p.id === anim.wispId);
         Effects.spawnSummonWispEffect(anim.r, anim.c, wisp, gs);
         soundEngine.playSfx('WispSummon');
-        break;
-      case 'LavaGlob':
-        Effects.spawnLavaGlobEffect(anim.oldRow, anim.oldCol, anim.targetR, anim.targetC, gs);
-        { const casterLG = gs.pieces.find(p => p.id === anim.pieceId); if (casterLG) spawnCastAnimation(casterLG, 'LavaGlob', gs); }
-        break;
-      case 'PummelKnockback':
-        const target = gs.pieces.find(p => p.id === anim.targetPieceId);
-        Effects.spawnPummelKnockbackEffect(target, anim.attackerR, anim.attackerC, anim.oldRow, anim.oldCol, anim.newRow, anim.newCol, gs);
-        { const casterPK = gs.pieces.find(p => p.row === anim.attackerR && p.col === anim.attackerC); if (casterPK) spawnCastAnimation(casterPK, 'PummelKnockback', gs); }
         break;
       case 'GlacialWallAnchor':
         soundEngine.playSfx('GlacialWallAnchor');
@@ -1052,6 +1040,7 @@ export default function Game({ navigateTo }) {
       case 'IceShardsAttack':
       case 'FrostArrowAttack':
       case 'ChiOrbAttack':
+      case 'FireOrbAttack':
       case 'GlacialBoltAttack':
       case 'MagmaBoltAttack':
         {
@@ -1061,8 +1050,13 @@ export default function Game({ navigateTo }) {
             if (!gs.dyingPieces.some(dp => dp.id === anim.capturedPiece.id)) {
               gs.dyingPieces.push({ ...anim.capturedPiece, isDyingPreview: true });
             }
-            const deadId = anim.capturedPiece.id;
-            const shatterColor = anim.capturedPiece.team === 'ash' ? '#ff4400' : '#00ccff';
+            const deadPiece = anim.capturedPiece;
+            const deadId = deadPiece.id;
+            const shatterColor = deadPiece.team === 'ash' ? '#ff4400' : '#00ccff';
+            const deathCfg = getMotionPreference() !== 'reduced'
+              ? getSpriteSheetConfig(deadPiece.key, 'death')
+              : null;
+            const deathDurationMs = getSpriteSheetDurationMs(deathCfg);
             onImpact = () => {
               if (Effects.triggerShatterCapture) {
                 Effects.triggerShatterCapture(
@@ -1075,9 +1069,22 @@ export default function Game({ navigateTo }) {
                 if (!prev?.dyingPieces?.length) return prev;
                 return {
                   ...prev,
-                  dyingPieces: prev.dyingPieces.filter(dp => dp.id !== deadId)
+                  dyingPieces: deathCfg
+                    ? prev.dyingPieces.map(dp => (dp.id === deadId ? { ...dp, isDyingActive: true } : dp))
+                    : prev.dyingPieces.filter(dp => dp.id !== deadId)
                 };
               });
+              if (deathCfg) {
+                setTimeout(() => {
+                  setGameState(prev => {
+                    if (!prev?.dyingPieces?.length) return prev;
+                    return {
+                      ...prev,
+                      dyingPieces: prev.dyingPieces.filter(dp => dp.id !== deadId)
+                    };
+                  });
+                }, deathDurationMs);
+              }
             };
           }
           const casterRanged = gs.pieces.find(p => p.id === anim.pieceId);
@@ -1086,8 +1093,10 @@ export default function Game({ navigateTo }) {
           } else if (anim.name === 'FrostArrowAttack') {
             Effects.spawnFrostArrowAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact);
           } else if (anim.name === 'ChiOrbAttack') {
-            // Delay projectile launch to Frame 6 (index 5 of 9 in 560ms ≈ 310ms) inside drawChiOrbAnimations
+            // Delay projectile launch to release frame (Frames 9–10 of 16 in 560ms ≈ 310ms) inside drawChiOrbAnimations
             Effects.spawnChiOrbAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact, casterRanged ? 310 : 0);
+          } else if (anim.name === 'FireOrbAttack') {
+            Effects.spawnFireOrbAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact);
           } else if (anim.name === 'GlacialBoltAttack') {
             Effects.spawnGlacialBoltAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact);
           } else {
@@ -1124,6 +1133,12 @@ export default function Game({ navigateTo }) {
           Effects.spawnFrostShowerEffect(anim.targetR, anim.targetC, gs, anim.radius || 1.5);
         }
         break;
+      case 'FireStorm':
+        soundEngine.playSfx('reignOfFire');
+        if (Effects.spawnFireStormEffect) {
+          Effects.spawnFireStormEffect(anim.targetR, anim.targetC, gs, anim.radius || 1.5);
+        }
+        break;
       case 'AvalancheCharge':
         soundEngine.playSfx('avalancheCharge');
         if (Effects.spawnAvalancheChargeEffect) {
@@ -1155,17 +1170,41 @@ export default function Game({ navigateTo }) {
         break;
       case 'MeleeAttack':
         {
+          if (anim.isFatal && anim.capturedPiece) {
+            gs.dyingPieces = gs.dyingPieces || [];
+            if (!gs.dyingPieces.some(dp => dp.id === anim.capturedPiece.id)) {
+              gs.dyingPieces.push({ ...anim.capturedPiece, isDyingPreview: true });
+            }
+          }
           const meleeAttacker = gs.pieces.find(p => p.id === anim.pieceId);
           if (meleeAttacker) {
+            const victimHasDeathSheet = Boolean(
+              anim.isFatal &&
+              anim.capturedPiece &&
+              getMotionPreference() !== 'reduced' &&
+              getSpriteSheetConfig(anim.capturedPiece.key, 'death')
+            );
+            if (
+              victimHasDeathSheet &&
+              meleeAttacker.row === anim.targetR &&
+              meleeAttacker.col === anim.targetC &&
+              (anim.sourceR !== anim.targetR || anim.sourceC !== anim.targetC)
+            ) {
+              meleeAttacker.deferredCaptureTarget = { row: anim.targetR, col: anim.targetC };
+              meleeAttacker.row = anim.sourceR;
+              meleeAttacker.col = anim.sourceC;
+            }
             meleeAttacker.isAnimating = true;
             meleeAttacker.meleeLungeTarget = {
               row: anim.targetR,
               col: anim.targetC,
               sourceR: anim.sourceR,
-              sourceC: anim.sourceC
+              sourceC: anim.sourceC,
+              capturedPiece: anim.isFatal ? anim.capturedPiece : null
             };
           }
-          const meleeTarget = gs.pieces.find(p => Math.round(p.row) === Math.round(anim.targetR) && Math.round(p.col) === Math.round(anim.targetC));
+          const meleeTarget = gs.pieces.find(p => Math.round(p.row) === Math.round(anim.targetR) && Math.round(p.col) === Math.round(anim.targetC))
+            || (anim.isFatal ? anim.capturedPiece : null);
           if (meleeAttacker && meleeTarget) {
             Effects.spawnBattleParticles(meleeAttacker, meleeTarget, gs);
           }
@@ -1569,11 +1608,52 @@ export default function Game({ navigateTo }) {
       if (!prev?.pieces) return prev;
       const target = prev.pieces.find(p => p.id === pieceId);
       if (!target || !target.isAnimating) return prev;
+      const captured = target.meleeLungeTarget?.capturedPiece;
+      if (captured && Effects.triggerShatterCapture) {
+        const shatterColor = captured.team === 'ash' ? '#ff4400' : '#00ccff';
+        Effects.triggerShatterCapture(
+          (captured.col + 0.5) * C.CELL_SIZE,
+          (captured.row + 0.5) * C.CELL_SIZE,
+          shatterColor
+        );
+      }
       const next = cloneState(prev);
       const nextTarget = next.pieces.find(p => p.id === pieceId);
       if (nextTarget) {
         nextTarget.isAnimating = false;
         delete nextTarget.meleeLungeTarget;
+      }
+      if (captured && Array.isArray(next.dyingPieces)) {
+        const deathCfg = getMotionPreference() !== 'reduced'
+          ? getSpriteSheetConfig(captured.key, 'death')
+          : null;
+        if (deathCfg) {
+          const deathDurationMs = getSpriteSheetDurationMs(deathCfg);
+          next.dyingPieces = next.dyingPieces.map(dp =>
+            dp.id === captured.id ? { ...dp, isDyingActive: true } : dp
+          );
+          setTimeout(() => {
+            setGameState(p => {
+              if (!p) return p;
+              const updatedPieces = p.pieces?.map(piece => {
+                if (piece.id !== pieceId || !piece.deferredCaptureTarget) return piece;
+                const { row, col } = piece.deferredCaptureTarget;
+                const nextPiece = { ...piece, row, col };
+                delete nextPiece.deferredCaptureTarget;
+                return nextPiece;
+              });
+              return {
+                ...p,
+                ...(updatedPieces ? { pieces: updatedPieces } : {}),
+                dyingPieces: Array.isArray(p.dyingPieces)
+                  ? p.dyingPieces.filter(dp => dp.id !== captured.id)
+                  : p.dyingPieces
+              };
+            });
+          }, deathDurationMs);
+        } else {
+          next.dyingPieces = next.dyingPieces.filter(dp => dp.id !== captured.id);
+        }
       }
       return next;
     });
@@ -1599,13 +1679,16 @@ export default function Game({ navigateTo }) {
 
       {/* Atmospheric Battlefield Page Background */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden select-none z-0">
-        <img
-          src="/images/menu-bg.webp"
-          alt="Battlefield Arena"
-          className="w-full h-full object-cover object-center pointer-events-none select-none opacity-45"
-          fetchPriority="high"
-          decoding="async"
-        />
+        <picture className="w-full h-full block pointer-events-none select-none">
+          <source media="(max-width: 767px) and (orientation: portrait)" srcSet="/images/menu-bg-mobile.webp" />
+          <img
+            src="/images/menu-bg.webp"
+            alt="Battlefield Arena"
+            className="w-full h-full object-cover object-center pointer-events-none select-none opacity-45"
+            fetchPriority="high"
+            decoding="async"
+          />
+        </picture>
         <div className="absolute inset-0 bg-gradient-to-t from-void-black via-transparent to-void-black/80" />
         <div className="absolute inset-0 bg-void-black/45" />
         <div className="absolute inset-y-0 left-0 w-1/2 bg-[radial-gradient(circle_at_0%_50%,rgba(56,189,248,0.22),transparent_70%)]" />
@@ -1740,7 +1823,7 @@ export default function Game({ navigateTo }) {
         } else if (currentAbilityKey === 'ObsidianPillar') {
           promptText = 'Select tile, ally, or enemy.';
         } else if (currentAbilityKey === 'ChainOfDeath') {
-          promptText = 'Select an enemy within Range 3.5 to hook & Daze.';
+          promptText = 'Select an enemy within Range 3.5 to hook & Root.';
         } else if (currentAbilityKey === 'Shatterstrike') {
           promptText = 'Select an adjacent enemy to bypass DEF & steal STR.';
         } else if (currentAbilityKey === 'AvalancheCharge') {
@@ -2005,9 +2088,9 @@ export default function Game({ navigateTo }) {
                     <Skull className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
                     <span>Fallen Units</span>
                   </div>
-                  <div className="fallen-units-counts">
-                    <span className="frost-count"><Snowflake className="h-3 w-3" aria-hidden="true" /> {fallenSnow.length}</span>
-                    <span className="ash-count"><Flame className="h-3 w-3" aria-hidden="true" /> {fallenAsh.length}</span>
+                  <div className="fallen-units-counts flex items-center gap-2.5">
+                    <span className="frost-count inline-flex items-center gap-1"><Snowflake className="h-3 w-3 shrink-0" aria-hidden="true" />{fallenSnow.length}</span>
+                    <span className="ash-count inline-flex items-center gap-1"><Flame className="h-3 w-3 shrink-0" aria-hidden="true" />{fallenAsh.length}</span>
                   </div>
                 </div>
 

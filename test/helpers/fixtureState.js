@@ -87,7 +87,7 @@ export function createBaseGameState() {
     },
     {
       id: 12,
-      key: 'ashRiftForger',
+      key: 'ashObsidianBinder',
       name: 'Rift Forger',
       team: 'ash',
       row: 8,
@@ -99,7 +99,7 @@ export function createBaseGameState() {
       defense: 9,
       isLeader: false,
       isVeteran: false,
-      ability: { name: 'Volatile Forge', key: 'VolatileForge', cooldown: 0 }
+      ability: { name: 'Molten Tether', key: 'MoltenTether', cooldown: 0 }
     },
     {
       id: 13,
@@ -119,7 +119,7 @@ export function createBaseGameState() {
     },
     {
       id: 14,
-      key: 'ashBlazeboundBeast',
+      key: 'ashFurnaceGolem',
       name: 'Blazebound Beast',
       team: 'ash',
       row: 8,
@@ -131,7 +131,7 @@ export function createBaseGameState() {
       defense: 11,
       isLeader: false,
       isVeteran: false,
-      ability: { name: 'Frenzied Dash', key: 'FrenziedDash', cooldown: 0 }
+      ability: { name: 'Furnace Beam', key: 'FurnaceBeam', cooldown: 0 }
     }
   ];
 
@@ -292,7 +292,7 @@ export function createStressGameState(pieceCount = 50) {
   const gs = createBaseGameState();
   const pieces = [];
   const snowKeys = ['snowFrostLord', 'snowIceWeaver', 'snowIcebladeDuelist', 'snowGlacialBrute'];
-  const ashKeys = ['ashAshTyrant', 'ashRiftForger', 'ashAshReaper', 'ashBlazeboundBeast'];
+  const ashKeys = ['ashAshTyrant', 'ashObsidianBinder', 'ashAshReaper', 'ashFurnaceGolem'];
 
   for (let i = 0; i < pieceCount; i++) {
     const isSnow = i % 2 === 0;

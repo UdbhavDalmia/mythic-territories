@@ -188,7 +188,7 @@ describe('Client services: animation, haptics, and audio settings', () => {
     haptics.triggerHaptic('capture');
     haptics.triggerHaptic([1, 2, 3]);
     assert.deepEqual(calls, [12, [30, 40, 30], [1, 2, 3]]);
-    assert.equal(localStorage.getItem('mt_haptics_enabled'), 'true');
+    assert.equal(haptics.getHapticsEnabled(), true);
   });
 
   test('disabled haptics do not call the vibration API', () => {
@@ -225,9 +225,9 @@ describe('Client services: multi-frame sprite sheets', () => {
   test('looks up Glacier Monk movement sprite sheet config', () => {
     const cfg = spriteSheets.getSpriteSheetConfig('snowGlacierMonk', 'move');
     assert.ok(cfg);
-    assert.equal(cfg.cols, 2);
-    assert.equal(cfg.rows, 2);
-    assert.equal(cfg.frameCount, 4);
+    assert.equal(cfg.cols, 3);
+    assert.equal(cfg.rows, 3);
+    assert.equal(cfg.frameCount, 9);
     assert.equal(spriteSheets.getSpriteSheetConfig('unknownUnit', 'move'), null);
     assert.equal(spriteSheets.getSpriteSheetConfig('snowGlacierMonk', 'unknownAction'), null);
   });
@@ -291,7 +291,7 @@ describe('Client services: multi-frame sprite sheets', () => {
     const toAlertCfg = spriteSheets.getSpriteSheetConfig('snowGlacierMonk', 'toAlert');
     assert.ok(toAlertCfg);
     assert.equal(toAlertCfg.src, '/units/sprites/glacierMonk/toAlert.webp');
-    assert.equal(toAlertCfg.frameCount, 4);
+    assert.equal(toAlertCfg.frameCount, 9);
 
     const seen = [];
     const cancel = spriteSheets.playSpriteSheet({
@@ -300,7 +300,7 @@ describe('Client services: multi-frame sprite sheets', () => {
       reverse: true,
       onFrame: (idx) => seen.push(idx),
     });
-    assert.deepEqual(seen, [3]);
+    assert.deepEqual(seen, [8]);
     cancel();
   });
 
@@ -314,16 +314,13 @@ describe('Client services: multi-frame sprite sheets', () => {
     assert.equal(alertCfg.src, '/units/sprites/glacierMonk/counterAlert.webp');
     assert.ok(transCfg);
     assert.equal(transCfg.src, '/units/sprites/glacierMonk/toCounterStance.webp');
-    assert.equal(transCfg.cols, 3);
-    assert.equal(transCfg.rows, 3);
-    assert.equal(transCfg.frameCount, 9);
+    assert.equal(transCfg.cols, 4);
+    assert.equal(transCfg.rows, 4);
+    assert.equal(transCfg.frameCount, 16);
   });
 
-  test('idleLoop config and shared subscribeAmbientIdle ticker emit and clean up', () => {
-    const loopCfg = spriteSheets.getSpriteSheetConfig('snowGlacierMonk', 'idleLoop');
-    assert.ok(loopCfg);
-    assert.equal(loopCfg.src, '/units/sprites/glacierMonk/idleLoop.webp');
-    assert.equal(loopCfg.frameCount, 4);
+  test('shared subscribeAmbientIdle ticker emits and cleans up', () => {
+    const loopCfg = { src: '/mock/loop.webp', cols: 2, rows: 2, frameCount: 4, fps: 3, loop: true };
 
     const seen = [];
     const unsub = spriteSheets.subscribeAmbientIdle({
@@ -342,18 +339,29 @@ describe('Client services: multi-frame sprite sheets', () => {
     const projCfg = spriteSheets.getSpriteSheetConfig('snowGlacierMonk', 'projectile');
     assert.ok(atkCfg);
     assert.equal(atkCfg.src, '/units/sprites/glacierMonk/rangedAttack.webp');
-    assert.equal(atkCfg.cols, 3);
-    assert.equal(atkCfg.rows, 3);
-    assert.equal(atkCfg.frameCount, 9);
+    assert.equal(atkCfg.cols, 4);
+    assert.equal(atkCfg.rows, 4);
+    assert.equal(atkCfg.frameCount, 16);
     assert.ok(meleeCfg);
     assert.equal(meleeCfg.src, '/units/sprites/glacierMonk/meleeAttack.webp');
-    assert.equal(meleeCfg.cols, 3);
-    assert.equal(meleeCfg.rows, 3);
-    assert.equal(meleeCfg.frameCount, 9);
+    assert.equal(meleeCfg.cols, 4);
+    assert.equal(meleeCfg.rows, 4);
+    assert.equal(meleeCfg.frameCount, 16);
     assert.ok(projCfg);
     assert.equal(projCfg.src, '/units/sprites/glacierMonk/projectile.webp');
     assert.equal(projCfg.cols, 2);
     assert.equal(projCfg.rows, 2);
     assert.equal(projCfg.frameCount, 4);
+  });
+
+  test('death config exists for Glacier Monk', () => {
+    const deathCfg = spriteSheets.getSpriteSheetConfig('snowGlacierMonk', 'death');
+    assert.ok(deathCfg);
+    assert.equal(deathCfg.src, '/units/sprites/glacierMonk/death.webp');
+    assert.equal(deathCfg.cols, 4);
+    assert.equal(deathCfg.rows, 4);
+    assert.equal(deathCfg.frameCount, 16);
+    assert.equal(spriteSheets.getSpriteSheetDurationMs(deathCfg), 1000);
+    assert.equal(deathCfg.loop, false);
   });
 });

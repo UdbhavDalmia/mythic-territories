@@ -19,36 +19,6 @@ export function drawAttackTexts(ctx, gameState, dt = 16.67) {
     ctx.fillText(formattedText, t.x, t.y);
   }
 }
-export function drawMarkOfCinderSparks(ctx, gameState, dt = 16.67) {
-  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
-  gameState.markedPieces.forEach(m => {
-    const piece = gameState.pieces.find(p => p.id === m.targetId);
-
-    if (piece && Math.random() > 0.6) {
-      gameState.markOfCinderSparks.push({
-        x: piece.col * C.CELL_SIZE + Math.random() * C.CELL_SIZE,
-        y: piece.row * C.CELL_SIZE + Math.random() * C.CELL_SIZE,
-        vy: -(Math.random() * 0.5 + 0.3),
-        life: 1,
-        radius: Math.random() * 2 + 1
-      });
-    }
-  });
-
-  for (let i = gameState.markOfCinderSparks.length - 1; i >= 0; i--) {
-    const p = gameState.markOfCinderSparks[i];
-    p.y += p.vy * dtScale;
-    p.life -= 0.04 * dtScale;
-    if (p.life <= 0) {
-      gameState.markOfCinderSparks.splice(i, 1);
-      continue;
-    }
-    ctx.fillStyle = `rgba(255, 100, 0, ${p.life * 0.9})`;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}
 
 // Module-scoped persistent pools to maintain smooth animation across React renders
 let snowParticlesPool = [];

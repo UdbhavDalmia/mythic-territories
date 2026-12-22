@@ -70,8 +70,6 @@ const makeDrawProxy = (fnName) => (first, second, third) => {
   loadUnitEffects().catch(() => null);
 };
 
-export const spawnFrenziedDashEffect = makeSpawnProxy('spawnFrenziedDashEffect');
-export const drawFrenziedDashAnimations = makeDrawProxy('drawFrenziedDashAnimations');
 export const spawnSummonWispEffect = makeSpawnProxy('spawnSummonWispEffect');
 export const drawSummonWispAnimations = makeDrawProxy('drawSummonWispAnimations');
 export const spawnGlacialWallEffect = makeSpawnProxy('spawnGlacialWallEffect');
@@ -86,6 +84,10 @@ export const spawnChainOfDeathEffect = makeSpawnProxy('spawnChainOfDeathEffect')
 export const drawChainOfDeathAnimations = makeDrawProxy('drawChainOfDeathAnimations');
 export const spawnFrostShowerEffect = makeSpawnProxy('spawnFrostShowerEffect');
 export const drawFrostShowerAnimations = makeDrawProxy('drawFrostShowerAnimations');
+export const spawnFireOrbAttackEffect = makeSpawnProxy('spawnFireOrbAttackEffect');
+export const drawFireOrbAnimations = makeDrawProxy('drawFireOrbAnimations');
+export const spawnFireStormEffect = makeSpawnProxy('spawnFireStormEffect');
+export const drawFireStormAnimations = makeDrawProxy('drawFireStormAnimations');
 export const spawnAvalancheChargeEffect = makeSpawnProxy('spawnAvalancheChargeEffect');
 export const drawAvalancheChargeAnimations = makeDrawProxy('drawAvalancheChargeAnimations');
 export const spawnChiOrbAttackEffect = makeSpawnProxy('spawnChiOrbAttackEffect');
@@ -100,16 +102,10 @@ export const drawGlacialBoltAnimations = makeDrawProxy('drawGlacialBoltAnimation
 export const spawnMagmaBoltAttackEffect = makeSpawnProxy('spawnMagmaBoltAttackEffect');
 export const drawMagmaBoltAnimations = makeDrawProxy('drawMagmaBoltAnimations');
 export const spawnWallShatterEffect = makeSpawnProxy('spawnWallShatterEffect');
-export const spawnLavaGlobEffect = makeSpawnProxy('spawnLavaGlobEffect');
-export const drawLavaGlobAnimations = makeDrawProxy('drawLavaGlobAnimations');
-export const spawnScorchedRetreatEffect = makeSpawnProxy('spawnScorchedRetreatEffect');
-export const drawScorchedRetreatAnimations = makeDrawProxy('drawScorchedRetreatAnimations');
 
 export const spawnFrostfallBlessingEffect = makeSpawnProxy('spawnFrostfallBlessingEffect');
 export const drawFrostfallBlessingAnimations = makeDrawProxy('drawFrostfallBlessingAnimations');
 
-export const spawnPummelKnockbackEffect = makeSpawnProxy('spawnPummelKnockbackEffect');
-export const drawPummelKnockbackAnimations = makeDrawProxy('drawPummelKnockbackAnimations');
 export const spawnVentEffect = makeSpawnProxy('spawnVentEffect');
 export const drawVentAnimations = makeDrawProxy('drawVentAnimations');
 
@@ -120,11 +116,9 @@ export const drawAColdFarewellAnimations = makeDrawProxy('drawAColdFarewellAnima
 
 export const spawnGuardianSaveEffect = makeSpawnProxy('spawnGuardianSaveEffect');
 export const drawGuardianSaveAnimations = makeDrawProxy('drawGuardianSaveAnimations');
-export const drawHelpFromAboveFog = makeDrawProxy('drawHelpFromAboveFog');
 
 export const spawnObsidianPillarCastEffect = makeSpawnProxy('spawnObsidianPillarCastEffect');
 export const drawObsidianPillarAnimations = makeDrawProxy('drawObsidianPillarAnimations');
-export const drawHelpFromAboveVapors = makeDrawProxy('drawHelpFromAboveVapors');
 export const spawnReignOfFireEffect = makeSpawnProxy('spawnReignOfFireEffect');
 export const drawReignOfFireAnimations = makeDrawProxy('drawReignOfFireAnimations');
 export const spawnDeathMeteorEffect = makeSpawnProxy('spawnDeathMeteorEffect');

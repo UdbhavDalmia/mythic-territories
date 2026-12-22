@@ -192,8 +192,8 @@ function evaluateBoardState(gameState, aiTeam, aiConfig) {
 
     for (const p of gameState.pieces) {
         if (p.team === aiTeam) {
-            if (p.isDazed) {
-                score += aiConfig.W_DAZED_PENALTY;
+            if (p.isRooted) {
+                score += aiConfig.W_ROOTED_PENALTY;
             }
             if ((p.stuck || 0) > 0) {
                 score += aiConfig.W_STUCK_PENALTY;
@@ -242,7 +242,6 @@ function evaluateBoardState(gameState, aiTeam, aiConfig) {
     score += evaluateOpponentLeaderThreat(opponentLeader, aiTeam, gameState, aiConfig, getMoves) * W_LEADER_THREAT;
     score += evaluateNetPieceValue(gameState, aiTeam, opponentTeam, aiConfig) * W_NET_VALUE;
     score += evaluateNetEffectivePower(gameState, aiTeam, opponentTeam, aiConfig) * W_NET_POWER;
-    score += evaluateSiphonCharges(gameState, aiTeam, opponentTeam, aiConfig) * W_SIPHON;
     score += evaluateShrine(gameState, aiTeam, opponentTeam, aiConfig) * W_SHRINE;
     score += evaluateAbilityStatus(gameState, aiTeam, opponentTeam, aiConfig, evalIndex) * W_ABILITY;
     score += evaluateTerritoryAndMobility(gameState, aiTeam, opponentTeam, aiConfig, getMoves) * W_TERR_MOB;
@@ -421,18 +420,6 @@ function evaluateShrine(gameState, aiTeam, opponentTeam, aiConfig) {
     return score;
 }
 
-// Calculates the difference in total siphon charges.
-function evaluateSiphonCharges(gameState, aiTeam, opponentTeam, aiConfig) {
-    let aiCharges = 0, opponentCharges = 0;
-    gameState.pieces.forEach(p => {
-        if (p.charges) {
-            if (p.team === aiTeam) aiCharges += p.charges;
-            else if (p.team === opponentTeam) opponentCharges += p.charges;
-        }
-    });
-    return (aiCharges - opponentCharges) * 250;
-}
-
 // Evaluates the difference in territory control and piece mobility.
 function evaluateTerritoryAndMobility(gameState, aiTeam, opponentTeam, aiConfig, getMoves) {
     const territoryScore = (gameState.snowTerritory.size - gameState.ashTerritory.size) * 50 * (aiTeam === 'snow' ? 1 : -1);
@@ -473,7 +460,7 @@ function getOrderedActions(gameState, team) {
     }
 
     gameState.pieces
-        .filter(p => p.team === team && !p.isDazed && (p.stuck || 0) <= 0)
+        .filter(p => p.team === team && !p.isRooted && (p.stuck || 0) <= 0)
         .forEach(p => {
             getValidMoves(p, gameState).forEach(move => {
                 possibleActions.push({ type: 'move', piece: p, target: move });
@@ -673,14 +660,7 @@ function scoreActionHeuristically(action, gameState, aiTeam) {
         const abilityKey = action.abilityKey;
         const targetPiece = action.target ? C.getPieceAt(action.target.r, action.target.c, gameState.pieces) : null;
 
-        if (abilityKey === 'Siphon') {
-            score += 700;
-        } else if (abilityKey === 'MarkOfCinder' || abilityKey === 'LavaGlob') {
-            if (targetPiece) {
-                score += 800 + (C.PIECE_VALUES[targetPiece.key] || 0) * 2;
-                if (targetPiece.key.includes('Lord') || targetPiece.key.includes('Tyrant')) score += 5000;
-            }
-        } else if (abilityKey === 'Shatterstrike') {
+        if (abilityKey === 'Shatterstrike') {
             if (targetPiece && targetPiece.team !== team) {
                 const dmg = (action.piece?.strength ?? 2.5) + ((action.piece?.isVeteran || action.piece?.isVeteranWintersEdge) ? 1 : 0);
                 const fatal = (targetPiece.currentHp ?? targetPiece.maxHp ?? 7) <= dmg;
@@ -696,6 +676,11 @@ function scoreActionHeuristically(action, gameState, aiTeam) {
             const rad = (action.piece?.isVeteran || action.piece?.isVeteranEyeOfTheBlizzard) ? 2.0 : 1.5;
             const enemiesHit = (gameState.pieces || []).filter(p => p && p.team !== team && p.currentHp > 0 && Math.hypot(p.row - action.target.r, p.col - action.target.c) <= rad + 0.05);
             score += enemiesHit.length * 520;
+            if (enemiesHit.length === 0) score -= 900;
+        } else if (abilityKey === 'FireStorm' && action.target) {
+            const rad = (action.piece?.isVeteran || action.piece?.isVeteranHeartOfTheInferno) ? 2.0 : 1.5;
+            const enemiesHit = (gameState.pieces || []).filter(p => p && p.team !== team && p.currentHp > 0 && Math.hypot(p.row - action.target.r, p.col - action.target.c) <= rad + 0.05);
+            score += enemiesHit.length * 540;
             if (enemiesHit.length === 0) score -= 900;
         } else if (abilityKey === 'GroundStomp' && targetPiece && targetPiece.team !== team) {
             const nearbyEnemies = (gameState.pieces || []).filter(p => p && p.team !== team && p.currentHp > 0 && Math.hypot(p.row - targetPiece.row, p.col - targetPiece.col) <= 1.55);
@@ -753,8 +738,8 @@ function simulateAbility(gameState, piece, abilityKey, target = null) {
     const simPiece = findPieceInState(tempState, piece);
     if (!simPiece) return tempState;
 
-    // Abilities cannot be used by stuck or dazed pieces
-    if ((simPiece.stuck || 0) > 0 || simPiece.isDazed) return tempState;
+    // Abilities cannot be used by stuck or rooted pieces
+    if ((simPiece.stuck || 0) > 0 || simPiece.isRooted) return tempState;
 
     const ability = C.ABILITIES[abilityKey];
     if (ability?.effect) {
@@ -808,8 +793,8 @@ function simulateMove(gameState, piece, target) {
         tempState.specialTerrains = tempState.specialTerrains.map(t => ({ ...t }));
         const trap = tempState.specialTerrains[trapIndex];
         if (trap.type === 'beacon' && simPiece.team !== 'snow') {
-            simPiece.isDazed = true;
-            simPiece.dazedFor = 2;
+            simPiece.isRooted = true;
+            simPiece.rootedFor = 2;
             tempState.specialTerrains.splice(trapIndex, 1);
         } else if (trap.type === 'magmaShards' && simPiece.team === 'snow') {
             const dmg = 1;
@@ -838,7 +823,7 @@ function workerCreatePiece(r, c, key, team) {
         col: c,
         key,
         team,
-        power: properties.power,
+        strength: properties.stats?.strength,
         maxHp: stats.hp ?? 2,
         currentHp: stats.hp ?? 2,
         def: stats.def ?? 1,
@@ -869,7 +854,7 @@ if (typeof self !== 'undefined') {
             W_TERR_MOB: 1.0,
             W_POSITIONAL: 1.0,
             W_HAZARDS: 1.0,
-            W_DAZED_PENALTY: -1000,
+            W_ROOTED_PENALTY: -1000,
             W_STUCK_PENALTY: -800
         };
         const aiConfig = { ...DEFAULT_AI_CONFIG, ...receivedConfig };

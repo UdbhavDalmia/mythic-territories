@@ -391,8 +391,8 @@ async function dispatchAction(uid, input) {
             if (!isPieceAlive(piece) || piece.team !== player.team) {
               throw new HttpsError('permission-denied', 'Invalid caster.');
             }
-            if ((piece.stuck || 0) > 0 || piece.isDazed) {
-              throw new HttpsError('failed-precondition', 'This unit cannot use abilities while stuck or dazed.');
+            if ((piece.stuck || 0) > 0 || piece.isRooted) {
+              throw new HttpsError('failed-precondition', 'This unit cannot use abilities while stuck or rooted.');
             }
             const ownedPrimary = piece.ability?.key || piece.ability?.name;
             const ownedSecondary = piece.secondaryAbilityKey || null;

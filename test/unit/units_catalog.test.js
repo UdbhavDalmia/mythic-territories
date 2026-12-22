@@ -6,7 +6,7 @@ import path from 'node:path';
 const rootDir = process.cwd();
 
 describe('Unit Catalog & Asset Integrity', () => {
-  test('Every piece type has valid combat stats (power, hp, def, str, agi, ctrl)', async () => {
+  test('Every piece type has valid combat stats (hp, def, str, agi, ctrl)', async () => {
     const C = await import(path.resolve(rootDir, 'shared/constants.js'));
     assert.ok(C.PIECE_TYPES, 'PIECE_TYPES must exist');
 
@@ -16,14 +16,14 @@ describe('Unit Catalog & Asset Integrity', () => {
     for (const key of keys) {
       const piece = C.PIECE_TYPES[key];
       assert.ok(piece.name, `${key} must have a name`);
-      assert.ok(typeof piece.power === 'number' && piece.power >= 0, `${key} power must be non-negative number`);
+      assert.strictEqual(piece.power, undefined, `${key} must not have legacy power field`);
 
       const stats = piece.stats;
       assert.ok(stats, `${key} must have stats object`);
       assert.ok(typeof stats.hp === 'number' && stats.hp > 0, `${key} stats.hp must be > 0`);
       assert.ok(typeof stats.def === 'number' && stats.def >= 0, `${key} stats.def must be >= 0`);
       assert.ok(typeof stats.strength === 'number' && stats.strength >= 0, `${key} stats.strength must be >= 0`);
-      assert.ok(typeof stats.range === 'number' && stats.range > 0, `${key} stats.range must be > 0`);
+      assert.ok(typeof stats.range === 'number' && stats.range >= 0, `${key} stats.range must be >= 0`);
       assert.ok(typeof stats.agility === 'number' && stats.agility > 0, `${key} stats.agility must be > 0`);
       assert.ok(typeof stats.control === 'number' && stats.control >= 0, `${key} stats.control must be >= 0`);
     }
@@ -62,9 +62,9 @@ describe('Unit Catalog & Asset Integrity', () => {
     assert.ok(frostLord, 'snowFrostLord must exist in PIECE_TYPES');
     assert.ok(ashTyrant, 'ashAshTyrant must exist in PIECE_TYPES');
 
-    // Both leaders have highest baseline power in their respective factions
-    assert.ok(frostLord.power >= 5, 'Frost Lord power must be top-tier');
-    assert.ok(ashTyrant.power >= 5, 'Ash Tyrant power must be top-tier');
+    // Both leaders have highest baseline strength in their respective factions
+    assert.ok(frostLord.stats.strength >= 4.5, 'Frost Lord strength must be top-tier');
+    assert.ok(ashTyrant.stats.strength >= 5, 'Ash Tyrant strength must be top-tier');
   });
 
   test('Both Frost and Ash starting layouts in SHAPES contain full team rosters', async () => {

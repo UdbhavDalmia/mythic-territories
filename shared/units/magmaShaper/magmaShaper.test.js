@@ -6,8 +6,7 @@ describe('Magma Shaper Unit Domain Tests', () => {
   it('manifest contains correct metadata, stats, and abilities', () => {
     assert.equal(MagmaShaperUnit.key, 'ashMagmaShaper');
     assert.equal(MagmaShaperUnit.team, 'ash');
-    assert.equal(MagmaShaperUnit.role, 'Mystic');
-    assert.equal(MagmaShaperUnit.stats.stats.hp, 7);
+    assert.equal(MagmaShaperUnit.stats.stats.hp, 7.5);
     assert.ok(MagmaShaperUnit.abilities.ObsidianPillar);
   });
 

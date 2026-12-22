@@ -2,7 +2,6 @@ import {
   YETI_STATS,
   YETI_IMAGE,
   YETI_VALUE,
-  YETI_ROLE,
   YETI_PASSIVE_DESCRIPTION
 } from "./constants.js";
 
@@ -17,7 +16,6 @@ export const YetiUnit = {
   name: "Yeti",
   image: YETI_IMAGE,
   value: YETI_VALUE,
-  role: YETI_ROLE,
   stats: YETI_STATS,
   passiveDescription: YETI_PASSIVE_DESCRIPTION,
   abilities: {

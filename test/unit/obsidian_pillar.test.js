@@ -106,7 +106,7 @@ describe('Unit: Obsidian Pillar Integration', () => {
     assert.ok(gs.events.some(e => e.type === 'ANIMATION' && e.name === 'ObsidianPillarCast' && e.subType === 'knockback'));
   });
 
-  test('Mode 3 Collision: Knockback into boundary or obstruction causes Daze', async () => {
+  test('Mode 3 Collision: Knockback into boundary or obstruction causes Root', async () => {
     const Logic = await import(path.resolve(rootDir, 'shared/logic.js'));
     const gs = createBaseGameState();
     Logic.initGame(gs);
@@ -123,8 +123,8 @@ describe('Unit: Obsidian Pillar Integration', () => {
 
     assert.strictEqual(success, true);
     assert.strictEqual(enemy.col, 9, 'Enemy must remain in place when knockback destination is out of bounds');
-    assert.strictEqual(enemy.isDazed, true, 'Enemy must be dazed by collision');
-    assert.ok(enemy.dazedFor >= 2, 'Enemy must be dazed for at least 2 turns');
+    assert.strictEqual(enemy.isRooted, true, 'Enemy must be rooted by collision');
+    assert.ok(enemy.rootedFor >= 2, 'Enemy must be rooted for at least 2 turns');
 
     // Collision animation emitted
     assert.ok(gs.events.some(e => e.type === 'ANIMATION' && e.name === 'ObsidianPillarCast' && e.subType === 'slam'));

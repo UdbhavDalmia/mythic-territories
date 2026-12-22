@@ -6,15 +6,14 @@ describe('Ice Wisp Unit Domain Tests', () => {
   it('manifest contains correct metadata, stats, and abilities', () => {
     assert.equal(IceWispUnit.key, 'snowIceWisp');
     assert.equal(IceWispUnit.team, 'snow');
-    assert.equal(IceWispUnit.role, 'Minion');
     assert.equal(IceWispUnit.stats.stats.hp, 2);
     assert.ok(typeof IceWispUnit.handlers.onDeath === 'function');
     assert.ok(typeof IceWispUnit.handlers.cannotAttack === 'function');
   });
 
-  it('cannotAttack returns true when power is 0 or less', () => {
-    const wispZero = { key: 'snowIceWisp', power: 0 };
-    const wispBuffed = { key: 'snowIceWisp', power: 1 };
+  it('cannotAttack returns true when strength is 0 or less', () => {
+    const wispZero = { key: 'snowIceWisp', strength: 0 };
+    const wispBuffed = { key: 'snowIceWisp', strength: 1 };
     assert.equal(IceWispUnit.handlers.cannotAttack(wispZero), true);
     assert.equal(IceWispUnit.handlers.cannotAttack(wispBuffed), false);
   });
@@ -41,7 +40,7 @@ describe('Ice Wisp Unit Domain Tests', () => {
 
   it('handleColdFarewellDeath removes enemies reduced to 0 HP', () => {
     const wisp = { id: 'w1', key: 'snowIceWisp', team: 'snow', row: 4, col: 4, currentHp: 0 };
-    const lowEnemy = { id: 'en2', key: 'ashCinderScout', team: 'ash', row: 4, col: 5, currentHp: 2 };
+    const lowEnemy = { id: 'en2', key: 'ashAshMimic', team: 'ash', row: 4, col: 5, currentHp: 2 };
     const gs = {
       pieces: [wisp, lowEnemy],
       temporaryBoosts: [],

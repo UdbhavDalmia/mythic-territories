@@ -144,7 +144,7 @@ export const SummonIceWispAbility = {
       hasWispEnhancement ? 1 : 0
     );
     wisp.strength = wispPower;
-    wisp.power = wispPower;
+    wisp.strength = wispPower;
     if (hasWispEnhancement) {
       wisp.maxHp = (wisp.maxHp || 2) + 1;
       wisp.currentHp = wisp.maxHp;

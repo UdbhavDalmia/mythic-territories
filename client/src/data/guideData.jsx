@@ -17,7 +17,6 @@ export const UNIT_PROFILES = {
     {
       name: "Frost Lord",
       title: "King of absolute order and cold geometry",
-      role: "Frost Leader",
       portrait: "/units/frostLord.webp",
       stats: { HP: 13, DEF: 3, STR: 4.5, RNG: 1.5, AGI: 1.8 },
       abilities: [
@@ -36,7 +35,6 @@ export const UNIT_PROFILES = {
     {
       name: "Soul Linker",
       title: "Weaver of fate between ally and enemy",
-      role: "Siphoner",
       portrait: "/units/soulLinker.webp",
       stats: { HP: 9, DEF: 2, STR: 3, RNG: 1.4, AGI: 1.8 },
       abilities: [
@@ -60,9 +58,8 @@ export const UNIT_PROFILES = {
     {
       name: "Yeti",
       title: "Bastion of permafrost and crushing resolve",
-      role: "Brawler",
       portrait: "/units/yeti.webp",
-      stats: { HP: 11, DEF: 3, STR: 3.5, RNG: 1.5, AGI: 1.3 },
+      stats: { HP: 10, DEF: 3, STR: 3, RNG: 1.5, AGI: 1.3 },
       abilities: [
         {
           name: "Ground Stomp",
@@ -84,9 +81,8 @@ export const UNIT_PROFILES = {
     {
       name: "Glacial Brute",
       title: "Relentless hunter of the frozen vanguard",
-      role: "Warrior",
       portrait: "/units/glacialBrute.webp",
-      stats: { HP: 10, DEF: 2, STR: 3.5, RNG: 1.5, AGI: 1.5 },
+      stats: { HP: 9.5, DEF: 2, STR: 3.5, RNG: 1.5, AGI: 1.5 },
       abilities: [
         {
           name: "Chain of Death",
@@ -96,7 +92,7 @@ export const UNIT_PROFILES = {
         {
           name: "Predator's Instinct",
           type: "Passive",
-          desc: "Deals +1 bonus damage to enemies below 50% HP or Dazed."
+          desc: "Deals +1 bonus damage to enemies below 50% HP or Rooted."
         },
         {
           name: "Executioner's Chill",
@@ -108,7 +104,6 @@ export const UNIT_PROFILES = {
     {
       name: "Glacial Mage",
       title: "Conduit of glacial fractures and frost storms",
-      role: "Mage",
       portrait: "/units/glacialMage.webp",
       stats: { HP: 7, DEF: 2, STR: 2.5, RNG: 3.5, AGI: 1.4 },
       abilities: [
@@ -132,7 +127,6 @@ export const UNIT_PROFILES = {
     {
       name: "Frost Archer",
       title: "Huntress of the biting crosswind",
-      role: "Priest",
       portrait: "/units/frostArcher.webp",
       stats: { HP: 7, DEF: 1, STR: 2.5, RNG: 3.2, AGI: 2 },
       abilities: [
@@ -156,7 +150,6 @@ export const UNIT_PROFILES = {
     {
       name: "Ice Weaver",
       title: "Architect of living crystalline barriers",
-      role: "Shaper",
       portrait: "/units/iceWeaver.webp",
       stats: { HP: 8, DEF: 1, STR: 2, RNG: 3, AGI: 1.9 },
       abilities: [
@@ -180,7 +173,6 @@ export const UNIT_PROFILES = {
     {
       name: "Iceblade Duelist",
       title: "Phantom blade of the frost vanguard",
-      role: "Skirmisher",
       portrait: "/units/icebladeDuelist.webp",
       stats: { HP: 7, DEF: 1, STR: 2.5, RNG: 1.5, AGI: 2.3 },
       abilities: [
@@ -204,9 +196,8 @@ export const UNIT_PROFILES = {
     {
       name: "Permafrost Ravager",
       title: "Ferocious beast shattering steel and stone",
-      role: "Striker",
       portrait: "/units/permafrostRavager.webp",
-      stats: { HP: 9, DEF: 2, STR: 3.5, RNG: 1.5, AGI: 1.4 },
+      stats: { HP: 9, DEF: 2, STR: 3, RNG: 1.5, AGI: 1.4 },
       abilities: [
         {
           name: "Avalanche Charge",
@@ -228,14 +219,13 @@ export const UNIT_PROFILES = {
     {
       name: "Glacier Monk",
       title: "Calm center of the levitating tempest",
-      role: "Mystic",
       portrait: "/units/sprites/glacierMonk/idle.webp",
-      stats: { HP: 7, DEF: 1.5, STR: 2.5, RNG: 1.5, AGI: 1.3 },
+      stats: { HP: 6.5, DEF: 1.5, STR: 2.5, RNG: 1.5, AGI: 1.3 },
       abilities: [
         {
           name: "Counter-Stance",
           type: "Active",
-          desc: "Toggle stance: levitates in place (cannot move; attacks become ranged at 2.5 range), gaining +2 Defence and push immunity (Steadfast). Attackers take 1.5 unavoidable damage and are Dazed for 1 turn. Cast again to exit."
+          desc: "Toggle stance: levitates in place (cannot move; attacks become ranged at 2.5 range), gaining +1.5 Defence and push immunity (Steadfast). Attackers take 1.0 unavoidable damage and are Rooted for 1 turn. Cast again to exit."
         },
         {
           name: "Inner Chill",
@@ -245,14 +235,13 @@ export const UNIT_PROFILES = {
         {
           name: "Enlightened Focus",
           type: "Veteran",
-          desc: "Counter-Stance reflects 2.0 unavoidable damage and heals Glacier Monk for 1.5 HP when activated."
+          desc: "Counter-Stance reflects 1.5 unavoidable damage and heals Glacier Monk for 1.0 HP when activated."
         }
       ]
     },
     {
       name: "Ice Wisp",
       title: "Ethereal spirit of frost and sacrifice",
-      role: "Summon",
       portrait: "/units/wisp.webp",
       stats: { HP: 2, DEF: 1, STR: 1, RNG: 1, AGI: 2 },
       abilities: [
@@ -268,7 +257,6 @@ export const UNIT_PROFILES = {
     {
       name: "Ash Tyrant",
       title: "Lord of molten steel and volcanic fury",
-      role: "Ash Leader",
       portrait: "/units/ashTyrant.webp",
       stats: { HP: 12, DEF: 3, STR: 5, RNG: 1.5, AGI: 1.8 },
       abilities: [
@@ -287,9 +275,8 @@ export const UNIT_PROFILES = {
     {
       name: "Ash Reaper",
       title: "Thief of life and stolen strength",
-      role: "Siphoner",
       portrait: "/units/ashReaper.webp",
-      stats: { HP: 8, DEF: 2, STR: 3.5, RNG: 1.4, AGI: 1.8 },
+      stats: { HP: 9, DEF: 2, STR: 3.5, RNG: 1.4, AGI: 1.8 },
       abilities: [
         {
           name: "The Reaper's Toll",
@@ -311,9 +298,8 @@ export const UNIT_PROFILES = {
     {
       name: "Magma Shaper",
       title: "Architect of igneous structures and impact",
-      role: "Mystic",
       portrait: "/units/magmaShaper.webp",
-      stats: { HP: 7, DEF: 1, STR: 2.5, RNG: 3, AGI: 1.9 },
+      stats: { HP: 7.5, DEF: 1, STR: 2.5, RNG: 3, AGI: 1.9 },
       abilities: [
         {
           name: "Obsidian Pillar",
@@ -331,6 +317,152 @@ export const UNIT_PROFILES = {
           desc: "Obsidian Pillar shields gain +1 Shield Health (3 HP instead of 2 HP)."
         }
       ]
+    },
+    {
+      name: "Scorch Priest",
+      title: "Pyromancer hierophant of the Cinder Choir",
+      portrait: "/units/scorchPriest.webp",
+      stats: { HP: 7, DEF: 1, STR: 2.5, RNG: 3.2, AGI: 2 },
+      abilities: [
+        {
+          name: "Fire Storm",
+          type: "Active",
+          desc: "Calls down sacred fire (Range 3.2, Radius 1.5), dealing 4 base damage minus Defence, scorching -1 Defence for 2 turns, and creating Unstable Ground on the center tile."
+        },
+        {
+          name: "Heat Wave",
+          type: "Passive",
+          desc: "Basic attacks scorch targets (-0.3 Defence for 2 turns, non-stacking). Enemies ending their turn adjacent (Range ≤ 1.5) take 0.5 unavoidable burn damage."
+        },
+        {
+          name: "Heart of the Inferno",
+          type: "Veteran",
+          desc: "Fire Storm radius increases from 1.5 to 2.0 tiles, and Heat Wave aura burn increases from 0.5 to 1.0 damage."
+        }
+      ]
+    },
+    {
+      name: "Furnace Golem",
+      title: "Living forge of pressurized ash and slag",
+      portrait: "/units/furnaceGolem.webp",
+      stats: { HP: 10, DEF: 2, STR: 1.5, RNG: 1.5, AGI: 1.5 },
+      abilities: [
+        {
+          name: "Furnace Beam",
+          type: "Active",
+          desc: "Fires an infinite-range straight-line beam across the board (Cooldown 4, requires ≥1 Heat), dealing (2 + 0.5 × Heat) damage reduced by target Defence (6 / (DEF + 6), min 0.5) to all enemies in the line and consuming all Heat."
+        },
+        {
+          name: "Furnace Core & Core Rupture",
+          type: "Passive",
+          desc: "Gains +1 Heat (max 3; 4 if Veteran) at end of non-attacking turns when an enemy is within 3 tiles. Gains +0.5 Strength per Heat; normal attacks spend 1 Heat. Explodes on death at ≥2 Heat for 1.5 (2.0 at 3+) unavoidable AoE damage."
+        },
+        {
+          name: "Pressurized Core",
+          type: "Veteran",
+          desc: "Max Heat increases from 3 to 4 (up to +2.0 Strength), and Furnace Beam heals 0.5 HP per Heat spent."
+        }
+      ]
+    },
+    {
+      name: "Obsidian Binder",
+      title: "Warden of molten chains and shared torment",
+      portrait: "/units/riftForger.webp",
+      stats: { HP: 8, DEF: 2, STR: 2.5, RNG: 2.5, AGI: 1.5 },
+      abilities: [
+        {
+          name: "Molten Tether",
+          type: "Active",
+          desc: "Links an enemy within 3 tiles to another enemy within 2.5 tiles (or self), yanking the second 1 tile closer. For 2 turns (3 Veteran), linked units cannot move >2 tiles apart, lose 0.5 Agility (-0.8 Veteran), and echo 50% (65% Veteran) damage. On death, Chain Snap deals 2.0 unavoidable damage and Roots the survivor for 1 turn."
+        },
+        {
+          name: "Soulforged Links",
+          type: "Veteran",
+          desc: "Molten Tether lasts 3 turns, echoes 65% damage, and slows by -0.8 Agility."
+        }
+      ]
+    },
+    {
+      name: "Slag Mortar",
+      title: "Arcing siege artillery of molten stone",
+      portrait: "/units/magmaSpitter.webp",
+      stats: { HP: 7, DEF: 1, STR: 2, RNG: 3.5, AGI: 1.2 },
+      abilities: [
+        {
+          name: "High-Arc Shell",
+          type: "Passive",
+          desc: "Attacks arc over walls and pillars but cannot target enemies within 1.5 tiles (1.2 Veteran). After impact, deals 0.8 AoE splash damage (1.2 Veteran) to all enemies within 1.5 tiles of the target, including the primary target if it survived."
+        },
+        {
+          name: "Heavy Payload",
+          type: "Veteran",
+          desc: "Splash damage increases from 0.8 to 1.2 and minimum blind-spot range shrinks from 1.5 to 1.2 tiles."
+        }
+      ]
+    },
+    {
+      name: "Ashblade",
+      title: "Swift phantom of the scorched vanguard",
+      portrait: "/units/ashblade.webp",
+      stats: { HP: 6.5, DEF: 1, STR: 2, RNG: 1.5, AGI: 2.5 },
+      abilities: [
+        {
+          name: "Closing Strike & Fade Into Ash",
+          type: "Passive",
+          desc: "Gains +1.0 Strength against enemies at ≤50% HP. Scoring a kill grants a free 1.5-tile disengage step (2.5 tiles and +1.5 HP heal if Veteran)."
+        },
+        {
+          name: "Executioner's Momentum",
+          type: "Veteran",
+          desc: "Scoring a kill heals 1.5 HP and increases Fade Into Ash disengage range from 1.5 to 2.5 tiles."
+        }
+      ]
+    },
+    {
+      name: "Ash Mimic",
+      title: "Deceiver weaving cinder doubles",
+      portrait: "/units/cinderScout.webp",
+      stats: { HP: 6, DEF: 1, STR: 2, RNG: 1.5, AGI: 2.4 },
+      abilities: [
+        {
+          name: "Shadow Projection",
+          type: "Active",
+          desc: "Spawns an Ash Clone (3 HP, 1 Def, 3 turns; 4 HP, 1.5 Def, 4 turns Veteran) on an adjacent empty tile. The Clone marches 1 tile toward the nearest enemy each turn."
+        },
+        {
+          name: "Backfire",
+          type: "Passive",
+          desc: "Any enemy that destroys Ash Mimic's Clone is Rooted for 1 turn and takes 1.0 unavoidable burn damage (1.5 if Veteran)."
+        },
+        {
+          name: "Double Vision",
+          type: "Veteran",
+          desc: "Ash Clone has 4 HP, 1.5 Def, lasts 4 turns, and Backfire deals 1.5 damage."
+        }
+      ]
+    },
+    {
+      name: "Blood Wing",
+      title: "Night-ember stalker of the ash wastes",
+      portrait: "/units/hellHound.webp",
+      stats: { HP: 6, DEF: 1, STR: 2, RNG: 1.5, AGI: 2.6 },
+      abilities: [
+        {
+          name: "Cinder Swarm",
+          type: "Active",
+          desc: "Sends a wave of night-embers in a line (Range 2.5, Cooldown 3), dealing 1.5 damage (2.0 Veteran) to enemies hit and healing 0.5 HP (0.8 Veteran) per enemy hit."
+        },
+        {
+          name: "Coiled Strike",
+          type: "Passive",
+          desc: "Every 2nd consecutive non-attacking turn charges Coiled Strike, extending melee attack range from 1.5 to 2.5 tiles until Blood Wing attacks."
+        },
+        {
+          name: "Creepy Harvest",
+          type: "Veteran",
+          desc: "Cinder Swarm deals 2.0 damage and heals 0.8 HP per enemy hit."
+        }
+      ]
     }
   ]
 };
@@ -338,7 +470,7 @@ export const UNIT_PROFILES = {
 // ─── Shrine Ascension units, both choices (Non-Leaders only, alphabetical) ─
 export const ASCENSION_ROLES = [
   {
-    role: "Ash Reaper",
+    unit: "Ash Reaper",
     faction: "ash",
     snow: null,
     ash: "Ash Reaper",
@@ -352,7 +484,7 @@ export const ASCENSION_ROLES = [
     }
   },
   {
-    role: "Glacial Brute",
+    unit: "Glacial Brute",
     faction: "snow",
     snow: "Glacial Brute",
     ash: null,
@@ -362,11 +494,11 @@ export const ASCENSION_ROLES = [
     },
     B: {
       name: "Shattered Guard",
-      desc: "Faction Passive: Attacks by Snow units against Dazed enemies deal +1 bonus damage."
+      desc: "Faction Passive: Attacks by Snow units against Rooted enemies deal +1 bonus damage."
     }
   },
   {
-    role: "Glacial Mage",
+    unit: "Glacial Mage",
     faction: "snow",
     snow: "Glacial Mage",
     ash: null,
@@ -380,7 +512,7 @@ export const ASCENSION_ROLES = [
     }
   },
   {
-    role: "Ice Weaver",
+    unit: "Ice Weaver",
     faction: "snow",
     snow: "Ice Weaver",
     ash: null,
@@ -394,7 +526,7 @@ export const ASCENSION_ROLES = [
     }
   },
   {
-    role: "Magma Shaper",
+    unit: "Magma Shaper",
     faction: "ash",
     snow: null,
     ash: "Magma Shaper",
@@ -404,11 +536,25 @@ export const ASCENSION_ROLES = [
     },
     B: {
       name: "Volcanic Slam",
-      desc: "Faction Passive: Whenever an Ash unit moves at least 2 tiles and attacks, it has a 50% chance to Daze the target for 1 turn."
+      desc: "Faction Passive: Whenever an Ash unit moves at least 2 tiles and attacks, it has a 50% chance to Root the target for 1 turn."
     }
   },
   {
-    role: "Frost Archer",
+    unit: "Scorch Priest",
+    faction: "ash",
+    snow: null,
+    ash: "Scorch Priest",
+    A: {
+      name: "Ember Blessing",
+      desc: "Ash Tyrant and all ranged Ash allies (Range ≥ 2.5) permanently gain +0.5 Strength."
+    },
+    B: {
+      name: "Wildfire",
+      desc: "Faction Passive: All Ash damaging abilities deal +0.5 bonus damage."
+    }
+  },
+  {
+    unit: "Frost Archer",
     faction: "snow",
     snow: "Frost Archer",
     ash: null,
@@ -422,7 +568,7 @@ export const ASCENSION_ROLES = [
     }
   },
   {
-    role: "Soul Linker",
+    unit: "Soul Linker",
     faction: "snow",
     snow: "Soul Linker",
     ash: null,
@@ -436,7 +582,7 @@ export const ASCENSION_ROLES = [
     }
   },
   {
-    role: "Yeti",
+    unit: "Yeti",
     faction: "snow",
     snow: "Yeti",
     ash: null,
@@ -450,7 +596,7 @@ export const ASCENSION_ROLES = [
     }
   },
   {
-    role: "Iceblade Duelist",
+    unit: "Iceblade Duelist",
     faction: "snow",
     snow: "Iceblade Duelist",
     ash: null,
@@ -464,7 +610,7 @@ export const ASCENSION_ROLES = [
     }
   },
   {
-    role: "Permafrost Ravager",
+    unit: "Permafrost Ravager",
     faction: "snow",
     snow: "Permafrost Ravager",
     ash: null,
@@ -478,7 +624,7 @@ export const ASCENSION_ROLES = [
     }
   },
   {
-    role: "Glacier Monk",
+    unit: "Glacier Monk",
     faction: "snow",
     snow: "Glacier Monk",
     ash: null,
@@ -518,7 +664,7 @@ export const QUICK_STEPS = [
   {
     number: '04',
     title: 'Attack and Damage',
-    description: 'Attack an enemy within range to deal Strength × 6 / (Defense + 6) damage, with modifiers for melee momentum (+15%), point-blank ranged (-15%), and glancing agility (-15%).',
+    description: 'Attack an enemy within range to deal damage based on your Strength against the target’s Defense, with modifiers for melee momentum (+15%), point-blank ranged (-15%), and glancing agility (-15%).',
     icon: Swords,
     accent: 'text-magma-core border-magma-core/25 bg-magma-core/10'
   },
@@ -559,13 +705,13 @@ export const COMMON_RULES = [
   },
   {
     title: 'Combat',
-    description: 'Attack enemies within range to deal percentage-mitigated damage: Strength × 6 / (Defense + 6), modified by melee momentum (+15%), point-blank penalty (-15%), and glancing agility (-15%). At 0 HP, the unit is removed.',
+    description: 'Attack enemies within range to deal damage mitigated by Defense against your Strength, modified by melee momentum (+15%), point-blank penalty (-15%), and glancing agility (-15%). At 0 HP, the unit is removed.',
     icon: Swords,
     accent: 'text-magma-core border-magma-core/25 bg-magma-core/10'
   },
   {
     title: 'Melee vs. Ranged',
-    description: 'Melee units lunge into an adjacent enemy tile to strike. Ranged units (Range > 1) attack from afar without moving onto the target tile, though they still require clear line of sight.',
+    description: 'Melee units lunge into an adjacent enemy tile to strike. Ranged units attack from afar without moving onto the target tile, though they still require clear line of sight.',
     icon: Crosshair,
     accent: 'text-ice-light border-ice-light/25 bg-ice-light/10'
   },
@@ -579,33 +725,27 @@ export const COMMON_RULES = [
 
 export const TERRAIN_RULES = [
   { name: 'Unstable Ground', color: 'text-red-400', description: 'Enemies take 1 damage when stepping here. Lasts 3 turns.' },
-  { name: 'Icy Ground', color: 'text-blue-300', description: 'Freezes the first enemy who steps here; they lose their next turn.' },
   { name: 'Glacial Wall', color: 'text-slate-300', description: 'Ice wall that blocks movement and vision for 6 turns.' },
-  { name: 'Obsidian Pillar', color: 'text-orange-400', description: 'Solid rock that blocks attacks and gives nearby allies shields.' }
+  { name: 'Obsidian Pillar', color: 'text-orange-400', description: 'Solid rock that blocks attacks.' }
 ];
 
 export const STATUS_RULES = [
-  { name: 'Dazed', color: 'text-yellow-400', description: 'Cannot move, attack, or use skills this turn.' },
+  { name: 'Rooted', color: 'text-yellow-400', description: 'Cannot move, but can perform ranged attacks and use non-moving abilities.' },
   { name: 'Stuck', color: 'text-red-400', description: 'Trapped in place. Cannot move until this wears off.' },
-  { name: 'Hamstrung', color: 'text-orange-400', description: 'Injured legs. Cannot move diagonally for 1 round.' },
   { name: 'Steadfast', color: 'text-blue-300', description: 'Immune to being frozen, trapped, or pushed around.' },
   { name: 'Frostbite', color: 'text-sky-300', description: 'Reduces Strength (-0.5) and Agility (-0.3) for 2 turns.' },
   { name: 'Chilled', color: 'text-cyan-300', description: 'Reduces Agility via Freezing Gale or Biting Crosswind.' }
 ];
 
 export const BADGE_LEGEND = [
-  { name: 'Stuck', icon: 'lock', cls: 'bg-sky-950/90 border-sky-400/90 text-sky-200', description: 'Unit is rooted or frozen and cannot move.' },
-  { name: 'Dazed', icon: 'zapOff', cls: 'bg-amber-950/90 border-amber-400/90 text-amber-200', description: 'Stunned; cannot move, attack, or use abilities.' },
-  { name: 'Counter-Stance', icon: 'swords', cls: 'bg-cyan-950/95 border-cyan-300/90 text-cyan-200', description: 'Glacier Monk stance active; counters incoming attacks.' },
-  { name: 'Obsidian Shield', icon: 'shield', label: '2', cls: 'bg-purple-950/95 border-purple-400/90 text-purple-200', description: 'Magma Shaper pillar shield; number shows remaining shield HP.' },
-  { name: 'Frost / Anchor Shield', icon: 'shield', label: '★', cls: 'bg-sky-950/95 border-sky-400/90 text-sky-200', description: 'Frostfall protection (★) or Soul Anchor Frost Shield (1).' },
-  { name: 'Meteor Shield', icon: 'shield', label: '★', cls: 'bg-amber-950/95 border-amber-400/90 text-amber-200', description: 'Ash Tyrant life-protection invincibility shield.' },
-  { name: "Priest's Ward", icon: 'shield', label: '1', cls: 'bg-rose-950/95 border-rose-400/90 text-rose-200', description: 'Scorch Priest ward that blocks 1 incoming ability.' },
-  { name: 'Sacred Aegis', icon: 'shield', label: '★', cls: 'bg-yellow-950/95 border-yellow-400/90 text-yellow-200', description: 'Permanent shrine protection shield.' },
-  { name: 'Soul Linked', icon: 'tether', cls: 'bg-indigo-950/90 border-indigo-300/90 text-indigo-200', description: 'Tethered via Fate Link; shares incoming damage.' },
-  { name: 'Buffed', icon: 'up', cls: 'bg-emerald-950/90 border-emerald-400/90 text-emerald-200', description: 'Boosted Strength, Shrine, Anchor, Entrenched, or Steadfast.' },
-  { name: 'Weakened / Debuffed', icon: 'down', cls: 'bg-rose-950/90 border-rose-400/90 text-rose-200', description: 'Reduced Strength or active negative debuff.' },
-  { name: 'Veteran', icon: 'award', cls: 'bg-yellow-950/90 border-yellow-400/90 text-yellow-200', description: 'Ascended veteran unit with upgraded passive.' }
+  { name: 'Stuck', icon: 'lock', cls: 'bg-sky-950/90 border-sky-400/90 text-sky-200', description: 'Cannot move until cleared.' },
+  { name: 'Rooted', icon: 'zapOff', cls: 'bg-amber-950/90 border-amber-400/90 text-amber-200', description: 'Cannot move; can range-attack and cast.' },
+  { name: 'Shield', icon: 'shield', label: '★', cls: 'bg-sky-950/95 border-sky-400/90 text-sky-200', description: 'Blocks damage; number is shield health.' },
+  { name: 'Counter-Stance', icon: 'swords', cls: 'bg-cyan-950/95 border-cyan-300/90 text-cyan-200', description: 'Counters incoming attacks while active.' },
+  { name: 'Soul Linked', icon: 'tether', cls: 'bg-indigo-950/90 border-indigo-300/90 text-indigo-200', description: 'Shares incoming damage with linked ally.' },
+  { name: 'Buffed', icon: 'up', cls: 'bg-emerald-950/90 border-emerald-400/90 text-emerald-200', description: 'Active stat boost or positive effect.' },
+  { name: 'Weakened / Debuffed', icon: 'down', cls: 'bg-rose-950/90 border-rose-400/90 text-rose-200', description: 'Reduced stats or negative effect.' },
+  { name: 'Veteran', icon: 'award', cls: 'bg-yellow-950/90 border-yellow-400/90 text-yellow-200', description: 'Upgraded unit with enhanced passive.' }
 ];
 
 export const toRulebookId = (value) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -631,9 +771,9 @@ export const RULEBOOK_SEARCH_INDEX = [
     tab: 'RULES',
     section: 'Common Rules',
     title: 'Dynamic Combat & Power',
-    description: 'Strength × 6 / (Defense + 6) determines combat damage to target HP. Momentum, point-blank, glancing, territory, passives, and debuffs dynamically shift combat values.',
+    description: 'Combat damage to target HP is determined by your Strength against the target’s Defense. Momentum, point-blank, glancing, territory, passives, and debuffs dynamically shift combat values.',
     keywords: 'dynamic power strength defense hp damage combat debuffs boosts',
-    target: 'rule-effective-power'
+    target: 'rule-effective-strength'
   },
   {
     tab: 'RULES',
@@ -664,26 +804,25 @@ export const RULEBOOK_SEARCH_INDEX = [
     section: 'Badges',
     title: 'Threat Badges & Status Icons',
     description: '0-7 live Threat/Tier emblems and top-right origin-colored Shield & Status SVG badges.',
-    keywords: 'threat tier badge 0 7 status icons shield obsidian ward aegis dazed stuck counter stance veteran buffed debuffed',
+    keywords: 'threat tier badge 0 7 status icons shield obsidian ward aegis rooted stuck counter stance veteran buffed debuffed',
     target: 'rule-badges-legend'
   },
   ...ASCENSION_ROLES.map((path) => ({
     tab: 'ASCENSION',
     section: 'Ascension',
-    title: `${path.role} paths`,
+    title: `${path.unit} paths`,
     description: `${path.A.name} or ${path.B.name}`,
-    keywords: `${path.role} ${path.snow} ${path.ash} ${path.A.name} ${path.A.desc} ${path.B.name} ${path.B.desc}`,
-    target: `ascension-${toRulebookId(path.role)}`
+    keywords: `${path.unit} ${path.snow} ${path.ash} ${path.A.name} ${path.A.desc} ${path.B.name} ${path.B.desc}`,
+    target: `ascension-${toRulebookId(path.unit)}`
   })),
   ...Object.entries(UNIT_PROFILES).flatMap(([faction, units]) => units.map((unit) => ({
     tab: 'UNITS',
     section: faction === 'snow' ? 'Frost Catalog' : 'Ash Catalog',
     faction,
     title: unit.name,
-    description: `${unit.role} — ${unit.title}`,
+    description: unit.title,
     keywords: [
       unit.name,
-      unit.role,
       unit.title,
       ...Object.entries(unit.stats).flatMap(([stat, value]) => [stat, value]),
       ...unit.abilities.flatMap((ability) => [ability.name, ability.type, ability.desc])

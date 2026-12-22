@@ -9,20 +9,20 @@ describe('Unit: Formation Synergy & Asymmetric Stat/Territory Boosts', () => {
     const { getSynergyTier, isStrongPiece, isWeakerPiece } = await import(path.resolve(rootDir, 'shared/utils.js'));
 
     // Top 3 (Apex)
-    for (const key of ['snowFrostLord', 'snowSoulLinker', 'snowGlacialMage', 'ashAshTyrant', 'ashAshReaper', 'ashMagmaSpitter']) {
+    for (const key of ['snowFrostLord', 'snowSoulLinker', 'snowGlacialMage', 'ashAshTyrant', 'ashAshReaper', 'ashObsidianBinder']) {
       assert.strictEqual(getSynergyTier({ key }), 'apex', `${key} should be apex`);
       assert.strictEqual(isStrongPiece({ key }), true);
       assert.strictEqual(isWeakerPiece({ key }), false);
     }
 
     // Middle 4 (Vanguard)
-    for (const key of ['snowFrostArcher', 'snowYeti', 'snowGlacialBrute', 'snowIceWeaver', 'ashScorchPriest', 'ashBlazeboundBeast', 'ashMagmaProwler', 'ashMagmaShaper']) {
+    for (const key of ['snowFrostArcher', 'snowYeti', 'snowGlacialBrute', 'snowIceWeaver', 'ashScorchPriest', 'ashFurnaceGolem', 'ashSlagMortar', 'ashMagmaShaper']) {
       assert.strictEqual(getSynergyTier({ key }), 'vanguard', `${key} should be vanguard`);
       assert.strictEqual(isWeakerPiece({ key }), true);
     }
 
     // Bottom 3 (Light)
-    for (const key of ['snowGlacierMonk', 'snowIcebladeDuelist', 'snowPermafrostRavager', 'ashRiftForger', 'ashAshStrider', 'ashCinderScout']) {
+    for (const key of ['snowGlacierMonk', 'snowIcebladeDuelist', 'snowPermafrostRavager', 'ashBloodWing', 'ashAshblade', 'ashAshMimic']) {
       assert.strictEqual(getSynergyTier({ key }), 'light', `${key} should be light`);
       assert.strictEqual(isWeakerPiece({ key }), true);
     }
@@ -38,7 +38,7 @@ describe('Unit: Formation Synergy & Asymmetric Stat/Territory Boosts', () => {
     const tyrant = { id: 'at', key: 'ashAshTyrant', team: 'ash', col: 5, row: 5, strength: 5, def: 3, control: 1.3, isLeader: true };
     const reaper = { id: 'ar', key: 'ashAshReaper', team: 'ash', col: 5, row: 6, strength: 3, def: 2, control: 0.8 };
     const shaper = { id: 'ms', key: 'ashMagmaShaper', team: 'ash', col: 7, row: 5, strength: 2, def: 1, control: 0.6 };
-    const strider = { id: 'as', key: 'ashAshStrider', team: 'ash', col: 4, row: 5, strength: 2, def: 1, control: 0.1 };
+    const strider = { id: 'as', key: 'ashAshblade', team: 'ash', col: 4, row: 5, strength: 2, def: 1, control: 0.1 };
 
     const gs = { pieces: [tyrant, reaper, shaper, strider] };
     for (const apex of [tyrant, reaper]) {
@@ -84,9 +84,9 @@ describe('Unit: Formation Synergy & Asymmetric Stat/Territory Boosts', () => {
   test('Bottom 3 (Light) tiered rules: All 3 Lights (+0.2 Ctrl), Light+Light+Vanguard (+1 DEF, +0.2 Ctrl), Combined Arms (+1 STR, +1 DEF, +0.3 Ctrl)', async () => {
     const { getFormationSynergy } = await import(path.resolve(rootDir, 'shared/utils.js'));
 
-    const l1 = { id: 'l1', key: 'ashAshStrider', team: 'ash', col: 5, row: 5 };
-    const l2 = { id: 'l2', key: 'ashCinderScout', team: 'ash', col: 5, row: 6 };
-    const l3 = { id: 'l3', key: 'ashRiftForger', team: 'ash', col: 6, row: 5 };
+    const l1 = { id: 'l1', key: 'ashAshblade', team: 'ash', col: 5, row: 5 };
+    const l2 = { id: 'l2', key: 'ashAshMimic', team: 'ash', col: 5, row: 6 };
+    const l3 = { id: 'l3', key: 'ashBloodWing', team: 'ash', col: 6, row: 5 };
     const van = { id: 'v1', key: 'ashMagmaShaper', team: 'ash', col: 4, row: 5 };
     const apex = { id: 'a1', key: 'ashAshTyrant', team: 'ash', col: 5, row: 4 };
 

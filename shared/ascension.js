@@ -164,8 +164,8 @@ function applyUpgrade(gameState, team, upgradeKey, sacrificedPieceId = null) {
 
   const isSnow = team === "snow";
   const pieces = gameState.pieces || [];
-  const findKey = (role) =>
-    pieces.find((p) => p.key === C.TEAM_PIECES[team][role]);
+  const findKey = (unitKey) =>
+    pieces.find((p) => p.team === team && p.key === unitKey);
 
   const upgradeHandlers = {
     // ─── Reworked Unit Ascensions ────────────────────────────────────────────
@@ -197,9 +197,6 @@ function applyUpgrade(gameState, team, upgradeKey, sacrificedPieceId = null) {
         if (typeof p.currentHp === "number" && p.currentHp <= 0) return;
         const baseRange = p.range ?? C.PIECE_TYPES[p.key]?.stats?.range ?? 1;
         if (p.key === "snowFrostLord" || baseRange <= 1.5) {
-          const baseHp = p.maxHp ?? C.PIECE_TYPES[p.key]?.stats?.hp ?? 7;
-          p.maxHp = baseHp + 1;
-          p.currentHp = (p.currentHp ?? baseHp) + 1;
           const baseStr = p.strength ?? C.PIECE_TYPES[p.key]?.stats?.strength ?? 1;
           p.strength = Math.round((baseStr + 0.5) * 10) / 10;
         }
@@ -208,6 +205,57 @@ function applyUpgrade(gameState, team, upgradeKey, sacrificedPieceId = null) {
     BrittleImpact: () => {
       gameState.factionPassives = gameState.factionPassives || { snow: { ascension: {} }, ash: { ascension: {} } };
       gameState.factionPassives.snow.ascension.brittleImpact = true;
+    },
+    EmberBlessing: () => {
+      (gameState.pieces || []).forEach((p) => {
+        if (!p || p.team !== "ash" || p.id === sacrificedPieceId) return;
+        if (typeof p.currentHp === "number" && p.currentHp <= 0) return;
+        const baseRange = p.range ?? C.PIECE_TYPES[p.key]?.stats?.range ?? 1;
+        if (p.key === "ashAshTyrant" || baseRange >= 2.5) {
+          const baseStr = p.strength ?? C.PIECE_TYPES[p.key]?.stats?.strength ?? 2;
+          p.strength = Math.round((baseStr + 0.5) * 10) / 10;
+        }
+      });
+    },
+    Afterburn: () => {
+      gameState.factionPassives.ash.ascension.afterburn = true;
+    },
+    VolatileAsh: () => {
+      gameState.factionPassives.ash.ascension.volatileAsh = true;
+    },
+    RuthlessPursuit: () => {
+      gameState.factionPassives.ash.ascension.ruthlessPursuit = true;
+    },
+    CinderReflex: () => {
+      gameState.factionPassives.ash.ascension.cinderReflex = true;
+    },
+    SharedAgony: () => {
+      gameState.factionPassives.ash.ascension.sharedAgony = true;
+    },
+    IronShackles: () => {
+      gameState.factionPassives.ash.ascension.ironShackles = true;
+    },
+    ShrapnelShells: () => {
+      gameState.factionPassives.ash.ascension.shrapnelShells = true;
+    },
+    Siegebreaker: () => {
+      gameState.factionPassives.ash.ascension.siegebreaker = true;
+    },
+    PhantomVanguard: () => {
+      gameState.factionPassives.ash.ascension.phantomVanguard = true;
+    },
+    Smokescreen: () => {
+      gameState.factionPassives.ash.ascension.smokescreen = true;
+    },
+    NightLunge: () => {
+      gameState.factionPassives.ash.ascension.nightLunge = true;
+    },
+    SiphoningEmbers: () => {
+      gameState.factionPassives.ash.ascension.siphoningEmbers = true;
+    },
+    Wildfire: () => {
+      gameState.factionPassives = gameState.factionPassives || { snow: { ascension: {} }, ash: { ascension: {} } };
+      gameState.factionPassives.ash.ascension.wildfire = true;
     },
     FrostforgedArmor: () => {
       const candidates = (gameState.pieces || []).filter(
@@ -235,7 +283,7 @@ function applyUpgrade(gameState, team, upgradeKey, sacrificedPieceId = null) {
         const baseRange = p.range ?? C.PIECE_TYPES[p.key]?.stats?.range ?? 1;
         if (baseRange >= 2.5) {
           const baseAgi = p.agility ?? C.PIECE_TYPES[p.key]?.stats?.agility ?? 1;
-          p.agility = Math.round((baseAgi + 0.3) * 10) / 10;
+          p.agility = Math.round((baseAgi + 0.5) * 10) / 10;
           p.range = Math.round((baseRange + 0.5) * 10) / 10;
         }
       });
@@ -301,48 +349,6 @@ function applyUpgrade(gameState, team, upgradeKey, sacrificedPieceId = null) {
     ChiResonance: () => {
       gameState.factionPassives = gameState.factionPassives || { snow: { ascension: {} }, ash: { ascension: {} } };
       gameState.factionPassives.snow.ascension.chiResonance = true;
-    },
-
-    // ─── Legacy Role Ascensions ──────────────────────────────────────────────
-    AcrobaticTactics: () => {
-      const p = findKey("Striker");
-      if (p) p.isAcrobat = true;
-    },
-    ElementalHarmony: () => {
-      const p = findKey("Priest");
-      if (p) p.isElementalHarmony = true;
-    },
-    LethalPrecision: () => {
-      const p = findKey("Skirmisher");
-      if (p) p.power = (p.power || 1) + 1;
-    },
-    UnstoppableForce: () => {
-      const p = findKey("Brawler");
-      if (p) {
-        p.isSteadfast = true;
-        p.hasPermanentSteadfast = true;
-      }
-    },
-    LeadersWard: () => {
-      const p = findKey("Tyrant");
-      if (p) p.hasPriestsWard = true;
-    },
-    Rampage: () => {
-      const p = findKey("Warrior");
-      if (p) p.isRampaging = true;
-    },
-    PrimalPower: () =>
-      isSnow
-        ? (gameState.factionPassives.snow.ascension.wispPower = 1)
-        : (gameState.factionPassives.ash.ascension.lavaGlobPower = 3),
-    MasterOfCreation: () => {
-      const p = findKey("Tyrant");
-      if (p) {
-        p.hasMasterOfCreation = true;
-        p.isVeteran = true;
-        p.secondaryAbilityKey = isSnow ? "GlacialWall" : "UnstableGround";
-        p.secondaryAbilityCooldown = 0;
-      }
     }
   };
 
@@ -363,7 +369,7 @@ export function executeAscensionChoice(gameState, choice) {
   )
     return false;
 
-  const { team, role, sacrificedPieceKey, sacrificedPieceId } = gameState.pendingAscension;
+  const { team, sacrificedPieceKey, sacrificedPieceId } = gameState.pendingAscension;
 
   const unitKeyMap = {
     snowSoulLinker: ["SiphonSurge", "ColdHarvest"],
@@ -371,6 +377,13 @@ export function executeAscensionChoice(gameState, choice) {
     snowIceWeaver: ["CrystallineArmor", "PermafrostAnchor"],
     ashAshReaper: ["ExecutionersEdge", "SoulTax"],
     ashMagmaShaper: ["ObsidianBulwark", "VolcanicSlam"],
+    ashScorchPriest: ["EmberBlessing", "Wildfire"],
+    ashFurnaceGolem: ["Afterburn", "VolatileAsh"],
+    ashAshblade: ["RuthlessPursuit", "CinderReflex"],
+    ashObsidianBinder: ["SharedAgony", "IronShackles"],
+    ashSlagMortar: ["ShrapnelShells", "Siegebreaker"],
+    ashAshMimic: ["PhantomVanguard", "Smokescreen"],
+    ashBloodWing: ["NightLunge", "SiphoningEmbers"],
     snowYeti: ["AvalancheVanguard", "BrittleImpact"],
     snowGlacialBrute: ["FrostforgedArmor", "ShatteredGuard"],
     snowFrostArcher: ["TailwindOfWinter", "BitingCrosswind"],
@@ -379,19 +392,7 @@ export function executeAscensionChoice(gameState, choice) {
     snowGlacierMonk: ["MonasticWard", "ChiResonance"]
   };
 
-  const roleChoiceMap = {
-    Shaper: ["MasterOfCreation", "TerritorialClaim"],
-    Brawler: ["UnstoppableForce", "Vengeance"],
-    Skirmisher: ["LethalPrecision", "HitAndRun"],
-    Mystic: ["ElementalHarmony", "ArcaneAttunement"],
-    Siphoner: ["ArcaneAttunement", "Vengeance"],
-    Mage: ["PrimalPower", "MagicalSupremacy"],
-    Striker: ["AcrobaticTactics", "TargetedWeakness"],
-    Warrior: ["Rampage", "HomeFieldAdvantage"],
-    Priest: ["LeadersWard", "Martyrdom"]
-  };
-
-  const pair = (sacrificedPieceKey && unitKeyMap[sacrificedPieceKey]) || roleChoiceMap[role];
+  const pair = sacrificedPieceKey && unitKeyMap[sacrificedPieceKey];
   if (!pair) return false;
   const upgradeKey = pair[choice === "PathA" ? 0 : 1];
   if (!upgradeKey) return false;

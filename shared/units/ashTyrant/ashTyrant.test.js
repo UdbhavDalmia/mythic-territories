@@ -6,7 +6,6 @@ describe('Ash Tyrant Unit Domain Tests', () => {
   it('manifest contains correct metadata, stats, and abilities', () => {
     assert.equal(AshTyrantUnit.key, 'ashAshTyrant');
     assert.equal(AshTyrantUnit.team, 'ash');
-    assert.equal(AshTyrantUnit.role, 'Tyrant');
     assert.equal(AshTyrantUnit.stats.stats.hp, 12);
     assert.equal(AshTyrantUnit.stats.stats.strength, 5);
     assert.ok(AshTyrantUnit.abilities.ReignOfFire);

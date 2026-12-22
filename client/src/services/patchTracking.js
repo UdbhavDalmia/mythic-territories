@@ -1,4 +1,5 @@
 import { PATCHES } from '../data/patchNotes.jsx';
+import { getSetting, setSetting } from './cookies.js';
 
 const STORAGE_KEY = 'mt_last_viewed_patch';
 let cachedLastViewed = null;
@@ -15,7 +16,7 @@ export function hasUnreadPatchNotes() {
   if (typeof window === 'undefined') return false;
   try {
     if (cachedLastViewed === null) {
-      cachedLastViewed = localStorage.getItem(STORAGE_KEY);
+      cachedLastViewed = getSetting(STORAGE_KEY);
     }
     const latest = getLatestReleasedVersion();
     return cachedLastViewed !== latest;
@@ -29,7 +30,7 @@ export function markPatchNotesAsViewed() {
   try {
     const latest = getLatestReleasedVersion();
     cachedLastViewed = latest;
-    localStorage.setItem(STORAGE_KEY, latest);
+    setSetting(STORAGE_KEY, latest);
     window.dispatchEvent(new CustomEvent('mt_patch_viewed', { detail: { version: latest } }));
   } catch (_) {}
 }

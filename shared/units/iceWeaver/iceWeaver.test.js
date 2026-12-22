@@ -9,7 +9,6 @@ describe('Ice Weaver Unit Domain Tests', () => {
     assert.equal(IceWeaverUnit.key, 'snowIceWeaver');
     assert.equal(IceWeaverUnit.name, 'Ice Weaver');
     assert.equal(IceWeaverUnit.team, 'snow');
-    assert.equal(IceWeaverUnit.role, 'Shaper');
     assert.equal(IceWeaverUnit.stats.stats.hp, 8);
     assert.equal(IceWeaverUnit.stats.ability.key, 'GlacialWall');
     assert.equal(IceWeaverUnit.stats.veteranAbility.key, 'GlacialFortress');

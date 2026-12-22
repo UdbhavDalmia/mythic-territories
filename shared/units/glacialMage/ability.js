@@ -135,7 +135,7 @@ export function executeGlacialFracture(piece, target, gameStateLocal, createPiec
     }
     const newWisp = createPiece(bestTile.r, bestTile.c, "snowIceWisp", piece.team, gameStateLocal);
     newWisp.strength = isPower1 ? 1 : 0;
-    newWisp.power = isPower1 ? 1 : 0;
+    newWisp.strength = isPower1 ? 1 : 0;
     if (piece.isVeteran || piece.isVeteranWispEnhancement) {
       newWisp.maxHp = (newWisp.maxHp || 2) + 1;
       newWisp.currentHp = newWisp.maxHp;

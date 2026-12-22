@@ -2,7 +2,6 @@ import {
   MAGMA_SHAPER_STATS, 
   MAGMA_SHAPER_IMAGE, 
   MAGMA_SHAPER_VALUE, 
-  MAGMA_SHAPER_ROLE,
   MAGMA_SHAPER_PASSIVE_DESCRIPTION 
 } from './constants.js';
 
@@ -17,7 +16,6 @@ export const MagmaShaperUnit = {
   name: "Magma Shaper",
   image: MAGMA_SHAPER_IMAGE,
   value: MAGMA_SHAPER_VALUE,
-  role: MAGMA_SHAPER_ROLE,
   stats: MAGMA_SHAPER_STATS,
   passiveDescription: MAGMA_SHAPER_PASSIVE_DESCRIPTION,
   abilities: {
