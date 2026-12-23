@@ -7,6 +7,8 @@
 //   --games=20      number of games
 //   --maxTurns=150  turn cap per game
 //   --seed=1        base RNG seed (same seed = same games)
+//   --testMode=true run in testMode (default: false, real game rules)
+//   --policy=random action policy: random | approach
 //   --startTurn=0   skip ahead N random turns, then measure only the next 30 turns
 //   --verify        also check lazy territory == forced recompute after every turn (slow)
 //   --verifyMoves   check cached getValidMoves == uncached getValidMoves for every living piece
@@ -37,6 +39,8 @@ const VERIFY = Boolean(args.verify);
 const VERIFY_MOVES = Boolean(args.verifyMoves);
 const ALL_MOVES = Boolean(args.allMoves);
 const ABILITY_TARGETS = Boolean(args.abilityTargets);
+const TEST_MODE = args.testMode === 'true' || args.testMode === true;
+const POLICY = typeof args.policy === 'string' ? args.policy : 'random';
 
 function rng(seed) {
     let a = seed >>> 0;
@@ -111,7 +115,7 @@ function tryAbility(gs, piece, rand) {
 
 for (let g = 0; g < GAMES; g++) {
     const rand = rng(SEED * 1000 + g);
-    const gs = { testMode: true };
+    const gs = { testMode: TEST_MODE };
     L.initGame(gs);
     gs.gameStarted = true;
     stats.games++;
@@ -125,32 +129,85 @@ for (let g = 0; g < GAMES; g++) {
         // Shuffle (seeded)
         for (let i = mine.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1));[mine[i], mine[j]] = [mine[j], mine[i]]; }
 
+        const enemies = gs.pieces.filter((p) => alive(p) && p.team !== side);
+        const enemyLeader = enemies.find((p) => p.key?.includes('Lord') || p.key?.includes('Tyrant'));
+
         let acted = false;
         for (const piece of mine) {
             if (acted) break;
-            // 1) ability, sometimes
             const abilityReady = Boolean(piece.ability?.key && (piece.ability.cooldown || 0) <= 0);
-            if (abilityReady && rand() < 0.4) {
-                if (tryAbility(gs, piece, rand)) { if (isMeasuring) stats.abilityOk++; acted = true; break; }
-                else if (isMeasuring) stats.abilityFail++;
-            } else if (abilityReady && isMeasuring) {
-                stats.abilityReadyNotTried++;
-            }
-
-            // 2) move or attack
             const moves = timed('getValidMoves', () => U.getValidMoves(piece, gs));
-            if (!moves.length) continue;
             const attacks = moves.filter((m) => enemyAt(gs, m.row ?? m.r, m.col ?? m.c, side));
-            const pick = attacks.length && rand() < 0.7 ? attacks[Math.floor(rand() * attacks.length)] : moves[Math.floor(rand() * moves.length)];
-            const isAttack = attacks.includes(pick);
-            const ok = timed(isAttack ? 'attack' : 'move', () => {
-                try {
-                    L.selectPiece(piece, gs);
-                    return L.movePiece(piece, pick.row ?? pick.r, pick.col ?? pick.c, false, gs);
-                } catch (e) { if (isMeasuring) stats.errors++; errSamples.add(`move: ${e.message}`.slice(0, 140)); return false; }
-            });
-            if (ok) { if (isMeasuring) { stats.moveOk++; if (isAttack) stats.attackOk++; } acted = true; }
-            else { if (isMeasuring) stats.moveFail++; resetSelection(gs); }
+
+            if (POLICY === 'approach') {
+                // 1) attack 70% if available
+                if (attacks.length && rand() < 0.7) {
+                    const pick = attacks[Math.floor(rand() * attacks.length)];
+                    const ok = timed('attack', () => {
+                        try {
+                            L.selectPiece(piece, gs);
+                            return L.movePiece(piece, pick.row ?? pick.r, pick.col ?? pick.c, false, gs);
+                        } catch (e) { if (isMeasuring) stats.errors++; errSamples.add(`attack: ${e.message}`.slice(0, 140)); return false; }
+                    });
+                    if (ok) { if (isMeasuring) { stats.moveOk++; stats.attackOk++; } acted = true; break; }
+                    else { if (isMeasuring) stats.moveFail++; resetSelection(gs); }
+                }
+                // 2) else ability 30% if ready
+                if (abilityReady && rand() < 0.3) {
+                    if (tryAbility(gs, piece, rand)) { if (isMeasuring) stats.abilityOk++; acted = true; break; }
+                    else if (isMeasuring) stats.abilityFail++;
+                } else if (abilityReady && isMeasuring) {
+                    stats.abilityReadyNotTried++;
+                }
+                // 3) else move toward nearest enemy (or enemy leader)
+                if (!moves.length) continue;
+                let targetRef = enemyLeader;
+                if (!targetRef && enemies.length) {
+                    let bestD = Infinity;
+                    for (const e of enemies) {
+                        const d = Math.hypot(e.row - piece.row, e.col - piece.col);
+                        if (d < bestD) { bestD = d; targetRef = e; }
+                    }
+                }
+                let pick = moves[Math.floor(rand() * moves.length)];
+                if (targetRef) {
+                    let bestD = Infinity;
+                    for (const m of moves) {
+                        const mr = m.row ?? m.r, mc = m.col ?? m.c;
+                        const d = Math.hypot(targetRef.row - mr, targetRef.col - mc);
+                        if (d < bestD) { bestD = d; pick = m; }
+                    }
+                }
+                const isAttack = attacks.includes(pick);
+                const ok = timed(isAttack ? 'attack' : 'move', () => {
+                    try {
+                        L.selectPiece(piece, gs);
+                        return L.movePiece(piece, pick.row ?? pick.r, pick.col ?? pick.c, false, gs);
+                    } catch (e) { if (isMeasuring) stats.errors++; errSamples.add(`move: ${e.message}`.slice(0, 140)); return false; }
+                });
+                if (ok) { if (isMeasuring) { stats.moveOk++; if (isAttack) stats.attackOk++; } acted = true; }
+                else { if (isMeasuring) stats.moveFail++; resetSelection(gs); }
+            } else {
+                // Default random policy
+                if (abilityReady && rand() < 0.4) {
+                    if (tryAbility(gs, piece, rand)) { if (isMeasuring) stats.abilityOk++; acted = true; break; }
+                    else if (isMeasuring) stats.abilityFail++;
+                } else if (abilityReady && isMeasuring) {
+                    stats.abilityReadyNotTried++;
+                }
+
+                if (!moves.length) continue;
+                const pick = attacks.length && rand() < 0.7 ? attacks[Math.floor(rand() * attacks.length)] : moves[Math.floor(rand() * moves.length)];
+                const isAttack = attacks.includes(pick);
+                const ok = timed(isAttack ? 'attack' : 'move', () => {
+                    try {
+                        L.selectPiece(piece, gs);
+                        return L.movePiece(piece, pick.row ?? pick.r, pick.col ?? pick.c, false, gs);
+                    } catch (e) { if (isMeasuring) stats.errors++; errSamples.add(`move: ${e.message}`.slice(0, 140)); return false; }
+                });
+                if (ok) { if (isMeasuring) { stats.moveOk++; if (isAttack) stats.attackOk++; } acted = true; }
+                else { if (isMeasuring) stats.moveFail++; resetSelection(gs); }
+            }
         }
         if (!acted && isMeasuring) stats.noAction++;
 
@@ -227,7 +284,7 @@ for (let g = 0; g < GAMES; g++) {
 
 const totalMs = Object.values(phase).reduce((a, p) => a + p.ms, 0);
 const fmt = (n, d = 3) => n.toFixed(d);
-console.log(`\nNode ${process.version} | games=${GAMES} maxTurns=${MAX_TURNS} seed=${SEED}${START_TURN > 0 ? ` startTurn=${START_TURN} (measured ${MEASURE_TURNS}t)` : ''}${VERIFY ? ' | VERIFY ON (timings inflated)' : ''}`);
+console.log(`\nNode ${process.version} | games=${GAMES} maxTurns=${MAX_TURNS} seed=${SEED} testMode=${TEST_MODE} policy=${POLICY}${START_TURN > 0 ? ` startTurn=${START_TURN} (measured ${MEASURE_TURNS}t)` : ''}${VERIFY ? ' | VERIFY ON (timings inflated)' : ''}`);
 console.log(`turns played: ${stats.turns} | games reaching game-over: ${stats.gamesEnded}/${stats.games}`);
 const attempts = stats.moveOk + stats.moveFail;
 console.log(`action success: moves ${stats.moveOk}/${attempts} (${fmt(100 * stats.moveOk / Math.max(1, attempts), 1)}%), attacks ${stats.attackOk}, abilities ${stats.abilityOk} ok / ${stats.abilityFail} failed / ${stats.abilityReadyNotTried} ready but not tried, no-action turns ${stats.noAction}, errors ${stats.errors}`);

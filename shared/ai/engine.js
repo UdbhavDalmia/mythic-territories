@@ -1,0 +1,372 @@
+/**
+ * Shared browser/Worker-safe AI engine layer built on top of `shared/actions.js`.
+ * Pure ESM: no Node-only APIs, no Math.random, testMode always false for search.
+ *
+ * Exports:
+ *   - cloneForSearch(gs)
+ *   - legalActions(gs)
+ *   - applyAction(gs, action)
+ *   - isTerminal(gs)
+ *
+ * Note on `isAiTurn = true` passed to `Logic.executeAbility`:
+ *   - At `shared/logic.js:494`, `isAiTurn = true` skips `handleInvalidAbilityAttempt`
+ *     so an invalid target simply returns `false` without mutating UI attempt counters.
+ *   - At `shared/logic.js:636`, it skips interactive UI targeting/panel fallback.
+ */
+import * as C from '../constants.js';
+import * as Logic from '../logic.js';
+import { getValidMoves, hasTerritory } from '../utils.js';
+import { applyGameAction } from '../actions.js';
+import { cloneStateForSimulation } from '../stateClone.js';
+import { markVoronoiDirty, bumpBoardVersion, invalidateStatCache } from '../stateCache.js';
+
+const alive = (p) => p && (typeof p.currentHp !== 'number' || p.currentHp > 0);
+const ASCENSION_CHOICES = ['PathA', 'PathB'];
+
+function cloneArray(arr) {
+  return Array.isArray(arr) ? arr.map((item) => (item && typeof item === 'object' ? { ...item } : item)) : [];
+}
+
+/**
+ * Fast clone for AI search. Copies only rules state (no render keys),
+ * preserves ability functions, sets `quiet = true`, `gameStarted = true`,
+ * and `testMode = false`.
+ */
+export function cloneForSearch(gs) {
+  if (!gs) return gs;
+  const cloned = cloneStateForSimulation(gs, { cloneAll: true });
+
+  cloned.territoryTrails = cloneArray(gs.territoryTrails);
+  cloned.territoryCaptureTurn = gs.territoryCaptureTurn ? { ...gs.territoryCaptureTurn } : {};
+  cloned.fateLinks = cloneArray(gs.fateLinks);
+  cloned.moltenTethers = cloneArray(gs.moltenTethers);
+  cloned.voidSquares = cloneArray(gs.voidSquares);
+  cloned.elementalCores = cloneArray(gs.elementalCores);
+  cloned.frostfallBlessings = cloneArray(gs.frostfallBlessings);
+  cloned.blizzardStorms = cloneArray(gs.blizzardStorms);
+  cloned.glacialFractureZones = cloneArray(gs.glacialFractureZones);
+  cloned.deathMeteors = cloneArray(gs.deathMeteors);
+  cloned.voidScarSquares = cloneArray(gs.voidScarSquares);
+  cloned.pendingCaptures = cloneArray(gs.pendingCaptures);
+  cloned.wallPoints = cloneArray(gs.wallPoints);
+  cloned.TheReapersTolls = cloneArray(gs.TheReapersTolls);
+  cloned.reignOfFires = cloneArray(gs.reignOfFires);
+  cloned.spikeRains = cloneArray(gs.spikeRains);
+  cloned.shatterstrikeSteals = cloneArray(gs.shatterstrikeSteals);
+  cloned.counterStances = cloneArray(gs.counterStances);
+  cloned.pendingHitAndRun = gs.pendingHitAndRun ? { ...gs.pendingHitAndRun } : null;
+  cloned.pendingAscension = gs.pendingAscension ? { ...gs.pendingAscension } : null;
+  cloned.ascensionHolders = gs.ascensionHolders ? { ...gs.ascensionHolders } : {};
+  cloned.abilityContext = null;
+  cloned.selectedPiece = null;
+  if (Array.isArray(gs._rngQueue)) cloned._rngQueue = gs._rngQueue.slice();
+
+  if (gs.factionPassives) {
+    cloned.factionPassives = {
+      snow: {
+        ascension: { ...(gs.factionPassives.snow?.ascension || {}) },
+        territory: { ...(gs.factionPassives.snow?.territory || {}) }
+      },
+      ash: {
+        ascension: { ...(gs.factionPassives.ash?.ascension || {}) },
+        territory: { ...(gs.factionPassives.ash?.territory || {}) }
+      }
+    };
+  }
+
+  for (let i = 0; i < cloned.pieces.length; i++) {
+    const p = cloned.pieces[i];
+    if (!p) continue;
+    if (p.veteranAbility && typeof p.veteranAbility === 'object') p.veteranAbility = { ...p.veteranAbility };
+    if (p.overloadBoost && typeof p.overloadBoost === 'object') p.overloadBoost = { ...p.overloadBoost };
+  }
+
+  cloned.quiet = true;
+  cloned.searchMode = true;
+  cloned.gameStarted = true;
+  cloned.testMode = false;
+  cloned.events = [];
+  bumpBoardVersion(cloned);
+  invalidateStatCache(cloned);
+  markVoronoiDirty(cloned);
+  return cloned;
+}
+
+/**
+ * Returns `{ over: boolean, winner: string | null }`.
+ */
+export function isTerminal(gs) {
+  if (!gs) return { over: true, winner: null };
+  if (gs.gameOver) return { over: true, winner: gs.winner || null };
+  const hasSnow = (gs.pieces || []).some((p) => alive(p) && p.team === 'snow' && p.key?.includes('Lord'));
+  const hasAsh = (gs.pieces || []).some((p) => alive(p) && p.team === 'ash' && p.key?.includes('Tyrant'));
+  if (!hasSnow && !hasAsh) return { over: true, winner: null };
+  if (!hasSnow) return { over: true, winner: 'ash' };
+  if (!hasAsh) return { over: true, winner: 'snow' };
+  return { over: false, winner: null };
+}
+
+function isTileBlocked(r, c, gs) {
+  if (r < 0 || r >= C.ROWS || c < 0 || c >= C.COLS) return true;
+  if ((gs.glacialWalls || []).some((w) => w && (w.duration === undefined || w.duration > 0) && w.row === r && w.col === c)) return true;
+  if ((gs.voidSquares || []).some((v) => v && v.row === r && v.col === c)) return true;
+  if ((gs.specialTerrains || []).some((t) => t && t.type === 'crater' && Math.round(t.row) === r && Math.round(t.col) === c)) return true;
+  return false;
+}
+
+function pushAbilityActions(piece, gs, actions) {
+  if (!piece || !piece.ability?.key) return;
+  if ((piece.stuck || 0) > 0 || (piece.rootedFor ?? 0) > 0 || (piece.isRooted && piece.rootedFor === undefined)) return;
+
+  const abilityKey = piece.ability.key;
+  if ((piece.ability.cooldown || 0) > 0) return;
+  const ability = C.ABILITIES[abilityKey];
+  if (!ability) return;
+  if (ability.canUse && !ability.canUse(piece, gs)) return;
+
+  if (abilityKey === 'SummonIceWisp') {
+    const activeWisps = (gs.pieces || []).filter((p) => alive(p) && p.key === 'snowIceWisp' && p.team === piece.team);
+    if (activeWisps.length >= 2) return;
+  }
+
+  // Non-targeted instant ability (e.g., CounterStance)
+  if (!ability.requiresTargeting) {
+    actions.push({ type: 'ABILITY', data: { pieceId: piece.id, abilityKey, target: null, isAiTurn: true } });
+    return;
+  }
+
+  // FateLink: atomic ABILITY with { r, c, target1: { r, c, id, team } }
+  if (abilityKey === 'FateLink') {
+    const range = ability.range || 3;
+    const allies = [];
+    const enemies = [];
+    for (const p of gs.pieces || []) {
+      if (!alive(p) || p.id === piece.id) continue;
+      if (Math.hypot(p.col - piece.col, p.row - piece.row) > range) continue;
+      if (!C.hasLineOfSight(piece.row, piece.col, p.row, p.col, gs, { ignoredPieceId: piece.id, targetPieceId: p.id, booleanOnly: true }).hasLos) continue;
+      if (p.team === piece.team) allies.push(p);
+      else enemies.push(p);
+    }
+    for (const ally of allies) {
+      for (const enemy of enemies) {
+        actions.push({
+          type: 'ABILITY',
+          data: {
+            pieceId: piece.id,
+            abilityKey: 'FateLink',
+            target: { r: enemy.row, c: enemy.col, target1: { r: ally.row, c: ally.col, id: ally.id, team: ally.team } },
+            isAiTurn: true
+          }
+        });
+      }
+    }
+    return;
+  }
+
+  // GlacialWall / GlacialFortress: composite action = activate + 3 HANDLE_CLICKs
+  if (abilityKey === 'GlacialWall' || abilityKey === 'GlacialFortress') {
+    const range = ability.range || 1.5;
+    const minR = Math.max(0, Math.floor(piece.row - range));
+    const maxR = Math.min(C.ROWS - 1, Math.ceil(piece.row + range));
+    const minC = Math.max(0, Math.floor(piece.col - range));
+    const maxC = Math.min(C.COLS - 1, Math.ceil(piece.col + range));
+    const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
+    let count = 0;
+    for (let r = minR; r <= maxR && count < 8; r++) {
+      for (let c = minC; c <= maxC && count < 8; c++) {
+        if (Math.max(Math.abs(r - piece.row), Math.abs(c - piece.col)) > range) continue;
+        if (isTileBlocked(r, c, gs) || C.getPieceAt(r, c, gs.pieces)) continue;
+        for (const [dr, dc] of dirs) {
+          const p2 = { r: r + dr, c: c + dc };
+          const p3 = { r: r + 2 * dr, c: c + 2 * dc };
+          if (isTileBlocked(p2.r, p2.c, gs) || C.getPieceAt(p2.r, p2.c, gs.pieces)) continue;
+          if (isTileBlocked(p3.r, p3.c, gs) || C.getPieceAt(p3.r, p3.c, gs.pieces)) continue;
+          actions.push({
+            type: 'COMPOSITE',
+            abilityKey: 'GlacialWall',
+            pieceId: piece.id,
+            steps: [
+              { type: 'ABILITY', data: { pieceId: piece.id, abilityKey: 'GlacialWall' } },
+              { type: 'HANDLE_CLICK', data: { r, c } },
+              { type: 'HANDLE_CLICK', data: { r: p2.r, c: p2.c } },
+              { type: 'HANDLE_CLICK', data: { r: p3.r, c: p3.c } }
+            ]
+          });
+          count++;
+          if (count >= 8) break;
+        }
+      }
+    }
+    return;
+  }
+
+  // Abilities providing getValidTargets (e.g., FurnaceBeam)
+  if (typeof ability.getValidTargets === 'function') {
+    const targets = ability.getValidTargets(piece, gs) || [];
+    for (const t of targets) {
+      const r = t.r ?? t.row;
+      const c = t.c ?? t.col;
+      if (r == null || c == null) continue;
+      if (ability.specialTargeting && !ability.specialTargeting(piece, { r, c }, gs)) continue;
+      actions.push({ type: 'ABILITY', data: { pieceId: piece.id, abilityKey, target: { r, c }, isAiTurn: true } });
+    }
+    return;
+  }
+
+  // Special-targeting abilities (e.g., CinderSwarm)
+  const rad = ability.range > 0 ? ability.range : 3;
+  const minR = Math.max(0, Math.floor(piece.row - rad));
+  const maxR = Math.min(C.ROWS - 1, Math.ceil(piece.row + rad));
+  const minC = Math.max(0, Math.floor(piece.col - rad));
+  const maxC = Math.min(C.COLS - 1, Math.ceil(piece.col + rad));
+
+  if (ability.specialTargeting) {
+    for (let r = minR; r <= maxR; r++) {
+      for (let c = minC; c <= maxC; c++) {
+        if (!ability.specialTargeting(piece, { r, c }, gs)) continue;
+        actions.push({ type: 'ABILITY', data: { pieceId: piece.id, abilityKey, target: { r, c }, isAiTurn: true } });
+      }
+    }
+    return;
+  }
+
+  // Standard single-target abilities validated by targetType + range + LOS
+  const isSky = ['FrostfallBlessing', 'ReignOfFire', 'Reign of Fire', 'GlacialFracture'].includes(abilityKey) || ability.canBeBlocked === false;
+  const check = (r, c) => {
+    if (r < 0 || r >= C.ROWS || c < 0 || c >= C.COLS) return;
+    const dist = ability.circularRange
+      ? Math.hypot(piece.row - r, piece.col - c)
+      : Math.max(Math.abs(piece.row - r), Math.abs(piece.col - c));
+    if (ability.range > 0 && dist > ability.range) return;
+    const tp = C.getPieceAt(r, c, gs.pieces);
+    if (ability.canBeBlocked && tp && (tp.hasPriestsWard || tp.hasDefensiveWard)) return;
+    if (!isSky && !C.hasLineOfSight(piece.row, piece.col, r, c, gs, { ignoredPieceId: piece.id, targetPieceId: tp?.id ?? null, booleanOnly: true }).hasLos) return;
+    actions.push({ type: 'ABILITY', data: { pieceId: piece.id, abilityKey, target: { r, c }, isAiTurn: true } });
+  };
+
+  if (ability.targetType === 'enemy') {
+    for (const p of gs.pieces || []) {
+      if (alive(p) && p.team !== piece.team) check(p.row, p.col);
+    }
+  } else if (ability.targetType === 'friendly') {
+    for (const p of gs.pieces || []) {
+      if (alive(p) && p.team === piece.team) check(p.row, p.col);
+    }
+  } else if (ability.targetType === 'empty' || ability.targetType === 'any') {
+    for (let r = minR; r <= maxR; r++) {
+      for (let c = minC; c <= maxC; c++) {
+        if (ability.targetType === 'empty' && (C.getPieceAt(r, c, gs.pieces) || isTileBlocked(r, c, gs))) continue;
+        check(r, c);
+      }
+    }
+  }
+}
+
+/**
+ * Returns every legal action for the side to move (`gs.currentTurn`) in
+ * `applyGameAction`'s `{ type, data }` shape (plus `COMPOSITE` for GlacialWall).
+ */
+export function legalActions(gs) {
+  if (!gs || gs.gameOver) return [];
+  const actions = [];
+  const side = gs.currentTurn;
+
+  // While pendingAscension is set, the ONLY legal actions are the two ASCENSION_CHOICE options.
+  if (gs.pendingAscension) {
+    for (const choice of ASCENSION_CHOICES) {
+      actions.push({ type: 'ASCENSION_CHOICE', data: { choice } });
+    }
+    return actions;
+  }
+
+  // While pendingHitAndRun is set, the ONLY legal actions are MOVE within maxDist and CANCEL_HIT_AND_RUN.
+  if (gs.pendingHitAndRun?.team === side) {
+    const hrPiece = (gs.pieces || []).find((p) => alive(p) && p.id === gs.pendingHitAndRun.pieceId);
+    if (hrPiece) {
+      for (const m of getValidMoves(hrPiece, gs)) {
+        actions.push({
+          type: 'MOVE',
+          data: { pieceId: hrPiece.id, r: m.row, c: m.col, isHighway: Boolean(m.isIcyHighway) }
+        });
+      }
+    }
+    actions.push({ type: 'CANCEL_HIT_AND_RUN', data: {} });
+    return actions;
+  }
+
+  // Trapped piece actions (SACRIFICE / RELEASE)
+  if (gs.shrineIsOverloaded && gs.trappedPiece != null) {
+    const trapped = (gs.pieces || []).find((p) => alive(p) && p.id === gs.trappedPiece && p.isTrapped);
+    if (trapped && trapped.team === side) {
+      if (
+        !gs.factionPassives?.[side]?.ascension?.isChosen &&
+        trapped.key !== 'snowFrostLord' &&
+        trapped.key !== 'ashAshTyrant' &&
+        trapped.key !== 'snowIceWisp'
+      ) {
+        actions.push({ type: 'SACRIFICE', data: { pieceId: trapped.id } });
+      }
+      actions.push({ type: 'RELEASE', data: { pieceId: trapped.id } });
+    }
+  }
+
+  const isIcyHighways = side === 'snow' && gs.factionPassives?.snow?.territory?.IcyHighways;
+  const pieces = gs.pieces || [];
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    if (!alive(p) || p.team !== side) continue;
+
+    const moves = getValidMoves(p, gs);
+    for (let j = 0; j < moves.length; j++) {
+      const m = moves[j];
+      const isHighway = Boolean(
+        m.isIcyHighway ||
+        (isIcyHighways && hasTerritory(gs.snowTerritory, `${p.row},${p.col}`) && hasTerritory(gs.snowTerritory, `${m.row},${m.col}`))
+      );
+      actions.push({ type: 'MOVE', data: { pieceId: p.id, r: m.row, c: m.col, isHighway } });
+    }
+
+    pushAbilityActions(p, gs, actions);
+
+    // DESPAWN is only legal for snowIceWisp
+    if (p.key === 'snowIceWisp') {
+      actions.push({ type: 'DESPAWN', data: { pieceId: p.id } });
+    }
+  }
+
+  // SWITCH_TURN only when no other legal action exists (note: server ignores SWITCH_TURN)
+  if (actions.length === 0) {
+    actions.push({ type: 'SWITCH_TURN', data: {} });
+  }
+
+  return actions;
+}
+
+/**
+ * Applies one action **in place** (mutates `gs`; call `cloneForSearch(gs)` first
+ * when you need immutability). Silences `emit`/`flash` via `gs.quiet = true` and
+ * forces `gs.gameStarted = true`.
+ *
+ * @returns {{ turnEnded: boolean, ascensionPending: boolean, gameOver: boolean }}
+ */
+export function applyAction(gs, action) {
+  if (!gs || !action) {
+    return { turnEnded: false, ascensionPending: false, gameOver: Boolean(gs?.gameOver) };
+  }
+  gs.quiet = true;
+  gs.gameStarted = true;
+  gs.testMode = false;
+  if (!gs.events) gs.events = [];
+
+  return Logic.withGameState(gs, () => {
+    if (action.type === 'COMPOSITE' && Array.isArray(action.steps)) {
+      let lastRes = { turnEnded: false, ascensionPending: false, gameOver: Boolean(gs.gameOver) };
+      for (const step of action.steps) {
+        lastRes = applyGameAction(gs, step.type, step.data || {});
+        if (lastRes.gameOver) break;
+      }
+      return lastRes;
+    }
+    return applyGameAction(gs, action.type, action.data || {});
+  });
+}

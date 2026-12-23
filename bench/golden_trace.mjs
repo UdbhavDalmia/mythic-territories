@@ -30,7 +30,7 @@ const SEED_END = args.seed !== undefined ? Number(args.seed) : Number(args.seeds
 const MAX_TURNS = Number(args.turns ?? 50);
 const OUT_FILE = typeof args.out === 'string' ? args.out : null;
 const DUMP_TURN = args.dumpTurn !== undefined ? Number(args.dumpTurn) : null;
-const TEST_MODE = args.testMode === 'false' ? false : true;
+const TEST_MODE = args.testMode === 'true' || args.testMode === true;
 
 const alive = (p) => p && (p.currentHp === undefined || p.currentHp > 0);
 const numStr = (n) => (typeof n === 'number' ? Number(n.toFixed(6)).toString() : String(n ?? ''));

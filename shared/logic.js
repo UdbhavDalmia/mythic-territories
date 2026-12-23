@@ -6,7 +6,7 @@ import {
   ensureCrystallineArmorHolder,
   ensureObsidianBulwarkHolder
 } from "./ascension.js";
-import { computePowerDiagram, syncTerritorySetsFromVoronoi, MAP_BOUNDS } from "./voronoi.js";
+import { computePowerDiagram, syncTerritorySetsFromVoronoi, estimateTerritoryScores, MAP_BOUNDS } from "./voronoi.js";
 import {
   RENDER_STATE_KEYS,
   createRenderState,
@@ -45,6 +45,20 @@ export function updateVoronoiState(gs = gameState, force = false) {
   if (!force && hasState && !isVoronoiDirty(gs)) {
     return;
   }
+  if (!force && gs.searchMode) {
+    const est = estimateTerritoryScores(gs);
+    const threshold = C.TERRITORY_UNLOCK_THRESHOLD || 30;
+    const nearSnow = Math.abs(est.snowCount - threshold) <= 3;
+    const nearAsh = Math.abs(est.ashCount - threshold) <= 3;
+    if (!nearSnow && !nearAsh) {
+      gs._estSnowCount = est.snowCount;
+      gs._estAshCount = est.ashCount;
+      clearVoronoiDirty(gs);
+      return;
+    }
+  }
+  delete gs._estSnowCount;
+  delete gs._estAshCount;
   const voronoi = computePowerDiagram(gs.pieces, MAP_BOUNDS, gs);
   gs.voronoiData = voronoi;
   syncTerritorySetsFromVoronoi(gs, voronoi);
@@ -97,8 +111,12 @@ const flash = (msg, team, gs = gameState) => {
 export function checkTerritoryThresholds(gs = gameState) {
   if (!gs || !gs.factionPassives) return;
   updateVoronoiState(gs);
-  const snowSize = gs.snowTerritory ? (typeof gs.snowTerritory.size === 'number' ? gs.snowTerritory.size : gs.snowTerritory.length) : 0;
-  const ashSize = gs.ashTerritory ? (typeof gs.ashTerritory.size === 'number' ? gs.ashTerritory.size : gs.ashTerritory.length) : 0;
+  const snowSize = (gs.searchMode && gs._estSnowCount !== undefined)
+    ? gs._estSnowCount
+    : (gs.snowTerritory ? (typeof gs.snowTerritory.size === 'number' ? gs.snowTerritory.size : gs.snowTerritory.length) : 0);
+  const ashSize = (gs.searchMode && gs._estAshCount !== undefined)
+    ? gs._estAshCount
+    : (gs.ashTerritory ? (typeof gs.ashTerritory.size === 'number' ? gs.ashTerritory.size : gs.ashTerritory.length) : 0);
   gs.factionPassives.snow.territory.IcyHighways =
     snowSize >= C.TERRITORY_UNLOCK_THRESHOLD;
   gs.factionPassives.ash.territory.ScorchedEarth =
