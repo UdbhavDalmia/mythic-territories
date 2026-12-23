@@ -10,6 +10,7 @@ class HttpsError extends Error {
 import * as Logic from '../shared/logic.js';
 import * as C from '../shared/constants.js';
 import * as E from '../shared/utils.js';
+import { applyGameAction } from '../shared/actions.js';
 import { parseGameState, serializeGameState } from './gameState.js';
 
 let dbInstance = null;
@@ -371,19 +372,34 @@ async function dispatchAction(uid, input) {
       Logic.withGameState(state, () => {
         state.events = [];
         let turnEnded = false;
+        let handledByShared = false;
         switch (actionType) {
-          case 'CANCEL_TARGETING':
-            Logic.deselectPiece(state);
+          case 'CANCEL_TARGETING': {
+            const res = applyGameAction(state, 'CANCEL_TARGETING', data);
+            turnEnded = res.turnEnded;
+            handledByShared = true;
             break;
-          case 'MOVE':
-            turnEnded = Logic.movePiece(piece, Number(data.r), Number(data.c), !!data.isHighway, state);
+          }
+          case 'MOVE': {
+            const res = applyGameAction(state, 'MOVE', {
+              pieceId: data.pieceId,
+              r: Number(data.r),
+              c: Number(data.c),
+              isHighway: !!data.isHighway
+            });
+            turnEnded = res.turnEnded;
+            handledByShared = true;
             if (!turnEnded && state.gameOver !== true && !state.pendingAscension && !state.pendingHitAndRun) {
               throw new HttpsError('failed-precondition', 'Move could not be executed.');
             }
             break;
-          case 'CANCEL_HIT_AND_RUN':
-            if (Logic.cancelHitAndRun(state)) turnEnded = true;
+          }
+          case 'CANCEL_HIT_AND_RUN': {
+            const res = applyGameAction(state, 'CANCEL_HIT_AND_RUN', data);
+            turnEnded = res.turnEnded;
+            handledByShared = true;
             break;
+          }
           case 'ABILITY': {
             if (state.pendingHitAndRun) {
               throw new HttpsError('failed-precondition', 'Complete or cancel Hit and Run reposition first.');
@@ -414,63 +430,85 @@ async function dispatchAction(uid, input) {
             if (data.target) {
               const abilityDef = C.ABILITIES[requestedKey];
               if (!abilityDef.requiresTargeting) {
-                turnEnded = Logic.executeAbility(piece, null, requestedKey, state);
+                const res = applyGameAction(state, 'ABILITY', { pieceId: piece.id, abilityKey: requestedKey, target: null });
+                turnEnded = res.turnEnded;
+                handledByShared = true;
               } else if (requestedKey === 'FateLink' || requestedKey === 'GlacialWall') {
                 throw new HttpsError('invalid-argument', 'Multi-step abilities must use interactive targeting.');
               } else {
                 Logic.activateAbility(piece, requestedKey, state);
-                turnEnded = Logic.handleAbilityClick(Number(data.target.r) + 0.5, Number(data.target.c) + 0.5, state);
+                const res = applyGameAction(state, 'HANDLE_CLICK', { r: Number(data.target.r) + 0.5, c: Number(data.target.c) + 0.5 });
+                turnEnded = res.turnEnded;
+                handledByShared = true;
                 if (!turnEnded) {
                   throw new HttpsError('permission-denied', 'Invalid or blocked ability target.');
                 }
               }
             } else {
               const prevState = state.currentState;
-              turnEnded = Logic.activateAbility(piece, requestedKey, state);
+              const res = applyGameAction(state, 'ABILITY', { pieceId: piece.id, abilityKey: requestedKey });
+              turnEnded = res.turnEnded;
+              handledByShared = true;
               if (!turnEnded && state.currentState === prevState) {
                 throw new HttpsError('failed-precondition', 'Ability could not be activated.');
               }
             }
             break;
           }
-          case 'HANDLE_CLICK':
+          case 'HANDLE_CLICK': {
             if (state.pendingHitAndRun) {
               throw new HttpsError('failed-precondition', 'Complete or cancel Hit and Run reposition first.');
             }
-            turnEnded = Logic.handleAbilityClick(Number(data.r), Number(data.c), state);
+            const res = applyGameAction(state, 'HANDLE_CLICK', { r: Number(data.r), c: Number(data.c) });
+            turnEnded = res.turnEnded;
+            handledByShared = true;
             break;
-          case 'ASCENSION_CHOICE':
-            turnEnded = Logic.executeAscensionChoice(data.choice, state);
+          }
+          case 'ASCENSION_CHOICE': {
+            const res = applyGameAction(state, 'ASCENSION_CHOICE', { choice: data.choice });
+            turnEnded = res.turnEnded;
+            handledByShared = true;
             if (!turnEnded) throw new HttpsError('invalid-argument', 'Invalid ascension choice.');
             break;
-          case 'CANCEL_ASCENSION':
-            Logic.cancelAscensionChoice(state);
+          }
+          case 'CANCEL_ASCENSION': {
+            applyGameAction(state, 'CANCEL_ASCENSION', data);
+            handledByShared = true;
             break;
-          case 'SACRIFICE':
+          }
+          case 'SACRIFICE': {
             if (!isPieceAlive(piece) || piece.team !== player.team) {
               throw new HttpsError('permission-denied', 'Invalid sacrifice target.');
             }
-            turnEnded = Logic.executeSacrifice(piece, state);
+            const res = applyGameAction(state, 'SACRIFICE', { pieceId: piece.id });
+            turnEnded = res.turnEnded;
+            handledByShared = true;
             if (!turnEnded) throw new HttpsError('failed-precondition', 'Unit cannot be sacrificed.');
             break;
-          case 'RELEASE':
+          }
+          case 'RELEASE': {
             if (!isPieceAlive(piece) || piece.team !== player.team) {
               throw new HttpsError('permission-denied', 'Invalid release target.');
             }
-            turnEnded = Logic.executeRelease(piece, state);
+            const res = applyGameAction(state, 'RELEASE', { pieceId: piece.id });
+            turnEnded = res.turnEnded;
+            handledByShared = true;
             if (!turnEnded) throw new HttpsError('failed-precondition', 'Unit cannot be released.');
             break;
-          case 'DESPAWN':
+          }
+          case 'DESPAWN': {
             if (!isPieceAlive(piece) || piece.team !== player.team) {
               throw new HttpsError('permission-denied', 'Invalid despawn target.');
             }
-            Logic.despawnPiece(piece, state);
-            turnEnded = true;
+            const res = applyGameAction(state, 'DESPAWN', { pieceId: piece.id });
+            turnEnded = res.turnEnded;
+            handledByShared = true;
             break;
+          }
           default:
             break;
         }
-        if (turnEnded && !Logic.checkAscensionReady(state)) Logic.switchTurn(state);
+        if (!handledByShared && turnEnded && !state.gameOver && !Logic.checkAscensionReady(state)) Logic.switchTurn(state);
       });
     }
 

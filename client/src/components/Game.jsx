@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { soundEngine } from '@sounds';
 import { formatTime, cloneGameState as cloneState } from '../utils/gameStateClone.js';
+import { applyGameAction } from '@shared/actions.js';
 import '@/styles/game.css';
 import { ArrowLeft } from "lucide-react";
 import { ChevronDown } from "lucide-react";
@@ -773,123 +774,63 @@ export default function Game({ navigateTo }) {
     // Load standard Logic engine with current state
     Logic.initGameState(nextState);
 
-    // 1. Process damage animations & lunges
+    // 1. Apply action via shared dispatcher (keep visual animation flags & TOGGLE_TEST_MODE client-side)
     let turnEnded = false;
     const find = (id) => nextState.pieces.find(x => x.id === id);
 
-    switch (actionType) {
-      case 'SELECT_PIECE': {
-        if (nextState.pendingHitAndRun) break;
-        const p = find(data.pieceId);
-        if (p) Logic.selectPiece(p, nextState); else Logic.deselectPiece(nextState);
-        break;
+    if (actionType === 'TOGGLE_TEST_MODE') {
+      nextState.testMode = data.enabled;
+      if (nextState.testMode) {
+        if (!nextState.originalPieces) {
+          nextState.originalPieces = JSON.parse(JSON.stringify(nextState.pieces));
+        }
+        const testKeys = Object.keys(C.UNIT_REGISTRY || {});
+        nextState.pieces = nextState.pieces.filter(x => testKeys.includes(x.key));
+        delete nextState._piecesKey;
+        delete nextState._voronoiKey;
+        Logic.updateVoronoiState(nextState);
+      } else {
+        if (nextState.originalPieces) {
+          nextState.pieces = JSON.parse(JSON.stringify(nextState.originalPieces));
+          delete nextState.originalPieces;
+        }
+        delete nextState._piecesKey;
+        delete nextState._voronoiKey;
+        Logic.updateVoronoiState(nextState);
+        nextState.blizzardStorms = [];
+        nextState.glacialFractureAnimations = [];
+        nextState.aColdFarewellAnimations = [];
+        nextState.farewellVignette = null;
       }
-
-      case 'CANCEL_HIT_AND_RUN':
-        if (Logic.cancelHitAndRun(nextState)) turnEnded = true;
-        break;
-
-      case 'MOVE': {
-        const mp = find(data.pieceId);
-        if (mp) {
-          const defender = C.getPieceAt(data.r, data.c, nextState.pieces);
-          if (defender && defender.team !== mp.team) {
-            mp.isAnimating = true; // Trigger visual shake/lunge in Piece.jsx
-            if (!C.isRangedAttacker(mp)) {
-              mp.meleeLungeTarget = { row: defender.row, col: defender.col, sourceR: mp.row, sourceC: mp.col };
+      E.updateBoardMap(nextState);
+    } else {
+      const actionResult = applyGameAction(nextState, actionType, data, {
+        before: (state, type, payload) => {
+          if (type === 'MOVE') {
+            const mp = find(payload.pieceId);
+            if (mp) {
+              const defender = C.getPieceAt(payload.r, payload.c, state.pieces);
+              if (defender && defender.team !== mp.team) {
+                mp.isAnimating = true; // Trigger visual shake/lunge in Piece.jsx
+                if (!C.isRangedAttacker(mp)) {
+                  mp.meleeLungeTarget = { row: defender.row, col: defender.col, sourceR: mp.row, sourceC: mp.col };
+                }
+                const preview = E.previewDamage(mp, defender, state);
+                if (preview.isFatal) {
+                  // Piece dissolve trigger
+                  defender.fadeAlpha = 1.0;
+                  defender.isFading = true;
+                }
+              }
             }
-            const preview = E.previewDamage(mp, defender, nextState);
-            if (preview.isFatal) {
-              // Piece dissolve trigger
-              defender.fadeAlpha = 1.0;
-              defender.isFading = true;
-            }
-          }
-          turnEnded = Logic.movePiece(mp, data.r, data.c, data.isHighway, nextState);
-        }
-        break;
-      }
-
-      case 'ABILITY': {
-        const cp = find(data.pieceId);
-        if (cp) {
-          if (data.target) {
-            cp.isAnimating = true; // Trigger cast pulse lunge
-            turnEnded = Logic.executeAbility(cp, data.target, data.abilityKey, nextState);
-          } else {
-            turnEnded = Logic.activateAbility(cp, data.abilityKey || data.unleashCostOrKey || 0, nextState);
+          } else if (type === 'ABILITY' && payload.target) {
+            const cp = find(payload.pieceId);
+            if (cp) cp.isAnimating = true; // Trigger cast pulse lunge
           }
         }
-        break;
-      }
-
-      case 'HANDLE_CLICK':
-        turnEnded = Logic.handleAbilityClick(data.r, data.c, nextState);
-        break;
-
-      case 'SWITCH_TURN':
-        turnEnded = true;
-        break;
-
-      case 'ASCENSION_CHOICE':
-        turnEnded = Logic.executeAscensionChoice(data.choice, nextState);
-        break;
-
-      case 'CANCEL_ASCENSION':
-        Logic.cancelAscensionChoice(nextState);
-        break;
-
-      case 'SACRIFICE':
-        turnEnded = Logic.executeSacrifice(find(data.pieceId), nextState);
-        break;
-
-      case 'RELEASE':
-        turnEnded = Logic.executeRelease(find(data.pieceId), nextState);
-        break;
-
-      case 'DESPAWN':
-        Logic.despawnPiece(find(data.pieceId), nextState);
-        turnEnded = true;
-        break;
-
-      case 'TIMEOUT':
-        Logic.endGame(data.team === 'snow' ? 'ash' : 'snow', nextState);
-        break;
-
-      case 'TOGGLE_TEST_MODE':
-        nextState.testMode = data.enabled;
-        if (nextState.testMode) {
-          if (!nextState.originalPieces) {
-            nextState.originalPieces = JSON.parse(JSON.stringify(nextState.pieces));
-          }
-          const testKeys = Object.keys(C.UNIT_REGISTRY || {});
-          nextState.pieces = nextState.pieces.filter(x => testKeys.includes(x.key));
-          delete nextState._piecesKey;
-          delete nextState._voronoiKey;
-          Logic.updateVoronoiState(nextState);
-        } else {
-          if (nextState.originalPieces) {
-            nextState.pieces = JSON.parse(JSON.stringify(nextState.originalPieces));
-            delete nextState.originalPieces;
-          }
-          delete nextState._piecesKey;
-          delete nextState._voronoiKey;
-          Logic.updateVoronoiState(nextState);
-          nextState.blizzardStorms = [];
-          nextState.glacialFractureAnimations = [];
-          nextState.aColdFarewellAnimations = [];
-          nextState.farewellVignette = null;
-        }
-        break;
-    }
-
-    E.updateBoardMap(nextState);
-
-    if (turnEnded && !nextState.gameOver) {
-      const ascensionTriggered = Logic.checkAscensionReady(nextState);
-      if (!ascensionTriggered) {
-        Logic.switchTurn(nextState);
-      }
+      });
+      turnEnded = actionResult.turnEnded;
+      E.updateBoardMap(nextState);
     }
 
     // Sync and retrieve updated state from logic engine
