@@ -21,7 +21,7 @@ describe('Slag Mortar Unit (ashSlagMortar)', () => {
       agility: 1.2,
       control: 0.5
     });
-    assert.ok(SHAPES.topLayout.some(([r, c, k]) => r === 1 && c === 7 && k === 'ashSlagMortar'));
+    assert.ok(SHAPES.topLayout.some(([r, c, k]) => r === 2 && c === 9 && k === 'ashSlagMortar'));
   });
 
   it('enforces close-range blind spot (<=1.5 tiles) and deals post-impact AoE splash including surviving target', () => {

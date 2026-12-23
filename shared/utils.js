@@ -7,6 +7,7 @@
 import * as C from "./constants.js";
 import { UNIT_REGISTRY, isUnitInvulnerable, getUnitDynamicStats } from "./units/registry.js";
 import { applyShieldAbsorption, applyAbilityDamage, registerStatHelpers } from "./combatHelpers.js";
+import { ensureSpatialGrid, getCachedStat } from "./stateCache.js";
 
 export { applyShieldAbsorption, applyAbilityDamage };
 
@@ -328,6 +329,10 @@ export function getFormationSynergy(piece, gameState) {
  */
 export function getEffectiveStrength(piece, gameState, opponent = null) {
   if (!piece || piece.stuck > 0 || piece.isTrapped) return 0;
+  return getCachedStat(gameState, 'str', piece, opponent, () => computeEffectiveStrength(piece, gameState, opponent));
+}
+
+function computeEffectiveStrength(piece, gameState, opponent = null) {
 
   // Base from strength stat
   let str = safe(piece.strength, 1);
@@ -418,6 +423,10 @@ export function getEffectiveStrength(piece, gameState, opponent = null) {
  */
 export function getEffectiveDefense(piece, gameState) {
   if (!piece || piece.isTrapped) return 0;
+  return getCachedStat(gameState, 'def', piece, null, () => computeEffectiveDefense(piece, gameState));
+}
+
+function computeEffectiveDefense(piece, gameState) {
 
   let def = safe(piece.def, 0);
 
@@ -538,6 +547,10 @@ export function getEffectiveDefense(piece, gameState) {
  */
 export function getEffectiveControl(piece, gameState) {
   if (!piece) return 0;
+  return getCachedStat(gameState, 'ctrl', piece, null, () => computeEffectiveControl(piece, gameState));
+}
+
+function computeEffectiveControl(piece, gameState) {
   let ctrl = piece.control || 0.1;
 
   // Dynamic Unit Passive Stats (e.g. Frost Duo)
@@ -614,7 +627,7 @@ export function computeCombatDamage(attacker, defender, gameState) {
   const isRangedRange = isRanged || attackerRange > 1.5;
   const hasMomentum = !isRanged && chebyshevDist >= 2;
   const isPointBlank = isRanged && hasCoords && chebyshevDist <= 1;
-  const agiDiff = getEffectiveAgility(defender, gameState) - getEffectiveAgility(attacker, gameState);
+  const agiDiff = Math.round((getEffectiveAgility(defender, gameState) - getEffectiveAgility(attacker, gameState)) * 10) / 10;
   const isGlancing = agiDiff >= 1.5;
   const multiplier =
     (hasMomentum ? 1.15 : 1) *
@@ -721,13 +734,15 @@ export function dealDamage(attacker, defender, gameState) {
           if (Math.abs(boundEnemy.currentHp - Math.round(boundEnemy.currentHp)) < 1e-4) {
             boundEnemy.currentHp = Math.round(boundEnemy.currentHp);
           }
-          gameState.events = gameState.events || [];
-          gameState.events.push({
-            type: "ANIMATION",
-            name: "FateLinkMirror",
-            sourceId: defender.id,
-            targetId: boundEnemy.id
-          });
+          if (!gameState.quiet) {
+            gameState.events = gameState.events || [];
+            gameState.events.push({
+              type: "ANIMATION",
+              name: "FateLinkMirror",
+              sourceId: defender.id,
+              targetId: boundEnemy.id
+            });
+          }
           // Note: if boundEnemy.currentHp <= 0, handlePieceCapture will fire
           // from isCaptureSuccessful's caller and Cold Snap will trigger there.
         }
@@ -783,6 +798,10 @@ export function previewDamage(attacker, defender, gameState) {
  */
 export function getEffectiveAgility(piece, gameState) {
   if (!piece) return 2;
+  return getCachedStat(gameState, 'agi', piece, null, () => computeEffectiveAgility(piece, gameState));
+}
+
+function computeEffectiveAgility(piece, gameState) {
   let agi = typeof piece.agility === "number" ? piece.agility : 2;
 
   // Apply Dynamic Unit Agility (e.g. Frost Duo bonus)
@@ -896,12 +915,39 @@ export function getValidMoves(piece, gameState) {
     gameState.factionPassives?.snow?.territory?.IcyHighways;
   const voids = gameState.voidSquares || [],
     walls = gameState.glacialWalls || [];
-
   const hazards = gameState.unstableGrounds || [];
+  const spatial = ensureSpatialGrid(gameState);
+  const moveRadius = getPieceMoveRadius(piece, gameState);
+
+  // Per-piece move cache keyed by position, agility, flags, and board version
+  const pendingHR = gameState?.pendingHitAndRun?.pieceId === piece.id ? (gameState.pendingHitAndRun.maxDist ?? 1.05) : -1;
+  const moveCacheKey = `${piece.row},${piece.col},${moveRadius},${isRestricted ? 1 : 0},${isIcyHighways ? 1 : 0},${piece.isCounterStance ? 1 : 0},${piece.isAcrobat ? 1 : 0},${pendingHR},${gameState?.testMode ? 1 : 0}`;
+  const moveBoardSig = `${spatial ? spatial.spatialSig : ''}|${hazards.length}|${(gameState.specialTerrains || []).length}|${gameState.snowTerritory?.size || 0}`;
+  if (spatial) {
+    if (spatial.moveSig !== moveBoardSig) {
+      spatial.moveSig = moveBoardSig;
+      spatial.moveCache.clear();
+    } else {
+      const cached = spatial.moveCache.get(piece.id);
+      if (cached && cached.key === moveCacheKey) {
+        return cached.moves.slice();
+      }
+    }
+  }
+
+  const getCellPiece = (r, c) => {
+    if (spatial && !spatial.hasFractionalPiece && Number.isInteger(r) && Number.isInteger(c) && r >= 0 && r < C.ROWS && c >= 0 && c < C.COLS) {
+      return spatial.occGrid[r * 10 + c];
+    }
+    return C.getPieceAt(r, c, boardMap);
+  };
 
   const isFree = (r, c) => {
     const gridR = Math.round(r);
     const gridC = Math.round(c);
+    if (spatial && !spatial.hasFractionalPiece && gridR >= 0 && gridR < C.ROWS && gridC >= 0 && gridC < C.COLS) {
+      return spatial.blockerGrid[gridR * 10 + gridC] === 0;
+    }
     const hasCrater = (gameState.specialTerrains || []).some(t => t.type === 'crater' && Math.round(t.row) === gridR && Math.round(t.col) === gridC);
     return !walls.some((w) => w.row === gridR && w.col === gridC) &&
       !voids.some((v) => v.row === gridR && v.col === gridC) &&
@@ -916,12 +962,13 @@ export function getValidMoves(piece, gameState) {
       for (let c = Math.max(0, Math.floor(piece.col - maxDist)); c <= Math.min(C.COLS - 1, Math.ceil(piece.col + maxDist)); c++) {
         if (r === piece.row && c === piece.col) continue;
         if (Math.hypot(r - piece.row, c - piece.col) > maxDist) continue;
-        if (!isFree(r, c) || C.getPieceAt(r, c, boardMap)) continue;
+        if (!isFree(r, c) || getCellPiece(r, c)) continue;
         const los = C.hasLineOfSight(piece.row, piece.col, r, c, gameState, { ignoredPieceId: piece.id });
         if (los.hasLos) stepMoves.push({ row: r, col: c, isHitAndRunReposition: true });
       }
     }
-    return stepMoves;
+    if (spatial) spatial.moveCache.set(piece.id, { key: moveCacheKey, moves: stepMoves });
+    return stepMoves.slice();
   }
 
   // Counter-Stance levitation (Glacier Monk): cannot move, can still make ranged basic attacks
@@ -963,7 +1010,6 @@ export function getValidMoves(piece, gameState) {
   };
 
   // 2. Weighted Dijkstra Pathfinding — budget driven by piece.agility stat
-  const moveRadius = getPieceMoveRadius(piece, gameState);
   const queue = [{ r: piece.row, c: piece.col, d: 0 }];
   const bestDist = new Map([[`${piece.row},${piece.col}`, 0]]);
   const normalMovesMap = new Map(); // posKey -> moveObject
@@ -1005,7 +1051,7 @@ export function getValidMoves(piece, gameState) {
           continue;
 
         bestDist.set(posKey, nextD);
-        const target = C.getPieceAt(nr, nc, gameState.pieces);
+        const target = getCellPiece(nr, nc);
 
         if (!target) {
           // Empty cell: landable only if direct line of sight from the moving piece is unobstructed (cannot move directly behind other pieces/obstacles)
@@ -1137,7 +1183,10 @@ export function getValidMoves(piece, gameState) {
       }
     }
 
-  return moves;
+  if (spatial) {
+    spatial.moveCache.set(piece.id, { key: moveCacheKey, moves });
+  }
+  return moves.slice();
 }
 
 /* ==========================================================================

@@ -14,7 +14,7 @@ export const OBSIDIAN_BINDER_STATS = {
   }
 };
 
-export const OBSIDIAN_BINDER_IMAGE = "units/riftForger.webp";
+export const OBSIDIAN_BINDER_IMAGE = "units/obsidianBinder.webp";
 export const OBSIDIAN_BINDER_VALUE = 500;
 export const OBSIDIAN_BINDER_ROLE = "Mage";
 export const OBSIDIAN_BINDER_PASSIVE_DESCRIPTION = null;

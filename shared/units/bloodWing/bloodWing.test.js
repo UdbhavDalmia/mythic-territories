@@ -20,7 +20,7 @@ describe('Blood Wing Unit (ashBloodWing)', () => {
       agility: 2.6,
       control: 0.3
     });
-    assert.ok(SHAPES.topLayout.some(([r, c, k]) => r === 2 && c === 7 && k === 'ashBloodWing'));
+    assert.ok(SHAPES.topLayout.some(([r, c, k]) => r === 2 && c === 8 && k === 'ashBloodWing'));
   });
 
   it('Coiled Strike charges after 2 non-attacking turns and grants +1.0 range', () => {

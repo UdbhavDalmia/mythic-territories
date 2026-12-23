@@ -545,3 +545,57 @@ export function syncTerritorySetsFromVoronoi(gameState, voronoiData) {
   }
 }
 
+/**
+ * Fast 100-cell nearest-weighted-seed territory estimate for AI search.
+ * Skips polygon clipping, Sutherland-Hodgman, and frontline extraction.
+ * Returns { snowCount, ashCount, net } where net = snowCount - ashCount.
+ */
+export function estimateTerritoryScores(gameState) {
+  const pieces = gameState?.pieces;
+  if (!Array.isArray(pieces) || pieces.length === 0) {
+    return { snowCount: 0, ashCount: 0, net: 0 };
+  }
+
+  const sites = [];
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    if (!p || typeof p.col !== 'number' || typeof p.row !== 'number') continue;
+    if (p.currentHp !== undefined && p.currentHp <= 0) continue;
+    const x = p.col + 0.5;
+    const y = p.row + 0.5;
+    const weight = getPieceTerritoryWeight(p, null, gameState);
+    const radius = getPieceInfluenceRadius(p, null, gameState);
+    sites.push({ x, y, weight, rSq: radius * radius, team: p.team });
+  }
+
+  let snowCount = 0;
+  let ashCount = 0;
+  const sLen = sites.length;
+  if (sLen === 0) return { snowCount: 0, ashCount: 0, net: 0 };
+
+  for (let r = 0; r < 10; r++) {
+    const py = r + 0.5;
+    for (let c = 0; c < 10; c++) {
+      const px = c + 0.5;
+      let bestTeam = null;
+      let minPow = Infinity;
+      for (let i = 0; i < sLen; i++) {
+        const s = sites[i];
+        const dx = px - s.x;
+        const dy = py - s.y;
+        const dSq = dx * dx + dy * dy;
+        if (dSq > s.rSq) continue;
+        const pow = dSq - s.weight;
+        if (pow < minPow) {
+          minPow = pow;
+          bestTeam = s.team;
+        }
+      }
+      if (bestTeam === 'snow') snowCount++;
+      else if (bestTeam === 'ash') ashCount++;
+    }
+  }
+
+  return { snowCount, ashCount, net: snowCount - ashCount };
+}
+

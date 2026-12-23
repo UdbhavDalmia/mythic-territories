@@ -16,7 +16,7 @@ Two commanders battle across an elemental board using faction-specific units wit
 - **Frost (Ice / Control):** Defensive positioning, lane denial, freeze status effects, high survivability, and battlefield manipulation.
   - *Units:* Frost Lord, Iceblade Duelist, Permafrost Ravager, Glacial Brute, Glacial Mage, Glacier Monk, Ice Weaver, Ice Wisp, Yeti, Frost Archer, Soul Linker.
 - **Ash (Fire / Aggression):** High offensive burst, aggressive zone control, burn effects, mobility, and frontline pressure.
-  - *Units:* Ash Tyrant, Ash Reaper, Ash Strider, Blazebound Beast, Cinder Scout, Magma Prowler, Magma Shaper, Magma Spitter, Rift Forger, Scorch Priest.
+  - *Units:* Ash Tyrant, Ash Reaper, Obsidian Binder, Scorch Priest, Furnace Golem, Slag Mortar, Magma Shaper, Ashblade, Ash Mimic, Blood Wing.
 
 ### Core Features
 - **Turn-Based Grid Combat:** Tactical movement and attacks with terrain, Voronoi territory control, and line-of-sight mechanics.

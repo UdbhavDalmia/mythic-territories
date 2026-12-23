@@ -20,7 +20,7 @@ describe('Ash Mimic Unit (ashAshMimic)', () => {
       agility: 2.4,
       control: 0.3
     });
-    assert.ok(SHAPES.topLayout.some(([r, c, k]) => r === 2 && c === 9 && k === 'ashAshMimic'));
+    assert.ok(SHAPES.topLayout.some(([r, c, k]) => r === 3 && c === 9 && k === 'ashAshMimic'));
   });
 
   it('Shadow Projection spawns an Ash Clone (3 HP, 1 Def; 4 HP, 1.5 Def Veteran) that marches toward enemies', () => {

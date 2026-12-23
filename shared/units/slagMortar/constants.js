@@ -14,7 +14,7 @@ export const SLAG_MORTAR_STATS = {
   }
 };
 
-export const SLAG_MORTAR_IMAGE = "units/magmaSpitter.webp";
+export const SLAG_MORTAR_IMAGE = "units/slagMortar.webp";
 export const SLAG_MORTAR_VALUE = 300;
 export const SLAG_MORTAR_ROLE = "Brawler";
 export const SLAG_MORTAR_PASSIVE_DESCRIPTION =

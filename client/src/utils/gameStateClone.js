@@ -1,6 +1,8 @@
 /**
  * Safe state cloner and timer formatting helpers for Game.jsx
  */
+import { isRenderStateKey } from '@shared/stateCache.js';
+
 export function formatTime(seconds) {
   if (seconds === undefined || seconds === null) return '10:00';
   const mins = Math.floor(seconds / 60);
@@ -35,6 +37,8 @@ export function cloneGameState(gs) {
       : Object.create(Object.getPrototypeOf(value));
     seen.set(value, result);
     for (const key of Reflect.ownKeys(value)) {
+      // Skip deep-cloning client-owned render state arrays/objects on root state
+      if (value === gs && typeof key === 'string' && isRenderStateKey(key)) continue;
       const descriptor = Object.getOwnPropertyDescriptor(value, key);
       if (!descriptor) continue;
       if ('value' in descriptor) descriptor.value = clone(descriptor.value);
@@ -44,6 +48,12 @@ export function cloneGameState(gs) {
   };
 
   const cloned = clone(gs);
+  // Preserve client-owned render state references without duplicating them
+  for (const key of Reflect.ownKeys(gs)) {
+    if (typeof key === 'string' && isRenderStateKey(key)) {
+      cloned[key] = gs[key];
+    }
+  }
   // Browser image dictionaries are immutable runtime assets and should not be duplicated.
   if (gs.images) cloned.images = gs.images;
   if (gs.boardImgs) cloned.boardImgs = gs.boardImgs;

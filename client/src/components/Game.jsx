@@ -223,6 +223,7 @@ export default function Game({ navigateTo }) {
   }, []);
 
   const preloadedImagesRef = useRef({});
+  const renderStateRef = useRef(Logic.createRenderState());
   const roomUnsubRef = useRef(null);
   const lastProcessedEventsRef = useRef(null);
   const lastVerifiedGsRef = useRef(null);
@@ -314,6 +315,10 @@ export default function Game({ navigateTo }) {
       Logic.initGameState(initialGs);
       Logic.initGame(initialGs);
       const gs = Logic.getGameState(initialGs);
+
+      // Client owns UI-only render state separately from rules state
+      renderStateRef.current = Logic.createRenderState();
+      Object.assign(gs, renderStateRef.current);
 
       // Attach images so effects.js canvas drawing won't crash
       gs.images = preloadedImagesRef.current;
@@ -1396,16 +1401,10 @@ export default function Game({ navigateTo }) {
       nextGs.gameStarted = false;
       nextGs.timers = { snow: 600, ash: 600 };
       nextGs.frostfallBlessings = [];
-      nextGs.knownFrostfallBlessings = [];
-      nextGs.dyingFrostfallBlessings = [];
-      nextGs.frostfallShards = [];
-      nextGs.frostVignette = null;
       nextGs.deathMeteors = [];
-      nextGs.deathMeteorAnimations = [];
       nextGs.blizzardStorms = [];
-      nextGs.glacialFractureAnimations = [];
-      nextGs.aColdFarewellAnimations = [];
-      nextGs.farewellVignette = null;
+      renderStateRef.current = Logic.createRenderState();
+      Object.assign(nextGs, renderStateRef.current);
       Effects.initParticles(nextGs);
       resetTerritoryCache();
       E.updateBoardMap(nextGs);

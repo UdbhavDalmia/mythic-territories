@@ -14,7 +14,7 @@ export const BLOOD_WING_STATS = {
   }
 };
 
-export const BLOOD_WING_IMAGE = "units/hellHound.webp";
+export const BLOOD_WING_IMAGE = "units/bloodWing.webp";
 export const BLOOD_WING_VALUE = 150;
 export const BLOOD_WING_ROLE = "Brawler";
 export const BLOOD_WING_PASSIVE_DESCRIPTION =

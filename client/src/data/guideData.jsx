@@ -367,7 +367,7 @@ export const UNIT_PROFILES = {
     {
       name: "Obsidian Binder",
       title: "Warden of molten chains and shared torment",
-      portrait: "/units/riftForger.webp",
+      portrait: "/units/obsidianBinder.webp",
       stats: { HP: 8, DEF: 2, STR: 2.5, RNG: 2.5, AGI: 1.5 },
       abilities: [
         {
@@ -385,7 +385,7 @@ export const UNIT_PROFILES = {
     {
       name: "Slag Mortar",
       title: "Arcing siege artillery of molten stone",
-      portrait: "/units/magmaSpitter.webp",
+      portrait: "/units/slagMortar.webp",
       stats: { HP: 7, DEF: 1, STR: 2, RNG: 3.5, AGI: 1.2 },
       abilities: [
         {
@@ -421,7 +421,7 @@ export const UNIT_PROFILES = {
     {
       name: "Ash Mimic",
       title: "Deceiver weaving cinder doubles",
-      portrait: "/units/cinderScout.webp",
+      portrait: "/units/ashMimic.webp",
       stats: { HP: 6, DEF: 1, STR: 2, RNG: 1.5, AGI: 2.4 },
       abilities: [
         {
@@ -444,7 +444,7 @@ export const UNIT_PROFILES = {
     {
       name: "Blood Wing",
       title: "Night-ember stalker of the ash wastes",
-      portrait: "/units/hellHound.webp",
+      portrait: "/units/bloodWing.webp",
       stats: { HP: 6, DEF: 1, STR: 2, RNG: 1.5, AGI: 2.6 },
       abilities: [
         {

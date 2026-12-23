@@ -4,6 +4,7 @@
    shared by both the logic engine and the client renderer.
    ========================================================================== */
 import { UNIT_REGISTRY } from './units/registry.js';
+import { ensureSpatialGrid, invalidateStatCache } from './stateCache.js';
 
 export const CANVAS_SIZE = 920;
 export const COLS = 10;
@@ -163,6 +164,15 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
     return { hasLos: true, blocker: null, hitDistance: null, hitRow: null, hitCol: null };
   }
 
+  // Fast cached LOS lookup keyed by current spatial grid snapshot
+  const spatial = gameState ? ensureSpatialGrid(gameState) : null;
+  let losCacheKey = null;
+  if (spatial) {
+    losCacheKey = `${fromR},${fromC}>${toR},${toC}:${ignoredPieceId ?? ''}:${targetPieceId ?? ''}:${ignoreTargetPiece ? 1 : 0}`;
+    const cached = spatial.losCache.get(losCacheKey);
+    if (cached !== undefined) return cached;
+  }
+
   const uR = dr / totalDist;
   const uC = dc / totalDist;
 
@@ -170,6 +180,81 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
   let minHitDist = Infinity;
   let hitR = null;
   let hitC = null;
+
+  // Fast occupancy + blocker grid sweep when coordinates are integral and no arc walls exist
+  if (
+    spatial &&
+    !spatial.hasFractionalPiece &&
+    Number.isInteger(fromR) && Number.isInteger(fromC) &&
+    Number.isInteger(toR) && Number.isInteger(toC)
+  ) {
+    const minR = Math.max(0, Math.min(fromR, toR) - 1);
+    const maxR = Math.min(ROWS - 1, Math.max(fromR, toR) + 1);
+    const minC = Math.max(0, Math.min(fromC, toC) - 1);
+    const maxC = Math.min(COLS - 1, Math.max(fromC, toC) + 1);
+    const occ = spatial.occGrid;
+    const blk = spatial.blockerGrid;
+    const radSq = 0.48 * 0.48;
+
+    for (let r = minR; r <= maxR; r++) {
+      const rowOffset = r * 10;
+      const wR = r - fromR;
+      for (let c = minC; c <= maxC; c++) {
+        const idx = rowOffset + c;
+        const p = occ[idx];
+        const b = blk[idx];
+        if (!p && !b) continue;
+
+        const wC = c - fromC;
+        const t = wR * uR + wC * uC;
+        if (t <= 0.1 || t >= totalDist - 0.1) continue;
+        const perpDistSq = (wR * wR + wC * wC) - (t * t);
+        if (perpDistSq >= radSq) continue;
+
+        if (p) {
+          if (ignoredPieceId !== null && p.id === ignoredPieceId) continue;
+          if (targetPieceId !== null && p.id === targetPieceId) continue;
+          if (ignoreTargetPiece && Math.hypot(p.row - toR, p.col - toC) < 0.45) continue;
+          if (t < minHitDist) {
+            minHitDist = t;
+            hitR = fromR + uR * t;
+            hitC = fromC + uC * t;
+            closestBlocker = { type: 'piece', piece: p, row: p.row, col: p.col };
+          }
+        } else if (b) {
+          if (b & 1) {
+            if (t < minHitDist) {
+              minHitDist = t;
+              hitR = fromR + uR * t;
+              hitC = fromC + uC * t;
+              closestBlocker = { type: 'wall', wall: null, row: r, col: c };
+            }
+          } else if (b & 2) {
+            if (t < minHitDist) {
+              minHitDist = t;
+              hitR = fromR + uR * t;
+              hitC = fromC + uC * t;
+              closestBlocker = { type: 'void', void: null, row: r, col: c };
+            }
+          } else if (b & 4) {
+            if (ignoreTargetPiece && Math.hypot(r - toR, c - toC) < 0.45) continue;
+            if (t < minHitDist) {
+              minHitDist = t;
+              hitR = fromR + uR * t;
+              hitC = fromC + uC * t;
+              closestBlocker = { type: 'crater', terrain: null, row: r, col: c };
+            }
+          }
+        }
+      }
+    }
+
+    const result = closestBlocker
+      ? { hasLos: false, blocker: closestBlocker, hitDistance: minHitDist, hitRow: hitR, hitCol: hitC }
+      : { hasLos: true, blocker: null, hitDistance: null, hitRow: null, hitCol: null };
+    if (losCacheKey !== null) spatial.losCache.set(losCacheKey, result);
+    return result;
+  }
 
   // 1. Check pieces as obstacles
   if (gameState && Array.isArray(gameState.pieces)) {
@@ -305,14 +390,17 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
     }
   }
 
-  if (closestBlocker) {
-    return { hasLos: false, blocker: closestBlocker, hitDistance: minHitDist, hitRow: hitR, hitCol: hitC };
+  const result = closestBlocker
+    ? { hasLos: false, blocker: closestBlocker, hitDistance: minHitDist, hitRow: hitR, hitCol: hitC }
+    : { hasLos: true, blocker: null, hitDistance: null, hitRow: null, hitCol: null };
+  if (spatial && losCacheKey !== null) {
+    spatial.losCache.set(losCacheKey, result);
   }
-
-  return { hasLos: true, blocker: null, hitDistance: null, hitRow: null, hitCol: null };
+  return result;
 }
 
 export function emit(gs, eventPayload) {
+  if (!gs || gs.quiet) return;
   if (!gs.events) gs.events = [];
   gs.events.push(eventPayload);
 }
@@ -323,6 +411,7 @@ export function applyDebuff(gs, debuff) {
     return gs.tryInterceptDebuff(debuff);
   gs.debuffs = gs.debuffs || [];
   gs.debuffs.push(debuff);
+  invalidateStatCache(gs);
 }
 
 /* ==========================================================================
@@ -416,13 +505,13 @@ export const SHAPES = {
     [0, 9, "ashAshTyrant"],
     [0, 8, "ashAshReaper"],
     [0, 7, "ashFurnaceGolem"],
+    [0, 6, "ashMagmaShaper"],
     [1, 9, "ashObsidianBinder"],
     [1, 8, "ashScorchPriest"],
-    [1, 7, "ashSlagMortar"],
-    [2, 9, "ashAshMimic"],
-    [2, 8, "ashAshblade"],
-    [2, 7, "ashBloodWing"],
-    [3, 9, "ashMagmaShaper"]
+    [1, 7, "ashAshblade"],
+    [2, 9, "ashSlagMortar"],
+    [2, 8, "ashBloodWing"],
+    [3, 9, "ashAshMimic"]
   ]
 };
 

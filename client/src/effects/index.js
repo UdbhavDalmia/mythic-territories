@@ -23,7 +23,7 @@ export async function loadUnitEffects() {
   return unitEffectsPromise;
 }
 
-const ANIMATED_UNITS_REGEX = /Lord|Tyrant|Glacial|Prowler|Wisp|Trapper|Spitter|Yeti|Mystic|Strider|Weaver|Shaper|Reaper|Archer|Duelist|Ravager|Monk|Brute|SoulLinker/;
+const ANIMATED_UNITS_REGEX = /Lord|Tyrant|Glacial|Wisp|Yeti|Weaver|Shaper|Reaper|Archer|Duelist|Ravager|Monk|Brute|SoulLinker|ScorchPriest|FurnaceGolem|ObsidianBinder|SlagMortar|Ashblade|AshMimic|BloodWing/;
 
 // Preload unit effects if active units on board have custom abilities
 export function checkAndPreloadUnitEffects(gs) {

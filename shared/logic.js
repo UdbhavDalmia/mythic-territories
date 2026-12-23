@@ -7,34 +7,48 @@ import {
   ensureObsidianBulwarkHolder
 } from "./ascension.js";
 import { computePowerDiagram, syncTerritorySetsFromVoronoi, MAP_BOUNDS } from "./voronoi.js";
+import {
+  RENDER_STATE_KEYS,
+  createRenderState,
+  stripRenderState,
+  bumpBoardVersion,
+  invalidateStatCache,
+  markVoronoiDirty,
+  clearVoronoiDirty,
+  isVoronoiDirty
+} from "./stateCache.js";
 import { UNIT_REGISTRY, isUnitInvulnerable, handleUnitLethalBlow, handleUnitDeath } from "./units/registry.js";
 import { executeGlacialFracture } from "./units/glacialMage/index.js";
 import { executeGlacialWallPlacement } from "./units/iceWeaver/ability.js";
 import { nextRandom, applyDebuffToPiece } from "./combatHelpers.js";
 
-export { nextRandom, applyDebuffToPiece };
+export {
+  nextRandom,
+  applyDebuffToPiece,
+  RENDER_STATE_KEYS,
+  createRenderState,
+  stripRenderState,
+  bumpBoardVersion,
+  invalidateStatCache,
+  markVoronoiDirty
+};
 
 let gameState = {};
 
 /**
- * Updates the continuous Weighted Voronoi (Power Diagram) state
- * and synchronizes the discrete territory sets for existing mechanics.
+ * Updates the continuous Weighted Voronoi (Power Diagram) state lazily via a
+ * dirty flag and synchronizes the discrete territory sets for game mechanics.
  */
 export function updateVoronoiState(gs = gameState, force = false) {
   if (!gs || !gs.pieces) return;
-  const ascFlags = `${gs.factionPassives?.snow?.ascension?.GlacialSpread ? 1 : 0}`;
-  const newPiecesKey = `${ascFlags}|` + gs.pieces
-    .map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${getEffectiveControl(p, gs)},${getEffectiveStrength(p, gs)},${p.isVeteran ? 1 : 0}`)
-    .join('|');
-  if (!force && gs._voronoiKey === newPiecesKey && gs.voronoiData && Array.isArray(gs.voronoiData.cells) && gs.snowTerritory && gs.ashTerritory) {
-    gs._piecesKey = newPiecesKey;
+  const hasState = gs.voronoiData && Array.isArray(gs.voronoiData.cells) && gs.snowTerritory && gs.ashTerritory;
+  if (!force && hasState && !isVoronoiDirty(gs)) {
     return;
   }
-  gs._voronoiKey = newPiecesKey;
-  gs._piecesKey = newPiecesKey;
   const voronoi = computePowerDiagram(gs.pieces, MAP_BOUNDS, gs);
   gs.voronoiData = voronoi;
   syncTerritorySetsFromVoronoi(gs, voronoi);
+  clearVoronoiDirty(gs);
 }
 
 export const GameState = {
@@ -66,14 +80,16 @@ export function emit(gs = gameState, eventPayload) {
     eventPayload = gs;
     gs = gameState;
   }
-  if (!gs) return;
+  if (!gs || gs.quiet) return;
   if (!gs.events) gs.events = [];
   gs.events.push(eventPayload);
 }
 
 // Helper to replace all old UI flash calls
-const flash = (msg, team, gs = gameState) =>
+const flash = (msg, team, gs = gameState) => {
+  if (gs?.quiet) return;
   emit(gs, { type: "FLASH", message: msg, team });
+};
 
 // ============================================================================
 // LOGIC HELPERS
@@ -131,6 +147,9 @@ export function resolveDeaths(gs = gameState, defaultAttacker = null) {
     }
   }
   if (anyDied) {
+    bumpBoardVersion(gs);
+    invalidateStatCache(gs);
+    markVoronoiDirty(gs);
     updateVoronoiState(gs);
   }
 }
@@ -347,6 +366,9 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
     }
   }
 
+  bumpBoardVersion(gs);
+  invalidateStatCache(gs);
+  markVoronoiDirty(gs);
   updateVoronoiState(gs);
 
   // 5. End game if leader
@@ -1538,8 +1560,9 @@ function updatePiecePosition(p, r, c, gs = gameState) {
   }
   p.row = r;
   p.col = c;
-  delete gs._piecesKey;
-  delete gs._voronoiKey;
+  bumpBoardVersion(gs);
+  invalidateStatCache(gs);
+  markVoronoiDirty(gs);
   paintTerritoryPath(p, startR, startC, r, c, gs);
   updateVoronoiState(gs);
 }
@@ -1778,6 +1801,9 @@ export function executeAscensionChoice(choice, gs = gameState) {
       team,
       gs
     );
+    bumpBoardVersion(gs);
+    invalidateStatCache(gs);
+    markVoronoiDirty(gs);
     updateVoronoiState(gs, true);
     updateBoardMap(gs);
     setCurrentState(GameState.AWAITING_PIECE_SELECTION, gs);
@@ -2567,35 +2593,17 @@ export function initGame(gs = gameState) {
   gs.shrineChargeLevel = 0;
   gs.shrineIsOverloaded = false;
   gs.trappedPiece = null;
-  gs.messageHistory = [];
   gs.territoryCaptureTurn = {};
   gs.glacialWalls = [];
   gs.fateLinks = [];
   gs.moltenTethers = [];
-  gs.fateLinkAnimations = [];
   gs.markedPieces = [];
   gs.unstableGrounds = [];
   gs.specialTerrains = [];
   gs.shields = [];
-  // Particle and transient visual arrays used by the client renderer
-  gs.attackTexts = [];
-  gs.markOfCinderSparks = [];
-  gs.snowParticles = [];
-  gs.ashParticles = [];
-  gs.battleParticles = [];
-  gs.projectiles = [];
-  gs.shockwaves = [];
   gs.frostfallBlessings = [];
-  gs.knownFrostfallBlessings = [];
-  gs.dyingFrostfallBlessings = [];
-  gs.frostfallShards = [];
-  gs.frostVignette = null;
-  gs.farewellVignette = null;
   gs.blizzardStorms = [];
-  gs.glacialFractureAnimations = [];
   gs.glacialFractureZones = [];
-  gs.aColdFarewellAnimations = [];
-  gs.deathMeteorAnimations = [];
   gs.deathMeteors = []; // Scorched-earth markers from Ash Tyrant's Death Meteor passive
   gs.selectedPiece = null;
   gs.currentTurn = "snow";
@@ -2606,7 +2614,6 @@ export function initGame(gs = gameState) {
   gs.debuffs = [];
   gs.abilityContext = null;
   gs.voidScarSquares = [];
-  gs.flashEffects = [];
   gs.factionPassives = {
     snow: { ascension: {}, territory: {} },
     ash: { ascension: {}, territory: {} }
@@ -2616,9 +2623,10 @@ export function initGame(gs = gameState) {
   gs.rngCounter = 0;
   gs.voidSquares = [];
   gs.elementalCores = [];
-  gs.groundEffectParticles = [];
-  gs.siphonParticles = [];
-  gs.shrineParticles = [];
+  stripRenderState(gs);
+  bumpBoardVersion(gs);
+  invalidateStatCache(gs);
+  markVoronoiDirty(gs);
 
   setCurrentState(GameState.AWAITING_PIECE_SELECTION, gs);
 

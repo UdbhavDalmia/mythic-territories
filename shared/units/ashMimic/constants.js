@@ -21,7 +21,7 @@ export const ASH_CLONE_STATS = {
   veteranAbility: null
 };
 
-export const ASH_MIMIC_IMAGE = "units/cinderScout.webp";
+export const ASH_MIMIC_IMAGE = "units/ashMimic.webp";
 export const ASH_MIMIC_VALUE = 150;
 export const ASH_MIMIC_ROLE = "Shaper";
 export const ASH_MIMIC_PASSIVE_DESCRIPTION =

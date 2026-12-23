@@ -9,6 +9,9 @@ const isLeaderPiece = (p) =>
 
 const isWispPiece = (p) => !p || p.key === "snowIceWisp";
 
+const comparePieceIds = (a, b) =>
+  String(a.id).localeCompare(String(b.id), undefined, { numeric: true });
+
 function upsertAscensionShield(gameState, shieldData) {
   gameState.shields = gameState.shields || [];
   const idx = gameState.shields.findIndex(
@@ -40,7 +43,7 @@ export function applySiphonSurgeShield(gameState, excludedId = null) {
     const aHp = a.currentHp ?? C.PIECE_TYPES[a.key]?.stats?.hp ?? 7;
     const bHp = b.currentHp ?? C.PIECE_TYPES[b.key]?.stats?.hp ?? 7;
     if (aHp !== bHp) return aHp - bHp;
-    return String(a.id).localeCompare(String(b.id));
+    return comparePieceIds(a, b);
   });
 
   const target = candidates[0];
@@ -82,7 +85,7 @@ export function ensureCrystallineArmorHolder(gameState, excludedId = null, { gra
     const aHp = a.maxHp ?? C.PIECE_TYPES[a.key]?.stats?.hp ?? 0;
     const bHp = b.maxHp ?? C.PIECE_TYPES[b.key]?.stats?.hp ?? 0;
     if (bHp !== aHp) return bHp - aHp;
-    return String(a.id).localeCompare(String(b.id));
+    return comparePieceIds(a, b);
   });
 
   const holder = candidates[0];
@@ -132,7 +135,7 @@ export function ensureObsidianBulwarkHolder(gameState, excludedId = null, { gran
     const distA = Math.hypot(a.row - anchorR, a.col - anchorC);
     const distB = Math.hypot(b.row - anchorR, b.col - anchorC);
     if (Math.abs(distA - distB) > 1e-4) return distA - distB;
-    return String(a.id).localeCompare(String(b.id));
+    return comparePieceIds(a, b);
   });
 
   const holder = candidates[0];
@@ -259,13 +262,13 @@ function applyUpgrade(gameState, team, upgradeKey, sacrificedPieceId = null) {
     },
     FrostforgedArmor: () => {
       const candidates = (gameState.pieces || []).filter(
-        (p) => p && p.team === "snow" && p.id !== sacrificedPieceId && (p.currentHp === undefined || p.currentHp > 0)
+        (p) => p && p.team === "snow" && !isWispPiece(p) && p.id !== sacrificedPieceId && (p.currentHp === undefined || p.currentHp > 0)
       );
       candidates.sort((a, b) => {
         const aDef = a.def ?? C.PIECE_TYPES[a.key]?.stats?.def ?? 0;
         const bDef = b.def ?? C.PIECE_TYPES[b.key]?.stats?.def ?? 0;
         if (aDef !== bDef) return aDef - bDef;
-        return String(a.id).localeCompare(String(b.id));
+        return comparePieceIds(a, b);
       });
       for (const ally of candidates.slice(0, 2)) {
         const baseDef = ally.def ?? C.PIECE_TYPES[ally.key]?.stats?.def ?? 0;
@@ -294,13 +297,13 @@ function applyUpgrade(gameState, team, upgradeKey, sacrificedPieceId = null) {
     },
     DuelistsReflex: () => {
       const candidates = (gameState.pieces || []).filter(
-        (p) => p && p.team === "snow" && p.id !== sacrificedPieceId && (p.currentHp === undefined || p.currentHp > 0)
+        (p) => p && p.team === "snow" && !isWispPiece(p) && p.id !== sacrificedPieceId && (p.currentHp === undefined || p.currentHp > 0)
       );
       candidates.sort((a, b) => {
         const aAgi = a.agility ?? C.PIECE_TYPES[a.key]?.stats?.agility ?? 1;
         const bAgi = b.agility ?? C.PIECE_TYPES[b.key]?.stats?.agility ?? 1;
         if (bAgi !== aAgi) return bAgi - aAgi;
-        return String(a.id).localeCompare(String(b.id));
+        return comparePieceIds(a, b);
       });
       const top = candidates[0];
       if (top) {
@@ -324,7 +327,7 @@ function applyUpgrade(gameState, team, upgradeKey, sacrificedPieceId = null) {
         const aStr = a.strength ?? C.PIECE_TYPES[a.key]?.stats?.strength ?? 1;
         const bStr = b.strength ?? C.PIECE_TYPES[b.key]?.stats?.strength ?? 1;
         if (aStr !== bStr) return aStr - bStr;
-        return String(a.id).localeCompare(String(b.id));
+        return comparePieceIds(a, b);
       });
       for (const ally of candidates.slice(0, 2)) {
         const baseStr = ally.strength ?? C.PIECE_TYPES[ally.key]?.stats?.strength ?? 1;
