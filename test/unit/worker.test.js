@@ -1,26 +1,19 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import { createBaseGameState, createActiveCombatGameState } from '../helpers/fixtureState.js';
 
 const rootDir = process.cwd();
+const stateClonePath = path.resolve(rootDir, 'shared/stateClone.js');
 
-describe('Unit: AI Worker & State Cloning', () => {
+describe('Unit: State Cloning', () => {
 
   // =========================================================================
-  // Feature 2: StructuredClone in AI Worker
+  // Feature 2: StructuredClone in shared/stateClone.js
   // =========================================================================
   describe('StructuredClone Implementation', () => {
-    test('ai.worker.js deepClone utilizes structuredClone instead of JSON stringify/parse', () => {
-      const workerPath = path.resolve(rootDir, 'client/src/workers/ai.worker.js');
-      const content = fs.readFileSync(workerPath, 'utf8');
-      assert.ok(content.includes('structuredClone'), 'ai.worker.js must utilize structuredClone');
-      assert.ok(content.includes('export function deepClone'), 'ai.worker.js must export deepClone');
-    });
-
     test('deepClone preserves snowTerritory and ashTerritory as active Set instances', async () => {
-      const { deepClone } = await import(path.resolve(rootDir, 'client/src/workers/ai.worker.js'));
+      const { deepClone } = await import(stateClonePath);
       const original = createBaseGameState();
       original.snowTerritory = new Set(['0,4', '1,2']);
       original.ashTerritory = new Set(['9,4', '8,2']);
@@ -35,7 +28,7 @@ describe('Unit: AI Worker & State Cloning', () => {
     });
 
     test('deepClone re-links temporaryBoosts and debuffs piece references to cloned pieces', async () => {
-      const { deepClone } = await import(path.resolve(rootDir, 'client/src/workers/ai.worker.js'));
+      const { deepClone } = await import(stateClonePath);
       const original = createBaseGameState();
       const origTarget = original.pieces[0];
       original.temporaryBoosts = [
@@ -53,7 +46,7 @@ describe('Unit: AI Worker & State Cloning', () => {
     });
 
     test('deepClone re-links markedPieces target references to cloned piece instances', async () => {
-      const { deepClone } = await import(path.resolve(rootDir, 'client/src/workers/ai.worker.js'));
+      const { deepClone } = await import(stateClonePath);
       const original = createBaseGameState();
       const targetPiece = original.pieces[2];
       original.markedPieces = [
@@ -66,7 +59,7 @@ describe('Unit: AI Worker & State Cloning', () => {
     });
 
     test('deepClone creates an independent deep copy of piece properties preventing mutation bleed', async () => {
-      const { deepClone } = await import(path.resolve(rootDir, 'client/src/workers/ai.worker.js'));
+      const { deepClone } = await import(stateClonePath);
       const original = createBaseGameState();
       const originalHp = original.pieces[0].currentHp;
 
@@ -82,7 +75,7 @@ describe('Unit: AI Worker & State Cloning', () => {
   // =========================================================================
   describe('Cloning Boundaries & Edge Cases', () => {
     test('deepClone handles empty or missing territory Sets gracefully without throwing', async () => {
-      const { deepClone } = await import(path.resolve(rootDir, 'client/src/workers/ai.worker.js'));
+      const { deepClone } = await import(stateClonePath);
       const stateWithMissingSets = {
         pieces: [],
         snowTerritory: null,
@@ -95,7 +88,7 @@ describe('Unit: AI Worker & State Cloning', () => {
     });
 
     test('deepClone handles unstableGrounds where creator is either an ID or piece object', async () => {
-      const { deepClone } = await import(path.resolve(rootDir, 'client/src/workers/ai.worker.js'));
+      const { deepClone } = await import(stateClonePath);
       const gs = createBaseGameState();
       gs.unstableGrounds = [
         { row: 3, col: 3, creator: gs.pieces[0].id },
@@ -109,7 +102,7 @@ describe('Unit: AI Worker & State Cloning', () => {
     });
 
     test('deepClone handles cyclic references or re-linked pieces without infinite recursion', async () => {
-      const { deepClone } = await import(path.resolve(rootDir, 'client/src/workers/ai.worker.js'));
+      const { deepClone } = await import(stateClonePath);
       const state = {
         pieces: [{ id: 1, name: 'Hero' }],
         cyclic: {}
@@ -124,7 +117,7 @@ describe('Unit: AI Worker & State Cloning', () => {
     });
 
     test('deepClone handles empty state or state with 0 pieces without throwing', async () => {
-      const { deepClone } = await import(path.resolve(rootDir, 'client/src/workers/ai.worker.js'));
+      const { deepClone } = await import(stateClonePath);
       assert.strictEqual(deepClone(null), null);
       assert.strictEqual(deepClone(undefined), undefined);
       const emptyCloned = deepClone({ pieces: [] });
@@ -132,7 +125,7 @@ describe('Unit: AI Worker & State Cloning', () => {
     });
 
     test('deepClone preserves non-standard game state properties (timers, shrine, voidScars)', async () => {
-      const { deepClone } = await import(path.resolve(rootDir, 'client/src/workers/ai.worker.js'));
+      const { deepClone } = await import(stateClonePath);
       const gs = createActiveCombatGameState();
       gs.voidScarSquares = [{ row: 2, col: 2 }];
       gs.customFlag = 'mythic-valor';
@@ -144,7 +137,7 @@ describe('Unit: AI Worker & State Cloning', () => {
     });
 
     test('deepClone with pieceId 0 correctly re-links boosts, debuffs, shields, markedPieces, and unstableGrounds', async () => {
-      const { deepClone } = await import(path.resolve(rootDir, 'client/src/workers/ai.worker.js'));
+      const { deepClone } = await import(stateClonePath);
 
       const piece0 = {
         id: 0,
@@ -190,7 +183,7 @@ describe('Unit: AI Worker & State Cloning', () => {
     });
 
     test('deepClone handles function closures gracefully via fallback without throwing DataCloneError', async () => {
-      const { deepClone } = await import(path.resolve(rootDir, 'client/src/workers/ai.worker.js'));
+      const { deepClone } = await import(stateClonePath);
 
       const stateWithFunctions = {
         pieces: [
@@ -220,7 +213,7 @@ describe('Unit: AI Worker & State Cloning', () => {
     });
 
     test('deepClone handles null entries in pieces array without throwing TypeError', async () => {
-      const { deepClone } = await import(path.resolve(rootDir, 'client/src/workers/ai.worker.js'));
+      const { deepClone } = await import(stateClonePath);
 
       const state = {
         pieces: [null, { id: 2, key: 'snowIceWeaver' }, null],

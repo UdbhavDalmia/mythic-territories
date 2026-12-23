@@ -2063,6 +2063,9 @@ function startOfTurnUpkeep(team, gs = gameState) {
   });
   if (expiredCloneIds.size > 0) {
     gs.pieces = gs.pieces.filter((p) => p && !expiredCloneIds.has(p.id));
+    bumpBoardVersion(gs);
+    invalidateStatCache(gs);
+    markVoronoiDirty(gs);
   }
 }
 
@@ -2086,15 +2089,25 @@ function endOfTurnUpkeep(gs = gameState) {
         );
         if (hasNearbyEnemy) {
           const maxHeat = (p.isVeteran || p.isVeteranPressurizedCore) ? 4 : 3;
-          p.heat = Math.min(maxHeat, (p.heat || 0) + 1);
+          const nextHeat = Math.min(maxHeat, (p.heat || 0) + 1);
+          if (nextHeat !== (p.heat || 0)) {
+            p.heat = nextHeat;
+            markVoronoiDirty(gs);
+          }
         }
       }
       if (p.key === "ashBloodWing" && !p.attackedThisTurn) {
         p.coiledCharges = Math.min(2, (p.coiledCharges || 0) + 1);
       }
       p.turnsOutOfCombat = (p.turnsOutOfCombat || 0) + 1;
-      if (p.stuck > 0) p.stuck--;
-      if (p.overloadBoost?.duration > 0) p.overloadBoost.duration--;
+      if (p.stuck > 0) {
+        p.stuck--;
+        if (p.stuck === 0) markVoronoiDirty(gs);
+      }
+      if (p.overloadBoost?.duration > 0) {
+        p.overloadBoost.duration--;
+        if (p.overloadBoost.duration === 0) markVoronoiDirty(gs);
+      }
       if (p.rootedFor > 0) p.rootedFor--;
       // Active duration is tracked separately from the cooldown timer.
       if (p.helpFromAboveActiveTurns > 0) {
@@ -2178,10 +2191,15 @@ function endOfTurnUpkeep(gs = gameState) {
       return item.duration > 0 && aliveIds.has(pId);
     });
 
+  const prevBoostsLen = gs.temporaryBoosts ? gs.temporaryBoosts.length : 0;
+  const prevDebuffsLen = gs.debuffs ? gs.debuffs.length : 0;
   gs.temporaryBoosts = filterByTurn(gs.temporaryBoosts);
   gs.debuffs = filterByTurn(gs.debuffs);
   gs.markedPieces = filterByTurn(gs.markedPieces);
   gs.shields = filterByTurn(gs.shields, true);
+  if (gs.temporaryBoosts.length !== prevBoostsLen || gs.debuffs.length !== prevDebuffsLen) {
+    markVoronoiDirty(gs);
+  }
 
   // Frost Archer Passive (Freezing Gale): Enemies ending their turn adjacent (Range <= 1.5) lose 0.3 Agility
   const liveFrostArchers = (gs.pieces || []).filter(
@@ -2224,6 +2242,7 @@ function endOfTurnUpkeep(gs = gameState) {
         const burnDmg = hasVetPriest ? 1.0 : 0.5;
         if (typeof p.currentHp === "number") {
           p.currentHp = Math.max(0, Math.round((p.currentHp - burnDmg) * 10) / 10);
+          markVoronoiDirty(gs);
           if (p.currentHp <= 0) anyKilled = true;
         }
         emit(gs, { type: "ANIMATION", name: "HeatWaveBurn", targetR: p.row, targetC: p.col, damage: burnDmg });
@@ -2514,16 +2533,6 @@ function endOfTurnUpkeep(gs = gameState) {
 }
 
 export function switchTurn(gs = gameState) {
-  const prevPieces = gs?.pieces || [];
-  let prevState = (gs?.debuffs?.length || 0) + (gs?.temporaryBoosts?.length || 0) * 13 + (gs?.territoryTrails?.length || 0) * 97 + prevPieces.length * 1009;
-  for (let i = 0; i < prevPieces.length; i++) {
-    const p = prevPieces[i];
-    if (p) prevState = (prevState * 31 + (p.stuck || 0) + (p.isTrapped ? 8 : 0) + (p.isVeteran ? 16 : 0) + (p.heat || 0) * 3 + Math.round((p.strength || 0) * 10) + Math.round((p.control || 0) * 100) + Math.round((p.currentHp ?? 0) * 10) * 5 + Math.round((p.row || 0) * 10) * 7 + Math.round((p.col || 0) * 10) * 11) | 0;
-  }
-  const pd = gs?.debuffs;
-  if (pd) for (let i = 0; i < pd.length; i++) if (pd[i]) prevState = (prevState * 31 + (pd[i].pieceId | 0) + Math.round((pd[i].amount || 0) * 10)) | 0;
-  const pb = gs?.temporaryBoosts;
-  if (pb) for (let i = 0; i < pb.length; i++) if (pb[i]) prevState = (prevState * 31 + (pb[i].pieceId | 0) + Math.round((pb[i].amount || 0) * 10)) | 0;
   endOfTurnUpkeep(gs);
   if (gs && gs.gameOver) {
     updateVoronoiState(gs);
@@ -2535,20 +2544,6 @@ export function switchTurn(gs = gameState) {
   gs.currentTurn = nextTurn;
   if (nextTurn === "snow") gs.turnCount++;
   invalidateStatCache(gs);
-  // Check if any upkeep actually mutated debuff/boost/stat state affecting Voronoi
-  const nextPieces = gs?.pieces || [];
-  let nextState = (gs?.debuffs?.length || 0) + (gs?.temporaryBoosts?.length || 0) * 13 + (gs?.territoryTrails?.length || 0) * 97 + nextPieces.length * 1009;
-  for (let i = 0; i < nextPieces.length; i++) {
-    const p = nextPieces[i];
-    if (p) nextState = (nextState * 31 + (p.stuck || 0) + (p.isTrapped ? 8 : 0) + (p.isVeteran ? 16 : 0) + (p.heat || 0) * 3 + Math.round((p.strength || 0) * 10) + Math.round((p.control || 0) * 100) + Math.round((p.currentHp ?? 0) * 10) * 5 + Math.round((p.row || 0) * 10) * 7 + Math.round((p.col || 0) * 10) * 11) | 0;
-  }
-  const nd = gs?.debuffs;
-  if (nd) for (let i = 0; i < nd.length; i++) if (nd[i]) nextState = (nextState * 31 + (nd[i].pieceId | 0) + Math.round((nd[i].amount || 0) * 10)) | 0;
-  const nb = gs?.temporaryBoosts;
-  if (nb) for (let i = 0; i < nb.length; i++) if (nb[i]) nextState = (nextState * 31 + (nb[i].pieceId | 0) + Math.round((nb[i].amount || 0) * 10)) | 0;
-  if (nextState !== prevState) {
-    markVoronoiDirty(gs);
-  }
   checkTerritoryThresholds(gs);
 
   // Clear active selections and reset state so UI doesn't ghost during the next turn

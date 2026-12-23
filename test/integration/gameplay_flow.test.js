@@ -75,7 +75,7 @@ describe('Integration: Gameplay Flow, Simulations & Win/Defeat Conditions', () =
   describe('Real-World Gameplay Flow & Simulations', () => {
     test('RW-01: Complete 10-turn local AI skirmish game simulation', async () => {
       const { updateVoronoiState, setCurrentState, isState, emit } = await import(path.resolve(rootDir, 'shared/logic.js'));
-      const { deepClone } = await import(path.resolve(rootDir, 'client/src/workers/ai.worker.js'));
+      const { deepClone } = await import(path.resolve(rootDir, 'shared/stateClone.js'));
       const { calculateDynamicTerritoryAreas } = await import(path.resolve(rootDir, 'client/src/services/gameTerritory.js'));
 
       const gs = createBaseGameState();
@@ -141,7 +141,7 @@ describe('Integration: Gameplay Flow, Simulations & Win/Defeat Conditions', () =
     test('RW-03: Ascension state transition and leader ability execution', async () => {
       const { setCurrentState, isState, GameState } = await import(path.resolve(rootDir, 'shared/logic.js'));
       const { computePowerDiagram } = await import(path.resolve(rootDir, 'shared/voronoi.js'));
-      const { deepClone } = await import(path.resolve(rootDir, 'client/src/workers/ai.worker.js'));
+      const { deepClone } = await import(path.resolve(rootDir, 'shared/stateClone.js'));
 
       const gs = createBaseGameState();
       const leader = gs.pieces.find(p => p.isLeader && p.team === 'snow');
@@ -218,7 +218,7 @@ describe('Integration: Gameplay Flow, Simulations & Win/Defeat Conditions', () =
     });
 
     test('RW-07: Concurrent simulation stress test (50 AI minimax lookahead branches)', async () => {
-      const { deepClone } = await import(path.resolve(rootDir, 'client/src/workers/ai.worker.js'));
+      const { deepClone } = await import(path.resolve(rootDir, 'shared/stateClone.js'));
       const { setCurrentState } = await import(path.resolve(rootDir, 'shared/logic.js'));
       const { calculateDynamicTerritoryAreas } = await import(path.resolve(rootDir, 'client/src/services/gameTerritory.js'));
 

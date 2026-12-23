@@ -19,7 +19,7 @@ import {
   bumpBoardVersion,
   invalidateStatCache
 } from '../../shared/stateCache.js';
-import { cloneStateForSimulation } from '../../client/src/workers/ai.worker.js';
+import { cloneStateForSimulation } from '../../shared/stateClone.js';
 
 describe('Unit: Rules State Optimizations', () => {
   test('initGame omits UI-only render state keys from rules state', () => {
@@ -185,6 +185,90 @@ describe('Unit: Rules State Optimizations', () => {
       const cached = fmt(getValidMoves(p, gs));
       const uncached = fmt(getValidMoves(p, gs, { bypassMoveCache: true }));
       assert.deepEqual(cached, uncached, `post-update move cache mismatch for ${p.key}`);
+    }
+  });
+
+  test('regression (seed 23 turn 38): exact-tile friendly Furnace Golem at (0,7) beats fractional enemy at (0.69,7.08)', () => {
+    const gs = { testMode: true };
+    Logic.initGame(gs);
+    gs.gameStarted = true;
+    gs.currentTurn = 'ash';
+
+    const ravager = gs.pieces.find((p) => p.key === 'snowPermafrostRavager');
+    const golem = gs.pieces.find((p) => p.key === 'ashFurnaceGolem');
+    const magma = gs.pieces.find((p) => p.key === 'ashMagmaShaper');
+    const reaper = gs.pieces.find((p) => p.key === 'ashAshReaper');
+    assert.ok(ravager && golem && magma && reaper);
+
+    // Move remaining pieces out of the upper-right corridor so LOS is clear
+    const placed = new Set([ravager.id, golem.id, magma.id, reaper.id]);
+    let pr = 9, pc = 0;
+    for (const p of gs.pieces) {
+      if (placed.has(p.id)) continue;
+      if (p.team === 'snow') { p.row = 9; p.col = Math.min(9, pc++); }
+      else { p.row = 5; p.col = Math.min(4, pr % 5); pr++; }
+    }
+    ravager.row = 0.69; ravager.col = 7.08;
+    golem.row = 0; golem.col = 7;
+    magma.row = 0; magma.col = 6;
+    reaper.row = 0; reaper.col = 8;
+    bumpBoardVersion(gs);
+
+    // getPieceAt must return the exact-tile friendly Furnace Golem, not the earlier fractional enemy
+    const at07 = C.getPieceAt(0, 7, gs.pieces);
+    assert.equal(at07?.id, golem.id);
+
+    // Friendly Ash pieces must NOT have ally-occupied (0,7) as a legal move/attack
+    for (const ally of [magma, reaper]) {
+      const moves = getValidMoves(ally, gs);
+      assert.equal(
+        moves.some((m) => m.row === 0 && m.col === 7),
+        false,
+        `${ally.key} must not target friendly-occupied (0,7)`
+      );
+    }
+
+    // In testMode (moveRadius=10), MagmaShaper passes through friendly (0,7) to reach (7,8) and (7,9)
+    const testMoves = getValidMoves(magma, gs);
+    assert.ok(testMoves.some((m) => m.row === 7 && m.col === 8), 'testMode should reach (7,8)');
+    assert.ok(testMoves.some((m) => m.row === 7 && m.col === 9), 'testMode should reach (7,9)');
+
+    // In normal play (testMode=false, AGI=1.9), MagmaShaper must NOT reach (7,8) or (7,9)
+    gs.testMode = false;
+    bumpBoardVersion(gs);
+    const normalMoves = getValidMoves(magma, gs);
+    assert.equal(normalMoves.some((m) => m.row === 7 && m.col === 8), false);
+    assert.equal(normalMoves.some((m) => m.row === 7 && m.col === 9), false);
+  });
+
+  test('no move or attack tile is ever outside rows/cols 0..9 for all 20 units', () => {
+    const edgeCoords = [
+      [0, 0], [0, 9], [9, 0], [9, 9],
+      [2, 9.8], [5, 9.7], [9.8, 4], [-0.2, 5], [5, -0.2],
+    ];
+    for (const testMode of [true, false]) {
+      const gs = { testMode };
+      Logic.initGame(gs);
+      gs.gameStarted = true;
+      assert.equal(gs.pieces.length, 20);
+
+      // Put one enemy near each board edge with fractional coords that round outside 0..9
+      const snowEnemy = gs.pieces.find((p) => p.team === 'snow');
+      const ashEnemy = gs.pieces.find((p) => p.team === 'ash');
+      for (const [er, ec] of edgeCoords) {
+        snowEnemy.row = er; snowEnemy.col = ec;
+        ashEnemy.row = er; ashEnemy.col = ec;
+        bumpBoardVersion(gs);
+        for (const p of gs.pieces) {
+          const moves = getValidMoves(p, gs);
+          for (const m of moves) {
+            assert.ok(
+              m.row >= 0 && m.row < C.ROWS && m.col >= 0 && m.col < C.COLS,
+              `Out-of-bounds move (${m.row},${m.col}) for ${p.key} (testMode=${testMode}, enemy=${er},${ec})`
+            );
+          }
+        }
+      }
     }
   });
 });

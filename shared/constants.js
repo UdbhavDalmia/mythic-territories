@@ -122,6 +122,8 @@ export function cellIntersectsSector(r, c, sourceR, sourceC, targetR, targetC, r
    ========================================================================== */
 export const getPieceAt = (r, c, pieces) => {
   if (!pieces) return null;
+  let best = null;
+  let bestDistSq = 0.49;
   const len = pieces.length;
   for (let i = 0; i < len; i++) {
     const p = pieces[i];
@@ -130,9 +132,14 @@ export const getPieceAt = (r, c, pieces) => {
     if (dr > 0.7 || dr < -0.7) continue;
     const dc = p.col - c;
     if (dc > 0.7 || dc < -0.7) continue;
-    if (dr * dr + dc * dc < 0.49) return p;
+    const dSq = dr * dr + dc * dc;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      best = p;
+      if (dSq === 0) return p;
+    }
   }
-  return null;
+  return best;
 };
 export const inBounds = (r, c) => r >= 0 && r < ROWS && c >= 0 && c < COLS;
 

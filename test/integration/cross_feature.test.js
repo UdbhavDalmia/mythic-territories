@@ -11,7 +11,7 @@ describe('Integration: Cross-Feature Interactions', () => {
 
   test('T3-01 (F2+F6): AI Worker structuredClone with multiplayer serializeDelta roundtrip', async () => {
     const { serializeDelta, parseAndRehydrateGameState } = await import(path.resolve(rootDir, 'client/src/services/multiplayer.js'));
-    const { deepClone } = await import(path.resolve(rootDir, 'client/src/workers/ai.worker.js'));
+    const { deepClone } = await import(path.resolve(rootDir, 'shared/stateClone.js'));
 
     const original = createActiveCombatGameState();
     const deltaJson = serializeDelta(original);
@@ -169,7 +169,7 @@ describe('Integration: Cross-Feature Interactions', () => {
   });
 
   test('T3-15 (F2+F14): Pure gameState threading into AI worker simulation iterations', async () => {
-    const { deepClone } = await import(path.resolve(rootDir, 'client/src/workers/ai.worker.js'));
+    const { deepClone } = await import(path.resolve(rootDir, 'shared/stateClone.js'));
     const { setCurrentState } = await import(path.resolve(rootDir, 'shared/logic.js'));
 
     const rootState = createBaseGameState();
@@ -209,7 +209,7 @@ describe('Integration: Cross-Feature Interactions', () => {
   });
 
   test('T3-19 (F2+F3): AI worker simulation deepClones maintaining _piecesKey integrity', async () => {
-    const { deepClone } = await import(path.resolve(rootDir, 'client/src/workers/ai.worker.js'));
+    const { deepClone } = await import(path.resolve(rootDir, 'shared/stateClone.js'));
     const gs = createBaseGameState();
     gs._piecesKey = '1:4.00,0.00,100,24|11:4.00,9.00,100,24';
 
