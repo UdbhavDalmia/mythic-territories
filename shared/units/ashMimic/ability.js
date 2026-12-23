@@ -1,10 +1,4 @@
-/**
- * Ash Mimic Abilities
- * - Active: Shadow Projection (Range 1.5, Cooldown 4)
- *   Spawns an Ash Clone (3 HP, 1 Def, 3 turns; 4 HP, 1.5 Def, 4 turns Veteran) on an adjacent empty tile.
- *   Clone marches 1 tile toward the nearest enemy at the start of each Ash turn.
- */
-
+// SECTION: SHADOW PROJECTION VALUES
 export const SHADOW_PROJECTION_VALUES = {
   cooldown: 4,
   range: 1.5,
@@ -20,6 +14,7 @@ export const SHADOW_PROJECTION_VALUES = {
   veteranTagBurnDamage: 1.0
 };
 
+// SECTION: SHADOW PROJECTION ABILITY
 export const ShadowProjectionAbility = {
   name: "Shadow Projection",
   cooldown: SHADOW_PROJECTION_VALUES.cooldown,

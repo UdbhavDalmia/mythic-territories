@@ -12,7 +12,7 @@ export const ICE_WEAVER_CONFIG = {
     stats: { hp: 8, def: 1, strength: 2, range: 3, agility: 1.9, control: 0.7 },
     ability: { name: "Glacial Wall", key: "GlacialWall" },
     veteranAbility: {
-      key: "GlacialFortress",
+      key: "GlacialWall",
       isPermanentUpgrade: true,
       isPassive: true
     }

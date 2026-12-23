@@ -1,10 +1,4 @@
-/**
- * Ash Reaver Abilities
- * - Active: Cinder Swarm (Range 2.5 line, Cooldown 3)
- *   Sends a wave of night-embers in a straight/diagonal line (up to 2.5 tiles),
- *   dealing 1.5 damage (2.0 Veteran) to enemies hit and healing 0.5 HP (0.8 Veteran) per enemy hit.
- */
-
+// SECTION: CINDER SWARM VALUES
 export const CINDER_SWARM_VALUES = {
   cooldown: 3,
   range: 2.5,
@@ -14,11 +8,13 @@ export const CINDER_SWARM_VALUES = {
   veteranHealPerHit: 0.8
 };
 
+// SECTION: COILED STRIKE VALUES
 export const COILED_STRIKE_VALUES = {
   chargesRequired: 2,
   rangeBonus: 1.0
 };
 
+// SECTION: CINDER SWARM ABILITY
 export const CinderSwarmAbility = {
   name: "Cinder Swarm",
   cooldown: CINDER_SWARM_VALUES.cooldown,
@@ -30,7 +26,9 @@ export const CinderSwarmAbility = {
     if (!p || !t) return false;
     const dr = Math.abs(t.r - p.row);
     const dc = Math.abs(t.c - p.col);
-    return (dr > 0 || dc > 0) && (dr === 0 || dc === 0 || dr === dc) && Math.hypot(dr, dc) <= CINDER_SWARM_VALUES.range + 0.1;
+    return (dr > 0 || dc > 0)
+      && (dr === 0 || dc === 0 || dr === dc)
+      && Math.hypot(dr, dc) <= CINDER_SWARM_VALUES.range + 0.1;
   },
   effect: (p, t, gs, helpers = {}) => {
     const dr = Math.sign(t.r - p.row);
@@ -42,21 +40,27 @@ export const CinderSwarmAbility = {
     const healPerHit = isVet ? CINDER_SWARM_VALUES.veteranHealPerHit : CINDER_SWARM_VALUES.healPerHit;
     const rows = gs?.boardRows || 10;
     const cols = gs?.boardCols || 10;
+    const maxR = CINDER_SWARM_VALUES.range + 0.1;
 
     let hits = 0;
     let r = p.row + dr;
     let c = p.col + dc;
-    while (r >= 0 && r < rows && c >= 0 && c < cols && Math.hypot(r - p.row, c - p.col) <= CINDER_SWARM_VALUES.range + 0.1) {
-      const enemy = (gs?.pieces || []).find(
-        (u) => u && u.team !== p.team && Math.round(u.row) === r && Math.round(u.col) === c && (u.currentHp === undefined || u.currentHp > 0)
-      );
-      if (enemy) {
-        hits += 1;
-        if (helpers.applyDamage) {
-          helpers.applyDamage(enemy, dmg, { attacker: p });
-        } else {
-          const hpBefore = enemy.currentHp ?? enemy.maxHp ?? 5;
-          enemy.currentHp = Math.max(0, Math.round((hpBefore - dmg) * 10) / 10);
+    while (r >= 0 && r < rows && c >= 0 && c < cols && Math.hypot(r - p.row, c - p.col) <= maxR) {
+      const pieces = gs?.pieces;
+      const piecesLen = pieces ? pieces.length : 0;
+      for (let i = 0; i < piecesLen; i++) {
+        const u = pieces[i];
+        if (!u || u.team === p.team) continue;
+        const ur = Math.round(u.row);
+        const uc = Math.round(u.col);
+        if (ur === r && uc === c && (u.currentHp === undefined || u.currentHp > 0)) {
+          hits += 1;
+          const hpBefore = u.currentHp ?? u.maxHp ?? 5;
+          u.currentHp = Math.max(0, Math.round((hpBefore - dmg) * 10) / 10);
+          if (helpers.applyDamage) {
+            helpers.applyDamage(u, dmg, { attacker: p });
+          }
+          break;
         }
       }
       r += dr;

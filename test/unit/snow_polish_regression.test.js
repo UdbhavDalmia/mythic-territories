@@ -117,7 +117,7 @@ describe('Snow Team Deep Polish & Balance Regression Suite', () => {
     const done = Logic.handleAbilityClick(5.5, 6.3, gs);
     assert.equal(done, true);
     assert.equal(weaver.ability.cooldown, 4, 'Base cooldown 6 minus cooldownReduction 2 = 4');
-    assert.equal(gs.glacialWalls[0].duration, 8, 'Veteran GlacialFortress extends wall duration to 8');
+    assert.equal(gs.glacialWalls[0].duration, 8, 'Veteran Glacial Wall extends wall duration to 8');
 
     const defWithWall = Utils.getEffectiveDefense(ally, gs);
     assert.equal(defWithWall, defWithoutWall + 0.5, 'Glacial Resonance adds +0.5 DEF near friendly wall');

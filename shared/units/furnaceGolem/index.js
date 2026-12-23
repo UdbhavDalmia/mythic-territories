@@ -1,3 +1,4 @@
+// SECTION: IMPORTS
 import {
   FURNACE_GOLEM_STATS,
   FURNACE_GOLEM_IMAGE,
@@ -12,6 +13,7 @@ import {
   HEAT_VALUES
 } from "./ability.js";
 
+// SECTION: UNIT EXPORT
 export const FurnaceGolemUnit = {
   key: "ashFurnaceGolem",
   team: "ash",
@@ -43,21 +45,29 @@ export const FurnaceGolemUnit = {
         ? CORE_RUPTURE_VALUES.highHeatDamage
         : CORE_RUPTURE_VALUES.baseDamage;
 
-      gs.pieces.forEach((enemy) => {
+      const pieces = gs.pieces;
+      const piecesLen = pieces.length;
+      const pr = piece.row;
+      const pc = piece.col;
+      const radiusSq = CORE_RUPTURE_VALUES.radius * CORE_RUPTURE_VALUES.radius + 0.01;
+      for (let i = 0; i < piecesLen; i++) {
+        const enemy = pieces[i];
         if (
-          enemy &&
-          enemy.team !== piece.team &&
-          (enemy.currentHp === undefined || enemy.currentHp > 0) &&
-          Math.hypot(enemy.row - piece.row, enemy.col - piece.col) <= CORE_RUPTURE_VALUES.radius + 0.1
-        ) {
-          if (context.applyDamage) {
-            context.applyDamage(enemy, dmg, { attacker: piece, bypassShields: false });
-          } else {
-            const hpBefore = enemy.currentHp ?? enemy.maxHp ?? 5;
-            enemy.currentHp = Math.max(0, Math.round((hpBefore - dmg) * 10) / 10);
-          }
+          !enemy ||
+          enemy.team === piece.team ||
+          (typeof enemy.currentHp === "number" && enemy.currentHp <= 0)
+        ) continue;
+        const dx = enemy.row - pr;
+        const dy = enemy.col - pc;
+        if (dx * dx + dy * dy > radiusSq) continue;
+
+        if (context.applyDamage) {
+          context.applyDamage(enemy, dmg, { attacker: piece, bypassShields: false });
+        } else {
+          const hpBefore = enemy.currentHp ?? enemy.maxHp ?? 5;
+          enemy.currentHp = Math.max(0, Math.round((hpBefore - dmg) * 10) / 10);
         }
-      });
+      }
     }
   }
 };

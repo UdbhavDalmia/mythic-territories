@@ -1,9 +1,4 @@
-/**
- * Frost Lord Abilities & Passive Logic
- * - Active: Frostfall Blessing
- * - Passive: Help From Above (Guardian Angel on lethal blow)
- */
-
+// SECTION: FROSTFALL BLESSING VALUES
 export const FROSTFALL_BLESSING_VALUES = {
   cooldown: 11,
   duration: 5,
@@ -13,6 +8,7 @@ export const FROSTFALL_BLESSING_VALUES = {
   heal: 1
 };
 
+// SECTION: HELP FROM ABOVE VALUES
 export const HELP_FROM_ABOVE_VALUES = {
   cooldown: 10,
   activeDuration: 3,
@@ -20,22 +16,18 @@ export const HELP_FROM_ABOVE_VALUES = {
   strengthBoost: 1
 };
 
-/**
- * Checks circle-cell geometric intersection for radius AoE
- */
+// SECTION: GEOMETRY
 export function cellIntersectsCircle(cellR, cellC, circleR, circleC, radius) {
   const cx = circleC + 0.5;
   const cy = circleR + 0.5;
-  const closestX = Math.max(cellC, Math.min(cx, cellC + 1));
-  const closestY = Math.max(cellR, Math.min(cy, cellR + 1));
-  const distanceX = cx - closestX;
-  const distanceY = cy - closestY;
-  return (distanceX * distanceX + distanceY * distanceY) <= (radius * radius);
+  const closestX = cellC < cx ? cellC + 1 : cellC > cx ? cellC : cx;
+  const closestY = cellR < cy ? cellR + 1 : cellR > cy ? cellR : cy;
+  const dx = cx - closestX;
+  const dy = cy - closestY;
+  return dx * dx + dy * dy <= radius * radius;
 }
 
-/**
- * Active Ability Definition: Frostfall Blessing
- */
+// SECTION: FROSTFALL BLESSING ABILITY
 export const FrostfallBlessingAbility = {
   name: "Frostfall Blessing",
   cooldown: FROSTFALL_BLESSING_VALUES.cooldown,
@@ -45,7 +37,7 @@ export const FrostfallBlessingAbility = {
   radius: FROSTFALL_BLESSING_VALUES.radius,
   targetType: "any",
   effect: (p, t, gs) => {
-    if (!gs.frostfallBlessings) gs.frostfallBlessings = [];
+    gs.frostfallBlessings = gs.frostfallBlessings || [];
     const radius = FROSTFALL_BLESSING_VALUES.radius;
     gs.frostfallBlessings.push({
       creatorId: p.id,
@@ -53,45 +45,51 @@ export const FrostfallBlessingAbility = {
       r: t.r,
       c: t.c,
       duration: FROSTFALL_BLESSING_VALUES.duration,
-      radius: radius,
+      radius,
       damage: FROSTFALL_BLESSING_VALUES.damage,
       heal: FROSTFALL_BLESSING_VALUES.heal
     });
 
-    // Glacial Shrouding: friendly units inside the circle receive a Frost Shield
     gs.shields = gs.shields || [];
-    if (gs.pieces) {
-      gs.pieces.forEach(ally => {
-        if (ally.team === p.team && cellIntersectsCircle(ally.row, ally.col, t.r, t.c, radius)) {
-          const existingFrostShield = gs.shields.find(
-            s => s.pieceId === ally.id && s.name === 'FrostShield'
-          );
-          if (existingFrostShield) {
-            existingFrostShield.duration = 2;
-          } else {
-            gs.shields.push({
-              pieceId: ally.id,
-              duration: 2,
-              name: 'FrostShield'
-            });
+    const pieces = gs.pieces;
+    if (pieces) {
+      const piecesLen = pieces.length;
+      for (let i = 0; i < piecesLen; i++) {
+        const ally = pieces[i];
+        if (!ally || ally.team !== p.team) continue;
+        if (!cellIntersectsCircle(ally.row, ally.col, t.r, t.c, radius)) continue;
+
+        const sid = ally.id;
+        let existing = null;
+        for (let j = 0; j < gs.shields.length; j++) {
+          const s = gs.shields[j];
+          if (s && s.pieceId === sid && s.name === 'FrostShield') {
+            existing = s;
+            break;
           }
         }
-      });
+        if (existing) {
+          existing.duration = 2;
+        } else {
+          gs.shields.push({
+            pieceId: sid,
+            duration: 2,
+            name: 'FrostShield'
+          });
+        }
+      }
     }
   }
 };
 
-/**
- * Passive Trigger: Help From Above (intercepts lethal damage)
- * Returns true if death was intercepted/negated.
- */
+// SECTION: HELP FROM ABOVE PASSIVE
 export function handleHelpFromAboveLethal(piece, gs, flashOrContext) {
   if (piece.key !== 'snowFrostLord') return false;
   const flash = typeof flashOrContext === 'function' ? flashOrContext : flashOrContext?.flash;
 
   if (piece.hasHelpFromAboveActive) {
     piece.currentHp = 1;
-    return true; // Intercept death: immune to death while active
+    return true;
   }
 
   if ((piece.helpFromAboveCooldown || 0) <= 0) {
@@ -100,60 +98,59 @@ export function handleHelpFromAboveLethal(piece, gs, flashOrContext) {
     piece.hasHelpFromAboveActive = true;
     piece.helpFromAboveActiveTurns = HELP_FROM_ABOVE_VALUES.activeDuration;
 
-    // Grant nearby allies (Rad 1.5) +1 Strength for 3 turns
     const rad = HELP_FROM_ABOVE_VALUES.radius;
+    const radSq = rad * rad;
     const strBoost = HELP_FROM_ABOVE_VALUES.strengthBoost;
     const duration = HELP_FROM_ABOVE_VALUES.activeDuration;
 
-    if (gs.pieces) {
+    const pieces = gs.pieces;
+    if (pieces) {
       gs.temporaryBoosts = gs.temporaryBoosts || [];
-      gs.pieces.forEach(p => {
-        if (p.team === piece.team && p.id !== piece.id && Math.hypot(p.row - piece.row, p.col - piece.col) <= rad) {
-          gs.temporaryBoosts.push({
-            pieceId: p.id,
-            duration: duration,
-            amount: strBoost,
-            name: 'HelpFromAboveStr'
-          });
-        }
-      });
+      const pr = piece.row;
+      const pc = piece.col;
+      const pid = piece.id;
+      for (let i = 0; i < pieces.length; i++) {
+        const p2 = pieces[i];
+        if (!p2 || p2.team !== piece.team || p2.id === pid) continue;
+        const dx = p2.row - pr;
+        const dy = p2.col - pc;
+        if (dx * dx + dy * dy > radSq) continue;
+        gs.temporaryBoosts.push({
+          pieceId: p2.id,
+          duration,
+          amount: strBoost,
+          name: 'HelpFromAboveStr'
+        });
+      }
     }
 
     if (flash) {
       flash(`Help From Above! Frost Lord is shielded and bolsters nearby allies.`, piece.team, gs);
     }
 
-    // Emit animation trigger for client Guardian Save VFX & SFX
-    if (typeof window === 'undefined' || gs.isLocalSimulation !== true) {
-      if (!gs.events) gs.events = [];
-      gs.events.push({
-        type: 'ANIMATION',
-        name: 'GuardianSave',
-        pieceId: piece.id,
-        targetR: piece.row,
-        targetC: piece.col
-      });
-    }
+    if (!gs.events) gs.events = [];
+    gs.events.push({
+      type: 'ANIMATION',
+      name: 'GuardianSave',
+      pieceId: piece.id,
+      targetR: piece.row,
+      targetC: piece.col
+    });
     return true;
   }
 
   return false;
 }
 
-/**
- * Returns true if Frost Lord is immune to death/damage due to active Help From Above
- */
+// SECTION: INVULNERABILITY CHECK
 export function isHelpFromAboveInvulnerable(piece) {
   return !!(piece && piece.hasHelpFromAboveActive);
 }
 
-/**
- * Dynamic stats for Frost Lord
- */
+// SECTION: DYNAMIC STATS
 export function getFrostLordDynamicStats(piece, gameState) {
   if (piece && piece.hasHelpFromAboveActive) {
     return { strengthOverride: 3 };
   }
   return null;
 }
-

@@ -1,11 +1,7 @@
+// SECTION: IMPORTS
 import { getEffectiveDefenseSafe } from "../../combatHelpers.js";
 
-/**
- * Furnace Golem Abilities & Heat Constants
- * - Active: Furnace Beam (Infinite-range straight line across board; deals (2 + 0.5*Heat) * 6/(Def+6), min 0.5; spends all Heat)
- * - Death Passive: Core Rupture (At >=2 Heat on death, explodes for 1.5 or 2.0 unavoidable AoE damage within 1.5 tiles)
- */
-
+// SECTION: FURNACE BEAM VALUES
 export const FURNACE_BEAM_VALUES = {
   cooldown: 4,
   range: 99,
@@ -15,6 +11,7 @@ export const FURNACE_BEAM_VALUES = {
   veteranHealPerHeat: 0.5
 };
 
+// SECTION: CORE RUPTURE VALUES
 export const CORE_RUPTURE_VALUES = {
   radius: 1.5,
   minHeat: 2,
@@ -23,6 +20,7 @@ export const CORE_RUPTURE_VALUES = {
   highHeatDamage: 2.0
 };
 
+// SECTION: HEAT VALUES
 export const HEAT_VALUES = {
   maxBaseHeat: 3,
   maxVeteranHeat: 4,
@@ -30,9 +28,16 @@ export const HEAT_VALUES = {
   strengthPerHeat: 0.5
 };
 
-/**
- * Returns all board squares along the 8 cardinal/diagonal rays from the caster.
- */
+// SECTION: LOCAL HELPER
+function getPieceAt(r, c, pieces = []) {
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    if (p && Math.round(p.row) === r && Math.round(p.col) === c) return p;
+  }
+  return null;
+}
+
+// SECTION: BEAM TARGETS
 export function getFurnaceBeamTargets(piece, gs) {
   if (!piece || (piece.heat || 0) < 1) return [];
   const rows = gs?.boardRows || 10;
@@ -42,7 +47,10 @@ export function getFurnaceBeamTargets(piece, gs) {
     [-1, 0], [1, 0], [0, -1], [0, 1],
     [-1, -1], [-1, 1], [1, -1], [1, 1]
   ];
-  for (const [dr, dc] of dirs) {
+  const dirsLen = dirs.length;
+  for (let d = 0; d < dirsLen; d++) {
+    const dr = dirs[d][0];
+    const dc = dirs[d][1];
     let r = piece.row + dr;
     let c = piece.col + dc;
     while (r >= 0 && r < rows && c >= 0 && c < cols) {
@@ -54,12 +62,7 @@ export function getFurnaceBeamTargets(piece, gs) {
   return targets;
 }
 
-/**
- * Active Ability: Furnace Beam
- * Fires a searing straight-line beam across the entire board in the chosen direction.
- * Deals (2 + 0.5 * Heat) minus target's Defence (minimum 0.5) to all enemies in the line,
- * then resets Heat to 0. Veteran heals 0.5 HP per Heat spent.
- */
+// SECTION: FURNACE BEAM ABILITY
 export const FurnaceBeamAbility = {
   name: "Furnace Beam",
   cooldown: FURNACE_BEAM_VALUES.cooldown,
@@ -91,15 +94,8 @@ export const FurnaceBeamAbility = {
     let r = p.row + dr;
     let c = p.col + dc;
     while (r >= 0 && r < rows && c >= 0 && c < cols) {
-      const enemy = (gs?.pieces || []).find(
-        (u) =>
-          u &&
-          u.team !== p.team &&
-          Math.round(u.row) === r &&
-          Math.round(u.col) === c &&
-          (u.currentHp === undefined || u.currentHp > 0)
-      );
-      if (enemy) {
+      const enemy = getPieceAt(r, c, gs?.pieces);
+      if (enemy && enemy.team !== p.team && (enemy.currentHp === undefined || enemy.currentHp > 0)) {
         const def = Math.max(0, getEffectiveDefenseSafe(enemy, gs));
         const dmg = Math.max(
           FURNACE_BEAM_VALUES.minDamage,

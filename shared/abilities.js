@@ -1,7 +1,4 @@
-/**
- * Master Ability Registry
- * Contains targeting logic and state-mutation execution effects for all active abilities.
- */
+// SECTION: IMPORTS
 import {
   getPieceAt,
   inBounds
@@ -83,6 +80,7 @@ import {
   CINDER_SWARM_VALUES
 } from './units/bloodWing/index.js';
 
+// SECTION: ABILITY VALUES
 export const ABILITY_VALUES = {
   GlacialWall: { cooldown: 6, duration: 6 },
   HoarfrostArmaments: { duration: 4, powerBoost: 1 },
@@ -94,7 +92,6 @@ export const ABILITY_VALUES = {
   SummonIceWisp: SUMMON_ICE_WISP_VALUES,
   UnstableGround: { cooldown: 4, range: 4, duration: 3, damage: 1 },
   WispEnhancement: WISP_ENHANCEMENT_VALUES,
-  GlacialFortress: { cooldown: 8, duration: 3 },
   HelpFromAbove: HELP_FROM_ABOVE_VALUES,
   FateLink: FATE_LINK_VALUES,
   TheReapersToll: THE_REAPERS_TOLL_VALUES,
@@ -113,14 +110,13 @@ export const ABILITY_VALUES = {
   CinderSwarm: CINDER_SWARM_VALUES
 };
 
+// SECTION: TARGETING HELPERS
 const glacialWallTargeting = (p, t, gs) => {
   if (!inBounds(t.r, t.c)) return false;
-  return (
-    Math.max(Math.abs(p.row - t.r), Math.abs(p.col - t.c)) === 1 &&
-    !getPieceAt(t.r, t.c, gs.pieces) &&
-    !(gs.voidSquares || []).some((v) => v.row === t.r && v.col === t.c) &&
-    !(gs.glacialWalls || []).some((w) => w.row === t.r && w.col === t.c)
-  );
+  if (Math.max(Math.abs(p.row - t.r), Math.abs(p.col - t.c)) !== 1) return false;
+  if (getPieceAt(t.r, t.c, gs.pieces)) return false;
+  if ((gs.voidSquares || []).some((v) => v.row === t.r && v.col === t.c)) return false;
+  return !(gs.glacialWalls || []).some((w) => w.row === t.r && w.col === t.c);
 };
 
 const unstableGroundEffect = (p, t, gs) => {
@@ -133,11 +129,7 @@ const unstableGroundEffect = (p, t, gs) => {
   });
 };
 
-/* ==========================================================================
-   SECTION 5: ABILITY REGISTRY
-   The master list of all active abilities. Contains targeting logic and
-   the state-mutation effects applied when an ability is triggered.
-   ========================================================================== */
+// SECTION: ABILITY REGISTRY
 export const ABILITIES = {
   GlacialWall: {
     name: "Glacial Wall",
@@ -147,12 +139,13 @@ export const ABILITIES = {
     targetType: "special",
     specialTargeting: glacialWallTargeting,
     effect: (p, t, gs) => {
-      if (t)
+      if (t) {
         gs.glacialWalls.push({
           row: t.r,
           col: t.c,
           duration: ABILITY_VALUES.GlacialWall.duration
         });
+      }
     }
   },
   ObsidianPillar: ObsidianPillarAbility,

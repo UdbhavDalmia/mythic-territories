@@ -1,3 +1,4 @@
+// SECTION: IMPORTS
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { AshMimicUnit } from './index.js';
@@ -6,6 +7,7 @@ import { executeAscensionChoice } from '../../ascension.js';
 import { computeCombatDamage, getEffectiveAgility, getSynergyTier } from '../../utils.js';
 import { handlePieceCapture, initGame, switchTurn } from '../../logic.js';
 
+// SECTION: REGISTRATION TESTS
 describe('Ash Mimic Unit (ashAshMimic)', () => {
   it('registers with key ashAshMimic, name Ash Mimic, and Tier-1 Shaper slot', () => {
     assert.equal(AshMimicUnit.key, 'ashAshMimic');
@@ -23,6 +25,7 @@ describe('Ash Mimic Unit (ashAshMimic)', () => {
     assert.ok(SHAPES.topLayout.some(([r, c, k]) => r === 3 && c === 9 && k === 'ashAshMimic'));
   });
 
+  // SECTION: SHADOW PROJECTION TESTS
   it('Shadow Projection spawns an Ash Clone (3 HP, 1 Def; 4 HP, 1.5 Def Veteran) that marches toward enemies', () => {
     const gs = {};
     initGame(gs);
@@ -44,7 +47,6 @@ describe('Ash Mimic Unit (ashAshMimic)', () => {
     assert.equal(clone.cloneTurns, 4);
     assert.equal(clone.backfireDamage, 1.5);
 
-    // Switch to Ash turn -> Clone marches 1 tile closer to (6, 6) -> (5, 5) and tags enemy for 1.0 burn
     enemy.currentHp = 10;
     gs.currentTurn = 'snow';
     switchTurn(gs);
@@ -53,6 +55,7 @@ describe('Ash Mimic Unit (ashAshMimic)', () => {
     assert.equal(enemy.currentHp, 9);
   });
 
+  // SECTION: BACKFIRE TESTS
   it('Backfire Roots the attacker for 1 turn and deals burn damage when Clone is destroyed', () => {
     const clone = {
       id: 'c1',
@@ -79,6 +82,7 @@ describe('Ash Mimic Unit (ashAshMimic)', () => {
     assert.equal(attacker.rootedFor, 1);
   });
 
+  // SECTION: ASCENSION TESTS
   it('executes PhantomVanguard and Smokescreen ascension paths', () => {
     assert.equal(ASCENSION_CHOICES.ashAshMimic.A.key, 'PhantomVanguard');
     assert.equal(ASCENSION_CHOICES.ashAshMimic.B.key, 'Smokescreen');
@@ -104,7 +108,6 @@ describe('Ash Mimic Unit (ashAshMimic)', () => {
 
     const rangedAttacker = { id: 's1', key: 'snowFrostArcher', team: 'snow', strength: 2, range: 3.2, row: 0, col: 0 };
     const ashTarget = { id: 'a2', key: 'ashAshblade', team: 'ash', def: 0, currentHp: 6, maxHp: 6, row: 0, col: 3 };
-    // Base 2 - 0.5 Smokescreen = 1.5
     assert.equal(computeCombatDamage(rangedAttacker, ashTarget, gsB), 1.5);
   });
 });

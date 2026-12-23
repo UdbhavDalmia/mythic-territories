@@ -1,7 +1,4 @@
-/**
- * Blood Wing (ashAshReaver) Stats & Metadata
- * Tier-1 (Light) Creature of the Night & Ash — Mortis-style Coiled Strike + Cinder Swarm.
- */
+// SECTION: STATS & METADATA
 export const BLOOD_WING_STATS = {
   key: "ashBloodWing",
   name: "Blood Wing",
@@ -14,6 +11,7 @@ export const BLOOD_WING_STATS = {
   }
 };
 
+// SECTION: ASSET & VALUE CONSTANTS
 export const BLOOD_WING_IMAGE = "units/bloodWing.webp";
 export const BLOOD_WING_VALUE = 150;
 export const BLOOD_WING_ROLE = "Brawler";

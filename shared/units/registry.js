@@ -1,7 +1,4 @@
-/**
- * Central Unit Registry
- * Aggregates all modular units and feeds shared engine constants, ability lookups, and passive handlers.
- */
+// SECTION: IMPORTS
 import { FrostLordUnit } from './frostLord/index.js';
 import { AshTyrantUnit } from './ashTyrant/index.js';
 import { GlacialMageUnit } from './glacialMage/index.js';
@@ -24,6 +21,7 @@ import { SlagMortarUnit } from './slagMortar/index.js';
 import { AshMimicUnit } from './ashMimic/index.js';
 import { BloodWingUnit } from './bloodWing/index.js';
 
+// SECTION: UNIT REGISTRY
 export const UNIT_REGISTRY = {
   snowFrostLord: FrostLordUnit,
   ashAshTyrant: AshTyrantUnit,
@@ -48,16 +46,12 @@ export const UNIT_REGISTRY = {
   ashBloodWing: BloodWingUnit
 };
 
-/**
- * Returns a unit module by key
- */
+// SECTION: UNIT LOOKUP
 export function getUnit(key) {
   return UNIT_REGISTRY[key] || null;
 }
 
-/**
- * Checks whether a piece is currently invulnerable according to its unit domain handlers.
- */
+// SECTION: INVULNERABILITY CHECK
 export function isUnitInvulnerable(piece, gs) {
   if (!piece) return false;
   const unit = UNIT_REGISTRY[piece.key];
@@ -67,10 +61,7 @@ export function isUnitInvulnerable(piece, gs) {
   return false;
 }
 
-/**
- * Intercepts lethal damage for a piece via its unit domain passive handlers.
- * Returns true if death was intercepted/negated.
- */
+// SECTION: LETHAL BLOW INTERCEPTION
 export function handleUnitLethalBlow(piece, gs, context = {}) {
   if (!piece) return false;
   const unit = UNIT_REGISTRY[piece.key];
@@ -80,9 +71,7 @@ export function handleUnitLethalBlow(piece, gs, context = {}) {
   return false;
 }
 
-/**
- * Triggers on-death/capture passive handlers for a unit.
- */
+// SECTION: DEATH HANDLER
 export function handleUnitDeath(piece, attacker, gs, context = {}) {
   if (!piece) return;
   const unit = UNIT_REGISTRY[piece.key];
@@ -91,9 +80,7 @@ export function handleUnitDeath(piece, attacker, gs, context = {}) {
   }
 }
 
-/**
- * Retrieves dynamic stats (e.g. bonus strength, agility, control) computed by a unit's domain handlers.
- */
+// SECTION: DYNAMIC STATS
 export function getUnitDynamicStats(piece, gs, opponent = null) {
   if (!piece) return null;
   const unit = UNIT_REGISTRY[piece.key];

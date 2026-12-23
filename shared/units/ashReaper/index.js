@@ -1,15 +1,17 @@
-import { 
-  ASH_REAPER_STATS, 
-  ASH_REAPER_IMAGE, 
-  ASH_REAPER_VALUE, 
-  ASH_REAPER_PASSIVE_DESCRIPTION 
+// SECTION: IMPORTS
+import {
+  ASH_REAPER_STATS,
+  ASH_REAPER_IMAGE,
+  ASH_REAPER_VALUE,
+  ASH_REAPER_PASSIVE_DESCRIPTION
 } from './constants.js';
 
-import { 
+import {
   TheReapersTollAbility,
-  THE_REAPERS_TOLL_VALUES 
+  THE_REAPERS_TOLL_VALUES
 } from './ability.js';
 
+// SECTION: UNIT EXPORT
 export const AshReaperUnit = {
   key: "ashAshReaper",
   team: "ash",

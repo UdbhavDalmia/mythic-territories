@@ -1,9 +1,4 @@
-/* ==========================================================================
-   SECTION 1: POWER CALCULATION (LEGACY)
-   Determines a unit's true combat strength by aggregating base stats, boosts,
-   debuffs, terrain modifiers, and faction passives.
-   Kept for badge rendering, AI scoring, and backwards-compatibility.
-   ========================================================================== */
+// SECTION: IMPORTS
 import * as C from "./constants.js";
 import { UNIT_REGISTRY, isUnitInvulnerable, getUnitDynamicStats } from "./units/registry.js";
 import { applyShieldAbsorption, applyAbilityDamage, registerStatHelpers } from "./combatHelpers.js";
@@ -18,6 +13,7 @@ registerStatHelpers({
 
 const safe = (v, d = 0) => (typeof v === "number" ? v : d);
 
+// SECTION: TERRITORY HELPERS
 export function hasTerritory(territory, pos) {
   if (!territory) return false;
   if (typeof territory.has === 'function') {
@@ -40,6 +36,7 @@ export function getTerritorySize(territory) {
   return 0;
 }
 
+// SECTION: POWER CALCULATION (LEGACY)
 export function getEffectivePower(
   piece,
   gameState,
@@ -121,22 +118,14 @@ export function getEffectivePower(
   return Math.max(0, base);
 }
 
-/* ==========================================================================
-   SECTION 1b: NEW RPG STAT FUNCTIONS & FORMATION SYNERGIES
-   getEffectiveStrength / getEffectiveDefense build on the same modifier stack
-   but use the piece's dedicated strength/def stats instead of the legacy power.
-   dealDamage() is the single authoritative combat resolver (no RNG).
-   ========================================================================== */
-
+// SECTION: SYNERGY TIERS
 const SYNERGY_TIERS = {
-  // Top 3 (Apex) per faction
   snowFrostLord: "apex",
   snowSoulLinker: "apex",
   snowGlacialMage: "apex",
   ashAshTyrant: "apex",
   ashAshReaper: "apex",
   ashObsidianBinder: "apex",
-  // Middle 4 (Vanguard) per faction
   snowFrostArcher: "vanguard",
   snowYeti: "vanguard",
   snowGlacialBrute: "vanguard",
@@ -145,14 +134,12 @@ const SYNERGY_TIERS = {
   ashMagmaShaper: "vanguard",
   ashFurnaceGolem: "vanguard",
   ashSlagMortar: "vanguard",
-  // Bottom 3 (Light) per faction
   snowGlacierMonk: "light",
   snowIcebladeDuelist: "light",
   snowPermafrostRavager: "light",
   ashAshblade: "light",
   ashAshMimic: "light",
   ashBloodWing: "light",
-  // Summons
   snowIceWisp: "summon",
   ashAshClone: "summon"
 };
@@ -173,34 +160,18 @@ export function getSynergyTier(piece) {
   return "light";
 }
 
-/**
- * Determines whether a piece is in the Top 3 (Apex) tier.
- * Apex units do not gain formation bonuses from grouping.
- */
 export function isStrongPiece(piece) {
   if (!piece) return false;
   return getSynergyTier(piece) === "apex";
 }
 
-/**
- * Determines whether a piece is eligible for formation synergy (Vanguard or Light, excluding Summons).
- */
 export function isWeakerPiece(piece) {
   if (!piece) return false;
   const tier = getSynergyTier(piece);
   return tier === "vanguard" || tier === "light";
 }
 
-/**
- * Computes 3-tier formation synergy (Apex / Vanguard / Light, excluding Summons).
- * Radius: 2.5 tiles.
- * - Top 3 (Apex): 0 buffs.
- * - Middle 4 (Vanguard): +1 STR, +1 DEF, +0.1 Control when near >=1 Apex OR >=2 other Vanguards.
- * - Bottom 3 (Light):
- *   - Combined Arms (>=1 Apex, >=1 Vanguard, >=1 other Light): +1 STR, +1 DEF, +0.3 Control
- *   - Light + Vanguard (>=1 Vanguard, >=1 other Light): +1 DEF, +0.2 Control
- *   - All 3 Lights (>=2 other Lights): +0.2 Control
- */
+// SECTION: FORMATION SYNERGY
 export function getFormationSynergy(piece, gameState) {
   const tier = getSynergyTier(piece);
   const neutral = {
@@ -220,7 +191,6 @@ export function getFormationSynergy(piece, gameState) {
     return neutral;
   }
 
-  // Apex (Top 3) and Summons receive no Formation Synergy buffs
   if (tier === "apex" || tier === "summon") {
     return neutral;
   }
@@ -228,7 +198,6 @@ export function getFormationSynergy(piece, gameState) {
   const pCol = typeof piece.col === "number" ? piece.col : 0;
   const pRow = typeof piece.row === "number" ? piece.row : 0;
 
-  // Search nearby living non-summon allies within 2.5 tile radius (zero-allocation loop)
   const pieces = gameState.pieces;
   let allyCount = 0;
   let apexCount = 0;
@@ -278,7 +247,6 @@ export function getFormationSynergy(piece, gameState) {
     return { ...neutral, allyCount, hasStrongAlly };
   }
 
-  // Bottom 3 (Light) — "min 1 light" does NOT count self
   if (apexCount >= 1 && vanguardCount >= 1 && lightCount >= 1) {
     return {
       tier,
@@ -327,19 +295,16 @@ export function getFormationSynergy(piece, gameState) {
   return { ...neutral, allyCount, hasStrongAlly };
 }
 
-/**
- * Returns the effective Strength of a piece after all modifiers.
- * Applies temporary boosts, debuffs, and faction passives.
- */
+// SECTION: EFFECTIVE STRENGTH
 export function getEffectiveStrength(piece, gameState, opponent = null) {
   if (!piece || piece.stuck > 0 || piece.isTrapped) return 0;
 
-  // Base from strength stat
   let str = safe(piece.strength, 1);
   const dynamicStats = getUnitDynamicStats(piece, gameState, opponent);
   if (dynamicStats?.strengthOverride !== undefined) {
     str = dynamicStats.strengthOverride;
   }
+
   if (
     opponent &&
     typeof opponent.currentHp === "number" &&
@@ -351,7 +316,6 @@ export function getEffectiveStrength(piece, gameState, opponent = null) {
     str += 0.5;
   }
 
-  // Formation Synergy for weaker units
   if (gameState) {
     const synergy = getFormationSynergy(piece, gameState);
     if (synergy?.strBonus) {
@@ -359,10 +323,8 @@ export function getEffectiveStrength(piece, gameState, opponent = null) {
     }
   }
 
-  // Shrine and anchor boosts apply to all combat stats
   str += safe(piece.shrineBoost) + safe(piece.anchorBoost);
 
-  // Temporary boosts
   (gameState.temporaryBoosts || [])
     .filter((b) => b.pieceId === piece.id)
     .forEach((b) => {
@@ -372,36 +334,35 @@ export function getEffectiveStrength(piece, gameState, opponent = null) {
         b.name === "CinderReflex" ||
         b.stat === "def"
       )
-        return; // DEF-only / AGI-only boosts don't affect STR
+        return;
       str += safe(b.amount);
     });
 
-  // Dynamic Unit Passive Stats (e.g. Frost Duo)
   if (dynamicStats?.strengthBonus) {
     str += dynamicStats.strengthBonus;
   }
 
-  // Help From Above aura removed
+  const debuffs = gameState.debuffs || [];
+  for (let i = 0; i < debuffs.length; i++) {
+    const d = debuffs[i];
+    if (!d || d.pieceId !== piece.id) continue;
+    const name = d.name;
+    if (
+      name === "ColdFarewellAgi" ||
+      name === "ColdFarewellControlLock" ||
+      name === "Hamstrung" ||
+      name === "FreezingGaleChill" ||
+      name === "FreezingGaleAura" ||
+      name === "BitingCrosswindAgi" ||
+      name === "ShatterfangDef" ||
+      name === "ArmorShredDef"
+    ) {
+      continue;
+    }
+    if (d.amount > 0) str -= safe(d.amount);
+    else if (d.type === "frostbite" && d.strDebuff > 0) str -= safe(d.strDebuff);
+  }
 
-  // Debuffs reduce strength (only STR/power and Frostbite debuffs, ignoring agility/DEF/control locks)
-  (gameState.debuffs || [])
-    .filter((x) =>
-      x.pieceId === piece.id &&
-      x.name !== "ColdFarewellAgi" &&
-      x.name !== "ColdFarewellControlLock" &&
-      x.name !== "Hamstrung" &&
-      x.name !== "FreezingGaleChill" &&
-      x.name !== "FreezingGaleAura" &&
-      x.name !== "BitingCrosswindAgi" &&
-      x.name !== "ShatterfangDef" &&
-      x.name !== "ArmorShredDef"
-    )
-    .forEach((d) => {
-      if (d.amount > 0) str -= safe(d.amount);
-      else if (d.type === "frostbite" && d.strDebuff > 0) str -= safe(d.strDebuff);
-    });
-
-  // TargetedWeakness faction passive — bonus STR when attacking debuffed targets
   if (
     gameState?.factionPassives?.[piece.team]?.ascension?.TargetedWeakness &&
     opponent?.id
@@ -418,15 +379,12 @@ export function getEffectiveStrength(piece, gameState, opponent = null) {
   return Math.max(0, str);
 }
 
-/**
- * Returns the effective Defense of a piece after all modifiers.
- */
+// SECTION: EFFECTIVE DEFENSE
 export function getEffectiveDefense(piece, gameState) {
   if (!piece || piece.isTrapped) return 0;
 
   let def = safe(piece.def, 0);
 
-  // Formation Synergy for weaker units
   if (gameState) {
     const synergy = getFormationSynergy(piece, gameState);
     if (synergy?.defBonus) {
@@ -434,17 +392,14 @@ export function getEffectiveDefense(piece, gameState) {
     }
   }
 
-  // Shrine and anchor boosts also apply to defense
   def += safe(piece.shrineBoost) + safe(piece.anchorBoost);
 
-  // AegisDefense specifically boosts defense
   (gameState?.temporaryBoosts || [])
     .filter((b) => b.pieceId === piece.id)
     .forEach((b) => {
       if (b.name === "AegisDefense") def += safe(b.amount);
     });
 
-  // Ice Weaver Veteran (Glacial Fortress): +1 Defense while a Glacial Wall is active
   if (
     piece.key === "snowIceWeaver" &&
     (piece.isVeteran || piece.ability?.isVeteranFortress) &&
@@ -453,7 +408,6 @@ export function getEffectiveDefense(piece, gameState) {
     def += 1;
   }
 
-  // Yeti Veteran (Permafrost Plating): +1 Defense permanently
   if (
     piece.key === "snowYeti" &&
     (piece.isVeteran || piece.isVeteranPermafrostPlating)
@@ -461,14 +415,12 @@ export function getEffectiveDefense(piece, gameState) {
     def += 1;
   }
 
-  // Glacier Monk Passive (Inner Chill): +0.5 Defence if did not move on previous turn
   if (piece.key === "snowGlacierMonk" && piece.innerChillActive) {
     def += 0.5;
   }
 
-  // Ice Weaver Passive (Glacial Resonance): friendly units within 1.5 tiles of active Glacial Wall gain +0.5 Defence
   if (piece.team === "snow" && Array.isArray(gameState?.glacialWalls) && typeof piece.row === "number" && typeof piece.col === "number") {
-    const hasAliveIceWeaver = !gameState?.pieces?.length || gameState.pieces.some(
+    const hasAliveIceWeaver = gameState.pieces.some(
       (u) => u && u.key === "snowIceWeaver" && u.team === piece.team && (u.currentHp === undefined || u.currentHp > 0)
     );
     if (hasAliveIceWeaver) {
@@ -485,7 +437,6 @@ export function getEffectiveDefense(piece, gameState) {
     }
   }
 
-  // Shatterfang / ArmorShred / Scorch Priest debuffs reduce Defence
   for (const d of gameState?.debuffs || []) {
     if (!d || d.pieceId !== piece.id) continue;
     if (
@@ -498,7 +449,6 @@ export function getEffectiveDefense(piece, gameState) {
     }
   }
 
-  // Magma Shaper Passive (Obsidian Bastion): Grants nearby allies (Rad 1.5) +1 Defense
   if (gameState?.pieces && piece.team === "ash") {
     const hasNearbyMagmaShaper = gameState.pieces.some(
       (other) =>
@@ -513,7 +463,6 @@ export function getEffectiveDefense(piece, gameState) {
     if (hasNearbyMagmaShaper) def += 1;
   }
 
-  // Unstable Ground on own tile reduces effective defense
   if (
     (gameState?.unstableGrounds || []).some(
       (g) =>
@@ -524,7 +473,6 @@ export function getEffectiveDefense(piece, gameState) {
   )
     def -= C.ABILITY_VALUES.UnstableGround?.damage || 0;
 
-  // HomeFieldAdvantage adds bonus defense on starting squares
   if (gameState?.factionPassives?.[piece.team]?.ascension?.HomeFieldAdvantage) {
     if (
       (piece.team === "snow"
@@ -538,20 +486,16 @@ export function getEffectiveDefense(piece, gameState) {
   return Math.max(0, def);
 }
 
-/**
- * Returns the effective Control of a piece after all modifiers.
- */
+// SECTION: EFFECTIVE CONTROL
 export function getEffectiveControl(piece, gameState) {
   if (!piece) return 0;
   let ctrl = piece.control || 0.1;
 
-  // Dynamic Unit Passive Stats (e.g. Frost Duo)
   const dynamicStats = getUnitDynamicStats(piece, gameState);
   if (dynamicStats?.controlBonus) {
     ctrl += dynamicStats.controlBonus;
   }
 
-  // Formation Synergy for weaker units
   if (gameState) {
     const synergy = getFormationSynergy(piece, gameState);
     if (synergy?.ctrlBonus) {
@@ -559,22 +503,79 @@ export function getEffectiveControl(piece, gameState) {
     }
   }
 
-  // Glacial Spread Ascension: +0.1 Territory Control for Snow units
   if (gameState?.factionPassives?.[piece.team]?.ascension?.GlacialSpread) {
     ctrl += 0.1;
   }
 
-  // Apply AColdFarewell Control Lock debuffs
   if (gameState && gameState.debuffs) {
     const lock = gameState.debuffs.find(d => d.pieceId === piece.id && d.name === "ColdFarewellControlLock");
     if (lock) {
-      return 0; // Exactly 0
+      return 0;
     }
   }
 
   return Math.max(0, Math.round(ctrl * 100) / 100);
 }
 
+// SECTION: EFFECTIVE AGILITY
+export function getEffectiveAgility(piece, gameState) {
+  let agi = typeof piece.agility === "number" ? piece.agility : 2;
+
+  const dynamicStats = getUnitDynamicStats(piece, gameState);
+  if (dynamicStats?.agilityBonus) {
+    agi += dynamicStats.agilityBonus;
+  }
+
+  if (gameState?.factionPassives?.[piece.team]?.ascension?.GlacialSpread) {
+    agi += 0.1;
+  }
+
+  if (
+    piece.team === "ash" &&
+    gameState?.factionPassives?.ash?.ascension?.phantomVanguard &&
+    getSynergyTier(piece) === "light"
+  ) {
+    agi += 0.3;
+  }
+
+  if (
+    piece.team === "ash" &&
+    gameState?.factionPassives?.ash?.ascension?.nightLunge &&
+    (piece.key === "ashAshTyrant" || getSynergyTier(piece) === "light")
+  ) {
+    agi += 0.1;
+  }
+
+  if (gameState && Array.isArray(gameState.temporaryBoosts)) {
+    for (const boost of gameState.temporaryBoosts) {
+      if (boost && boost.pieceId === piece.id && boost.name === "BloodlustAgi") {
+        agi += safe(boost.amount);
+      }
+    }
+  }
+
+  const debuffs = gameState && Array.isArray(gameState.debuffs) ? gameState.debuffs : [];
+  for (let i = 0; i < debuffs.length; i++) {
+    const debuff = debuffs[i];
+    if (!debuff || debuff.pieceId !== piece.id) continue;
+    const name = debuff.name;
+    if (
+      name === "ColdFarewellAgi" ||
+      name === "FreezingGaleChill" ||
+      name === "FreezingGaleAura" ||
+      name === "BitingCrosswindAgi" ||
+      name === "MoltenTetherAgi"
+    ) {
+      agi -= safe(debuff.amount);
+    } else if (debuff.type === "frostbite" && debuff.agiDebuff > 0) {
+      agi -= safe(debuff.agiDebuff);
+    }
+  }
+
+  return Math.max(0, Math.round(agi * 100) / 100);
+}
+
+// SECTION: COMBAT DAMAGE
 function shouldIgnoreDefenseExecutionersEdge(attacker, defender, gameState) {
   if (!attacker || !defender || !gameState?.factionPassives?.[attacker.team]?.ascension?.ExecutionersEdge) {
     return false;
@@ -586,14 +587,6 @@ function shouldIgnoreDefenseExecutionersEdge(attacker, defender, gameState) {
   return defHp <= maxHp * 0.5;
 }
 
-/**
- * Computes deterministic combat damage using:
- * - fractional Strength (no integer rounding)
- * - Momentum (+15% damage for melee attackers charging >= 2 tiles)
- * - Point-Blank (-15% damage for ranged attackers firing at melee range <= 1)
- * - Glancing (-15% damage when defender agility exceeds attacker agility by >= 1.5)
- * - percentage Defense reduction: def / (def + 6), rounded to 0.1
- */
 export function computeCombatDamage(attacker, defender, gameState) {
   const str = Math.max(0, getEffectiveStrength(attacker, gameState, defender));
   if (str <= 0) return 0;
@@ -627,18 +620,15 @@ export function computeCombatDamage(attacker, defender, gameState) {
     (isGlancing ? 0.85 : 1);
   let dmg = str * multiplier * (6 / (def + 6));
 
-  // Thick Hide (Yeti passive): takes 1 less damage from ranged attacks (Range > 1.5)
   if (defender?.key === "snowYeti" && isRangedRange) {
     dmg = Math.max(0.1, dmg - 1);
   }
 
-  // Smokescreen (Ash Mimic Option B Ascension): Ash units take 0.5 less damage from ranged attacks (Range >= 2.5)
   const defenderAsc = gameState?.factionPassives?.[defender?.team]?.ascension;
   if (defender?.team === "ash" && defenderAsc?.smokescreen && attackerRange >= 2.5) {
     dmg = Math.max(0.1, dmg - 0.5);
   }
 
-  // Predator's Instinct (Glacial Brute passive): +1 bonus damage (+1.5 with Executioner's Chill Veteran)
   const isDefenderRooted = Boolean(defender?.isRooted) || (defender?.rootedFor || 0) > 0;
   if (attacker?.key === "snowGlacialBrute") {
     const defMaxHp = defender?.maxHp ?? C.PIECE_TYPES[defender?.key]?.stats?.hp ?? 5;
@@ -648,12 +638,10 @@ export function computeCombatDamage(attacker, defender, gameState) {
     }
   }
 
-  // Shattered Guard (Glacial Brute Option B Ascension): +1 bonus damage vs Rooted enemies
   if ((attackerAsc?.shatteredGuard || attackerAsc?.ShatteredGuard) && isDefenderRooted) {
     dmg += 1;
   }
 
-  // Iron Shackles (Obsidian Binder Option B Ascension): +0.5 bonus damage vs Rooted or Tethered enemies
   const isDefenderTethered = (gameState?.moltenTethers || []).some(
     (mt) => mt && mt.duration > 0 && (mt.unitAId === defender?.id || mt.unitBId === defender?.id)
   );
@@ -661,7 +649,6 @@ export function computeCombatDamage(attacker, defender, gameState) {
     dmg += 0.5;
   }
 
-  // Bloodlust Frenzy (Permafrost Ravager Veteran): +0.5 bonus damage against targets with shredded Defence
   if (
     attacker?.key === "snowPermafrostRavager" &&
     (attacker.isVeteran || attacker.isVeteranBloodlustFrenzy) &&
@@ -677,18 +664,12 @@ export function computeCombatDamage(attacker, defender, gameState) {
 
 export { getPushbackDistance } from "./combatHelpers.js";
 
-/**
- * Core combat resolver — deterministic, zero RNG (complies with shared-logic constraint).
- * Computes: damage = str * (6 / (def + 6)) rounded to 0.1
- * Deducts damage from defender.currentHp.
- * Returns damage dealt. Piece is NOT removed here — caller checks currentHp <= 0.
- */
+// SECTION: DEAL DAMAGE
 export function dealDamage(attacker, defender, gameState) {
   if (!attacker || !defender) return 0;
 
   const dmg = computeCombatDamage(attacker, defender, gameState);
 
-  // Guard against missing stat (pieces from old serialized states)
   if (typeof defender.currentHp !== "number") {
     const fallbackHp = C.PIECE_TYPES[defender.key]?.stats?.hp || 5;
     defender.maxHp = fallbackHp;
@@ -703,9 +684,6 @@ export function dealDamage(attacker, defender, gameState) {
     actualDmg = 0;
   }
 
-  // Passives triggering on Lethal Strike are now handled centrally in handlePieceCapture 
-  // via applyAoeLethalPassives so they trigger identically across movement and AoE.
-
   if (actualDmg > 0) {
     const shieldRes = applyShieldAbsorption(defender, actualDmg, gameState, { mutate: true });
     actualDmg = shieldRes.remainingDmg;
@@ -716,7 +694,6 @@ export function dealDamage(attacker, defender, gameState) {
     defender.currentHp = Math.round(defender.currentHp);
   }
 
-  // Fate Link: When the friendly (source) takes damage, mirror to the bound enemy
   if (gameState.fateLinks && actualDmg > 0) {
     gameState.fateLinks.forEach(fl => {
       if (fl.sourceId === defender.id) {
@@ -735,8 +712,6 @@ export function dealDamage(attacker, defender, gameState) {
               targetId: boundEnemy.id
             });
           }
-          // Note: if boundEnemy.currentHp <= 0, handlePieceCapture will fire
-          // from isCaptureSuccessful's caller and Cold Snap will trigger there.
         }
       }
     });
@@ -751,30 +726,13 @@ export function dealDamage(attacker, defender, gameState) {
   return dmg;
 }
 
-
-
-/* ==========================================================================
-   SECTION 2: MOVEMENT & COMBAT VALIDATION
-   Calculates all legal moves for a given piece and resolves combat outcomes.
-   ========================================================================== */
-
-/**
- * Determines if an attack attempt is successful.
- * With the HP system: applies dealDamage(), returns true only when HP <= 0.
- * Falls back to legacy power comparison for old serialized pieces.
- *
- * SIDE-EFFECT WARNING: Mutates defender.currentHp on every call.
- * Use previewDamage() for read-only UI predictions.
- */
+// SECTION: IS CAPTURE SUCCESSFUL
 export function isCaptureSuccessful(attacker, defender, gameState) {
   dealDamage(attacker, defender, gameState);
   return defender.currentHp <= 0;
 }
 
-/**
- * Read-only damage preview — does NOT mutate currentHp.
- * Used by the Tactical Predictor in the client mousemove handler.
- */
+// SECTION: PREVIEW DAMAGE
 export function previewDamage(attacker, defender, gameState) {
   if (isUnitInvulnerable(defender, gameState)) {
     return { dmg: 0, isFatal: false };
@@ -789,77 +747,7 @@ export function previewDamage(attacker, defender, gameState) {
   return { dmg: actualDmg, isFatal: actualDmg >= defHp };
 }
 
-/**
- * Returns a piece's effective Agility stat after buffs and debuffs.
- */
-export function getEffectiveAgility(piece, gameState) {
-  if (!piece) return 2;
-  let agi = typeof piece.agility === "number" ? piece.agility : 2;
-
-  // Apply Dynamic Unit Agility (e.g. Frost Duo bonus)
-  const dynamicStats = getUnitDynamicStats(piece, gameState);
-  if (dynamicStats?.agilityBonus) {
-    agi += dynamicStats.agilityBonus;
-  }
-
-  // Glacial Spread Ascension: +0.1 Agility for Snow units
-  if (gameState?.factionPassives?.[piece.team]?.ascension?.GlacialSpread) {
-    agi += 0.1;
-  }
-
-  // Phantom Vanguard (Ash Mimic Option A Ascension): +0.3 Agility for Tier-1 Ash units
-  if (
-    piece.team === "ash" &&
-    gameState?.factionPassives?.ash?.ascension?.phantomVanguard &&
-    getSynergyTier(piece) === "light"
-  ) {
-    agi += 0.3;
-  }
-
-  // Night Lunge (Blood Wing Option A Ascension): +0.1 Agility for Ash Tyrant and Tier-1 Ash units
-  if (
-    piece.team === "ash" &&
-    gameState?.factionPassives?.ash?.ascension?.nightLunge &&
-    (piece.key === "ashAshTyrant" || getSynergyTier(piece) === "light")
-  ) {
-    agi += 0.1;
-  }
-
-  // Apply temporary Agility boosts (e.g. Bloodlust Frenzy)
-  if (gameState && Array.isArray(gameState.temporaryBoosts)) {
-    for (const boost of gameState.temporaryBoosts) {
-      if (boost && boost.pieceId === piece.id && boost.name === "BloodlustAgi") {
-        agi += safe(boost.amount);
-      }
-    }
-  }
-
-  // Apply Agility debuffs (Cold Farewell, Frostbite, Freezing Gale, Biting Crosswind)
-  if (gameState && Array.isArray(gameState.debuffs)) {
-    for (const debuff of gameState.debuffs) {
-      if (!debuff || debuff.pieceId !== piece.id) continue;
-      if (
-        debuff.name === "ColdFarewellAgi" ||
-        debuff.name === "FreezingGaleChill" ||
-        debuff.name === "FreezingGaleAura" ||
-        debuff.name === "BitingCrosswindAgi" ||
-        debuff.name === "MoltenTetherAgi"
-      ) {
-        agi -= safe(debuff.amount);
-      } else if (debuff.type === "frostbite" && debuff.agiDebuff > 0) {
-        agi -= safe(debuff.agiDebuff);
-      }
-    }
-  }
-
-  return Math.max(0, Math.round(agi * 100) / 100);
-}
-
-/**
- * Returns a piece's BFS movement budget.
- * Now reads from the agility stat on the piece object (initialized by createPiece).
- * Falls back to the old key-pattern heuristic for backward-compat with old saves.
- */
+// SECTION: MOVE RADIUS
 export function getPieceMoveRadius(piece, gameState) {
   if (!piece) return 2;
 
@@ -881,10 +769,6 @@ export function getPieceMoveRadius(piece, gameState) {
   return getEffectiveAgility(piece, gameState);
 }
 
-/**
- * Returns a piece's attack reach in grid units.
- * Cleanly separates weapon range (for ranged attackers) from movement agility.
- */
 export function getPieceAttackRadius(piece, gameState) {
   if (!piece) return 0;
   if (!C.isRangedAttacker(piece)) return getPieceMoveRadius(piece, gameState);
@@ -894,6 +778,7 @@ export function getPieceAttackRadius(piece, gameState) {
   return typeof piece.range === "number" ? piece.range : (C.PIECE_TYPES[piece.key]?.stats?.range || 2);
 }
 
+// SECTION: MOVE CACHE STATS
 export const moveCacheStats = {
   hits: 0,
   misses: 0,
@@ -903,7 +788,7 @@ export const moveCacheStats = {
   reasonLocalBoxChanged: 0,
   reasonFlagsChanged: 0,
   reasonFractional: 0,
-  reasonBypass: 0,
+  reasonBypass: 0
 };
 
 export function resetMoveCacheStats() {
@@ -918,8 +803,7 @@ export function resetMoveCacheStats() {
   moveCacheStats.reasonBypass = 0;
 }
 
-// Reusable module-level scratch buffers for synchronous, non-reentrant getValidMoves()
-// Eliminates ~11 typed-array allocations per piece on every move generation call.
+// SECTION: SCRATCH BUFFERS
 const _mvBestDist = new Float64Array(100);
 const _mvMoveGrid = new Uint8Array(100);
 const _mvTrapGrid = new Uint8Array(100);
@@ -934,6 +818,7 @@ const _mvLocOC = new Float64Array(128);
 const _mvLocId = new Int32Array(128);
 const _mvLocKind = new Uint8Array(128);
 
+// SECTION: GET VALID MOVES
 export function getValidMoves(piece, gameState, options = {}) {
   const bypassMoveCache = Boolean(options?.bypassMoveCache);
   if (!piece || piece.stuck > 0 || (piece.rootedFor ?? 0) > 0 || (piece.isRooted && piece.rootedFor === undefined) || piece.isTrapped) return [];
@@ -952,10 +837,6 @@ export function getValidMoves(piece, gameState, options = {}) {
   const spatial = ensureSpatialGrid(gameState);
   const moveRadius = getPieceMoveRadius(piece, gameState);
 
-  // Per-piece move cache invalidation:
-  // Global effects (testMode, IcyHighways territory changes) invalidate all entries.
-  // Otherwise, a cached entry stays valid unless a piece, wall, void, crater, or
-  // hazard changed inside that piece's move/attack reach box (including LOS lines).
   const pendingHR = gameState?.pendingHitAndRun?.pieceId === piece.id ? (gameState.pendingHitAndRun.maxDist ?? 1.05) : -1;
   const isRanged = C.isRangedAttacker(piece);
   const reachRadius = isRanged ? Math.max(moveRadius, getPieceAttackRadius(piece, gameState)) : moveRadius;
@@ -979,7 +860,6 @@ export function getValidMoves(piece, gameState, options = {}) {
       moveCacheStats.misses++;
       moveCacheStats.reasonFractional++;
     } else {
-      // Hash occupancy + blockers inside this piece's reach box
       const occ = spatial.occGrid;
       const blk = spatial.blockerGrid;
       let h = 17;
@@ -993,7 +873,6 @@ export function getValidMoves(piece, gameState, options = {}) {
           if (b) h = (h * 31 + b + (idx << 3)) | 0;
         }
       }
-      // If IcyHighways is active for this piece, include its local orthogonal slide territory tiles (distance <= 2)
       if (isIcyHighways) {
         const pr = piece.row, pc = piece.col;
         const st = gameState.snowTerritory;
@@ -1064,7 +943,6 @@ export function getValidMoves(piece, gameState, options = {}) {
       !hasCrater;
   };
 
-  // Hit and Run pending reposition (Iceblade Duelist passive): only empty passable tiles within maxDist
   if (gameState?.pendingHitAndRun?.pieceId === piece.id) {
     const maxDist = gameState.pendingHitAndRun.maxDist ?? 1.05;
     const stepMoves = [];
@@ -1081,7 +959,6 @@ export function getValidMoves(piece, gameState, options = {}) {
     return stepMoves.slice();
   }
 
-  // Counter-Stance levitation (Glacier Monk): cannot move, can still make ranged basic attacks
   if (piece.isCounterStance) {
     if (!C.isRangedAttacker(piece)) return [];
     const attackRadius = getPieceAttackRadius(piece, gameState);
@@ -1103,7 +980,6 @@ export function getValidMoves(piece, gameState, options = {}) {
     return rangedTargets;
   }
 
-  // Precompute hostile trap grid (reused 100-byte buffer) once per getValidMoves call
   const hostileTrapGrid = _mvTrapGrid;
   hostileTrapGrid.fill(0);
   for (let i = 0; i < hazards.length; i++) {
@@ -1123,8 +999,6 @@ export function getValidMoves(piece, gameState, options = {}) {
     }
   }
 
-  // Precompute relative obstacle vectors ONCE for this piece's origin (startR, startC)
-  // Makes every LOS test inside Dijkstra an ultra-fast ~15ns flat-array dot-product loop
   const hasArcWalls = Boolean(spatial && spatial.arcWalls && spatial.arcWalls.length > 0);
   const useFastLos = Boolean(spatial && !hasArcWalls);
   let locN = 0;
@@ -1161,14 +1035,13 @@ export function getValidMoves(piece, gameState, options = {}) {
     const dc = toC - piece.col;
     const distSq = dr * dr + dc * dc;
     if (distSq < 0.0225) return true;
-    // Adjacent integer cells cannot be blocked by another integer obstacle
     if (distSq <= 2.05 && (!spatial.fractionalPieces || spatial.fractionalPieces.length === 0)) return true;
     const totalDist = Math.sqrt(distSq);
     const invD = 1 / totalDist;
     const uR = dr * invD;
     const uC = dc * invD;
     const maxT = totalDist - 0.1;
-    const radSq = 0.2304; // 0.48 * 0.48
+    const radSq = 0.2304;
     const tId = targetPieceId | 0;
     for (let i = 0; i < locN; i++) {
       const wR = locWR[i];
@@ -1181,7 +1054,7 @@ export function getValidMoves(piece, gameState, options = {}) {
         if (tId !== -2147483648 && locId[i] === tId) continue;
         const drt = locOR[i] - toR;
         const dct = locOC[i] - toC;
-        if (drt * drt + dct * dct < 0.2025) continue; // 0.45 * 0.45
+        if (drt * drt + dct * dct < 0.2025) continue;
       } else if (kind === 2) {
         const drt = locOR[i] - toR;
         const dct = locOC[i] - toC;
@@ -1192,8 +1065,6 @@ export function getValidMoves(piece, gameState, options = {}) {
     return true;
   };
 
-  // 2. Weighted Dijkstra Pathfinding — fast typed arrays for any integer-origin piece
-  // (checks the tiny spatial.fractionalPieces array directly when any other piece is fractional)
   const startR = piece.row;
   const startC = piece.col;
   const maxDistBudget = moveRadius + 0.05;
@@ -1256,7 +1127,6 @@ export function getValidMoves(piece, gameState, options = {}) {
           if (!(currD === 0 && canAdjFirst) && nextD > maxDistBudget) continue;
           if (nextD >= bestDist[nIdx]) continue;
 
-          // Diagonal movement wall corner check
           if (isDiag && ((blk[nrOff + currC] & 1) !== 0 || (blk[currR * 10 + nc] & 1) !== 0)) continue;
 
           bestDist[nIdx] = nextD;
@@ -1394,7 +1264,6 @@ export function getValidMoves(piece, gameState, options = {}) {
     moves.push(...normalMovesMap.values());
   }
 
-  // 3. Special movement passives (Acrobat, Icy Highways) — skip loop when neither applies
   if (!isRestricted && (piece.isAcrobat || isIcyHighways)) for (let dr = -1; dr <= 1; dr++)
     for (let dc = -1; dc <= 1; dc++) {
       if (dr === 0 && dc === 0) continue;
@@ -1403,7 +1272,6 @@ export function getValidMoves(piece, gameState, options = {}) {
         r2 = r1 + dr,
         c2 = c1 + dc;
 
-      // Acrobat leaps (jump over a friendly unit)
       if (
         piece.isAcrobat &&
         !isRestricted &&
@@ -1427,7 +1295,6 @@ export function getValidMoves(piece, gameState, options = {}) {
         }
       }
 
-      // Icy Highways (Frost faction passive — slide along owned territory)
       if (
         isIcyHighways &&
         !isRestricted &&
@@ -1468,18 +1335,7 @@ export function getValidMoves(piece, gameState, options = {}) {
   return moves.slice();
 }
 
-/* ==========================================================================
-   SECTION 3: STATE UTILITIES
-   Helper functions for map management and asset loading.
-   ========================================================================== */
-export function updateBoardMap(gameState) {
-  // OBSOLETE: We now use continuous floating-point coordinates.
-  // Pieces are stored in the flat 1D array `gameState.pieces`.
-  // Do not overwrite it with a 2D array!
-}
-
-
-
+// SECTION: STATE UTILITIES
 export function preloadImages(sources, callback, options = {}) {
   const imgs = {};
   if (typeof Image === "undefined") {

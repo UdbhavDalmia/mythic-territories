@@ -1,6 +1,4 @@
-/**
- * Glacial Brute (snowGlacialBrute) Stats & Metadata
- */
+// SECTION: STATS & METADATA
 export const GLACIAL_BRUTE_STATS = {
   key: "snowGlacialBrute",
   name: "Glacial Brute",
@@ -13,6 +11,7 @@ export const GLACIAL_BRUTE_STATS = {
   }
 };
 
+// SECTION: ASSET & VALUE CONSTANTS
 export const GLACIAL_BRUTE_IMAGE = "units/glacialBrute.webp";
 export const GLACIAL_BRUTE_VALUE = 300;
 export const GLACIAL_BRUTE_PASSIVE_DESCRIPTION =

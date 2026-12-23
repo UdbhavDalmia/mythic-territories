@@ -1,6 +1,4 @@
-/**
- * Ash Reaper (ashAshReaper) Stats & Metadata
- */
+// SECTION: STATS & METADATA
 export const ASH_REAPER_STATS = {
   key: "ashAshReaper",
   name: "Ash Reaper",
@@ -13,6 +11,7 @@ export const ASH_REAPER_STATS = {
   }
 };
 
+// SECTION: ASSET & VALUE CONSTANTS
 export const ASH_REAPER_IMAGE = "units/ashReaper.webp";
 export const ASH_REAPER_VALUE = 700;
 export const ASH_REAPER_PASSIVE_DESCRIPTION =

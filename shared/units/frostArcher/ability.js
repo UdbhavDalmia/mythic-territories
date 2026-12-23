@@ -1,10 +1,7 @@
-/**
- * Frost Archer Abilities
- * - Active: Frost Shower (AoE arrow rain + Frost territory)
- */
-
+// SECTION: IMPORTS
 import { applyAbilityDamage, getEffectiveDefenseSafe } from "../../combatHelpers.js";
 
+// SECTION: FROST SHOWER VALUES
 export const FROST_SHOWER_VALUES = {
   cooldown: 6,
   range: 3.2,
@@ -13,11 +10,7 @@ export const FROST_SHOWER_VALUES = {
   baseDamage: 4
 };
 
-/**
- * Active Ability: Frost Shower
- * Unleashes a wind-driven arrow rain on the target zone, dealing 4 base damage
- * (reduced by enemy Defence) to all enemies in the area and claiming Frost territory on the center tile.
- */
+// SECTION: FROST SHOWER ABILITY
 export const FrostShowerAbility = {
   name: "Frost Shower",
   cooldown: FROST_SHOWER_VALUES.cooldown,
@@ -30,24 +23,27 @@ export const FrostShowerAbility = {
       p.isVeteran || p.isVeteranEyeOfTheBlizzard
         ? FROST_SHOWER_VALUES.veteranRadius
         : FROST_SHOWER_VALUES.radius;
+    const radiusSq = radius * radius;
+    const tr = t.r;
+    const tc = t.c;
 
-    const enemies = (gs.pieces || []).filter(
-      (u) =>
-        u &&
-        u.team !== p.team &&
-        (u.currentHp === undefined || u.currentHp > 0) &&
-        Math.hypot(u.row - t.r, u.col - t.c) <= radius + 0.05
-    );
+    const pieces = gs.pieces;
+    const piecesLen = pieces ? pieces.length : 0;
+    for (let i = 0; i < piecesLen; i++) {
+      const u = pieces[i];
+      if (!u || u.team === p.team) continue;
+      if (typeof u.currentHp === "number" && u.currentHp <= 0) continue;
+      const dx = u.row - tr;
+      const dy = u.col - tc;
+      if (dx * dx + dy * dy > radiusSq + 0.05) continue;
 
-    for (const enemy of enemies) {
-      const def = getEffectiveDefenseSafe(enemy, gs);
-      const dmg = Math.max(0, FROST_SHOWER_VALUES.baseDamage - def);
-      applyAbilityDamage(enemy, dmg, gs);
+      const def = getEffectiveDefenseSafe(u, gs);
+      const dmg = FROST_SHOWER_VALUES.baseDamage - def;
+      applyAbilityDamage(u, dmg > 0 ? dmg : 0, gs);
     }
 
-    // Leave Frost territory on the center tile
-    const gridR = Math.round(t.r);
-    const gridC = Math.round(t.c);
+    const gridR = Math.round(tr);
+    const gridC = Math.round(tc);
     const pos = `${gridR},${gridC}`;
     if (gs.snowTerritory && gs.ashTerritory) {
       (p.team === "snow" ? gs.snowTerritory : gs.ashTerritory).add(pos);
@@ -56,8 +52,8 @@ export const FrostShowerAbility = {
     if (gs.territoryCaptureTurn) {
       gs.territoryCaptureTurn[pos] = gs.turnCount;
     }
-    if (gs.territory && Array.isArray(gs.territory[t.r])) {
-      gs.territory[t.r][t.c] = p.team;
+    if (gs.territory && Array.isArray(gs.territory[tr])) {
+      gs.territory[tr][tc] = p.team;
     }
   }
 };

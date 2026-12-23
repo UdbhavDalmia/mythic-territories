@@ -21,6 +21,7 @@ export async function getFirestoreDeps() {
 }
 import * as C from '@shared/constants.js';
 import * as E from '@shared/utils.js';
+import { RENDER_STATE_KEYS } from '@shared/stateCache.js';
 import {
   serializeGameStatePayload,
   rehydrateGameStateObject,
@@ -73,6 +74,10 @@ export const getRoomTtl = (status = 'WAITING') => {
 export const serializeGameState = (gs) => {
   if (!gs) return null;
   const { images, boardImgs, ...rest } = gs;
+  const RENDER_STATE_KEY_SET = new Set(RENDER_STATE_KEYS);
+  for (const key of RENDER_STATE_KEY_SET) {
+    delete rest[key];
+  }
   return JSON.stringify(rest, (key, value) => {
     if (value instanceof Set) return Array.from(value);
     return value;

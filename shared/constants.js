@@ -1,11 +1,8 @@
-/* ==========================================================================
-   SECTION 1: CORE ENGINE METRICS
-   Defines the fundamental grid math, tile types, and rendering dimensions 
-   shared by both the logic engine and the client renderer.
-   ========================================================================== */
+// SECTION: IMPORTS
 import { UNIT_REGISTRY } from './units/registry.js';
 import { ensureSpatialGrid, invalidateStatCache } from './stateCache.js';
 
+// SECTION: CORE ENGINE METRICS
 export const CANVAS_SIZE = 920;
 export const COLS = 10;
 export const ROWS = 10;
@@ -34,11 +31,7 @@ export const isRangedAttacker = (pieceOrKey) => {
   return RANGED_ATTACKER_KEYS.has(key);
 };
 
-/* ==========================================================================
-   SECTION 2: ASSET REGISTRIES
-   Dictionaries mapping unit keys to their visual assets and color palettes. 
-   The server ignores this, but the client reads it to render the board.
-   ========================================================================== */
+// SECTION: ASSET REGISTRIES
 export const BOARD_IMAGE_KEYS = ["gameBackgroundSnow", "gameBackgroundAsh"];
 export const IMAGES = {
   ashAshTyrant: UNIT_REGISTRY.ashAshTyrant.image,
@@ -69,11 +62,7 @@ export const IMAGES = {
   snowSoulLinker: UNIT_REGISTRY.snowSoulLinker.image
 };
 
-/* ==========================================================================
-   SECTION 3: GAMEPLAY TUNING & BALANCE METRICS
-   Centralized numerical values for abilities, thresholds, and timers. 
-   Tweak these to balance the game without hunting through logic functions.
-   ========================================================================== */
+// SECTION: GAMEPLAY TUNING
 export const TERRITORY_UNLOCK_THRESHOLD = 30;
 export const ANCHOR_AURA_POWER = 1;
 export const TERRITORY_PASSIVES = {
@@ -84,13 +73,11 @@ export const TERRITORY_PASSIVES = {
 export const ULTIMATE_MIN_TURN = 5;
 
 export function cellIntersectsCircle(r, c, targetR, targetC, radius) {
-  // Support both continuous float unit coordinates and legacy grid tiles
   const cx = targetC + 0.5;
   const cy = targetR + 0.5;
   const unitCx = c + 0.5;
   const unitCy = r + 0.5;
   const dist = Math.hypot(unitCx - cx, unitCy - cy);
-  // Unit body radius is ~0.45; if body overlaps the circle, it intersects
   return dist <= radius + 0.45;
 }
 
@@ -116,10 +103,7 @@ export function cellIntersectsSector(r, c, sourceR, sourceC, targetR, targetC, r
   return Math.abs(diff) <= sectorAngleWidth / 2 + 0.2;
 }
 
-/* ==========================================================================
-   SECTION 4: ENGINE HELPERS & TARGETING LOGIC
-   Pure functions used heavily by abilities to validate board state.
-   ========================================================================== */
+// SECTION: ENGINE HELPERS & TARGETING
 export const getPieceAt = (r, c, pieces) => {
   if (!pieces) return null;
   let best = null;
@@ -143,35 +127,16 @@ export const getPieceAt = (r, c, pieces) => {
 };
 export const inBounds = (r, c) => r >= 0 && r < ROWS && c >= 0 && c < COLS;
 
-/**
- * Determines whether there is an unobstructed continuous line of sight between
- * a source position and a target position.
- * Obstacles include: other live pieces, glacial walls / obsidian pillars,
- * void squares, and craters.
- * 
- * @param {number} fromR - Source row
- * @param {number} fromC - Source col
- * @param {number} toR - Target row
- * @param {number} toC - Target col
- * @param {Object} gameState - Current game state
- * @param {Object} [options] - Optional settings
- * @param {number} [options.ignoredPieceId] - ID of piece that should not block (e.g. caster)
- * @param {number} [options.targetPieceId] - ID of piece being targeted (should not block itself)
- * @param {boolean} [options.ignoreTargetPiece=true] - If true, any entity within 0.45 of target does not block
- * @returns {{ hasLos: boolean, blocker: Object|null, hitDistance: number|null, hitRow: number|null, hitCol: number|null }}
- */
 export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) {
   const { ignoredPieceId = null, targetPieceId = null, ignoreTargetPiece = true } = options;
   const dr = toR - fromR;
   const dc = toC - fromC;
   const totalDist = Math.hypot(dr, dc);
 
-  // If source and target are essentially the same point, line of sight is clear
   if (totalDist < 0.15) {
     return { hasLos: true, blocker: null, hitDistance: null, hitRow: null, hitCol: null };
   }
 
-  // Fast cached LOS lookup keyed by current spatial grid snapshot
   const useExternalSpatial = options.spatial !== undefined;
   const spatial = useExternalSpatial ? options.spatial : (gameState ? ensureSpatialGrid(gameState) : null);
   const useLosCache = spatial && !useExternalSpatial;
@@ -190,7 +155,6 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
   let hitR = null;
   let hitC = null;
 
-  // Fast occupancy + blocker grid sweep when coordinates are integral (even with 0-few fractional pieces / arc walls)
   const booleanOnly = Boolean(options.booleanOnly);
   if (
     spatial &&
@@ -263,7 +227,6 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
       }
     }
 
-    // Check any fractional-coordinate pieces (typically 0 or 1)
     const fps = spatial.fractionalPieces;
     if (fps && fps.length > 0) {
       for (let i = 0; i < fps.length; i++) {
@@ -288,7 +251,6 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
       }
     }
 
-    // Check any glacialArc walls (typically 0 or 1)
     const aws = spatial.arcWalls;
     if (aws && aws.length > 0) {
       for (let i = 0; i < aws.length; i++) {
@@ -329,7 +291,6 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
     return result;
   }
 
-  // 1. Check pieces as obstacles
   if (gameState && Array.isArray(gameState.pieces)) {
     const pLen = gameState.pieces.length;
     for (let i = 0; i < pLen; i++) {
@@ -359,7 +320,6 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
     }
   }
 
-  // 2. Check Glacial Walls / Obsidian Pillars
   if (gameState && Array.isArray(gameState.glacialWalls)) {
     const wLen = gameState.glacialWalls.length;
     for (let i = 0; i < wLen; i++) {
@@ -410,7 +370,6 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
     }
   }
 
-  // 3. Check Void Squares
   if (gameState && Array.isArray(gameState.voidSquares)) {
     const vLen = gameState.voidSquares.length;
     for (let i = 0; i < vLen; i++) {
@@ -435,7 +394,6 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
     }
   }
 
-  // 4. Check Craters (Special Terrains)
   if (gameState && Array.isArray(gameState.specialTerrains)) {
     const stLen = gameState.specialTerrains.length;
     for (let i = 0; i < stLen; i++) {
@@ -487,18 +445,11 @@ export function applyDebuff(gs, debuff) {
   invalidateStatCache(gs);
 }
 
-/* ==========================================================================
-   SECTION 5: ABILITY REGISTRY & VALUES
-   Imported and re-exported from dedicated ./abilities.js module.
-   ========================================================================== */
+// SECTION: ABILITY REGISTRY
 import { ABILITIES, ABILITY_VALUES } from './abilities.js';
 export { ABILITIES, ABILITY_VALUES };
 
-
-/* ==========================================================================
-   SECTION 6: UNIT & FACTION REGISTRY
-   Base stats, ability assignments, and cost/value metrics.
-   ========================================================================== */
+// SECTION: UNIT & FACTION REGISTRY
 export const PIECE_TYPES = {
   ashAshTyrant: UNIT_REGISTRY.ashAshTyrant.stats,
   ashAshblade: UNIT_REGISTRY.ashAshblade.stats,
@@ -549,11 +500,7 @@ export const PIECE_VALUES = {
   snowSoulLinker: UNIT_REGISTRY.snowSoulLinker.value
 };
 
-/* ==========================================================================
-   SECTION 7: MAP GENERATION & ASCENSION LOGIC
-   Default starting layouts, territory parsing, and the dynamic buffs 
-   granted by the Shrine Ascension system.
-   ========================================================================== */
+// SECTION: MAP GENERATION & ASCENSION LOGIC
 export const SHAPES = {
   bottomLayout: [
     [9, 0, "snowFrostLord"],
@@ -589,7 +536,6 @@ export const SHAPES = {
 };
 
 export const ASCENSION_CHOICES = {
-  // ─── Reworked Unit-Keyed Ascensions (Non-Leaders) ─────────────────────────
   snowSoulLinker: {
     unitName: "Soul Linker",
     A: {
@@ -892,7 +838,6 @@ export const ABILITY_DESCRIPTIONS = {
   PermafrostPlating: 'Veteran Passive: Yeti permanently gains +1 Defence.',
   WispEnhancement: 'Veteran Passive: Existing and summoned Ice Wisps gain +1 HP, +1 Defence, and 1 Strength (allowing attacks).',
   SoulAnchor: 'Veteran Passive: Fate Link lasts +1 turn (5 turns total) and Cold Snap heals +1 extra HP (3 HP total).',
-  GlacialFortress: 'Veteran Passive: Ice Weaver gains +1 Defence while any Glacial Wall is active, and cast walls last 8 turns instead of 6.',
   ExecutionersChill: 'Veteran Passive: Predator\'s Instinct bonus damage increases to +1.5 and Chain of Death deals 1.5 damage.',
   EyeOfTheBlizzard: 'Veteran Passive: Frost Shower radius increases from 1.5 to 2.0 tiles.',
   HeartOfTheInferno: 'Veteran Passive: Fire Storm radius increases from 1.5 to 2.0 tiles, and Heat Wave aura burn increases from 0.5 to 1.0 damage.',
@@ -924,4 +869,3 @@ export const PASSIVE_DESCRIPTIONS = {
 };
 
 export { UNIT_REGISTRY, getUnit } from './units/registry.js';
-

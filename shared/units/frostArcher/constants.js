@@ -1,6 +1,4 @@
-/**
- * Frost Archer (snowFrostArcher) Stats & Metadata
- */
+// SECTION: STATS & METADATA
 export const FROST_ARCHER_STATS = {
   key: "snowFrostArcher",
   name: "Frost Archer",
@@ -13,6 +11,7 @@ export const FROST_ARCHER_STATS = {
   }
 };
 
+// SECTION: ASSET & VALUE CONSTANTS
 export const FROST_ARCHER_IMAGE = "units/frostArcher.webp";
 export const FROST_ARCHER_VALUE = 450;
 export const FROST_ARCHER_PASSIVE_DESCRIPTION =

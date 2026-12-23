@@ -1,19 +1,24 @@
+// SECTION: IMPORTS
 import { randomInt } from 'node:crypto';
 import { initializeApp, getApps, getApp, cert } from 'firebase-admin/app';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
+
 class HttpsError extends Error {
   constructor(code, message) {
     super(message);
     this.code = code;
   }
 }
+
 import * as Logic from '../shared/logic.js';
 import * as C from '../shared/constants.js';
 import * as E from '../shared/utils.js';
 import { applyGameAction } from '../shared/actions.js';
 import { parseGameState, serializeGameState } from './gameState.js';
 
+// SECTION: FIRESTORE SINGLETON
 let dbInstance = null;
+
 function getDb() {
   if (!dbInstance) {
     if (!getApps().length) {
@@ -29,28 +34,25 @@ function getDb() {
   }
   return dbInstance;
 }
+
 if (process.env.FIREBASE_SERVICE_ACCOUNT && !getApps().length) {
   getDb();
 }
+
+// SECTION: ROOM CONFIG
 const ROOM_WORDS = ['FROST', 'EMBER'];
 const INVITE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const VALID_CODE = /^(FROST|EMBER)-(?:\d{3}|[A-HJ-KM-NP-Z2-9]{4}-[A-HJ-KM-NP-Z2-9]{4})$/;
 const VALID_FACTIONS = new Set(['snow', 'ash']);
 const ALLOWED_ACTIONS = new Set([
-  'MOVE',
-  'ABILITY',
-  'HANDLE_CLICK',
-  'CANCEL_TARGETING',
-  'ASCENSION_CHOICE',
-  'CANCEL_ASCENSION',
-  'SACRIFICE',
-  'RELEASE',
-  'DESPAWN',
-  'TIMEOUT'
+  'MOVE', 'ABILITY', 'HANDLE_CLICK', 'CANCEL_TARGETING',
+  'ASCENSION_CHOICE', 'CANCEL_ASCENSION', 'SACRIFICE', 'RELEASE',
+  'DESPAWN', 'TIMEOUT'
 ]);
 const INACTIVITY_TIMEOUT_MS = 90_000;
 const LOBBY_WAIT_TIMEOUT_MS = 180_000;
 
+// SECTION: AUTH & VALIDATION
 function requireAuth(request) {
   if (!request.auth?.uid) {
     throw new HttpsError('unauthenticated', 'Authentication is required.');
@@ -73,6 +75,7 @@ function normalizePlayerId(value, uid) {
   return value;
 }
 
+// SECTION: ROOM CODE GENERATION
 function generateRoomCode() {
   const suffix = Array.from(
     { length: 8 },
@@ -86,6 +89,7 @@ function roomTtl(status) {
   return Timestamp.fromMillis(Date.now() + hours * 60 * 60 * 1000);
 }
 
+// SECTION: INITIAL STATE
 function createInitialState() {
   const state = {};
   Logic.initGameState(state);
@@ -95,6 +99,7 @@ function createInitialState() {
   return state;
 }
 
+// SECTION: PLAYER HELPERS
 function playerForUid(room, uid) {
   return (room.players || []).find((player) => player.uid === uid) || null;
 }
@@ -105,6 +110,7 @@ function assertParticipant(room, uid) {
   return player;
 }
 
+// SECTION: PUBLIC SUMMARY
 function publicSummary(room) {
   const host = (room.players || []).find((player) => player.uid === room.hostUid) || room.players?.[0];
   return {
@@ -134,6 +140,7 @@ function clientRoom(room) {
   };
 }
 
+// SECTION: CREATE ROOM
 async function createRoom(uid, input) {
   const playerId = normalizePlayerId(input.playerId, uid);
   const preferredFaction = VALID_FACTIONS.has(input.preferredFaction) ? input.preferredFaction : null;
@@ -180,6 +187,7 @@ async function createRoom(uid, input) {
   throw new HttpsError('resource-exhausted', 'Could not allocate a realm code. Try again.');
 }
 
+// SECTION: JOIN ROOM
 async function joinRoom(uid, input) {
   const roomId = normalizeCode(input.roomId);
   const playerId = normalizePlayerId(input.playerId, uid);
@@ -227,6 +235,7 @@ async function joinRoom(uid, input) {
   });
 }
 
+// SECTION: QUICK MATCH
 async function quickMatch(uid, input) {
   const summaries = await getDb().collection('roomSummaries')
     .where('status', '==', 'WAITING')
@@ -250,6 +259,7 @@ async function quickMatch(uid, input) {
   return { ...created, matched: false, isHost: true };
 }
 
+// SECTION: SELECT FACTION
 async function selectFaction(uid, input) {
   const roomId = normalizeCode(input.roomId);
   if (!VALID_FACTIONS.has(input.faction)) {
@@ -303,6 +313,7 @@ async function selectFaction(uid, input) {
   });
 }
 
+// SECTION: SERVER CLOCK
 function applyServerClock(room, state, now) {
   if (!state.gameStarted || state.gameOver || !room.turnStartedAt || now < room.turnStartedAt) return;
   const elapsed = Math.max(0, (now - room.turnStartedAt) / 1000);
@@ -311,6 +322,7 @@ function applyServerClock(room, state, now) {
   state.timers[team] = Math.max(0, Math.round(((state.timers[team] || 0) - elapsed) * 1000) / 1000);
 }
 
+// SECTION: DISPATCH ACTION
 async function dispatchAction(uid, input) {
   const roomId = normalizeCode(input.roomId);
   const actionType = input.actionType;
@@ -318,6 +330,7 @@ async function dispatchAction(uid, input) {
   if (!ALLOWED_ACTIONS.has(actionType)) {
     throw new HttpsError('invalid-argument', 'Unsupported game action.');
   }
+
   const roomRef = getDb().collection('rooms').doc(roomId);
   return getDb().runTransaction(async (transaction) => {
     const snapshot = await transaction.get(roomRef);
@@ -336,6 +349,7 @@ async function dispatchAction(uid, input) {
       throw new HttpsError('failed-precondition', 'Battle countdown is still active.');
     }
     applyServerClock(room, state, now);
+
     if (actionType === 'TIMEOUT') {
       const victim = state.currentTurn;
       if ((state.timers?.[victim] ?? 1) > 0) {
@@ -552,6 +566,7 @@ async function dispatchAction(uid, input) {
   });
 }
 
+// SECTION: LEAVE ROOM
 async function leaveRoom(uid, input) {
   const roomId = normalizeCode(input.roomId);
   const roomRef = getDb().collection('rooms').doc(roomId);
@@ -604,6 +619,7 @@ async function leaveRoom(uid, input) {
   });
 }
 
+// SECTION: HEARTBEAT
 async function heartbeat(uid, input) {
   const roomId = normalizeCode(input.roomId);
   const roomRef = getDb().collection('rooms').doc(roomId);
@@ -621,6 +637,7 @@ async function heartbeat(uid, input) {
   });
 }
 
+// SECTION: DISBAND ROOM
 async function disbandRoom(uid, input) {
   const roomId = normalizeCode(input.roomId);
   const roomRef = getDb().collection('rooms').doc(roomId);
@@ -657,6 +674,7 @@ async function disbandRoom(uid, input) {
   });
 }
 
+// SECTION: CHECK STATUS
 async function checkStatus(uid, input) {
   const roomId = normalizeCode(input.roomId);
   const snapshot = await getDb().collection('rooms').doc(roomId).get();
@@ -673,6 +691,7 @@ async function checkStatus(uid, input) {
   };
 }
 
+// SECTION: HANDLER
 export async function handleRoomCommand(uid, input) {
   const data = input && typeof input === 'object' ? input : {};
   switch (data.command) {
@@ -689,6 +708,7 @@ export async function handleRoomCommand(uid, input) {
   }
 }
 
+// SECTION: CLEANUP STALE ROOMS
 export async function runCleanupStaleRooms() {
   const firestore = getDb();
   const baseQuery = firestore.collection('rooms')

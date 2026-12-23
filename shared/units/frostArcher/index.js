@@ -1,3 +1,4 @@
+// SECTION: IMPORTS
 import {
   FROST_ARCHER_STATS,
   FROST_ARCHER_IMAGE,
@@ -7,6 +8,7 @@ import {
 
 import { FrostShowerAbility, FROST_SHOWER_VALUES } from "./ability.js";
 
+// SECTION: UNIT EXPORT
 export const FrostArcherUnit = {
   key: "snowFrostArcher",
   team: "snow",

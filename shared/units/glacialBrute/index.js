@@ -1,3 +1,4 @@
+// SECTION: IMPORTS
 import {
   GLACIAL_BRUTE_STATS,
   GLACIAL_BRUTE_IMAGE,
@@ -7,6 +8,7 @@ import {
 
 import { ChainOfDeathAbility, CHAIN_OF_DEATH_VALUES } from "./ability.js";
 
+// SECTION: UNIT EXPORT
 export const GlacialBruteUnit = {
   key: "snowGlacialBrute",
   team: "snow",

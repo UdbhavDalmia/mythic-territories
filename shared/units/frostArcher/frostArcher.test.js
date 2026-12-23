@@ -1,9 +1,11 @@
+// SECTION: IMPORTS
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { FrostArcherUnit } from './index.js';
 import { ASCENSION_CHOICES, PIECE_TYPES } from '../../constants.js';
 import { executeAscensionChoice } from '../../ascension.js';
 
+// SECTION: REGISTRATION TESTS
 describe('Frost Archer Unit (snowFrostArcher)', () => {
   it('registers with key snowFrostArcher, name Frost Archer, and updated stats', () => {
     assert.equal(FrostArcherUnit.key, 'snowFrostArcher');
@@ -18,6 +20,7 @@ describe('Frost Archer Unit (snowFrostArcher)', () => {
     });
   });
 
+  // SECTION: FROST SHOWER TESTS
   it('Frost Shower deals 4 base damage minus Def and sets Frost territory without pushing', () => {
     const sf = { id: 'sf1', key: 'snowFrostArcher', team: 'snow', row: 4, col: 2, currentHp: 7, maxHp: 7 };
     const e1 = { id: 'e1', key: 'ashAshblade', team: 'ash', row: 4, col: 5, def: 1, currentHp: 6, maxHp: 6 };
@@ -27,14 +30,15 @@ describe('Frost Archer Unit (snowFrostArcher)', () => {
 
     FrostArcherUnit.abilities.FrostShower.effect(sf, { r: 4, c: 5 }, gs);
 
-    assert.equal(e1.currentHp, 3); // 6 - (4 - 1)
-    assert.equal(e1.col, 5); // no pushback
-    assert.equal(e2.currentHp, 5); // 7 - (4 - 2)
-    assert.equal(e2.row, 5); // no pushback
-    assert.equal(e2.col, 5); // no pushback
+    assert.equal(e1.currentHp, 3);
+    assert.equal(e1.col, 5);
+    assert.equal(e2.currentHp, 5);
+    assert.equal(e2.row, 5);
+    assert.equal(e2.col, 5);
     assert.equal(territory[4][5], 'snow');
   });
 
+  // SECTION: ASCENSION TESTS
   it('executes Tailwind of Winter and Biting Crosswind ascension paths', () => {
     assert.equal(ASCENSION_CHOICES.snowFrostArcher.A.key, 'TailwindOfWinter');
     assert.equal(ASCENSION_CHOICES.snowFrostArcher.B.key, 'BitingCrosswind');
@@ -52,8 +56,8 @@ describe('Frost Archer Unit (snowFrostArcher)', () => {
     executeAscensionChoice(gsA, 'PathA');
     assert.equal(gsA.pieces[1].agility, 1.9);
     assert.equal(gsA.pieces[1].range, 4.0);
-    assert.equal(gsA.pieces[2].agility, 1.8); // Frost Lord excluded
-    assert.equal(gsA.pieces[3].agility, 1.3); // Melee excluded
+    assert.equal(gsA.pieces[2].agility, 1.8);
+    assert.equal(gsA.pieces[3].agility, 1.3);
 
     const gsB = {
       pendingAscension: { sacrificedPieceId: 'sf1', sacrificedPieceKey: 'snowFrostArcher', team: 'snow' },

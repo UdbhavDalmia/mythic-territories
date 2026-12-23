@@ -1,10 +1,10 @@
 const firebaseConfig = {
-  apiKey: "AIzaSyBH4ou269wl4qEWsKqdl9a01ewNnuAbHdk",
-  authDomain: "mythic-territories-game.firebaseapp.com",
-  projectId: "mythic-territories-game",
-  storageBucket: "mythic-territories-game.firebasestorage.app",
-  messagingSenderId: "756860123760",
-  appId: "1:756860123760:web:f3220ee8a61744a87cd2b5"
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyBH4ou269wl4qEWsKqdl9a01ewNnuAbHdk",
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "mythic-territories-game.firebaseapp.com",
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "mythic-territories-game",
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "mythic-territories-game.firebasestorage.app",
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "756860123760",
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || "1:756860123760:web:f3220ee8a61744a87cd2b5"
 };
 
 let appInstance = null;

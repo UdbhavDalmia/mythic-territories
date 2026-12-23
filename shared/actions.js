@@ -1,18 +1,7 @@
+// SECTION: IMPORTS
 import * as Logic from './logic.js';
 
-/**
- * Shared rules-engine action dispatcher used by client (Game.jsx), server
- * (server/functions.js), and AI engine (shared/ai/engine.js).
- *
- * Keeps animation flags, auth/permission checks, HttpsError throwing, and
- * TOGGLE_TEST_MODE image handling out of the shared layer.
- *
- * @param {Object} state - Mutable rules game state.
- * @param {string} type - Action type string (MOVE, ABILITY, HANDLE_CLICK, etc.).
- * @param {Object} [data={}] - Action payload.
- * @param {Object} [hooks={}] - Optional `{ before, after }` callbacks.
- * @returns {{ turnEnded: boolean, ascensionPending: boolean, gameOver: boolean }}
- */
+// SECTION: APPLY GAME ACTION
 export function applyGameAction(state, type, data = {}, hooks = {}) {
   if (!state) {
     return { turnEnded: false, ascensionPending: false, gameOver: false };
@@ -25,6 +14,7 @@ export function applyGameAction(state, type, data = {}, hooks = {}) {
   const find = (id) => (state.pieces || []).find((x) => x && x.id === id);
   let turnEnded = false;
 
+  // SECTION: ACTION DISPATCH
   switch (type) {
     case 'SELECT_PIECE': {
       if (state.pendingHitAndRun) break;
@@ -99,6 +89,7 @@ export function applyGameAction(state, type, data = {}, hooks = {}) {
       break;
   }
 
+  // SECTION: POST-ACTION TURN RESOLUTION
   let ascensionPending = false;
   if (turnEnded && !state.gameOver) {
     ascensionPending = Boolean(Logic.checkAscensionReady(state));
@@ -110,7 +101,7 @@ export function applyGameAction(state, type, data = {}, hooks = {}) {
   }
 
   const result = {
-    turnEnded: Boolean(turnEnded),
+    turnEnded,
     ascensionPending,
     gameOver: Boolean(state.gameOver)
   };

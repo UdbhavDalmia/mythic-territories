@@ -1,6 +1,4 @@
-/**
- * Ash Mimic (ashAshMimic) & Ash Clone (ashAshClone) Stats & Metadata
- */
+// SECTION: STATS & METADATA
 export const ASH_MIMIC_STATS = {
   key: "ashAshMimic",
   name: "Ash Mimic",
@@ -21,6 +19,7 @@ export const ASH_CLONE_STATS = {
   veteranAbility: null
 };
 
+// SECTION: ASSET & VALUE CONSTANTS
 export const ASH_MIMIC_IMAGE = "units/ashMimic.webp";
 export const ASH_MIMIC_VALUE = 150;
 export const ASH_MIMIC_ROLE = "Shaper";

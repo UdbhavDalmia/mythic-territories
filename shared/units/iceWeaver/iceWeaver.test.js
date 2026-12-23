@@ -11,9 +11,8 @@ describe('Ice Weaver Unit Domain Tests', () => {
     assert.equal(IceWeaverUnit.team, 'snow');
     assert.equal(IceWeaverUnit.stats.stats.hp, 8);
     assert.equal(IceWeaverUnit.stats.ability.key, 'GlacialWall');
-    assert.equal(IceWeaverUnit.stats.veteranAbility.key, 'GlacialFortress');
+    assert.equal(IceWeaverUnit.stats.veteranAbility.key, 'GlacialWall');
     assert.ok(IceWeaverUnit.abilityValues.GlacialWall);
-    assert.ok(IceWeaverUnit.abilityValues.GlacialFortress);
     assert.ok(IceWeaverUnit.descriptions.GlacialWall);
   });
 
@@ -63,8 +62,7 @@ describe('Ice Weaver Unit Domain Tests', () => {
       setCurrentState: (state, s) => { s.currentState = state; },
       flash: () => {},
       deselectPiece: (s) => { s.selectedPiece = null; s.currentState = GameState.PLAYER_TURN; },
-      emit: (s, ev) => emitted.push(ev),
-      updateBoardMap: () => {}
+      emit: (s, ev) => emitted.push(ev)
     };
 
     // rawRow/rawCol are converted via raw - 0.5
@@ -110,8 +108,7 @@ describe('Ice Weaver Unit Domain Tests', () => {
       setCurrentState: (state, s) => { s.currentState = state; },
       flash: () => {},
       deselectPiece: (s) => { s.selectedPiece = null; s.currentState = GameState.PLAYER_TURN; },
-      emit: () => {},
-      updateBoardMap: () => {}
+      emit: () => {}
     };
 
     executeGlacialWallPlacement(5.5, 6.5, gs, deps); // p1 = (5, 6)

@@ -1,9 +1,7 @@
-/**
- * Zero-dependency shared combat, shield, debuff, and deterministic RNG helpers.
- * Imported by utils.js, logic.js, and unit ability modules without circular dependencies.
- */
+// SECTION: IMPORTS
 import { invalidateStatCache, markVoronoiDirty } from './stateCache.js';
 
+// SECTION: DETERMINISTIC RNG
 export function nextRandom(gs) {
   if (gs && Array.isArray(gs._rngQueue) && gs._rngQueue.length > 0) {
     return gs._rngQueue.shift();
@@ -14,79 +12,71 @@ export function nextRandom(gs) {
   return (seed % 100000) / 100000;
 }
 
+// SECTION: SHIELD ABSORPTION
 export function applyShieldAbsorption(defender, incomingDmg, gameState, { mutate = true } = {}) {
   if (!defender || incomingDmg <= 0 || !Array.isArray(gameState?.shields)) {
     return { remainingDmg: Math.max(0, incomingDmg), absorbed: 0 };
   }
 
-  const matchingIndices = [];
-  for (let i = 0; i < gameState.shields.length; i++) {
-    if (gameState.shields[i]?.pieceId === defender.id) {
-      matchingIndices.push(i);
-    }
-  }
-  if (matchingIndices.length === 0) {
-    return { remainingDmg: incomingDmg, absorbed: 0 };
-  }
-
-  // Temporary shields absorb before permanent Ascension shields
-  matchingIndices.sort((ia, ib) => {
-    const sa = gameState.shields[ia];
-    const sb = gameState.shields[ib];
-    return (sa.permanent ? 1 : 0) - (sb.permanent ? 1 : 0);
-  });
-
   let remaining = incomingDmg;
   let totalAbsorbed = 0;
-  const depletedIndices = new Set();
+  const depletedIndices = [];
 
-  for (const idx of matchingIndices) {
-    if (remaining <= 0) break;
-    const shield = gameState.shields[idx];
-    const defaultHp = shield.name === "ObsidianPillarShield" ? 2 : 1;
-    const shieldHp = typeof shield.hp === "number" ? shield.hp : defaultHp;
-    if (shieldHp <= 0) continue;
-
-    const absorbed = Math.min(remaining, shieldHp);
+  // SECTION: TEMPORARY SHIELDS FIRST (two-pass avoids sort)
+  for (let i = 0; i < gameState.shields.length && remaining > 0; i++) {
+    const shield = gameState.shields[i];
+    if (shield?.pieceId !== defender.id || shield.permanent) continue;
+    const absorbed = Math.min(remaining, shield.hp ?? 1);
     remaining = Math.max(0, Math.round((remaining - absorbed) * 10) / 10);
     totalAbsorbed = Math.round((totalAbsorbed + absorbed) * 10) / 10;
-
     if (mutate) {
-      shield.hp = Math.max(0, Math.round((shieldHp - absorbed) * 10) / 10);
-      if (shield.hp <= 0) {
-        depletedIndices.add(idx);
-        if (shield.name === "ObsidianPillarShield" || shield.onBreak === "magmaShards") {
-          gameState.specialTerrains = gameState.specialTerrains || [];
-          gameState.specialTerrains.push({
-            row: defender.row,
-            col: defender.col,
-            type: "magmaShards",
-            duration: 2,
-            age: 0
-          });
-          gameState.events = gameState.events || [];
-          gameState.events.push({
-            type: "ANIMATION",
-            name: "ObsidianShatter",
-            r: defender.row,
-            c: defender.col
-          });
-        }
-      }
+      shield.hp = Math.max(0, Math.round((shield.hp - absorbed) * 10) / 10);
+      if (shield.hp <= 0) depletedIndices.push(i);
     }
   }
 
-  if (mutate && depletedIndices.size > 0) {
-    gameState.shields = gameState.shields.filter((_, i) => !depletedIndices.has(i));
+  // SECTION: PERMANENT SHIELDS SECOND
+  for (let i = 0; i < gameState.shields.length && remaining > 0; i++) {
+    const shield = gameState.shields[i];
+    if (shield?.pieceId !== defender.id || !shield.permanent) continue;
+    const absorbed = Math.min(remaining, shield.hp ?? 1);
+    remaining = Math.max(0, Math.round((remaining - absorbed) * 10) / 10);
+    totalAbsorbed = Math.round((totalAbsorbed + absorbed) * 10) / 10;
+    if (mutate) {
+      shield.hp = Math.max(0, Math.round((shield.hp - absorbed) * 10) / 10);
+      if (shield.hp <= 0) depletedIndices.push(i);
+    }
+  }
+
+  // SECTION: DEPLETED SHIELD SIDE EFFECTS
+  if (mutate && depletedIndices.length > 0) {
+    for (let i = depletedIndices.length - 1; i >= 0; i--) {
+      const shield = gameState.shields[depletedIndices[i]];
+      if (shield.name === "ObsidianPillarShield" || shield.onBreak === "magmaShards") {
+        gameState.specialTerrains = gameState.specialTerrains || [];
+        gameState.specialTerrains.push({
+          row: defender.row,
+          col: defender.col,
+          type: "magmaShards",
+          duration: 2,
+          age: 0
+        });
+        gameState.events = gameState.events || [];
+        gameState.events.push({
+          type: "ANIMATION",
+          name: "ObsidianShatter",
+          r: defender.row,
+          c: defender.col
+        });
+      }
+      gameState.shields.splice(depletedIndices[i], 1);
+    }
   }
 
   return { remainingDmg: remaining, absorbed: totalAbsorbed };
 }
 
-/**
- * Computes effective pushback distance after resistance for heavier units.
- * Steadfast units resist all pushback (0). Units with Control >= 1.0 resist 1 tile.
- */
+// SECTION: PUSHBACK DISTANCE
 export function getPushbackDistance(target, baseDistance, gs) {
   if (!target || baseDistance <= 0) return 0;
   if (target.key === "snowYeti" || target.isSteadfast || target.hasPermanentSteadfast) return 0;
@@ -94,10 +84,10 @@ export function getPushbackDistance(target, baseDistance, gs) {
   if (gs?.factionPassives?.[target.team]?.ascension?.GlacialSpread) {
     ctrl += 0.1;
   }
-  if (ctrl >= 1.0) return Math.max(0, baseDistance - 1);
-  return baseDistance;
+  return ctrl >= 1.0 ? Math.max(0, baseDistance - 1) : baseDistance;
 }
 
+// SECTION: ABILITY DAMAGE
 export function applyAbilityDamage(target, amount, gameState, { bypassShields = false, mirrorFateLink = true } = {}) {
   if (!target || amount <= 0) return { actualDmg: 0, absorbed: 0 };
   if (
@@ -128,10 +118,10 @@ export function applyAbilityDamage(target, amount, gameState, { bypassShields = 
   }
 
   if (mirrorFateLink && actualDmg > 0 && Array.isArray(gameState?.fateLinks) && Array.isArray(gameState?.pieces)) {
-    gameState.fateLinks.forEach((fl) => {
-      if (fl.sourceId !== target.id) return;
+    for (const fl of gameState.fateLinks) {
+      if (fl.sourceId !== target.id) continue;
       const boundEnemy = gameState.pieces.find((p) => p.id === fl.targetId);
-      if (!boundEnemy) return;
+      if (!boundEnemy) continue;
       applyAbilityDamage(boundEnemy, actualDmg, gameState, { bypassShields: true, mirrorFateLink: false });
       gameState.events = gameState.events || [];
       gameState.events.push({
@@ -140,7 +130,7 @@ export function applyAbilityDamage(target, amount, gameState, { bypassShields = 
         sourceId: target.id,
         targetId: boundEnemy.id
       });
-    });
+    }
   }
 
   if (actualDmg > 0 || absorbed > 0) {
@@ -150,12 +140,7 @@ export function applyAbilityDamage(target, amount, gameState, { bypassShields = 
   return { actualDmg, absorbed };
 }
 
-/**
- * Centralized debuff application pipeline.
- * - Checks Snow's Permafrost Anchor (10% chance to resist Ash team debuffs).
- * - If a debuff lands from Ash and Soul Tax is active, deals 1 unavoidable damage.
- * Returns true if the debuff landed, false if resisted or invalid.
- */
+// SECTION: DEBUFF APPLICATION
 export function applyDebuffToPiece(target, sourceTeam, debuffSpec = {}, gs) {
   if (!target || !gs) return false;
   if (typeof target.currentHp === "number" && target.currentHp <= 0) return false;
@@ -211,7 +196,6 @@ export function applyDebuffToPiece(target, sourceTeam, debuffSpec = {}, gs) {
     });
   }
 
-  // Soul Tax: Enemies newly debuffed by Ash take 0.5 unavoidable damage (ignores refreshes; bypasses Defence and Shields)
   if (
     !isRefresh &&
     sourceTeam === "ash" &&
@@ -230,7 +214,7 @@ export function applyDebuffToPiece(target, sourceTeam, debuffSpec = {}, gs) {
   return true;
 }
 
-// Late-bound stat accessors registered by utils.js to prevent circular ESM imports
+// SECTION: SAFE STAT ACCESSORS (late-bound to avoid circular imports)
 let _statHelpers = {
   getEffectiveDefense: null,
   getEffectiveStrength: null

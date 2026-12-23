@@ -1,22 +1,21 @@
-/**
- * Frost Lord Unit Module Manifest (Pure JS / Shared Contract)
- */
-import { 
-  FROST_LORD_STATS, 
-  FROST_LORD_IMAGE, 
-  FROST_LORD_VALUE, 
-  FROST_LORD_PASSIVE_DESCRIPTION 
+// SECTION: IMPORTS
+import {
+  FROST_LORD_STATS,
+  FROST_LORD_IMAGE,
+  FROST_LORD_VALUE,
+  FROST_LORD_PASSIVE_DESCRIPTION
 } from './constants.js';
 
-import { 
-  FrostfallBlessingAbility, 
-  FROSTFALL_BLESSING_VALUES, 
+import {
+  FrostfallBlessingAbility,
+  FROSTFALL_BLESSING_VALUES,
   HELP_FROM_ABOVE_VALUES,
   handleHelpFromAboveLethal,
   isHelpFromAboveInvulnerable,
   getFrostLordDynamicStats
 } from './ability.js';
 
+// SECTION: UNIT EXPORT
 export const FrostLordUnit = {
   key: "snowFrostLord",
   team: "snow",

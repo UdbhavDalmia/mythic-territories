@@ -1,3 +1,4 @@
+// SECTION: IMPORTS
 import {
   BLOOD_WING_STATS,
   BLOOD_WING_IMAGE,
@@ -12,6 +13,7 @@ import {
   COILED_STRIKE_VALUES
 } from "./ability.js";
 
+// SECTION: UNIT EXPORT
 export const BloodWingUnit = {
   key: "ashBloodWing",
   team: "ash",

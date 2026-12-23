@@ -163,8 +163,8 @@ function pushAbilityActions(piece, gs, actions) {
     return;
   }
 
-  // GlacialWall / GlacialFortress: composite action = activate + 3 HANDLE_CLICKs
-  if (abilityKey === 'GlacialWall' || abilityKey === 'GlacialFortress') {
+  // GlacialWall: composite action = activate + 3 HANDLE_CLICKs
+  if (abilityKey === 'GlacialWall') {
     const range = ability.range || 1.5;
     const minR = Math.max(0, Math.floor(piece.row - range));
     const maxR = Math.min(C.ROWS - 1, Math.ceil(piece.row + range));

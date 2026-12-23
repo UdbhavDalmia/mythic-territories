@@ -1,14 +1,7 @@
-/**
- * Glacial Brute Abilities
- * - Active: ChainOfDeath (Pull 1 tile, 1.5 damage, Root 1 turn)
- */
-
+// SECTION: IMPORTS
 import { applyAbilityDamage, applyDebuffToPiece, getPushbackDistance } from "../../combatHelpers.js";
 
-const BOARD_ROWS = 10;
-const BOARD_COLS = 10;
-const inBounds = (r, c) => r >= 0 && r < BOARD_ROWS && c >= 0 && c < BOARD_COLS;
-
+// SECTION: CONSTANTS
 export const CHAIN_OF_DEATH_VALUES = {
   cooldown: 5,
   range: 3.5,
@@ -16,29 +9,49 @@ export const CHAIN_OF_DEATH_VALUES = {
   rootDuration: 1
 };
 
+const BOARD_ROWS = 10;
+const BOARD_COLS = 10;
+const inBounds = (r, c) => r >= 0 && r < BOARD_ROWS && c >= 0 && c < BOARD_COLS;
+
+// SECTION: LOCAL HELPER
 function getPieceAt(r, c, pieces = []) {
-  return pieces.find((p) => Math.hypot(p.row - r, p.col - c) < 0.7) || null;
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    if (p && Math.hypot(p.row - r, p.col - c) < 0.7) return p;
+  }
+  return null;
 }
 
 function isDestinationBlocked(r, c, gs) {
   if (!inBounds(r, c)) return true;
   if (getPieceAt(r, c, gs.pieces)) return true;
-  if ((gs.voidSquares || []).some((v) => Math.hypot(v.row - r, v.col - c) < 0.6)) return true;
-  if ((gs.specialTerrains || []).some((st) => st.type === "crater" && Math.round(st.row) === Math.round(r) && Math.round(st.col) === Math.round(c))) return true;
-  return (gs.glacialWalls || []).some((w) => {
-    if (w.duration !== undefined && w.duration <= 0) return false;
+  const voids = gs.voidSquares || [];
+  for (let i = 0; i < voids.length; i++) {
+    const v = voids[i];
+    if (v && Math.hypot(v.row - r, v.col - c) < 0.6) return true;
+  }
+  const terrains = gs.specialTerrains || [];
+  for (let i = 0; i < terrains.length; i++) {
+    const st = terrains[i];
+    if (st && st.type === "crater" && Math.round(st.row) === Math.round(r) && Math.round(st.col) === Math.round(c)) return true;
+  }
+  const walls = gs.glacialWalls || [];
+  for (let i = 0; i < walls.length; i++) {
+    const w = walls[i];
+    if (!w || (w.duration !== undefined && w.duration <= 0)) continue;
     if (w.type === "glacialArc" && Array.isArray(w.points)) {
-      return w.points.some((pt) => Math.hypot(pt.row - r, pt.col - c) < 0.65);
+      for (let s = 0; s < w.points.length - 1; s++) {
+        const pt = w.points[s];
+        if (pt && Math.hypot(pt.row - r, pt.col - c) < 0.65) return true;
+      }
+      continue;
     }
-    return Math.hypot(w.row - r, w.col - c) < 0.65;
-  });
+    if (Math.hypot(w.row - r, w.col - c) < 0.65) return true;
+  }
+  return false;
 }
 
-/**
- * Active Ability: ChainOfDeath
- * Hurls a chained ice hook at an enemy within 3.5 tiles, pulling them 1 tile
- * toward Glacial Brute (if empty and unobstructed), dealing 1.5 damage, and Dazing them for 1 turn.
- */
+// SECTION: CHAIN OF DEATH ABILITY
 export const ChainOfDeathAbility = {
   name: "Chain of Death",
   cooldown: CHAIN_OF_DEATH_VALUES.cooldown,
@@ -50,11 +63,9 @@ export const ChainOfDeathAbility = {
     const enemy = getPieceAt(t.r, t.c, gs.pieces);
     if (!enemy || enemy.team === p.team) return;
 
-    // Deal 1.5 damage (+0.5 with Executioner's Chill Veteran)
     const chainDmg = CHAIN_OF_DEATH_VALUES.damage + ((p.isVeteran || p.isVeteranExecutionersChill) ? 0.5 : 0);
     applyAbilityDamage(enemy, chainDmg, gs);
 
-    // Pull in a continuous straight line toward Glacial Brute (stopping 1.0 unit in front)
     const fromR = enemy.row;
     const fromC = enemy.col;
     let pulled = false;
@@ -64,8 +75,9 @@ export const ChainOfDeathAbility = {
     const dist = Math.hypot(vecR, vecC);
     if (pullDist > 0 && dist > 1.4) {
       const moveDist = dist - 1.35;
-      const destR = Math.round((enemy.row + (vecR / dist) * moveDist) * 100) / 100;
-      const destC = Math.round((enemy.col + (vecC / dist) * moveDist) * 100) / 100;
+      const scale = moveDist / dist;
+      const destR = Math.round((enemy.row + vecR * scale) * 100) / 100;
+      const destC = Math.round((enemy.col + vecC * scale) * 100) / 100;
       if (!isDestinationBlocked(destR, destC, gs)) {
         enemy.row = destR;
         enemy.col = destC;
@@ -90,7 +102,6 @@ export const ChainOfDeathAbility = {
       toC: enemy.col
     };
 
-    // Apply Root for 1 turn
     applyDebuffToPiece(
       enemy,
       p.team,

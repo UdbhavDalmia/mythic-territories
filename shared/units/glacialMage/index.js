@@ -1,17 +1,19 @@
-import { 
-  GLACIAL_MAGE_STATS, 
-  GLACIAL_MAGE_IMAGE, 
-  GLACIAL_MAGE_VALUE, 
-  GLACIAL_MAGE_PASSIVE_DESCRIPTION 
+// SECTION: IMPORTS
+import {
+  GLACIAL_MAGE_STATS,
+  GLACIAL_MAGE_IMAGE,
+  GLACIAL_MAGE_VALUE,
+  GLACIAL_MAGE_PASSIVE_DESCRIPTION
 } from './constants.js';
 
-import { 
+import {
   GlacialFractureAbility,
-  GLACIAL_FRACTURE_VALUES, 
+  GLACIAL_FRACTURE_VALUES,
   WISP_ENHANCEMENT_VALUES,
   getGlacialMageDynamicStats
 } from './ability.js';
 
+// SECTION: UNIT EXPORT
 export const GlacialMageUnit = {
   key: "snowGlacialMage",
   team: "snow",

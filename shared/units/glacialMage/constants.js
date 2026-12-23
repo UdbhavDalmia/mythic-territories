@@ -1,6 +1,4 @@
-/**
- * Glacial Mage (snowGlacialMage) Stats & Metadata
- */
+// SECTION: STATS & METADATA
 export const GLACIAL_MAGE_STATS = {
   key: "snowGlacialMage",
   name: "Glacial Mage",
@@ -13,6 +11,7 @@ export const GLACIAL_MAGE_STATS = {
   }
 };
 
+// SECTION: ASSET & VALUE CONSTANTS
 export const GLACIAL_MAGE_IMAGE = "units/glacialMage.webp";
 export const GLACIAL_MAGE_VALUE = 500;
 export const GLACIAL_MAGE_PASSIVE_DESCRIPTION =

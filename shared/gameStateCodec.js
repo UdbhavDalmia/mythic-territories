@@ -1,5 +1,7 @@
+// SECTION: IMPORTS
 import * as C from './constants.js';
 
+// SECTION: SERIALIZABLE ARRAY FIELDS
 const ARRAY_FIELDS = [
   'territoryTrails', 'voidSquares', 'elementalCores', 'fateLinks',
   'TheReapersTolls', 'reignOfFires', 'frostfallBlessings',
@@ -9,12 +11,10 @@ const ARRAY_FIELDS = [
   'voidScarSquares', 'deathMeteors', 'shatterstrikeSteals', 'counterStances'
 ];
 
-/**
- * Serializes mutable game state into a compact JSON string, stripping circular
- * piece object references and UI/asset dictionaries while preserving ID links.
- */
+// SECTION: SERIALIZE
 export function serializeGameStatePayload(gs, { maxEvents = 20 } = {}) {
   if (!gs) return null;
+
   const trimmedPieces = (gs.pieces || []).map((piece) => {
     if (!piece) return piece;
     const { name, description, lore, ...rest } = piece;
@@ -98,10 +98,7 @@ export function serializeGameStatePayload(gs, { maxEvents = 20 } = {}) {
   });
 }
 
-/**
- * Rehydrates parsed state in place: rebuilds Sets, defaults array fields,
- * restores piece metadata/abilities, and re-links live piece references.
- */
+// SECTION: REHYDRATE
 export function rehydrateGameStateObject(state) {
   if (!state) return state;
 
@@ -181,6 +178,7 @@ export function rehydrateGameStateObject(state) {
   return state;
 }
 
+// SECTION: PARSE AND REHYDRATE
 export function parseAndRehydrateState(rawOrStr, { logError = false } = {}) {
   if (!rawOrStr) return null;
   try {

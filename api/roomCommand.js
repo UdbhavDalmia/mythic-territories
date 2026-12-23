@@ -1,3 +1,5 @@
+// SECTION: IMPORTS
+// SECTION: CORS CONFIG
 const ALLOWED_ORIGINS = new Set([
   'https://mythicterritories.web.app',
   'https://mythic-territories-game.firebaseapp.com',
@@ -9,10 +11,23 @@ const ALLOWED_ORIGINS = new Set([
   'http://127.0.0.1:5173'
 ]);
 
+// SECTION: AUTH CONFIG
 const FIREBASE_PROJECT_ID = 'mythic-territories-game';
 const FIREBASE_JWKS_URL = new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com');
 let jwksCache = null;
 
+// SECTION: STATUS CODE MAP
+const STATUS_MAP = {
+  unauthenticated: 401,
+  'permission-denied': 403,
+  'not-found': 404,
+  'invalid-argument': 400,
+  'failed-precondition': 412,
+  aborted: 409,
+  'resource-exhausted': 429
+};
+
+// SECTION: CORS HELPER
 function setCors(req, res) {
   const origin = req.headers?.origin;
   res.setHeader('Vary', 'Origin');
@@ -26,9 +41,9 @@ function setCors(req, res) {
   return !origin;
 }
 
+// SECTION: HANDLER
 export default async function handler(req, res) {
-  const originAllowed = setCors(req, res);
-  if (!originAllowed) {
+  if (!setCors(req, res)) {
     return res.status(403).json({ error: { message: 'Origin not allowed.' } });
   }
   if (req.method === 'OPTIONS') {
@@ -62,16 +77,7 @@ export default async function handler(req, res) {
     const result = await handleRoomCommand(uid, req.body);
     return res.status(200).json({ result });
   } catch (err) {
-    const statusMap = {
-      'unauthenticated': 401,
-      'permission-denied': 403,
-      'not-found': 404,
-      'invalid-argument': 400,
-      'failed-precondition': 412,
-      'aborted': 409,
-      'resource-exhausted': 429
-    };
-    const status = statusMap[err?.code] || 500;
+    const status = STATUS_MAP[err?.code] || 500;
     return res.status(status).json({
       error: {
         code: err?.code || 'internal',

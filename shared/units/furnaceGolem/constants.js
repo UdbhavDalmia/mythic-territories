@@ -1,6 +1,4 @@
-/**
- * Furnace Golem (ashFurnaceGolem) Stats & Metadata
- */
+// SECTION: STATS & METADATA
 export const FURNACE_GOLEM_STATS = {
   key: "ashFurnaceGolem",
   name: "Furnace Golem",
@@ -13,6 +11,7 @@ export const FURNACE_GOLEM_STATS = {
   }
 };
 
+// SECTION: ASSET & VALUE CONSTANTS
 export const FURNACE_GOLEM_IMAGE = "units/furnaceGolem.webp";
 export const FURNACE_GOLEM_VALUE = 300;
 export const FURNACE_GOLEM_PASSIVE_DESCRIPTION =

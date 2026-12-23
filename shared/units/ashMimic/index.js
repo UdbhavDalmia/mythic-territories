@@ -1,3 +1,4 @@
+// SECTION: IMPORTS
 import {
   ASH_MIMIC_STATS,
   ASH_CLONE_STATS,
@@ -9,6 +10,7 @@ import {
 
 import { ShadowProjectionAbility, SHADOW_PROJECTION_VALUES } from "./ability.js";
 
+// SECTION: UNIT EXPORT
 export const AshMimicUnit = {
   key: "ashAshMimic",
   team: "ash",

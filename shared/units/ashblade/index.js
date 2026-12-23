@@ -1,3 +1,4 @@
+// SECTION: IMPORTS
 import {
   ASHBLADE_STATS,
   ASHBLADE_IMAGE,
@@ -10,12 +11,14 @@ import {
   FADE_INTO_ASH_VALUES
 } from "./ability.js";
 
+// SECTION: TARGET CHECK
 export function isTargetLowHp(target) {
   if (!target || typeof target.currentHp !== "number") return false;
   const maxHp = target.maxHp || 1;
-  return target.currentHp > 0 && target.currentHp <= maxHp * CLOSING_STRIKE_VALUES.hpThresholdRatio;
+  return target.currentHp > 0 && target.currentHp * 2 <= maxHp;
 }
 
+// SECTION: UNIT EXPORT
 export const AshbladeUnit = {
   key: "ashAshblade",
   team: "ash",

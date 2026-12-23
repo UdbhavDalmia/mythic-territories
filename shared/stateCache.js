@@ -1,11 +1,4 @@
-/**
- * Shared rules-state hygiene and caching helpers.
- * - Defines UI-only render state keys so rules state, cloning, serialization,
- *   and AI search never touch animation/particle/log arrays.
- * - Stores transient per-state caches in a WeakMap so nothing enumerable is
- *   added to gameState objects and serialization/structuredClone stay clean.
- */
-
+// SECTION: RENDER STATE KEYS
 export const RENDER_STATE_KEYS = Object.freeze([
   'attackTexts',
   'markOfCinderSparks',
@@ -27,7 +20,7 @@ export const RENDER_STATE_KEYS = Object.freeze([
   'groundEffectParticles',
   'siphonParticles',
   'shrineParticles',
-  'messageHistory',
+  'messageHistory'
 ]);
 
 const RENDER_STATE_KEY_SET = new Set(RENDER_STATE_KEYS);
@@ -36,10 +29,7 @@ export function isRenderStateKey(key) {
   return RENDER_STATE_KEY_SET.has(key);
 }
 
-/**
- * Creates a fresh client-owned render state object containing all UI-only
- * animation, particle, vignette, and message history fields.
- */
+// SECTION: RENDER STATE FACTORY
 export function createRenderState() {
   return {
     attackTexts: [],
@@ -62,13 +52,11 @@ export function createRenderState() {
     groundEffectParticles: [],
     siphonParticles: [],
     shrineParticles: [],
-    messageHistory: [],
+    messageHistory: []
   };
 }
 
-/**
- * Removes any UI-only render keys from a rules state object in place.
- */
+// SECTION: STRIP RENDER STATE
 export function stripRenderState(gs) {
   if (!gs || typeof gs !== 'object') return gs;
   for (let i = 0; i < RENDER_STATE_KEYS.length; i++) {
@@ -78,11 +66,7 @@ export function stripRenderState(gs) {
   return gs;
 }
 
-// ============================================================================
-// WeakMap-backed per-state cache (board version, occupancy/blocker grid,
-// LOS cache, valid-moves cache, effective-stat memoization, Voronoi dirty flag)
-// ============================================================================
-
+// SECTION: WEAKMAP STATE CACHE
 const STATE_CACHE_MAP = new WeakMap();
 
 function createEmptyCache() {
@@ -90,28 +74,23 @@ function createEmptyCache() {
     boardVersion: 0,
     statVersion: 0,
     voronoiDirty: true,
-    // Spatial snapshot (occupancy + static blockers)
     spatialSig: '',
     occGrid: new Array(100).fill(null),
-    blockerGrid: new Uint8Array(100), // bit 1 = wall, bit 2 = void, bit 4 = crater
-    // Compact list of active obstacles (pieces + walls + voids + craters) for fast LOS checks
+    blockerGrid: new Uint8Array(100),
     obsCount: 0,
     obsR: new Float64Array(128),
     obsC: new Float64Array(128),
     obsId: new Int32Array(128),
-    obsKind: new Uint8Array(128), // 0 = piece, 1 = wall/void (ignoreTargetPiece=false), 2 = crater
+    obsKind: new Uint8Array(128),
     hasFractionalPiece: false,
     fractionalPieces: [],
     arcWalls: [],
     globalMoveSig: '',
-    // LOS cache keyed by packed string within current spatialSig
     losCache: new Map(),
-    // Valid moves cache keyed by pieceId -> { key, version, moves }
     moveCache: new Map(),
     moveSig: '',
-    // Effective stat memoization keyed by `${stat}:${pieceId}:${opponentId}`
     statSig: '',
-    statCache: new Map(),
+    statCache: new Map()
   };
 }
 
@@ -132,11 +111,7 @@ export function bumpRev(gs) {
   return next;
 }
 
-/**
- * Marks the board layout as modified (piece moved, added, removed, or
- * wall/void/crater changed). Invalidates LOS & spatial grids and flags
- * Voronoi as dirty.
- */
+// SECTION: VERSION INVALIDATION
 export function bumpBoardVersion(gs) {
   const cache = getStateCache(gs);
   if (!cache) return 0;
@@ -151,10 +126,6 @@ export function bumpBoardVersion(gs) {
   return cache.boardVersion;
 }
 
-/**
- * Marks effective stat caches as stale (turn change, debuff, boost, shield,
- * or HP/ascension change).
- */
 export function invalidateStatCache(gs) {
   const cache = getStateCache(gs);
   if (!cache) return 0;
@@ -165,9 +136,6 @@ export function invalidateStatCache(gs) {
   return cache.statVersion;
 }
 
-/**
- * Flags Voronoi territory as dirty without running polygon clipping.
- */
 export function markVoronoiDirty(gs) {
   if (!gs || typeof gs !== 'object') return;
   gs._voronoiDirty = true;
@@ -190,10 +158,7 @@ export function isVoronoiDirty(gs) {
   return !gs.voronoiData || !Array.isArray(gs.voronoiData.cells);
 }
 
-/**
- * Computes a fast compact signature for the current stat modifier state so
- * direct external mutations in tests or abilities never hit stale memo entries.
- */
+// SECTION: STAT SIGNATURE
 export function computeStatSignature(gs) {
   const pieces = gs?.pieces || [];
   let h = (gs?.turnCount || 0) * 31 + (gs?.currentTurn === 'ash' ? 17 : 7);
@@ -269,10 +234,7 @@ export function computeStatSignature(gs) {
   return `${v}:${h}`;
 }
 
-/**
- * Ensures the 10x10 occupancy and blocker grids on the state cache are fresh.
- * Returns null if gameState is missing.
- */
+// SECTION: SPATIAL GRID
 export function ensureSpatialGrid(gs) {
   const cache = getStateCache(gs);
   if (!cache) return null;
@@ -282,7 +244,6 @@ export function ensureSpatialGrid(gs) {
   const voids = gs.voidSquares || [];
   const terrains = gs.specialTerrains || [];
 
-  // Fast structural signature for board geometry
   let sig = cache.boardVersion * 1000003;
   sig = (sig * 31 + pieces.length) | 0;
   for (let i = 0; i < pieces.length; i++) {
@@ -413,14 +374,9 @@ export function ensureSpatialGrid(gs) {
   return cache;
 }
 
-/**
- * Memoizes a stat getter result per (statName, pieceId, opponentId) keyed on
- * the lightweight monotonically increasing revision counter `gs._rev`.
- * Avoids expensive full-state signature hashing on every stat read.
- */
+// SECTION: CACHED STAT ACCESSOR
 export function getCachedStat(gs, statName, piece, opponent, computeFn) {
   if (!gs || !piece || piece.id == null) return computeFn();
-  // Only cache when piece belongs to the active rules state revision
   if (gs._rev === undefined) return computeFn();
   const cache = getStateCache(gs);
   if (!cache) return computeFn();

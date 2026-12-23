@@ -1,3 +1,4 @@
+// SECTION: IMPORTS
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { BloodWingUnit } from './index.js';
@@ -6,6 +7,7 @@ import { executeAscensionChoice } from '../../ascension.js';
 import { getSynergyTier } from '../../utils.js';
 import { initGame, switchTurn } from '../../logic.js';
 
+// SECTION: REGISTRATION TESTS
 describe('Blood Wing Unit (ashBloodWing)', () => {
   it('registers with key ashBloodWing, name Blood Wing, and Tier-1 Brawler slot', () => {
     assert.equal(BloodWingUnit.key, 'ashBloodWing');
@@ -23,6 +25,7 @@ describe('Blood Wing Unit (ashBloodWing)', () => {
     assert.ok(SHAPES.topLayout.some(([r, c, k]) => r === 2 && c === 8 && k === 'ashBloodWing'));
   });
 
+  // SECTION: COILED STRIKE TESTS
   it('Coiled Strike charges after 2 non-attacking turns and grants +1.0 range', () => {
     const gs = {};
     initGame(gs);
@@ -30,19 +33,18 @@ describe('Blood Wing Unit (ashBloodWing)', () => {
     assert.ok(reaver);
     assert.equal(reaver.coiledCharges || 0, 0);
 
-    // 1st Ash turn without attacking
-    switchTurn(gs); // snow -> ash
-    switchTurn(gs); // ash -> snow
+    switchTurn(gs);
+    switchTurn(gs);
     assert.equal(reaver.coiledCharges, 1);
     assert.equal(BloodWingUnit.handlers.getDynamicStats(reaver), null);
 
-    // 2nd Ash turn without attacking -> Coiled Strike ready
-    switchTurn(gs); // snow -> ash
-    switchTurn(gs); // ash -> snow
+    switchTurn(gs);
+    switchTurn(gs);
     assert.equal(reaver.coiledCharges, 2);
     assert.deepEqual(BloodWingUnit.handlers.getDynamicStats(reaver), { rangeBonus: 1.0 });
   });
 
+  // SECTION: CINDER SWARM TESTS
   it('Cinder Swarm damages enemies in a 2.5-tile line and heals per enemy hit', () => {
     const reaver = { id: 'ar1', key: 'ashBloodWing', team: 'ash', row: 3, col: 3, currentHp: 4, maxHp: 6, isVeteran: true };
     const e1 = { id: 'e1', key: 'snowYeti', team: 'snow', row: 3, col: 4, currentHp: 11, maxHp: 11 };
@@ -51,11 +53,12 @@ describe('Blood Wing Unit (ashBloodWing)', () => {
 
     const res = BloodWingUnit.abilities.CinderSwarm.effect(reaver, { r: 3, c: 5 }, gs);
     assert.equal(res.hits, 2);
-    assert.equal(e1.currentHp, 9); // 11 - 2.0 (Veteran)
-    assert.equal(e2.currentHp, 5); // 7 - 2.0 (Veteran)
-    assert.equal(reaver.currentHp, 5.6); // 4 + 2 * 0.8
+    assert.equal(e1.currentHp, 9);
+    assert.equal(e2.currentHp, 5);
+    assert.equal(reaver.currentHp, 5.6);
   });
 
+  // SECTION: ASCENSION TESTS
   it('executes NightLunge and SiphoningEmbers ascension paths', () => {
     assert.equal(ASCENSION_CHOICES.ashBloodWing.A.key, 'NightLunge');
     assert.equal(ASCENSION_CHOICES.ashBloodWing.B.key, 'SiphoningEmbers');

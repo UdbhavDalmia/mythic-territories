@@ -1,9 +1,11 @@
+// SECTION: IMPORTS
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { GlacialBruteUnit, CHAIN_OF_DEATH_VALUES } from './index.js';
 import { ASCENSION_CHOICES, PIECE_TYPES } from '../../constants.js';
 import { executeAscensionChoice } from '../../ascension.js';
 
+// SECTION: REGISTRATION TESTS
 describe('Glacial Brute Unit (snowGlacialBrute)', () => {
   it('registers with key snowGlacialBrute, name Glacial Brute, and updated stats', () => {
     assert.equal(GlacialBruteUnit.key, 'snowGlacialBrute');
@@ -18,6 +20,7 @@ describe('Glacial Brute Unit (snowGlacialBrute)', () => {
     });
   });
 
+  // SECTION: CHAIN OF DEATH TESTS
   it('Chain of Death pulls target 1 tile, deals 1.5 damage, and Roots for 1 turn', () => {
     const brute = { id: 'gb1', key: 'snowGlacialBrute', team: 'snow', row: 4, col: 4, currentHp: 10, maxHp: 10 };
     const enemy = { id: 'e1', key: 'ashAshblade', team: 'ash', row: 4, col: 7, currentHp: 6, maxHp: 6 };
@@ -32,6 +35,7 @@ describe('Glacial Brute Unit (snowGlacialBrute)', () => {
     assert.equal(enemy.rootedFor, 1);
   });
 
+  // SECTION: ASCENSION TESTS
   it('executes Frostforged Armor and Shattered Guard ascension paths', () => {
     assert.equal(ASCENSION_CHOICES.snowGlacialBrute.A.key, 'FrostforgedArmor');
     assert.equal(ASCENSION_CHOICES.snowGlacialBrute.B.key, 'ShatteredGuard');

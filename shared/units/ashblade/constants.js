@@ -1,7 +1,4 @@
-/**
- * Ashblade (ashAshblade) Stats & Metadata
- * Passive-only Tier 1 Engage/Disengage Striker.
- */
+// SECTION: STATS & METADATA
 export const ASHBLADE_STATS = {
   key: "ashAshblade",
   name: "Ashblade",
@@ -14,6 +11,7 @@ export const ASHBLADE_STATS = {
   }
 };
 
+// SECTION: ASSET & VALUE CONSTANTS
 export const ASHBLADE_IMAGE = "units/ashblade.webp";
 export const ASHBLADE_VALUE = 150;
 export const ASHBLADE_PASSIVE_DESCRIPTION =
