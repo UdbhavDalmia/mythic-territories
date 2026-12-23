@@ -96,6 +96,7 @@ const flash = (msg, team, gs = gameState) => {
 // ============================================================================
 export function checkTerritoryThresholds(gs = gameState) {
   if (!gs || !gs.factionPassives) return;
+  updateVoronoiState(gs);
   const snowSize = gs.snowTerritory ? (typeof gs.snowTerritory.size === 'number' ? gs.snowTerritory.size : gs.snowTerritory.length) : 0;
   const ashSize = gs.ashTerritory ? (typeof gs.ashTerritory.size === 'number' ? gs.ashTerritory.size : gs.ashTerritory.length) : 0;
   gs.factionPassives.snow.territory.IcyHighways =
@@ -150,7 +151,6 @@ export function resolveDeaths(gs = gameState, defaultAttacker = null) {
     bumpBoardVersion(gs);
     invalidateStatCache(gs);
     markVoronoiDirty(gs);
-    updateVoronoiState(gs);
   }
 }
 
@@ -369,7 +369,6 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
   bumpBoardVersion(gs);
   invalidateStatCache(gs);
   markVoronoiDirty(gs);
-  updateVoronoiState(gs);
 
   // 5. End game if leader
   if (capturedPiece.key.includes("Lord") || capturedPiece.key.includes("Tyrant")) {
@@ -1564,7 +1563,6 @@ function updatePiecePosition(p, r, c, gs = gameState) {
   invalidateStatCache(gs);
   markVoronoiDirty(gs);
   paintTerritoryPath(p, startR, startC, r, c, gs);
-  updateVoronoiState(gs);
 }
 
 // ============================================================================
@@ -2516,13 +2514,41 @@ function endOfTurnUpkeep(gs = gameState) {
 }
 
 export function switchTurn(gs = gameState) {
+  const prevPieces = gs?.pieces || [];
+  let prevState = (gs?.debuffs?.length || 0) + (gs?.temporaryBoosts?.length || 0) * 13 + (gs?.territoryTrails?.length || 0) * 97 + prevPieces.length * 1009;
+  for (let i = 0; i < prevPieces.length; i++) {
+    const p = prevPieces[i];
+    if (p) prevState = (prevState * 31 + (p.stuck || 0) + (p.isTrapped ? 8 : 0) + (p.isVeteran ? 16 : 0) + (p.heat || 0) * 3 + Math.round((p.strength || 0) * 10) + Math.round((p.control || 0) * 100) + Math.round((p.currentHp ?? 0) * 10) * 5 + Math.round((p.row || 0) * 10) * 7 + Math.round((p.col || 0) * 10) * 11) | 0;
+  }
+  const pd = gs?.debuffs;
+  if (pd) for (let i = 0; i < pd.length; i++) if (pd[i]) prevState = (prevState * 31 + (pd[i].pieceId | 0) + Math.round((pd[i].amount || 0) * 10)) | 0;
+  const pb = gs?.temporaryBoosts;
+  if (pb) for (let i = 0; i < pb.length; i++) if (pb[i]) prevState = (prevState * 31 + (pb[i].pieceId | 0) + Math.round((pb[i].amount || 0) * 10)) | 0;
   endOfTurnUpkeep(gs);
-  if (gs && gs.gameOver) return;
+  if (gs && gs.gameOver) {
+    updateVoronoiState(gs);
+    return;
+  }
 
   const nextTurn = gs.currentTurn === "snow" ? "ash" : "snow";
   startOfTurnUpkeep(nextTurn, gs);
   gs.currentTurn = nextTurn;
   if (nextTurn === "snow") gs.turnCount++;
+  invalidateStatCache(gs);
+  // Check if any upkeep actually mutated debuff/boost/stat state affecting Voronoi
+  const nextPieces = gs?.pieces || [];
+  let nextState = (gs?.debuffs?.length || 0) + (gs?.temporaryBoosts?.length || 0) * 13 + (gs?.territoryTrails?.length || 0) * 97 + nextPieces.length * 1009;
+  for (let i = 0; i < nextPieces.length; i++) {
+    const p = nextPieces[i];
+    if (p) nextState = (nextState * 31 + (p.stuck || 0) + (p.isTrapped ? 8 : 0) + (p.isVeteran ? 16 : 0) + (p.heat || 0) * 3 + Math.round((p.strength || 0) * 10) + Math.round((p.control || 0) * 100) + Math.round((p.currentHp ?? 0) * 10) * 5 + Math.round((p.row || 0) * 10) * 7 + Math.round((p.col || 0) * 10) * 11) | 0;
+  }
+  const nd = gs?.debuffs;
+  if (nd) for (let i = 0; i < nd.length; i++) if (nd[i]) nextState = (nextState * 31 + (nd[i].pieceId | 0) + Math.round((nd[i].amount || 0) * 10)) | 0;
+  const nb = gs?.temporaryBoosts;
+  if (nb) for (let i = 0; i < nb.length; i++) if (nb[i]) nextState = (nextState * 31 + (nb[i].pieceId | 0) + Math.round((nb[i].amount || 0) * 10)) | 0;
+  if (nextState !== prevState) {
+    markVoronoiDirty(gs);
+  }
   checkTerritoryThresholds(gs);
 
   // Clear active selections and reset state so UI doesn't ghost during the next turn
@@ -2532,6 +2558,7 @@ export function switchTurn(gs = gameState) {
 
 export function endGame(winningTeam, gs = gameState) {
   if (!gs) return;
+  updateVoronoiState(gs);
   gs.gameOver = true;
   gs.winner = winningTeam;
   setCurrentState(GameState.GAME_OVER, gs);

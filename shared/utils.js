@@ -7,7 +7,7 @@
 import * as C from "./constants.js";
 import { UNIT_REGISTRY, isUnitInvulnerable, getUnitDynamicStats } from "./units/registry.js";
 import { applyShieldAbsorption, applyAbilityDamage, registerStatHelpers } from "./combatHelpers.js";
-import { ensureSpatialGrid, getCachedStat } from "./stateCache.js";
+import { ensureSpatialGrid, invalidateStatCache, markVoronoiDirty } from "./stateCache.js";
 
 export { applyShieldAbsorption, applyAbilityDamage };
 
@@ -228,30 +228,34 @@ export function getFormationSynergy(piece, gameState) {
   const pCol = typeof piece.col === "number" ? piece.col : 0;
   const pRow = typeof piece.row === "number" ? piece.row : 0;
 
-  // Search nearby living non-summon allies within 2.5 tile radius
-  const nearbyAllies = gameState.pieces.filter((other) => {
-    if (!other || other.id === piece.id || other.team !== piece.team) return false;
-    if (getSynergyTier(other) === "summon") return false;
-    if (typeof other.row !== "number" || typeof other.col !== "number") return false;
-    if (other.currentHp !== undefined && other.currentHp <= 0) return false;
-
-    const dist = Math.hypot(other.col - pCol, other.row - pRow);
-    return dist > 0.01 && dist <= 2.5;
-  });
-
-  const allyCount = nearbyAllies.length;
-  if (allyCount === 0) {
-    return neutral;
-  }
-
+  // Search nearby living non-summon allies within 2.5 tile radius (zero-allocation loop)
+  const pieces = gameState.pieces;
+  let allyCount = 0;
   let apexCount = 0;
   let vanguardCount = 0;
   let lightCount = 0;
-  for (const ally of nearbyAllies) {
-    const allyTier = getSynergyTier(ally);
+  const selfId = piece.id;
+  const selfTeam = piece.team;
+  for (let i = 0; i < pieces.length; i++) {
+    const other = pieces[i];
+    if (!other || other.id === selfId || other.team !== selfTeam) continue;
+    if (typeof other.row !== "number" || typeof other.col !== "number") continue;
+    if (other.currentHp !== undefined && other.currentHp <= 0) continue;
+    const dr = other.row - pRow;
+    if (dr > 2.5 || dr < -2.5) continue;
+    const dc = other.col - pCol;
+    if (dc > 2.5 || dc < -2.5) continue;
+    const dSq = dr * dr + dc * dc;
+    if (dSq <= 0.0001 || dSq > 6.25) continue;
+    const allyTier = getSynergyTier(other);
+    if (allyTier === "summon") continue;
+    allyCount++;
     if (allyTier === "apex") apexCount++;
     else if (allyTier === "vanguard") vanguardCount++;
     else if (allyTier === "light") lightCount++;
+  }
+  if (allyCount === 0) {
+    return neutral;
   }
 
   const hasStrongAlly = apexCount >= 1;
@@ -329,10 +333,6 @@ export function getFormationSynergy(piece, gameState) {
  */
 export function getEffectiveStrength(piece, gameState, opponent = null) {
   if (!piece || piece.stuck > 0 || piece.isTrapped) return 0;
-  return getCachedStat(gameState, 'str', piece, opponent, () => computeEffectiveStrength(piece, gameState, opponent));
-}
-
-function computeEffectiveStrength(piece, gameState, opponent = null) {
 
   // Base from strength stat
   let str = safe(piece.strength, 1);
@@ -423,10 +423,6 @@ function computeEffectiveStrength(piece, gameState, opponent = null) {
  */
 export function getEffectiveDefense(piece, gameState) {
   if (!piece || piece.isTrapped) return 0;
-  return getCachedStat(gameState, 'def', piece, null, () => computeEffectiveDefense(piece, gameState));
-}
-
-function computeEffectiveDefense(piece, gameState) {
 
   let def = safe(piece.def, 0);
 
@@ -547,10 +543,6 @@ function computeEffectiveDefense(piece, gameState) {
  */
 export function getEffectiveControl(piece, gameState) {
   if (!piece) return 0;
-  return getCachedStat(gameState, 'ctrl', piece, null, () => computeEffectiveControl(piece, gameState));
-}
-
-function computeEffectiveControl(piece, gameState) {
   let ctrl = piece.control || 0.1;
 
   // Dynamic Unit Passive Stats (e.g. Frost Duo)
@@ -751,6 +743,10 @@ export function dealDamage(attacker, defender, gameState) {
   }
 
   attacker.damageDealt = (attacker.damageDealt || 0) + actualDmg;
+  if (actualDmg > 0) {
+    invalidateStatCache(gameState);
+    markVoronoiDirty(gameState);
+  }
 
   return dmg;
 }
@@ -798,10 +794,6 @@ export function previewDamage(attacker, defender, gameState) {
  */
 export function getEffectiveAgility(piece, gameState) {
   if (!piece) return 2;
-  return getCachedStat(gameState, 'agi', piece, null, () => computeEffectiveAgility(piece, gameState));
-}
-
-function computeEffectiveAgility(piece, gameState) {
   let agi = typeof piece.agility === "number" ? piece.agility : 2;
 
   // Apply Dynamic Unit Agility (e.g. Frost Duo bonus)
@@ -902,7 +894,48 @@ export function getPieceAttackRadius(piece, gameState) {
   return typeof piece.range === "number" ? piece.range : (C.PIECE_TYPES[piece.key]?.stats?.range || 2);
 }
 
-export function getValidMoves(piece, gameState) {
+export const moveCacheStats = {
+  hits: 0,
+  misses: 0,
+  globalSigClears: 0,
+  reasonNoEntry: 0,
+  reasonPosOrRadiusChanged: 0,
+  reasonLocalBoxChanged: 0,
+  reasonFlagsChanged: 0,
+  reasonFractional: 0,
+  reasonBypass: 0,
+};
+
+export function resetMoveCacheStats() {
+  moveCacheStats.hits = 0;
+  moveCacheStats.misses = 0;
+  moveCacheStats.globalSigClears = 0;
+  moveCacheStats.reasonNoEntry = 0;
+  moveCacheStats.reasonPosOrRadiusChanged = 0;
+  moveCacheStats.reasonLocalBoxChanged = 0;
+  moveCacheStats.reasonFlagsChanged = 0;
+  moveCacheStats.reasonFractional = 0;
+  moveCacheStats.reasonBypass = 0;
+}
+
+// Reusable module-level scratch buffers for synchronous, non-reentrant getValidMoves()
+// Eliminates ~11 typed-array allocations per piece on every move generation call.
+const _mvBestDist = new Float64Array(100);
+const _mvMoveGrid = new Uint8Array(100);
+const _mvTrapGrid = new Uint8Array(100);
+const _mvQR = new Int32Array(256);
+const _mvQC = new Int32Array(256);
+const _mvQD = new Float64Array(256);
+const _mvLocWR = new Float64Array(128);
+const _mvLocWC = new Float64Array(128);
+const _mvLocWSq = new Float64Array(128);
+const _mvLocOR = new Float64Array(128);
+const _mvLocOC = new Float64Array(128);
+const _mvLocId = new Int32Array(128);
+const _mvLocKind = new Uint8Array(128);
+
+export function getValidMoves(piece, gameState, options = {}) {
+  const bypassMoveCache = Boolean(options?.bypassMoveCache);
   if (!piece || piece.stuck > 0 || (piece.rootedFor ?? 0) > 0 || (piece.isRooted && piece.rootedFor === undefined) || piece.isTrapped) return [];
   const moves = [],
     boardMap = gameState.pieces || [],
@@ -919,21 +952,98 @@ export function getValidMoves(piece, gameState) {
   const spatial = ensureSpatialGrid(gameState);
   const moveRadius = getPieceMoveRadius(piece, gameState);
 
-  // Per-piece move cache keyed by position, agility, flags, and board version
+  // Per-piece move cache invalidation:
+  // Global effects (testMode, IcyHighways territory changes) invalidate all entries.
+  // Otherwise, a cached entry stays valid unless a piece, wall, void, crater, or
+  // hazard changed inside that piece's move/attack reach box (including LOS lines).
   const pendingHR = gameState?.pendingHitAndRun?.pieceId === piece.id ? (gameState.pendingHitAndRun.maxDist ?? 1.05) : -1;
-  const moveCacheKey = `${piece.row},${piece.col},${moveRadius},${isRestricted ? 1 : 0},${isIcyHighways ? 1 : 0},${piece.isCounterStance ? 1 : 0},${piece.isAcrobat ? 1 : 0},${pendingHR},${gameState?.testMode ? 1 : 0}`;
-  const moveBoardSig = `${spatial ? spatial.spatialSig : ''}|${hazards.length}|${(gameState.specialTerrains || []).length}|${gameState.snowTerritory?.size || 0}`;
+  const isRanged = C.isRangedAttacker(piece);
+  const reachRadius = isRanged ? Math.max(moveRadius, getPieceAttackRadius(piece, gameState)) : moveRadius;
+  const reachPad = piece.isAcrobat || isIcyHighways ? Math.max(reachRadius, 2.2) : reachRadius;
+  const minBoxR = Math.max(0, Math.floor(piece.row - reachPad - 1));
+  const maxBoxR = Math.min(C.ROWS - 1, Math.ceil(piece.row + reachPad + 1));
+  const minBoxC = Math.max(0, Math.floor(piece.col - reachPad - 1));
+  const maxBoxC = Math.min(C.COLS - 1, Math.ceil(piece.col + reachPad + 1));
+
+  const globalMoveSig = `${gameState?.testMode ? 1 : 0}|${gameState?.factionPassives?.ash?.territory?.ScorchedEarth ? 1 : 0}|${gameState?.factionPassives?.snow?.ascension?.TargetedWeakness ? 1 : 0}|${gameState?.factionPassives?.ash?.ascension?.TargetedWeakness ? 1 : 0}`;
+  let localSig = 0;
+  let posKey = '';
+  let flagsKey = '';
   if (spatial) {
-    if (spatial.moveSig !== moveBoardSig) {
-      spatial.moveSig = moveBoardSig;
+    if (spatial.globalMoveSig !== globalMoveSig) {
+      if (spatial.moveCache.size > 0) moveCacheStats.globalSigClears++;
+      spatial.globalMoveSig = globalMoveSig;
       spatial.moveCache.clear();
+    }
+    if (!bypassMoveCache && spatial.hasFractionalPiece) {
+      moveCacheStats.misses++;
+      moveCacheStats.reasonFractional++;
     } else {
-      const cached = spatial.moveCache.get(piece.id);
-      if (cached && cached.key === moveCacheKey) {
-        return cached.moves.slice();
+      // Hash occupancy + blockers inside this piece's reach box
+      const occ = spatial.occGrid;
+      const blk = spatial.blockerGrid;
+      let h = 17;
+      for (let r = minBoxR; r <= maxBoxR; r++) {
+        const ro = r * 10;
+        for (let c = minBoxC; c <= maxBoxC; c++) {
+          const idx = ro + c;
+          const op = occ[idx];
+          const b = blk[idx];
+          if (op) h = (h * 31 + idx * 17 + (op.id | 0) + (op.team === 'ash' ? 1024 : 2048) + Math.round((op.currentHp ?? 0) * 10) * 7 + (op.def ?? 0) * 13) | 0;
+          if (b) h = (h * 31 + b + (idx << 3)) | 0;
+        }
+      }
+      // If IcyHighways is active for this piece, include its local orthogonal slide territory tiles (distance <= 2)
+      if (isIcyHighways) {
+        const pr = piece.row, pc = piece.col;
+        const st = gameState.snowTerritory;
+        let th = hasTerritory(st, `${pr},${pc}`) ? 1 : 0;
+        for (let d = 1; d <= 2; d++) {
+          th = (th << 1) | (hasTerritory(st, `${pr - d},${pc}`) ? 1 : 0);
+          th = (th << 1) | (hasTerritory(st, `${pr + d},${pc}`) ? 1 : 0);
+          th = (th << 1) | (hasTerritory(st, `${pr},${pc - d}`) ? 1 : 0);
+          th = (th << 1) | (hasTerritory(st, `${pr},${pc + d}`) ? 1 : 0);
+        }
+        h = (h * 31 + th) | 0;
+      }
+      for (let i = 0; i < hazards.length; i++) {
+        const g = hazards[i];
+        if (g && g.row >= minBoxR && g.row <= maxBoxR && g.col >= minBoxC && g.col <= maxBoxC) {
+          h = (h * 31 + (g.row << 4) + g.col + (g.creator?.team === 'ash' ? 512 : 256)) | 0;
+        }
+      }
+      const terrains = gameState.specialTerrains || [];
+      for (let i = 0; i < terrains.length; i++) {
+        const t = terrains[i];
+        if (t && (t.type === 'beacon' || t.type === 'magmaShards' || t.type === 'crater')) {
+          const tr = Math.round(t.row), tc = Math.round(t.col);
+          if (tr >= minBoxR && tr <= maxBoxR && tc >= minBoxC && tc <= maxBoxC) {
+            h = (h * 31 + (tr << 4) + tc + t.type.length * 19) | 0;
+          }
+        }
+      }
+      localSig = h;
+
+      posKey = `${piece.row},${piece.col},${moveRadius},${reachRadius}`;
+      flagsKey = `${isRestricted ? 1 : 0},${isIcyHighways ? 1 : 0},${piece.isCounterStance ? 1 : 0},${piece.isAcrobat ? 1 : 0},${pendingHR}`;
+      const moveCacheKey = `${posKey}|${flagsKey}|${localSig}`;
+      if (!bypassMoveCache) {
+        const cached = spatial.moveCache.get(piece.id);
+        if (cached && cached.key === moveCacheKey) {
+          moveCacheStats.hits++;
+          return cached.moves.slice();
+        }
+        moveCacheStats.misses++;
+        if (!cached) moveCacheStats.reasonNoEntry++;
+        else if (cached.posKey !== posKey) moveCacheStats.reasonPosOrRadiusChanged++;
+        else if (cached.flagsKey !== flagsKey) moveCacheStats.reasonFlagsChanged++;
+        else moveCacheStats.reasonLocalBoxChanged++;
+      } else {
+        moveCacheStats.reasonBypass++;
       }
     }
   }
+  const moveCacheKey = `${posKey}|${flagsKey}|${localSig}`;
 
   const getCellPiece = (r, c) => {
     if (spatial && !spatial.hasFractionalPiece && Number.isInteger(r) && Number.isInteger(c) && r >= 0 && r < C.ROWS && c >= 0 && c < C.COLS) {
@@ -963,11 +1073,11 @@ export function getValidMoves(piece, gameState) {
         if (r === piece.row && c === piece.col) continue;
         if (Math.hypot(r - piece.row, c - piece.col) > maxDist) continue;
         if (!isFree(r, c) || getCellPiece(r, c)) continue;
-        const los = C.hasLineOfSight(piece.row, piece.col, r, c, gameState, { ignoredPieceId: piece.id });
+        const los = C.hasLineOfSight(piece.row, piece.col, r, c, gameState, { ignoredPieceId: piece.id, spatial });
         if (los.hasLos) stepMoves.push({ row: r, col: c, isHitAndRunReposition: true });
       }
     }
-    if (spatial) spatial.moveCache.set(piece.id, { key: moveCacheKey, moves: stepMoves });
+    if (spatial && !bypassMoveCache) spatial.moveCache.set(piece.id, { key: moveCacheKey, posKey, flagsKey, moves: stepMoves });
     return stepMoves.slice();
   }
 
@@ -983,7 +1093,8 @@ export function getValidMoves(piece, gameState) {
       if (previewDamage(piece, target, gameState).dmg <= 0) return;
       const los = C.hasLineOfSight(piece.row, piece.col, target.row, target.col, gameState, {
         ignoredPieceId: piece.id,
-        targetPieceId: target.id
+        targetPieceId: target.id,
+        spatial
       });
       if (los.hasLos) {
         rangedTargets.push({ row: Math.round(target.row), col: Math.round(target.col) });
@@ -992,131 +1103,299 @@ export function getValidMoves(piece, gameState) {
     return rangedTargets;
   }
 
-  // Returns true if landing here triggers an enemy trap (BFS halts expansion)
-  const isHostileTrap = (r, c) => {
-    const gridR = Math.round(r);
-    const gridC = Math.round(c);
-    const hasBeacon = (gameState.specialTerrains || []).some(
-      (t) => t.type === "beacon" && piece.team !== "snow" && Math.round(t.row) === gridR && Math.round(t.col) === gridC
-    );
-    const hasMagmaShards = (gameState.specialTerrains || []).some(
-      (t) => t.type === "magmaShards" && piece.team === "snow" && Math.round(t.row) === gridR && Math.round(t.col) === gridC
-    );
-    return hazards.some(
-        (g) => g.row === gridR && g.col === gridC && g.creator?.team !== piece.team
-      ) ||
-      hasBeacon ||
-      hasMagmaShards;
+  // Precompute hostile trap grid (reused 100-byte buffer) once per getValidMoves call
+  const hostileTrapGrid = _mvTrapGrid;
+  hostileTrapGrid.fill(0);
+  for (let i = 0; i < hazards.length; i++) {
+    const g = hazards[i];
+    if (g && g.creator?.team !== piece.team) {
+      const gr = Math.round(g.row), gc = Math.round(g.col);
+      if (gr >= 0 && gr < C.ROWS && gc >= 0 && gc < C.COLS) hostileTrapGrid[gr * 10 + gc] = 1;
+    }
+  }
+  const specialTerrains = gameState.specialTerrains || [];
+  for (let i = 0; i < specialTerrains.length; i++) {
+    const t = specialTerrains[i];
+    if (!t) continue;
+    if ((t.type === "beacon" && piece.team !== "snow") || (t.type === "magmaShards" && piece.team === "snow")) {
+      const gr = Math.round(t.row), gc = Math.round(t.col);
+      if (gr >= 0 && gr < C.ROWS && gc >= 0 && gc < C.COLS) hostileTrapGrid[gr * 10 + gc] = 1;
+    }
+  }
+
+  // Precompute relative obstacle vectors ONCE for this piece's origin (startR, startC)
+  // Makes every LOS test inside Dijkstra an ultra-fast ~15ns flat-array dot-product loop
+  const hasArcWalls = Boolean(spatial && spatial.arcWalls && spatial.arcWalls.length > 0);
+  const useFastLos = Boolean(spatial && !hasArcWalls);
+  let locN = 0;
+  const locWR = _mvLocWR;
+  const locWC = _mvLocWC;
+  const locWSq = _mvLocWSq;
+  const locOR = _mvLocOR;
+  const locOC = _mvLocOC;
+  const locId = _mvLocId;
+  const locKind = _mvLocKind;
+  if (useFastLos) {
+    const totalObs = spatial.obsCount;
+    const selfId = piece.id | 0;
+    const oR = spatial.obsR, oC = spatial.obsC, oId = spatial.obsId, oK = spatial.obsKind;
+    const sr = piece.row, sc = piece.col;
+    for (let i = 0; i < totalObs; i++) {
+      if (oK[i] === 0 && oId[i] === selfId) continue;
+      const wr = oR[i] - sr;
+      const wc = oC[i] - sc;
+      const wsq = wr * wr + wc * wc;
+      if (wsq < 0.01) continue;
+      locWR[locN] = wr;
+      locWC[locN] = wc;
+      locWSq[locN] = wsq;
+      locOR[locN] = oR[i];
+      locOC[locN] = oC[i];
+      locId[locN] = oId[i];
+      locKind[locN] = oK[i];
+      locN++;
+    }
+  }
+  const fastHasLos = (toR, toC, targetPieceId = -2147483648) => {
+    const dr = toR - piece.row;
+    const dc = toC - piece.col;
+    const distSq = dr * dr + dc * dc;
+    if (distSq < 0.0225) return true;
+    // Adjacent integer cells cannot be blocked by another integer obstacle
+    if (distSq <= 2.05 && (!spatial.fractionalPieces || spatial.fractionalPieces.length === 0)) return true;
+    const totalDist = Math.sqrt(distSq);
+    const invD = 1 / totalDist;
+    const uR = dr * invD;
+    const uC = dc * invD;
+    const maxT = totalDist - 0.1;
+    const radSq = 0.2304; // 0.48 * 0.48
+    const tId = targetPieceId | 0;
+    for (let i = 0; i < locN; i++) {
+      const wR = locWR[i];
+      const wC = locWC[i];
+      const t = wR * uR + wC * uC;
+      if (t <= 0.1 || t >= maxT) continue;
+      if (locWSq[i] - t * t >= radSq) continue;
+      const kind = locKind[i];
+      if (kind === 0) {
+        if (tId !== -2147483648 && locId[i] === tId) continue;
+        const drt = locOR[i] - toR;
+        const dct = locOC[i] - toC;
+        if (drt * drt + dct * dct < 0.2025) continue; // 0.45 * 0.45
+      } else if (kind === 2) {
+        const drt = locOR[i] - toR;
+        const dct = locOC[i] - toC;
+        if (drt * drt + dct * dct < 0.2025) continue;
+      }
+      return false;
+    }
+    return true;
   };
 
-  // 2. Weighted Dijkstra Pathfinding — budget driven by piece.agility stat
-  const queue = [{ r: piece.row, c: piece.col, d: 0 }];
-  const bestDist = new Map([[`${piece.row},${piece.col}`, 0]]);
-  const normalMovesMap = new Map(); // posKey -> moveObject
+  // 2. Weighted Dijkstra Pathfinding — fast typed arrays for any integer-origin piece
+  // (checks the tiny spatial.fractionalPieces array directly when any other piece is fractional)
+  const startR = piece.row;
+  const startC = piece.col;
+  const maxDistBudget = moveRadius + 0.05;
+  const canAdjFirst = moveRadius >= 1;
+  const useFastGrid = Boolean(spatial && Number.isInteger(startR) && Number.isInteger(startC));
 
-  while (queue.length > 0) {
-    let minIdx = 0;
-    for (let i = 1; i < queue.length; i++) {
-      if (queue[i].d < queue[minIdx].d) minIdx = i;
-    }
-    const [curr] = queue.splice(minIdx, 1);
-    const currKey = `${curr.r},${curr.c}`;
-    if (curr.d > (bestDist.get(currKey) ?? Infinity)) continue;
+  if (useFastGrid) {
+    const blk = spatial.blockerGrid;
+    const occ = spatial.occGrid;
+    const fps = spatial.fractionalPieces;
+    const fpLen = fps ? fps.length : 0;
+    const bestDist = _mvBestDist;
+    bestDist.fill(Infinity);
+    const startIdx = startR * 10 + startC;
+    bestDist[startIdx] = 0;
+    const moveGrid = _mvMoveGrid;
+    moveGrid.fill(0);
+    const qR = _mvQR;
+    const qC = _mvQC;
+    const qD = _mvQD;
+    qR[0] = startR;
+    qC[0] = startC;
+    qD[0] = 0;
+    let qLen = 1;
 
-    for (let dr = -1; dr <= 1; dr++) {
-      for (let dc = -1; dc <= 1; dc++) {
-        if (dr === 0 && dc === 0) continue;
-        if (isRestricted && dr !== 0 && dc !== 0) continue; // diagonal restricted
+    while (qLen > 0) {
+      let minIdx = 0;
+      let minD = qD[0];
+      for (let i = 1; i < qLen; i++) {
+        const d = qD[i];
+        if (d < minD) { minD = d; minIdx = i; }
+      }
+      const currR = qR[minIdx];
+      const currC = qC[minIdx];
+      const currD = minD;
+      qLen--;
+      if (minIdx !== qLen) {
+        qR[minIdx] = qR[qLen];
+        qC[minIdx] = qC[qLen];
+        qD[minIdx] = qD[qLen];
+      }
+      if (currD > bestDist[currR * 10 + currC]) continue;
 
-        const nr = curr.r + dr;
-        const nc = curr.c + dc;
-        const posKey = `${nr},${nc}`;
+      for (let dr = -1; dr <= 1; dr++) {
+        const nr = currR + dr;
+        if (nr < 0 || nr >= C.ROWS) continue;
+        const nrOff = nr * 10;
+        const isDiagR = dr !== 0;
+        for (let dc = -1; dc <= 1; dc++) {
+          if (!isDiagR && dc === 0) continue;
+          const isDiag = isDiagR && dc !== 0;
+          if (isRestricted && isDiag) continue;
 
-        if (nr < 0 || nr >= C.ROWS || nc < 0 || nc >= C.COLS) continue;
-        if (!isFree(nr, nc)) continue;
+          const nc = currC + dc;
+          if (nc < 0 || nc >= C.COLS) continue;
+          const nIdx = nrOff + nc;
+          if (blk[nIdx] !== 0) continue;
 
-        const stepCost = (dr !== 0 && dc !== 0) ? Math.SQRT2 : 1;
-        const nextD = curr.d + stepCost;
-        const canReachAdjFirstStep = curr.d === 0 && moveRadius >= 1;
-        if (!canReachAdjFirstStep && nextD > moveRadius + 0.05) continue;
-        if (nextD >= (bestDist.get(posKey) ?? Infinity)) continue;
+          const nextD = currD + (isDiag ? Math.SQRT2 : 1);
+          if (!(currD === 0 && canAdjFirst) && nextD > maxDistBudget) continue;
+          if (nextD >= bestDist[nIdx]) continue;
 
-        // Diagonal movement wall corner check
-        if (
-          dr !== 0 &&
-          dc !== 0 &&
-          (walls.some((w) => w.row === nr && w.col === curr.c) ||
-            walls.some((w) => w.row === curr.r && w.col === nc))
-        )
-          continue;
+          // Diagonal movement wall corner check
+          if (isDiag && ((blk[nrOff + currC] & 1) !== 0 || (blk[currR * 10 + nc] & 1) !== 0)) continue;
 
-        bestDist.set(posKey, nextD);
-        const target = getCellPiece(nr, nc);
-
-        if (!target) {
-          // Empty cell: landable only if direct line of sight from the moving piece is unobstructed (cannot move directly behind other pieces/obstacles)
-          const los = C.hasLineOfSight(piece.row, piece.col, nr, nc, gameState, {
-            ignoredPieceId: piece.id
-          });
-          if (los.hasLos) {
-            normalMovesMap.set(posKey, { row: nr, col: nc });
-          }
-
-          // TRAP-STOP: hostile trap cells halt further expansion from this tile.
-          // The unit CAN land here but cannot continue moving through.
-          if (!isHostileTrap(nr, nc) && nextD < moveRadius + 0.05) {
-            queue.push({ r: nr, c: nc, d: nextD });
-          }
-        } else if (target.team !== piece.team) {
-          // Enemy cell: landable only if attack deals damage and has clear line of sight. Not passable.
-          const preview = previewDamage(piece, target, gameState);
-          if (preview.dmg > 0) {
-            const los = C.hasLineOfSight(piece.row, piece.col, target.row, target.col, gameState, {
-              ignoredPieceId: piece.id,
-              targetPieceId: target.id
-            });
-            if (los.hasLos) {
-              normalMovesMap.set(posKey, { row: nr, col: nc });
+          bestDist[nIdx] = nextD;
+          let target = occ[nIdx];
+          if (!target && fpLen > 0) {
+            for (let fi = 0; fi < fpLen; fi++) {
+              const fp = fps[fi];
+              const dfr = fp.row - nr;
+              if (dfr > 0.7 || dfr < -0.7) continue;
+              const dfc = fp.col - nc;
+              if (dfc > 0.7 || dfc < -0.7) continue;
+              if (dfr * dfr + dfc * dfc < 0.49) { target = fp; break; }
             }
           }
-        } else if (nextD < moveRadius + 0.05) {
-          // Ally cell: passable but NOT landable
-          queue.push({ r: nr, c: nc, d: nextD });
+          if (!target) {
+            const hasLos = useFastLos
+              ? fastHasLos(nr, nc)
+              : C.hasLineOfSight(startR, startC, nr, nc, gameState, { ignoredPieceId: piece.id, spatial, booleanOnly: true }).hasLos;
+            if (hasLos) moveGrid[nIdx] = 1;
+            if (hostileTrapGrid[nIdx] === 0 && nextD < maxDistBudget && qLen < 256) {
+              qR[qLen] = nr; qC[qLen] = nc; qD[qLen] = nextD; qLen++;
+            }
+          } else if (target.team !== piece.team) {
+            const hasLos = useFastLos
+              ? fastHasLos(target.row, target.col, target.id)
+              : C.hasLineOfSight(startR, startC, target.row, target.col, gameState, { ignoredPieceId: piece.id, targetPieceId: target.id, spatial, booleanOnly: true }).hasLos;
+            if (hasLos && previewDamage(piece, target, gameState).dmg > 0) {
+              moveGrid[nIdx] = 1;
+            }
+          } else if (nextD < maxDistBudget && qLen < 256) {
+            qR[qLen] = nr; qC[qLen] = nc; qD[qLen] = nextD; qLen++;
+          }
         }
       }
     }
-  }
 
-  // Ranged attackers can also target enemies within their weapon attack radius with clear LOS
-  if (C.isRangedAttacker(piece)) {
-    const attackRadius = getPieceAttackRadius(piece, gameState);
-    (gameState.pieces || []).forEach((target) => {
-      if (!target || target.team === piece.team) return;
-      if (typeof target.currentHp === "number" && target.currentHp <= 0) return;
-      const dist = Math.hypot(target.row - piece.row, target.col - piece.col);
-      if (dist > attackRadius + 0.15) return;
-      const preview = previewDamage(piece, target, gameState);
-      if (preview.dmg <= 0) return;
-      const los = C.hasLineOfSight(piece.row, piece.col, target.row, target.col, gameState, {
-        ignoredPieceId: piece.id,
-        targetPieceId: target.id
-      });
-      if (los.hasLos) {
+    if (C.isRangedAttacker(piece)) {
+      const attackRadius = getPieceAttackRadius(piece, gameState);
+      const pcs = gameState.pieces || [];
+      for (let i = 0; i < pcs.length; i++) {
+        const target = pcs[i];
+        if (!target || target.team === piece.team) continue;
+        if (typeof target.currentHp === "number" && target.currentHp <= 0) continue;
         const tr = Math.round(target.row);
         const tc = Math.round(target.col);
-        const key = `${tr},${tc}`;
-        if (!normalMovesMap.has(key)) {
-          normalMovesMap.set(key, { row: tr, col: tc });
+        if (tr >= 0 && tr < C.ROWS && tc >= 0 && tc < C.COLS && moveGrid[tr * 10 + tc] === 1) continue;
+        const drt = target.row - startR;
+        const dct = target.col - startC;
+        const maxR = attackRadius + 0.15;
+        if (drt * drt + dct * dct > maxR * maxR) continue;
+        const hasLos = useFastLos
+          ? fastHasLos(target.row, target.col, target.id)
+          : C.hasLineOfSight(startR, startC, target.row, target.col, gameState, { ignoredPieceId: piece.id, targetPieceId: target.id, spatial, booleanOnly: true }).hasLos;
+        if (hasLos && previewDamage(piece, target, gameState).dmg > 0) {
+          if (tr >= 0 && tr < C.ROWS && tc >= 0 && tc < C.COLS) moveGrid[tr * 10 + tc] = 1;
         }
       }
-    });
+    }
+
+    for (let r = 0; r < C.ROWS; r++) {
+      const ro = r * 10;
+      for (let c = 0; c < C.COLS; c++) {
+        if (moveGrid[ro + c] === 1) moves.push({ row: r, col: c });
+      }
+    }
+  } else {
+    const queue = [{ r: startR, c: startC, d: 0 }];
+    const bestDist = new Map([[`${startR},${startC}`, 0]]);
+    const normalMovesMap = new Map();
+
+    while (queue.length > 0) {
+      let minIdx = 0;
+      for (let i = 1; i < queue.length; i++) {
+        if (queue[i].d < queue[minIdx].d) minIdx = i;
+      }
+      const [curr] = queue.splice(minIdx, 1);
+      const currKey = `${curr.r},${curr.c}`;
+      if (curr.d > (bestDist.get(currKey) ?? Infinity)) continue;
+
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          if (isRestricted && dr !== 0 && dc !== 0) continue;
+          const nr = curr.r + dr;
+          const nc = curr.c + dc;
+          const posKey = `${nr},${nc}`;
+          if (nr < 0 || nr >= C.ROWS || nc < 0 || nc >= C.COLS) continue;
+          if (!isFree(nr, nc)) continue;
+          const stepCost = (dr !== 0 && dc !== 0) ? Math.SQRT2 : 1;
+          const nextD = curr.d + stepCost;
+          if (!(curr.d === 0 && canAdjFirst) && nextD > maxDistBudget) continue;
+          if (nextD >= (bestDist.get(posKey) ?? Infinity)) continue;
+          if (dr !== 0 && dc !== 0 && (walls.some((w) => w.row === nr && w.col === curr.c) || walls.some((w) => w.row === curr.r && w.col === nc))) continue;
+
+          bestDist.set(posKey, nextD);
+          const target = getCellPiece(nr, nc);
+          if (!target) {
+            const hasLos = useFastLos
+              ? fastHasLos(nr, nc)
+              : C.hasLineOfSight(startR, startC, nr, nc, gameState, { ignoredPieceId: piece.id, spatial, booleanOnly: true }).hasLos;
+            if (hasLos) normalMovesMap.set(posKey, { row: nr, col: nc });
+            const gr = Math.round(nr), gc = Math.round(nc);
+            if (!(gr >= 0 && gr < C.ROWS && gc >= 0 && gc < C.COLS && hostileTrapGrid[gr * 10 + gc] === 1) && nextD < maxDistBudget) {
+              queue.push({ r: nr, c: nc, d: nextD });
+            }
+          } else if (target.team !== piece.team) {
+            if (previewDamage(piece, target, gameState).dmg > 0) {
+              const hasLos = useFastLos
+                ? fastHasLos(target.row, target.col, target.id)
+                : C.hasLineOfSight(startR, startC, target.row, target.col, gameState, { ignoredPieceId: piece.id, targetPieceId: target.id, spatial, booleanOnly: true }).hasLos;
+              if (hasLos) normalMovesMap.set(posKey, { row: nr, col: nc });
+            }
+          } else if (nextD < maxDistBudget) {
+            queue.push({ r: nr, c: nc, d: nextD });
+          }
+        }
+      }
+    }
+
+    if (C.isRangedAttacker(piece)) {
+      const attackRadius = getPieceAttackRadius(piece, gameState);
+      (gameState.pieces || []).forEach((target) => {
+        if (!target || target.team === piece.team) return;
+        if (typeof target.currentHp === "number" && target.currentHp <= 0) return;
+        if (Math.hypot(target.row - startR, target.col - startC) > attackRadius + 0.15) return;
+        if (previewDamage(piece, target, gameState).dmg <= 0) return;
+        const los = C.hasLineOfSight(startR, startC, target.row, target.col, gameState, { ignoredPieceId: piece.id, targetPieceId: target.id, spatial });
+        if (los.hasLos) {
+          const tr = Math.round(target.row), tc = Math.round(target.col);
+          const key = `${tr},${tc}`;
+          if (!normalMovesMap.has(key)) normalMovesMap.set(key, { row: tr, col: tc });
+        }
+      });
+    }
+    moves.push(...normalMovesMap.values());
   }
 
-  // Add the normal BFS moves
-  moves.push(...normalMovesMap.values());
-
-  // 3. Special movement passives (Acrobat, Icy Highways)
-  for (let dr = -1; dr <= 1; dr++)
+  // 3. Special movement passives (Acrobat, Icy Highways) — skip loop when neither applies
+  if (!isRestricted && (piece.isAcrobat || isIcyHighways)) for (let dr = -1; dr <= 1; dr++)
     for (let dc = -1; dc <= 1; dc++) {
       if (dr === 0 && dc === 0) continue;
       const r1 = piece.row + dr,
@@ -1183,8 +1462,8 @@ export function getValidMoves(piece, gameState) {
       }
     }
 
-  if (spatial) {
-    spatial.moveCache.set(piece.id, { key: moveCacheKey, moves });
+  if (spatial && !bypassMoveCache) {
+    spatial.moveCache.set(piece.id, { key: moveCacheKey, posKey, flagsKey, moves });
   }
   return moves.slice();
 }

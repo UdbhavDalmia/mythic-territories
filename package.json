@@ -15,6 +15,7 @@
     "deploy:hosting": "firebase deploy --only hosting",
     "deploy:rules": "firebase deploy --only firestore:rules",
     "test": "node --import ./test/helpers/registerHooks.js --test 'test/**/*.test.js' 'shared/units/**/*.test.js'",
+    "bench": "node --import ./test/helpers/registerHooks.js bench/engine_bench.mjs",
     "test:coverage": "rm -rf coverage && mkdir -p coverage/v8 && NODE_V8_COVERAGE=coverage/v8 node --import ./test/helpers/registerHooks.js --experimental-test-coverage --test-coverage-include='shared/**/*.js' --test-coverage-include='server/gameState.js' --test-coverage-include='client/src/utils/gameStateClone.js' --test-coverage-include='client/src/services/roomCode.js' --test-coverage-include='client/src/services/gameTerritory.js' --test-coverage-include='client/src/services/spriteAnimator.js' --test-coverage-include='client/src/services/haptics.js' --test-coverage-lines=70 --test-coverage-branches=65 --test-coverage-functions=55 --test 'test/**/*.test.js' 'shared/units/**/*.test.js' | tee coverage/summary.txt",
     "test:e2e": "playwright test --project=desktop-chromium --project=mobile-chromium --project=short-landscape",
     "test:a11y": "playwright test test/e2e/accessibility.spec.js --project=desktop-chromium --project=mobile-chromium",

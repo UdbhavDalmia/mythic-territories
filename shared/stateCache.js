@@ -94,7 +94,16 @@ function createEmptyCache() {
     spatialSig: '',
     occGrid: new Array(100).fill(null),
     blockerGrid: new Uint8Array(100), // bit 1 = wall, bit 2 = void, bit 4 = crater
+    // Compact list of active obstacles (pieces + walls + voids + craters) for fast LOS checks
+    obsCount: 0,
+    obsR: new Float64Array(128),
+    obsC: new Float64Array(128),
+    obsId: new Int32Array(128),
+    obsKind: new Uint8Array(128), // 0 = piece, 1 = wall/void (ignoreTargetPiece=false), 2 = crater
     hasFractionalPiece: false,
+    fractionalPieces: [],
+    arcWalls: [],
+    globalMoveSig: '',
     // LOS cache keyed by packed string within current spatialSig
     losCache: new Map(),
     // Valid moves cache keyed by pieceId -> { key, version, moves }
@@ -116,6 +125,13 @@ export function getStateCache(gs) {
   return cache;
 }
 
+export function bumpRev(gs) {
+  if (!gs || typeof gs !== 'object') return 0;
+  const next = ((gs._rev || 0) + 1) | 0;
+  gs._rev = next;
+  return next;
+}
+
 /**
  * Marks the board layout as modified (piece moved, added, removed, or
  * wall/void/crater changed). Invalidates LOS & spatial grids and flags
@@ -124,6 +140,7 @@ export function getStateCache(gs) {
 export function bumpBoardVersion(gs) {
   const cache = getStateCache(gs);
   if (!cache) return 0;
+  bumpRev(gs);
   cache.boardVersion += 1;
   cache.spatialSig = '';
   cache.losCache.clear();
@@ -141,6 +158,7 @@ export function bumpBoardVersion(gs) {
 export function invalidateStatCache(gs) {
   const cache = getStateCache(gs);
   if (!cache) return 0;
+  bumpRev(gs);
   cache.statVersion += 1;
   cache.statSig = '';
   cache.statCache.clear();
@@ -306,6 +324,15 @@ export function ensureSpatialGrid(gs) {
   occ.fill(null);
   blk.fill(0);
   let hasFrac = false;
+  const fracPieces = cache.fractionalPieces;
+  fracPieces.length = 0;
+  const arcWalls = cache.arcWalls;
+  arcWalls.length = 0;
+  let obsN = 0;
+  const obsR = cache.obsR;
+  const obsC = cache.obsC;
+  const obsId = cache.obsId;
+  const obsKind = cache.obsKind;
 
   for (let i = 0; i < pieces.length; i++) {
     const p = pieces[i];
@@ -314,9 +341,16 @@ export function ensureSpatialGrid(gs) {
     const gc = Math.round(p.col);
     if (Math.abs(p.row - gr) > 0.05 || Math.abs(p.col - gc) > 0.05) {
       hasFrac = true;
-    }
-    if (gr >= 0 && gr < 10 && gc >= 0 && gc < 10) {
+      fracPieces.push(p);
+    } else if (gr >= 0 && gr < 10 && gc >= 0 && gc < 10) {
       occ[gr * 10 + gc] = p;
+    }
+    if (obsN < 128) {
+      obsR[obsN] = p.row;
+      obsC[obsN] = p.col;
+      obsId[obsN] = p.id | 0;
+      obsKind[obsN] = 0;
+      obsN++;
     }
   }
   cache.hasFractionalPiece = hasFrac;
@@ -325,14 +359,21 @@ export function ensureSpatialGrid(gs) {
     const w = walls[i];
     if (!w || (w.duration !== undefined && w.duration <= 0)) continue;
     if (w.type === 'glacialArc' && Array.isArray(w.points)) {
-      // Mark arc as fractional/non-grid obstacle so exact segment intersection still runs
       cache.hasFractionalPiece = true;
+      arcWalls.push(w);
       continue;
     }
     const gr = Math.round(w.row);
     const gc = Math.round(w.col);
     if (gr >= 0 && gr < 10 && gc >= 0 && gc < 10) {
       blk[gr * 10 + gc] |= 1;
+    }
+    if (obsN < 128) {
+      obsR[obsN] = w.row;
+      obsC[obsN] = w.col;
+      obsId[obsN] = -2147483648;
+      obsKind[obsN] = 1;
+      obsN++;
     }
   }
   for (let i = 0; i < voids.length; i++) {
@@ -343,6 +384,13 @@ export function ensureSpatialGrid(gs) {
     if (gr >= 0 && gr < 10 && gc >= 0 && gc < 10) {
       blk[gr * 10 + gc] |= 2;
     }
+    if (obsN < 128) {
+      obsR[obsN] = v.row;
+      obsC[obsN] = v.col;
+      obsId[obsN] = -2147483648;
+      obsKind[obsN] = 1;
+      obsN++;
+    }
   }
   for (let i = 0; i < terrains.length; i++) {
     const t = terrains[i];
@@ -352,29 +400,39 @@ export function ensureSpatialGrid(gs) {
     if (gr >= 0 && gr < 10 && gc >= 0 && gc < 10) {
       blk[gr * 10 + gc] |= 4;
     }
+    if (obsN < 128) {
+      obsR[obsN] = t.row;
+      obsC[obsN] = t.col;
+      obsId[obsN] = -2147483648;
+      obsKind[obsN] = 2;
+      obsN++;
+    }
   }
+  cache.obsCount = obsN;
 
   return cache;
 }
 
 /**
- * Memoizes a stat getter result per (statName, pieceId, opponentId) under the
- * current state stat signature.
+ * Memoizes a stat getter result per (statName, pieceId, opponentId) keyed on
+ * the lightweight monotonically increasing revision counter `gs._rev`.
+ * Avoids expensive full-state signature hashing on every stat read.
  */
 export function getCachedStat(gs, statName, piece, opponent, computeFn) {
-  if (!gs || !piece) return computeFn();
+  if (!gs || !piece || piece.id == null) return computeFn();
+  // Only cache when piece belongs to the active rules state revision
+  if (gs._rev === undefined) return computeFn();
   const cache = getStateCache(gs);
   if (!cache) return computeFn();
-  const sig = computeStatSignature(gs);
-  if (cache.statSig !== sig) {
-    cache.statSig = sig;
+  const rev = gs._rev;
+  if (cache.statSig !== rev) {
+    cache.statSig = rev;
     cache.statCache.clear();
   }
   const oppId = opponent?.id ?? -1;
-  const key = `${statName}:${piece.id}:${oppId}:${piece.strength ?? ''}:${piece.def ?? ''}:${piece.agility ?? ''}:${piece.control ?? ''}:${piece.row ?? ''}:${piece.col ?? ''}`;
-  if (cache.statCache.has(key)) {
-    return cache.statCache.get(key);
-  }
+  const key = `${statName}:${piece.id}:${oppId}`;
+  const hit = cache.statCache.get(key);
+  if (hit !== undefined) return hit;
   const value = computeFn();
   cache.statCache.set(key, value);
   return value;

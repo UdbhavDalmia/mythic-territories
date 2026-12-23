@@ -165,9 +165,11 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
   }
 
   // Fast cached LOS lookup keyed by current spatial grid snapshot
-  const spatial = gameState ? ensureSpatialGrid(gameState) : null;
+  const useExternalSpatial = options.spatial !== undefined;
+  const spatial = useExternalSpatial ? options.spatial : (gameState ? ensureSpatialGrid(gameState) : null);
+  const useLosCache = spatial && !useExternalSpatial;
   let losCacheKey = null;
-  if (spatial) {
+  if (useLosCache) {
     losCacheKey = `${fromR},${fromC}>${toR},${toC}:${ignoredPieceId ?? ''}:${targetPieceId ?? ''}:${ignoreTargetPiece ? 1 : 0}`;
     const cached = spatial.losCache.get(losCacheKey);
     if (cached !== undefined) return cached;
@@ -181,10 +183,10 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
   let hitR = null;
   let hitC = null;
 
-  // Fast occupancy + blocker grid sweep when coordinates are integral and no arc walls exist
+  // Fast occupancy + blocker grid sweep when coordinates are integral (even with 0-few fractional pieces / arc walls)
+  const booleanOnly = Boolean(options.booleanOnly);
   if (
     spatial &&
-    !spatial.hasFractionalPiece &&
     Number.isInteger(fromR) && Number.isInteger(fromC) &&
     Number.isInteger(toR) && Number.isInteger(toC)
   ) {
@@ -195,6 +197,7 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
     const occ = spatial.occGrid;
     const blk = spatial.blockerGrid;
     const radSq = 0.48 * 0.48;
+    const maxT = totalDist - 0.1;
 
     for (let r = minR; r <= maxR; r++) {
       const rowOffset = r * 10;
@@ -207,7 +210,7 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
 
         const wC = c - fromC;
         const t = wR * uR + wC * uC;
-        if (t <= 0.1 || t >= totalDist - 0.1) continue;
+        if (t <= 0.1 || t >= maxT) continue;
         const perpDistSq = (wR * wR + wC * wC) - (t * t);
         if (perpDistSq >= radSq) continue;
 
@@ -215,6 +218,7 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
           if (ignoredPieceId !== null && p.id === ignoredPieceId) continue;
           if (targetPieceId !== null && p.id === targetPieceId) continue;
           if (ignoreTargetPiece && Math.hypot(p.row - toR, p.col - toC) < 0.45) continue;
+          if (booleanOnly) return { hasLos: false };
           if (t < minHitDist) {
             minHitDist = t;
             hitR = fromR + uR * t;
@@ -223,6 +227,7 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
           }
         } else if (b) {
           if (b & 1) {
+            if (booleanOnly) return { hasLos: false };
             if (t < minHitDist) {
               minHitDist = t;
               hitR = fromR + uR * t;
@@ -230,6 +235,7 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
               closestBlocker = { type: 'wall', wall: null, row: r, col: c };
             }
           } else if (b & 2) {
+            if (booleanOnly) return { hasLos: false };
             if (t < minHitDist) {
               minHitDist = t;
               hitR = fromR + uR * t;
@@ -238,6 +244,7 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
             }
           } else if (b & 4) {
             if (ignoreTargetPiece && Math.hypot(r - toR, c - toC) < 0.45) continue;
+            if (booleanOnly) return { hasLos: false };
             if (t < minHitDist) {
               minHitDist = t;
               hitR = fromR + uR * t;
@@ -249,6 +256,65 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
       }
     }
 
+    // Check any fractional-coordinate pieces (typically 0 or 1)
+    const fps = spatial.fractionalPieces;
+    if (fps && fps.length > 0) {
+      for (let i = 0; i < fps.length; i++) {
+        const p = fps[i];
+        if (!p || (typeof p.currentHp === 'number' && p.currentHp <= 0)) continue;
+        if (ignoredPieceId !== null && p.id === ignoredPieceId) continue;
+        if (targetPieceId !== null && p.id === targetPieceId) continue;
+        if (ignoreTargetPiece && Math.hypot(p.row - toR, p.col - toC) < 0.45) continue;
+        const wR = p.row - fromR;
+        const wC = p.col - fromC;
+        const t = wR * uR + wC * uC;
+        if (t <= 0.1 || t >= maxT) continue;
+        if ((wR * wR + wC * wC) - (t * t) < radSq) {
+          if (booleanOnly) return { hasLos: false };
+          if (t < minHitDist) {
+            minHitDist = t;
+            hitR = fromR + uR * t;
+            hitC = fromC + uC * t;
+            closestBlocker = { type: 'piece', piece: p, row: p.row, col: p.col };
+          }
+        }
+      }
+    }
+
+    // Check any glacialArc walls (typically 0 or 1)
+    const aws = spatial.arcWalls;
+    if (aws && aws.length > 0) {
+      for (let i = 0; i < aws.length; i++) {
+        const w = aws[i];
+        if (!w || (w.duration !== undefined && w.duration <= 0)) continue;
+        const pts = w.points;
+        for (let s = 0; s < pts.length - 1; s++) {
+          const a = pts[s];
+          const b = pts[s + 1];
+          const sR = b.row - a.row;
+          const sC = b.col - a.col;
+          const denom = dr * sC - dc * sR;
+          if (Math.abs(denom) > 1e-6) {
+            const diffR = a.row - fromR;
+            const diffC = a.col - fromC;
+            const rayFrac = (diffR * sC - diffC * sR) / denom;
+            const segFrac = (diffR * dc - diffC * dr) / denom;
+            if (rayFrac > 0.02 && rayFrac < 0.99 && segFrac >= -0.05 && segFrac <= 1.05) {
+              if (booleanOnly) return { hasLos: false };
+              const t = rayFrac * totalDist;
+              if (t < minHitDist) {
+                minHitDist = t;
+                hitR = fromR + dr * rayFrac;
+                hitC = fromC + dc * rayFrac;
+                closestBlocker = { type: 'wall', wall: w, row: hitR, col: hitC };
+              }
+            }
+          }
+        }
+      }
+    }
+
+    if (booleanOnly) return { hasLos: !closestBlocker };
     const result = closestBlocker
       ? { hasLos: false, blocker: closestBlocker, hitDistance: minHitDist, hitRow: hitR, hitCol: hitC }
       : { hasLos: true, blocker: null, hitDistance: null, hitRow: null, hitCol: null };

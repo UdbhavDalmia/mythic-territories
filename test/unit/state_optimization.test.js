@@ -162,4 +162,29 @@ describe('Unit: Rules State Optimizations', () => {
     // Territory estimate matches identically
     assert.deepEqual(estimateTerritoryScores(cloned), estimateTerritoryScores(original));
   });
+
+  test('cached getValidMoves matches bypassMoveCache across moves and board updates', () => {
+    const gs = Logic.initGame({});
+    gs.gameStarted = true;
+    const fmt = (list) => [...new Set(list.map((m) => `${m.row},${m.col}`))].sort();
+
+    // Prime cache for every piece, then verify parity with bypassMoveCache
+    for (const p of gs.pieces) {
+      const cached = fmt(getValidMoves(p, gs));
+      const uncached = fmt(getValidMoves(p, gs, { bypassMoveCache: true }));
+      assert.deepEqual(cached, uncached, `initial move cache mismatch for ${p.key}`);
+    }
+
+    // Move one piece and place a wall, then re-verify every living piece
+    const mover = gs.pieces.find((p) => p.team === 'snow');
+    mover.row = Math.max(0, mover.row - 1);
+    gs.glacialWalls.push({ row: 4, col: 4, duration: 3 });
+    bumpBoardVersion(gs);
+
+    for (const p of gs.pieces) {
+      const cached = fmt(getValidMoves(p, gs));
+      const uncached = fmt(getValidMoves(p, gs, { bypassMoveCache: true }));
+      assert.deepEqual(cached, uncached, `post-update move cache mismatch for ${p.key}`);
+    }
+  });
 });

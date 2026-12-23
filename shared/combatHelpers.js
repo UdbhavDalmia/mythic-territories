@@ -2,6 +2,7 @@
  * Zero-dependency shared combat, shield, debuff, and deterministic RNG helpers.
  * Imported by utils.js, logic.js, and unit ability modules without circular dependencies.
  */
+import { invalidateStatCache, markVoronoiDirty } from './stateCache.js';
 
 export function nextRandom(gs) {
   if (gs && Array.isArray(gs._rngQueue) && gs._rngQueue.length > 0) {
@@ -142,6 +143,10 @@ export function applyAbilityDamage(target, amount, gameState, { bypassShields = 
     });
   }
 
+  if (actualDmg > 0 || absorbed > 0) {
+    invalidateStatCache(gameState);
+    markVoronoiDirty(gameState);
+  }
   return { actualDmg, absorbed };
 }
 
@@ -220,6 +225,8 @@ export function applyDebuffToPiece(target, sourceTeam, debuffSpec = {}, gs) {
     }
   }
 
+  invalidateStatCache(gs);
+  markVoronoiDirty(gs);
   return true;
 }
 
