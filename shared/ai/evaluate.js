@@ -1,11 +1,16 @@
 /**
  * shared/ai/evaluate.js
  *
- * Combines buildCtx(gs) + the 7 pure terms + PROFILES into a single scalar
+ * Combines buildCtx(gs) + the 7 pure terms + PROFILES into a bounded [-1, 1]
  * evaluation from the perspective of `team` (default `gs.currentTurn`).
+ *
+ * Exports:
+ *   - evaluate(gs, team, profile, opts) -> number in [-1, 1]
+ *   - explain(gs, team, profile) -> per-term breakdown object
  */
 
 import { buildCtx } from './ctx.js';
+import { isTerminal } from './engine.js';
 import { PROFILES } from './profiles.js';
 import { term as leaderPressure } from './terms/leaderPressure.js';
 import { term as materialEHP } from './terms/materialEHP.js';
@@ -15,28 +20,118 @@ import { term as shrineAscension } from './terms/shrineAscension.js';
 import { term as exposure } from './terms/exposure.js';
 import { term as formation } from './terms/formation.js';
 
-const TERM_FNS = {
-  leaderPressure,
-  materialEHP,
-  abilityReadiness,
-  territory,
-  shrineAscension,
-  exposure,
-  formation
-};
+const TERM_ENTRIES = [
+  ['leaderPressure', leaderPressure],
+  ['materialEHP', materialEHP],
+  ['abilityReadiness', abilityReadiness],
+  ['territory', territory],
+  ['shrineAscension', shrineAscension],
+  ['exposure', exposure],
+  ['formation', formation]
+];
 
-export function evaluate(gs, team = gs?.currentTurn || 'snow', profileName = 'balanced') {
-  const profile = PROFILES[profileName] || PROFILES.balanced;
+function resolveProfile(profileOrName) {
+  if (profileOrName && typeof profileOrName === 'object' && profileOrName.weights) {
+    return profileOrName;
+  }
+  return PROFILES[profileOrName] || PROFILES.balanced;
+}
+
+function seededNoise(seed) {
+  let a = (seed ?? 1) >>> 0;
+  a |= 0;
+  a = (a + 0x6d2b79f5) | 0;
+  let t = Math.imul(a ^ (a >>> 15), 1 | a);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  // Return uniform value in [-1, 1]
+  return (((t ^ (t >>> 14)) >>> 0) / 4294967296) * 2 - 1;
+}
+
+export function evaluate(gs, team = gs?.currentTurn || 'snow', profile = 'balanced', opts = null) {
+  const term = isTerminal(gs);
+  if (term.over) {
+    if (!term.winner) return 0;
+    return term.winner === team ? 1 : -1;
+  }
+
+  const prof = resolveProfile(profile);
   const opp = team === 'snow' ? 'ash' : 'snow';
   const ctx = buildCtx(gs);
-  const w = profile.weights;
+  const w = prof.weights;
 
   let diff = 0;
-  for (const [k, fn] of Object.entries(TERM_FNS)) {
+  for (let i = 0; i < TERM_ENTRIES.length; i++) {
+    const [k, fn] = TERM_ENTRIES[i];
     const weight = w[k] || 0;
     if (weight === 0) continue;
     const v = fn(ctx);
     diff += weight * (v[team] - v[opp]);
   }
-  return diff * profile.scale;
+
+  const scale = prof.scale > 0 ? prof.scale : 1;
+  let score = Math.tanh(diff / scale);
+
+  const noiseAmp = opts && typeof opts.noise === 'number' ? opts.noise : (prof.noise || 0);
+  if (noiseAmp > 0) {
+    const n = seededNoise(opts?.seed ?? 1) * noiseAmp;
+    score += n;
+    if (score > 1) score = 1;
+    else if (score < -1) score = -1;
+  }
+
+  return score;
+}
+
+export function explain(gs, team = gs?.currentTurn || 'snow', profile = 'balanced') {
+  const term = isTerminal(gs);
+  const prof = resolveProfile(profile);
+  const scale = prof.scale > 0 ? prof.scale : 1;
+  if (term.over) {
+    const total = !term.winner ? 0 : (term.winner === team ? 1 : -1);
+    return {
+      team,
+      profile: prof.name || 'custom',
+      terminal: true,
+      winner: term.winner,
+      scale,
+      raw: null,
+      total,
+      terms: {}
+    };
+  }
+
+  const opp = team === 'snow' ? 'ash' : 'snow';
+  const ctx = buildCtx(gs);
+  const w = prof.weights;
+  const terms = {};
+  let raw = 0;
+
+  for (let i = 0; i < TERM_ENTRIES.length; i++) {
+    const [k, fn] = TERM_ENTRIES[i];
+    const weight = w[k] || 0;
+    const v = fn(ctx);
+    const tVal = v[team];
+    const oVal = v[opp];
+    const diff = tVal - oVal;
+    const contribution = weight * diff;
+    raw += contribution;
+    terms[k] = {
+      team: tVal,
+      opp: oVal,
+      diff,
+      weight,
+      contribution
+    };
+  }
+
+  return {
+    team,
+    profile: prof.name || 'custom',
+    terminal: false,
+    winner: null,
+    scale,
+    raw,
+    total: Math.tanh(raw / scale),
+    terms
+  };
 }

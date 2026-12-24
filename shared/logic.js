@@ -137,7 +137,7 @@ export function checkSpecialTerrains(p, r, c, gs = gameState) {
 function ensureSets(gs = gameState) {
   if (Array.isArray(gs.snowTerritory)) gs.snowTerritory = new Set(gs.snowTerritory);
   if (Array.isArray(gs.ashTerritory)) gs.ashTerritory = new Set(gs.ashTerritory);
-  if (!gs.territoryTrails) gs.territoryTrails = [];
+  if (!gs.searchMode && !gs.territoryTrails) gs.territoryTrails = [];
 }
 
 // SECTION: DEATH RESOLUTION
@@ -835,7 +835,8 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
   }
 
   const occupyingPiece = (gs.pieces || []).find(
-    (p) => p.id !== piece.id && Math.hypot(p.col - targetCol, p.row - targetRow) < 0.7
+    (p) => p && p.id !== piece.id && (p.currentHp === undefined || p.currentHp > 0) &&
+      Math.hypot(p.col - targetCol, p.row - targetRow) < 0.7
   );
 
   if (occupyingPiece && (occupyingPiece.team === piece.team || gs.pendingHitAndRun)) {
@@ -844,7 +845,7 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
 
   const defender = occupyingPiece;
   if (piece.isCounterStance && !defender) {
-    emit(gs, { type: "TOAST_ERROR", message: "Cannot move while in Counter-Stance!" });
+    if (!gs.quiet) emit(gs, { type: "TOAST_ERROR", message: "Cannot move while in Counter-Stance!" });
     return false;
   }
 
@@ -870,7 +871,7 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
   let ashbladeScoredKill = false;
 
   const actionTaken = () => {
-    gs.lastMoveIndicator = { row: piece.row, col: piece.col, life: 1.0 };
+    if (!gs.searchMode && !gs.quiet) gs.lastMoveIndicator = { row: piece.row, col: piece.col, life: 1.0 };
     deselectPiece(gs);
     checkTerritoryThresholds(gs);
   };

@@ -56,6 +56,46 @@ const SHRINE_CENTER = Array.isArray(SHRINE_AREA) && SHRINE_AREA.length > 0
     })
   : null;
 
+function computeTeamSynergy(idxs, units, tiers) {
+  const len = idxs.length;
+  for (let a = 0; a < len; a++) {
+    const i = idxs[a];
+    const tier = tiers[i];
+    if (tier === 'apex' || tier === 'summon') continue;
+    const u = units[i];
+    const pr = u.row;
+    const pc = u.col;
+    if (typeof pr !== 'number' || typeof pc !== 'number') continue;
+    let apexCount = 0;
+    let vanguardCount = 0;
+    let lightCount = 0;
+    for (let b = 0; b < len; b++) {
+      if (a === b) continue;
+      const j = idxs[b];
+      const allyTier = tiers[j];
+      if (allyTier === 'summon') continue;
+      const o = units[j];
+      if (typeof o.row !== 'number' || typeof o.col !== 'number') continue;
+      const dr = o.row - pr;
+      if (dr > 2.5 || dr < -2.5) continue;
+      const dc = o.col - pc;
+      if (dc > 2.5 || dc < -2.5) continue;
+      const dSq = dr * dr + dc * dc;
+      if (dSq <= 0.0001 || dSq > 6.25) continue;
+      if (allyTier === 'apex') apexCount++;
+      else if (allyTier === 'vanguard') vanguardCount++;
+      else if (allyTier === 'light') lightCount++;
+    }
+    if (tier === 'vanguard') {
+      u.synergyActive = apexCount >= 1 || vanguardCount >= 2;
+    } else {
+      u.synergyActive = (apexCount >= 1 && vanguardCount >= 1 && lightCount >= 1)
+        || (vanguardCount >= 1 && lightCount >= 1)
+        || lightCount >= 2;
+    }
+  }
+}
+
 function hasActiveAbility(p) {
   if (!p) return false;
   if (p.ability && p.ability.key && p.ability.key !== 'None') return true;
@@ -119,78 +159,26 @@ export function buildCtx(gs) {
   }
 
   // Compute synergyActive per unit from precomputed tiers (exact match with getFormationSynergy).
-  for (const team of ['snow', 'ash']) {
-    const idxs = byTeam[team];
-    const len = idxs.length;
-    for (let a = 0; a < len; a++) {
-      const i = idxs[a];
-      const tier = tiers[i];
-      if (tier === 'apex' || tier === 'summon') continue;
-      const u = units[i];
-      const pr = u.row;
-      const pc = u.col;
-      if (typeof pr !== 'number' || typeof pc !== 'number') continue;
-      let apexCount = 0;
-      let vanguardCount = 0;
-      let lightCount = 0;
-      for (let b = 0; b < len; b++) {
-        if (a === b) continue;
-        const j = idxs[b];
-        const allyTier = tiers[j];
-        if (allyTier === 'summon') continue;
-        const o = units[j];
-        if (typeof o.row !== 'number' || typeof o.col !== 'number') continue;
-        const dr = o.row - pr;
-        if (dr > 2.5 || dr < -2.5) continue;
-        const dc = o.col - pc;
-        if (dc > 2.5 || dc < -2.5) continue;
-        const dSq = dr * dr + dc * dc;
-        if (dSq <= 0.0001 || dSq > 6.25) continue;
-        if (allyTier === 'apex') apexCount++;
-        else if (allyTier === 'vanguard') vanguardCount++;
-        else if (allyTier === 'light') lightCount++;
-      }
-      if (tier === 'vanguard') {
-        u.synergyActive = apexCount >= 1 || vanguardCount >= 2;
-      } else {
-        u.synergyActive = (apexCount >= 1 && vanguardCount >= 1 && lightCount >= 1)
-          || (vanguardCount >= 1 && lightCount >= 1)
-          || lightCount >= 2;
-      }
-    }
-  }
+  computeTeamSynergy(byTeam.snow, units, tiers);
+  computeTeamSynergy(byTeam.ash, units, tiers);
 
-  // Lazy cached dist(i, j) and dmgFrac(i, j).
+  // Direct inline dist(i, j) and dmgFrac(i, j) — avoids allocating 2x Float64Array(n*n) per call.
   const n = units.length;
-  const distCache = new Float64Array(n * n);
-  distCache.fill(-1);
-  const dmgFracCache = new Float64Array(n * n);
-  dmgFracCache.fill(-1);
-
   const dist = (i, j) => {
     if (i === j) return 0;
-    const key = i * n + j;
-    const cached = distCache[key];
-    if (cached >= 0) return cached;
     const a = units[i];
     const b = units[j];
-    const d = Math.hypot(a.row - b.row, a.col - b.col);
-    distCache[key] = d;
-    distCache[j * n + i] = d;
-    return d;
+    const dr = a.row - b.row;
+    const dc = a.col - b.col;
+    return Math.sqrt(dr * dr + dc * dc);
   };
 
   const dmgFrac = (i, j) => {
-    const key = i * n + j;
-    const cached = dmgFracCache[key];
-    if (cached >= 0) return cached;
     const a = units[i];
     const b = units[j];
     const hp = b.hp > 0 ? b.hp : 1;
     const raw = (a.str * 6 / (b.def + 6)) / hp;
-    const v = raw <= 0 ? 0 : raw >= 1 ? 1 : raw;
-    dmgFracCache[key] = v;
-    return v;
+    return raw <= 0 ? 0 : raw >= 1 ? 1 : raw;
   };
 
   const useEst = Boolean(gs?.searchMode && gs._estSnowCount !== undefined && gs._estAshCount !== undefined);
@@ -230,7 +218,7 @@ export function buildCtx(gs) {
     units,
     byTeam,
     leaders,
-    teamMaxEhp: { snow: TEAM_MAX_EHP.snow, ash: TEAM_MAX_EHP.ash },
+    teamMaxEhp: TEAM_MAX_EHP,
     dist,
     dmgFrac,
     territory,

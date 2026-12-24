@@ -394,11 +394,13 @@ export function getEffectiveDefense(piece, gameState) {
 
   def += safe(piece.shrineBoost) + safe(piece.anchorBoost);
 
-  (gameState?.temporaryBoosts || [])
-    .filter((b) => b.pieceId === piece.id)
-    .forEach((b) => {
-      if (b.name === "AegisDefense") def += safe(b.amount);
-    });
+  const _tbDef = gameState?.temporaryBoosts;
+  if (_tbDef && _tbDef.length > 0) {
+    for (let i = 0; i < _tbDef.length; i++) {
+      const b = _tbDef[i];
+      if (b.pieceId === piece.id && b.name === "AegisDefense") def += safe(b.amount);
+    }
+  }
 
   if (
     piece.key === "snowIceWeaver" &&
@@ -839,6 +841,9 @@ export function getValidMoves(piece, gameState, options = {}) {
 
   const pendingHR = gameState?.pendingHitAndRun?.pieceId === piece.id ? (gameState.pendingHitAndRun.maxDist ?? 1.05) : -1;
   const isRanged = C.isRangedAttacker(piece);
+  const mortarMinR = piece.key === "ashSlagMortar"
+    ? ((piece.isVeteran || piece.isVeteranHeavyPayload) ? 1.2 : 1.5)
+    : 0;
   const reachRadius = isRanged ? Math.max(moveRadius, getPieceAttackRadius(piece, gameState)) : moveRadius;
   const reachPad = piece.isAcrobat || isIcyHighways ? Math.max(reachRadius, 2.2) : reachRadius;
   const minBoxR = Math.max(0, Math.floor(piece.row - reachPad - 1));
@@ -985,7 +990,8 @@ export function getValidMoves(piece, gameState, options = {}) {
     (gameState.pieces || []).forEach((target) => {
       if (!target || target.team === piece.team) return;
       if (typeof target.currentHp === "number" && target.currentHp <= 0) return;
-      if (Math.hypot(target.row - piece.row, target.col - piece.col) > attackRadius + 0.15) return;
+      const dTarget = Math.hypot(target.row - piece.row, target.col - piece.col);
+      if (dTarget > attackRadius + 0.15 || (mortarMinR > 0 && dTarget <= mortarMinR)) return;
       if (previewDamage(piece, target, gameState).dmg <= 0) return;
       const los = C.hasLineOfSight(piece.row, piece.col, target.row, target.col, gameState, {
         ignoredPieceId: piece.id,
@@ -1195,7 +1201,8 @@ export function getValidMoves(piece, gameState, options = {}) {
         const drt = target.row - startR;
         const dct = target.col - startC;
         const maxR = attackRadius + 0.15;
-        if (drt * drt + dct * dct > maxR * maxR) continue;
+        const dSqTarget = drt * drt + dct * dct;
+        if (dSqTarget > maxR * maxR || (mortarMinR > 0 && dSqTarget <= mortarMinR * mortarMinR)) continue;
         const hasLos = useFastLos
           ? fastHasLos(target.row, target.col, target.id)
           : C.hasLineOfSight(startR, startC, target.row, target.col, gameState, { ignoredPieceId: piece.id, targetPieceId: target.id, spatial, booleanOnly: true }).hasLos;
@@ -1208,7 +1215,13 @@ export function getValidMoves(piece, gameState, options = {}) {
     for (let r = 0; r < C.ROWS; r++) {
       const ro = r * 10;
       for (let c = 0; c < C.COLS; c++) {
-        if (moveGrid[ro + c] === 1) moves.push({ row: r, col: c });
+        if (moveGrid[ro + c] === 1) {
+          if (mortarMinR > 0) {
+            const occ = getCellPiece(r, c);
+            if (occ && occ.team !== piece.team && Math.hypot(occ.row - startR, occ.col - startC) <= mortarMinR) continue;
+          }
+          moves.push({ row: r, col: c });
+        }
       }
     }
   } else {
@@ -1270,7 +1283,8 @@ export function getValidMoves(piece, gameState, options = {}) {
       (gameState.pieces || []).forEach((target) => {
         if (!target || target.team === piece.team) return;
         if (typeof target.currentHp === "number" && target.currentHp <= 0) return;
-        if (Math.hypot(target.row - startR, target.col - startC) > attackRadius + 0.15) return;
+        const dTarget = Math.hypot(target.row - startR, target.col - startC);
+        if (dTarget > attackRadius + 0.15 || (mortarMinR > 0 && dTarget <= mortarMinR)) return;
         if (previewDamage(piece, target, gameState).dmg <= 0) return;
         const los = C.hasLineOfSight(startR, startC, target.row, target.col, gameState, { ignoredPieceId: piece.id, targetPieceId: target.id, spatial });
         if (los.hasLos) {
