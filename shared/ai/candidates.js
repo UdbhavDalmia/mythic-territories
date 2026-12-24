@@ -324,6 +324,9 @@ function scoreAbility(gs, side, action, ctx) {
       applyHit(tp, (model.flatDamage || 1) + wildfireBonus);
     } else {
       allyBuffs = 1;
+      const tDef = ctx.effDef.get(tp.id) || 0;
+      const shieldHp = 2 + (isVet ? 1 : 0);
+      dmgFrac += shieldHp * (tDef + 6) / 6;
     }
   } else if (model.shape === 'single') {
     const tp = getPieceAtFast(tr, tc, ctx);
