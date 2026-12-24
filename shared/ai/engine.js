@@ -144,6 +144,12 @@ function pushAbilityActions(piece, gs, actions) {
   if ((piece.ability.cooldown || 0) > 0) return;
   const ability = C.ABILITIES[abilityKey];
   if (!ability) return;
+  if (
+    (abilityKey === 'GlacialFracture' || abilityKey === 'FrostfallBlessing' || abilityKey === 'ReignOfFire') &&
+    (gs.turnCount || 0) < C.ULTIMATE_MIN_TURN
+  ) {
+    return;
+  }
   if (ability.canUse && !ability.canUse(piece, gs)) return;
 
   if (abilityKey === 'SummonIceWisp') {
@@ -229,7 +235,7 @@ function pushAbilityActions(piece, gs, actions) {
       const r = t.r ?? t.row;
       const c = t.c ?? t.col;
       if (r == null || c == null) continue;
-      if (ability.specialTargeting && !ability.specialTargeting(piece, { r, c }, gs)) continue;
+      if (!Logic.isTargetValid(piece, { r, c }, ability, gs)) continue;
       actions.push({ type: 'ABILITY', data: { pieceId: piece.id, abilityKey, target: { r, c }, isAiTurn: true } });
     }
     return;
@@ -245,24 +251,17 @@ function pushAbilityActions(piece, gs, actions) {
   if (ability.specialTargeting) {
     for (let r = minR; r <= maxR; r++) {
       for (let c = minC; c <= maxC; c++) {
-        if (!ability.specialTargeting(piece, { r, c }, gs)) continue;
+        if (!Logic.isTargetValid(piece, { r, c }, ability, gs)) continue;
         actions.push({ type: 'ABILITY', data: { pieceId: piece.id, abilityKey, target: { r, c }, isAiTurn: true } });
       }
     }
     return;
   }
 
-  // Standard single-target abilities validated by targetType + range + LOS
-  const isSky = ['FrostfallBlessing', 'ReignOfFire', 'Reign of Fire', 'GlacialFracture'].includes(abilityKey) || ability.canBeBlocked === false;
+  // Standard single-target abilities validated by the game's own isTargetValid
   const check = (r, c) => {
     if (r < 0 || r >= C.ROWS || c < 0 || c >= C.COLS) return;
-    const dist = ability.circularRange
-      ? Math.hypot(piece.row - r, piece.col - c)
-      : Math.max(Math.abs(piece.row - r), Math.abs(piece.col - c));
-    if (ability.range > 0 && dist > ability.range) return;
-    const tp = C.getPieceAt(r, c, gs.pieces);
-    if (ability.canBeBlocked && tp && (tp.hasPriestsWard || tp.hasDefensiveWard)) return;
-    if (!isSky && !C.hasLineOfSight(piece.row, piece.col, r, c, gs, { ignoredPieceId: piece.id, targetPieceId: tp?.id ?? null, booleanOnly: true }).hasLos) return;
+    if (!Logic.isTargetValid(piece, { r, c }, ability, gs)) return;
     actions.push({ type: 'ABILITY', data: { pieceId: piece.id, abilityKey, target: { r, c }, isAiTurn: true } });
   };
 

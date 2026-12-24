@@ -754,7 +754,7 @@ function handleGlacialWall(rawRow, rawCol, gs = gameState) {
 }
 
 // SECTION: TARGET VALIDATION
-function isTargetValid(piece, target, ability, gameStateLocal = gameState) {
+export function isTargetValid(piece, target, ability, gameStateLocal = gameState) {
   if (!target) return !ability?.requiresTargeting;
   const { r, c } = target;
   const targetPiece = C.getPieceAt(r, c, gameStateLocal.pieces);
