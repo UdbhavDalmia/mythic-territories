@@ -22,7 +22,12 @@ import { actionSig } from '../shared/ai/candidates.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
-const OUT_FILE = path.join(ROOT, 'docs', 'ref', 'phase2_reference.json');
+const SEED_BASE_ARG = process.argv.find((a) => a.startsWith('--seedBase='));
+const OUT_ARG = process.argv.find((a) => a.startsWith('--out='));
+const SEED_BASE = SEED_BASE_ARG ? Number(SEED_BASE_ARG.split('=')[1]) : 1000;
+const OUT_FILE = OUT_ARG
+  ? path.resolve(ROOT, OUT_ARG.split('=')[1])
+  : path.join(ROOT, 'docs', 'ref', 'phase2_reference.json');
 
 const TOTAL_POSITIONS = Number(process.env.REF_POSITIONS || 500);
 const NUM_WORKERS = Math.max(1, Math.min(Number(process.env.REF_WORKERS || os.cpus().length - 1 || 2), 8));
@@ -113,7 +118,7 @@ function policyAction(gs, rand) {
 
 function generatePositions(targetCount) {
   const positions = [];
-  for (let seed = 1000; positions.length < targetCount && seed < 1400; seed++) {
+  for (let seed = SEED_BASE; positions.length < targetCount && seed < SEED_BASE + 400; seed++) {
     const rand = seededRng(seed);
     const gs = baseState();
     const replay = [];
