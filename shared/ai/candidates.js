@@ -19,14 +19,15 @@
  */
 
 import * as C from '../constants.js';
-import * as Logic from '../logic.js';
-import { applyGameAction } from '../actions.js';
 import {
-  previewDamage,
+  computeCombatDamage,
+  getEffectiveDefense,
+  getEffectiveStrength,
   getPieceMoveRadius,
   getPieceAttackRadius
 } from '../utils.js';
-import { cloneForSearch, isTerminal } from './engine.js';
+import { applyShieldAbsorption } from '../combatHelpers.js';
+import { getAbilityModel } from './abilityModels.js';
 
 const nowMs = () => Number(process.hrtime.bigint()) / 1e6;
 
@@ -78,237 +79,328 @@ export function actionSig(action) {
 
 const pieceHp = (p) => (p && typeof p.currentHp === 'number' ? p.currentHp : (p && p.maxHp) || 5);
 
+const isUnitInvulnerable = (p) =>
+  Boolean(p && ((p.key === 'snowFrostLord' && p.hasHelpFromAboveActive) || (p.key === 'ashAshTyrant' && p.hasDeathMeteorInvincibility)));
+
 // SECTION: REACH / THREAT GEOMETRY
-// The engine computes attack damage at pre-move positions, so current
-// geometry predicts what an enemy can do next turn.
-function canAttackTarget(gs, enemy, target) {
-  if (!enemy || !target || !alive(enemy) || !alive(target)) return false;
-  const d = dist(enemy.row, enemy.col, target.row, target.col);
-  const moveR = getPieceMoveRadius(enemy, gs);
-  const canMelee = d <= moveR + 0.01;
-  const canShoot = C.isRangedAttacker(enemy) && d <= getPieceAttackRadius(enemy, gs);
-  if (!canMelee && !canShoot) return false;
-  return C.hasLineOfSight(enemy.row, enemy.col, target.row, target.col, gs, {
-    ignoredPieceId: enemy.id,
-    targetPieceId: target.id,
-    booleanOnly: true
-  }).hasLos;
-}
-
-function enemyCanKillTarget(gs, enemy, target) {
-  if (!canAttackTarget(gs, enemy, target)) return false;
-  return previewDamage(enemy, target, gs).isFatal;
-}
-
-function ourLeader(gs, side) {
+// Trust legalActions() for line of sight; do not re-run C.hasLineOfSight inside scoring.
+function buildScoringContext(gs, side) {
   const pieces = gs.pieces || [];
+  const alivePieces = [];
+  const allies = [];
+  const enemies = [];
+  const pieceById = new Map();
+  const moveRad = new Map();
+  const atkRad = new Map();
+  const ranged = new Map();
+  const effDef = new Map();
+  const effStr = new Map();
+  const invuln = new Set();
+  const shieldHp = new Map();
+  const hpMap = new Map();
+  const posGrid = new Map(); // integer key r*10+c -> alive piece
+
+  // Sum shield HP per piece once.
+  const shields = gs.shields || [];
+  for (let i = 0; i < shields.length; i++) {
+    const s = shields[i];
+    if (!s || s.pieceId == null) continue;
+    shieldHp.set(s.pieceId, (shieldHp.get(s.pieceId) || 0) + (s.hp ?? 1));
+  }
+
+  let leader = null;
   for (let i = 0; i < pieces.length; i++) {
     const p = pieces[i];
-    if (alive(p) && p.team === side && isLeader(p)) return p;
+    if (!alive(p)) continue;
+    alivePieces.push(p);
+    pieceById.set(p.id, p);
+    hpMap.set(p.id, pieceHp(p));
+    moveRad.set(p.id, getPieceMoveRadius(p, gs));
+    const isRng = C.isRangedAttacker(p);
+    ranged.set(p.id, isRng);
+    atkRad.set(p.id, isRng ? getPieceAttackRadius(p, gs) : moveRad.get(p.id));
+    effDef.set(p.id, getEffectiveDefense(p, gs));
+    effStr.set(p.id, getEffectiveStrength(p, gs));
+    if (isUnitInvulnerable(p, gs)) invuln.add(p.id);
+    if (Number.isInteger(p.row) && Number.isInteger(p.col)) {
+      posGrid.set(p.row * 10 + p.col, p);
+    }
+    if (p.team === side) {
+      allies.push(p);
+      if (isLeader(p)) leader = p;
+    } else {
+      enemies.push(p);
+    }
   }
-  return null;
+
+  // Precompute dmg[attackerId][defenderId] once per call.
+  const dmgTable = new Map(); // attackerId -> Map(defenderId -> { dmg, isFatal })
+  for (let i = 0; i < alivePieces.length; i++) {
+    const atk = alivePieces[i];
+    const row = new Map();
+    for (let j = 0; j < alivePieces.length; j++) {
+      const def = alivePieces[j];
+      if (atk.team === def.team) continue;
+      if (invuln.has(def.id)) {
+        row.set(def.id, { dmg: 0, isFatal: false });
+        continue;
+      }
+      const raw = computeCombatDamage(atk, def, gs);
+      const { remainingDmg } = applyShieldAbsorption(def, raw, gs, { mutate: false });
+      const dHp = hpMap.get(def.id);
+      row.set(def.id, { dmg: remainingDmg, isFatal: remainingDmg >= dHp });
+    }
+    dmgTable.set(atk.id, row);
+  }
+
+  const getDmg = (atkId, defId) => {
+    const row = dmgTable.get(atkId);
+    if (!row) return { dmg: 0, isFatal: false };
+    return row.get(defId) || { dmg: 0, isFatal: false };
+  };
+
+  const canReach = (e, targetR, targetC) => {
+    const d = dist(e.row, e.col, targetR, targetC);
+    const mr = moveRad.get(e.id) || 0;
+    if (d <= mr + 0.01) return true;
+    return ranged.get(e.id) && d <= (atkRad.get(e.id) || 0);
+  };
+
+  const enemyCanKillAt = (e, targetId, targetR, targetC) => {
+    if (!canReach(e, targetR, targetC)) return false;
+    return getDmg(e.id, targetId).isFatal;
+  };
+
+  const threatIds = new Set();
+  if (leader) {
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      if (enemyCanKillAt(e, leader.id, leader.row, leader.col)) threatIds.add(e.id);
+    }
+  }
+  const leaderThreatened = threatIds.size > 0;
+
+  const unitThreatened = new Set();
+  for (let i = 0; i < allies.length; i++) {
+    const p = allies[i];
+    for (let j = 0; j < enemies.length; j++) {
+      if (enemyCanKillAt(enemies[j], p.id, p.row, p.col)) {
+        unitThreatened.add(p.id);
+        break;
+      }
+    }
+  }
+
+  return {
+    side,
+    alivePieces,
+    allies,
+    enemies,
+    pieceById,
+    moveRad,
+    atkRad,
+    ranged,
+    effDef,
+    effStr,
+    invuln,
+    shieldHp,
+    hpMap,
+    posGrid,
+    getDmg,
+    canReach,
+    enemyCanKillAt,
+    leader,
+    threatIds,
+    leaderThreatened,
+    unitThreatened
+  };
 }
 
-// Enemies that can kill our leader next turn == enemy win-in-one threats.
-function threatEnemies(gs, side, leader) {
-  const out = [];
-  if (!leader) return out;
-  const pieces = gs.pieces || [];
-  for (let i = 0; i < pieces.length; i++) {
-    const e = pieces[i];
-    if (alive(e) && e.team !== side && enemyCanKillTarget(gs, e, leader)) out.push(e);
+function getPieceAtFast(r, c, ctx) {
+  if (Number.isInteger(r) && Number.isInteger(c)) {
+    const exact = ctx.posGrid.get(r * 10 + c);
+    if (exact) return exact;
   }
-  return out;
+  const pieces = ctx.alivePieces;
+  let best = null;
+  let bestDistSq = 0.49;
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    const dr = p.row - r;
+    if (dr > 0.7 || dr < -0.7) continue;
+    const dc = p.col - c;
+    if (dc > 0.7 || dc < -0.7) continue;
+    const dSq = dr * dr + dc * dc;
+    if (dSq < bestDistSq) {
+      bestDistSq = dSq;
+      best = p;
+      if (dSq === 0) return p;
+    }
+  }
+  return best;
 }
 
-// Can any enemy kill `leader` (at leaderPos.r/c) next turn in `gsLike`?
-// `killedIds` are enemies removed by our action.
-function leaderWillBeKilled(gsLike, side, leaderPos, killedIds) {
-  if (!leaderPos) return true;
-  const killed = killedIds || null;
-  const pieces = gsLike.pieces || [];
-  for (let i = 0; i < pieces.length; i++) {
-    const e = pieces[i];
-    if (!alive(e) || e.team === side) continue;
-    if (killed && killed.has(e.id)) continue;
-    const tmpLeader = {
-      id: leaderPos.id,
-      key: leaderPos.key,
-      team: side,
-      row: leaderPos.r,
-      col: leaderPos.c,
-      currentHp: leaderPos.hp,
-      maxHp: leaderPos.maxHp,
-      def: leaderPos.def,
-      isVeteran: leaderPos.isVeteran,
-      ignoreDefAmount: leaderPos.ignoreDefAmount
-    };
-    if (enemyCanKillTarget(gsLike, e, tmpLeader)) return true;
+// Can any enemy kill `leader` (at lr, lc) next turn, excluding `killedIds`?
+function leaderWillBeKilledFast(ctx, lr, lc, killedIds) {
+  if (!ctx.leader) return true;
+  const lid = ctx.leader.id;
+  const enemies = ctx.enemies;
+  for (let i = 0; i < enemies.length; i++) {
+    const e = enemies[i];
+    if (killedIds && killedIds.has(e.id)) continue;
+    if (ctx.enemyCanKillAt(e, lid, lr, lc)) return true;
   }
   return false;
 }
 
-function snapshotEnemyHp(gs, side) {
-  const map = new Map();
-  const pieces = gs.pieces || [];
-  for (let i = 0; i < pieces.length; i++) {
-    const p = pieces[i];
-    if (alive(p) && p.team !== side) map.set(p.id, p.currentHp);
-  }
-  return map;
+function pointToSegmentDist(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+  let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+  if (t < 0) t = 0;
+  else if (t > 1) t = 1;
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
 }
 
-function keyed(gs, arrName, keep) {
-  const out = [];
-  const arr = gs[arrName] || [];
-  for (let i = 0; i < arr.length; i++) {
-    const x = arr[i];
-    if (!x) continue;
-    const p = x.piece ?? (gs.pieces || []).find((q) => q.id === x.pieceId);
-    if (keep && !keep(p, x)) continue;
-    out.push(`${x.pieceId ?? x.id}:${x.name ?? ''}:${Math.round((x.hp ?? 0) * 10)}`);
-  }
-  return out;
-}
-
-function debuffList(gs, side, enemiesOnly) {
-  const out = [];
-  const arr = gs.debuffs || [];
-  for (let i = 0; i < arr.length; i++) {
-    const d = arr[i];
-    if (!d) continue;
-    const p = (gs.pieces || []).find((q) => q.id === d.pieceId);
-    if (!p || (enemiesOnly && p.team === side) || (!enemiesOnly && p.team !== side)) continue;
-    out.push(`${d.pieceId}:${d.name}:${d.duration ?? 0}`);
-  }
-  return out;
-}
-
-function wallSnapshot(gs) {
-  const out = [];
-  const arr = gs.glacialWalls || [];
-  for (let i = 0; i < arr.length; i++) { const w = arr[i]; if (w) out.push(`${Math.round(w.row)},${Math.round(w.col)}`); }
-  return out;
-}
-
-function tetherSnapshot(gs) {
-  const out = [];
-  const arr = gs.moltenTethers || [];
-  for (let i = 0; i < arr.length; i++) { const t = arr[i]; if (!t) continue; const a = Math.min(t.unitA?.id ?? t.unitAId ?? -1, t.unitB?.id ?? t.unitBId ?? -1); const b = Math.max(t.unitA?.id ?? t.unitAId ?? -1, t.unitB?.id ?? t.unitBId ?? -1); out.push(`${a}:${b}`); }
-  return out;
-}
-
-function groundSnapshot(gs) {
-  const out = [];
-  const arr = gs.unstableGrounds || [];
-  for (let i = 0; i < arr.length; i++) { const g = arr[i]; if (g) out.push(`${Math.round(g.row)},${Math.round(g.col)}`); }
-  return out;
-}
-
-function diffCount(before, after) {
-  const b = new Set(before);
-  let n = 0;
-  for (let i = 0; i < after.length; i++) if (!b.has(after[i])) n++;
-  return n;
-}
-
-function boostSnapshot(gs, side, alliesOnly) {
-  return keyed(gs, 'temporaryBoosts', alliesOnly ? (p) => p && p.team === side : () => true);
-}
-
-function shieldSnapshot(gs) {
-  return keyed(gs, 'shields', () => true);
-}
-
-function debuffSnapshot(gs, side, enemiesOnly) {
-  return debuffList(gs, side, enemiesOnly);
-}
-
-// SECTION: ABILITY SCORING (one clone + apply per ability action)
+// SECTION: ABILITY SCORING (zero-clone model evaluation)
 function scoreAbility(gs, side, action, ctx) {
-  const {data} = action;
-  const cp = (gs.pieces || []).find((p) => p.id === data.pieceId);
-  if (!cp) return { score: 0, mustKeep: false, hits: 0, signature: `ABILITY|${data.pieceId}|none`, targetType: null, kind: 'ABILITY', leaderSafeAfter: !ctx.leaderThreatened };
-
-  const beforeHp = snapshotEnemyHp(gs, side);
-  const clone = cloneForSearch(gs);
-  const cpiece = clone.pieces.find((p) => p.id === cp.id);
-  let ok = false;
-  try {
-    Logic.withGameState(clone, () => {
-      ok = Logic.executeAbility(cpiece, data.target ?? null, data.abilityKey, clone, true);
-    });
-  } catch (e) {
-    ok = false;
+  const { data } = action;
+  const cp = ctx.pieceById.get(data.pieceId);
+  if (!cp) {
+    return { score: 0, mustKeep: false, hits: 0, signature: `ABILITY|${data.pieceId}|none`, targetType: null, kind: 'ABILITY', leaderSafeAfter: !ctx.leaderThreatened };
   }
-  if (!ok) return { score: 0, mustKeep: false, hits: 0, signature: `ABILITY|${data.pieceId}|fail`, targetType: null, kind: 'ABILITY', leaderSafeAfter: !ctx.leaderThreatened };
 
-  const term = isTerminal(clone);
-  const winInOne = term.over && term.winner === side;
+  const abKey = data.abilityKey;
+  const model = getAbilityModel(abKey);
+  const ability = C.ABILITIES[abKey];
+  const targetType = ability ? ability.targetType : null;
+  const tr = data.target ? (data.target.r ?? data.target.row ?? cp.row) : cp.row;
+  const tc = data.target ? (data.target.c ?? data.target.col ?? cp.col) : cp.col;
+  const isVet = Boolean(cp.isVeteran);
 
-  const beforeBoosts = boostSnapshot(gs, side, true);
-  const beforeShields = shieldSnapshot(gs);
-  const beforeDebuffs = debuffSnapshot(gs, side, true);
-  const beforeWalls = wallSnapshot(gs);
-  const beforeTethers = tetherSnapshot(gs);
-  const beforeGrounds = groundSnapshot(gs);
+  const wildfireBonus = (side === 'ash' && gs?.factionPassives?.ash?.ascension?.wildfire && (model.flatDamage || model.heatScaled)) ? 0.5 : 0;
 
-  let score = W.abilityFlat;
   let hits = 0;
   let dmgFrac = 0;
-  const hitList = [];
-  const movedEnemyIds = [];
-  const killedIds = new Set();
   let leaderHit = false;
-  let leaderSafeAfter = !ctx.leaderThreatened;
+  let leaderKilled = false;
+  const hitList = [];
+  const killedIds = new Set();
+  let allyBuffs = 0;
+  let enemyDebuffs = 0;
+  let newWalls = 0;
+  let newTethers = 0;
+  let newGrounds = 0;
 
-  for (const e of ctx.enemies) {
-    const before = beforeHp.get(e.id);
-    if (before == null || before <= 0) continue;
-    const aft = clone.pieces.find((x) => x.id === e.id);
-    const after = aft && typeof aft.currentHp === 'number' ? aft.currentHp : 0;
-    const dmg = Math.max(0, before - after);
-    if (dmg > 0) {
-      hits++;
-      dmgFrac += dmg / before;
-      hitList.push({ id: e.id, dmg: Math.round(dmg * 10) / 10 });
+  const applyHit = (e, rawDmg) => {
+    if (ctx.invuln.has(e.id) || rawDmg <= 0) return;
+    const shield = ctx.shieldHp.get(e.id) || 0;
+    const actualDmg = Math.max(0, rawDmg - shield);
+    const before = ctx.hpMap.get(e.id) || 1;
+    hits++;
+    if (actualDmg > 0) {
+      dmgFrac += Math.min(actualDmg, before) / before;
+      hitList.push(`${e.id}:${Math.round(actualDmg * 10) / 10}`);
       if (isLeader(e)) leaderHit = true;
+      if (actualDmg >= before) {
+        killedIds.add(e.id);
+        if (isLeader(e)) leaderKilled = true;
+      }
     }
-    if (after <= 0 && before > 0) {
-      killedIds.add(e.id);
-      if (isLeader(e)) leaderHit = true;
+    if (model.debuffPerTarget) enemyDebuffs++;
+  };
+
+  if (abKey === 'ObsidianPillar') {
+    const tp = getPieceAtFast(tr, tc, ctx);
+    if (!tp) {
+      newWalls = 1;
+    } else if (tp.team !== side) {
+      applyHit(tp, (model.flatDamage || 1) + wildfireBonus);
+    } else {
+      allyBuffs = 1;
     }
-    if (aft && (aft.row !== e.row || aft.col !== e.col)) movedEnemyIds.push(e.id);
+  } else if (model.shape === 'single') {
+    const tp = getPieceAtFast(tr, tc, ctx);
+    if (tp && tp.team !== side) {
+      if (model.usesCasterStr) {
+        const base = (ctx.effStr.get(cp.id) || 1) + (isVet ? (model.veteranBonusDamage || 0) : 0);
+        applyHit(tp, base + wildfireBonus);
+      } else if (model.flatDamage) {
+        const flat = isVet && model.veteranFlatDamage != null ? model.veteranFlatDamage : model.flatDamage;
+        applyHit(tp, flat + wildfireBonus);
+      } else if (model.damageMult > 0) {
+        const res = ctx.getDmg(cp.id, tp.id);
+        applyHit(tp, res.dmg * model.damageMult);
+      }
+      if (model.tetherValue) newTethers = 1;
+      if (model.debuffPerTarget && hits === 0) enemyDebuffs++;
+    }
+  } else if (model.shape === 'circle' || model.shape === 'cone') {
+    const rad = isVet && model.veteranRadius ? model.veteranRadius : (model.radius || 0);
+    const radSq = (rad + 0.45) * (rad + 0.45);
+    const enemies = ctx.enemies;
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      const dr = e.row - tr;
+      const dc = e.col - tc;
+      if (dr * dr + dc * dc > radSq) continue;
+      let rawDmg = 0;
+      if (model.flatDamage) {
+        rawDmg = model.usesDef ? Math.max(0, model.flatDamage - (ctx.effDef.get(e.id) || 0)) : model.flatDamage;
+        rawDmg += wildfireBonus;
+      } else if (model.damageMult > 0) {
+        rawDmg = ctx.getDmg(cp.id, e.id).dmg * model.damageMult;
+      }
+      applyHit(e, rawDmg);
+    }
+    if (model.groundValue) newGrounds = 1;
+  } else if (model.shape === 'line') {
+    const rad = model.radius || 0.7;
+    const enemies = ctx.enemies;
+    if (model.heatScaled) {
+      const heat = cp.heat || 0;
+      const rawBeam = (model.baseDamage || 2) + (model.heatScale || 0.5) * heat;
+      const dr = Math.sign(tr - cp.row);
+      const dc = Math.sign(tc - cp.col);
+      if (dr !== 0 || dc !== 0) {
+        const endR = cp.row + dr * 9;
+        const endC = cp.col + dc * 9;
+        for (let i = 0; i < enemies.length; i++) {
+          const e = enemies[i];
+          if (pointToSegmentDist(e.row, e.col, cp.row, cp.col, endR, endC) <= rad) {
+            const def = Math.max(0, ctx.effDef.get(e.id) || 0);
+            const beamDmg = Math.max(model.minDamage || 0.5, Math.round(rawBeam * (6 / (def + 6)) * 10) / 10);
+            applyHit(e, beamDmg + wildfireBonus);
+          }
+        }
+      }
+    } else {
+      const flat = isVet && model.veteranFlatDamage != null ? model.veteranFlatDamage : (model.flatDamage || 0);
+      for (let i = 0; i < enemies.length; i++) {
+        const e = enemies[i];
+        if (pointToSegmentDist(e.row, e.col, cp.row, cp.col, tr, tc) <= rad) {
+          applyHit(e, flat + wildfireBonus);
+        }
+      }
+    }
+  } else if (model.shape === 'wall') {
+    if (model.wallValue) newWalls = 1;
+    if (model.groundValue) newGrounds = 1;
+  } else if (model.shape === 'self') {
+    allyBuffs = 1;
   }
 
-  // Generic effect accounting: buffs on allies, debuffs on enemies, new walls /
-  // grounds / tethers. This scores area and utility abilities by what they
-  // actually changed on the board.
-  const afterBoosts = boostSnapshot(clone, side, true);
-  const afterShields = shieldSnapshot(clone);
-  const afterDebuffs = debuffSnapshot(clone, side, true);
-  const afterWalls = wallSnapshot(clone);
-  const afterTethers = tetherSnapshot(clone);
-  const afterGrounds = groundSnapshot(clone);
-
-  const allyBuffs = diffCount(beforeBoosts, afterBoosts);
-  const shieldDelta = diffCount(beforeShields, afterShields);
-  const enemyDebuffs = diffCount(beforeDebuffs, afterDebuffs);
-  const newWalls = diffCount(beforeWalls, afterWalls);
-  const newTethers = diffCount(beforeTethers, afterTethers);
-  const newGrounds = diffCount(beforeGrounds, afterGrounds);
-
-  const ourAlive = (gs.pieces || []).filter((p) => alive(p) && p.team === side).length;
-  // Protection value: allies within reach of the target whose HP is below max
-  // (worth shielding/healing). A cheap footprint proxy for blessings.
+  let score = W.abilityFlat;
+  // Protection value: injured allies within reach of target for blessings/shields.
   let allyProtection = 0;
-  const pr = data.target ? (data.target.r ?? data.target.row ?? 0) : 0;
-  const pc = data.target ? (data.target.c ?? data.target.col ?? 0) : 0;
-  if (hits === 0) {
-    for (const fr of gs.pieces || []) {
-      if (!alive(fr) || fr.team !== side || fr.id === data.pieceId) continue;
-      const d = dist(fr.row, fr.col, pr, pc);
-      if (d <= 2 && fr.currentHp < fr.maxHp) allyProtection += 1;
+  if (hits === 0 && model.allyProtection) {
+    const ourAlive = ctx.allies.length;
+    for (let i = 0; i < ourAlive; i++) {
+      const fr = ctx.allies[i];
+      if (fr.id === data.pieceId) continue;
+      if (dist(fr.row, fr.col, tr, tc) <= 2 && fr.currentHp < fr.maxHp) allyProtection += 1;
     }
     allyProtection /= Math.max(1, ourAlive);
   }
@@ -319,41 +411,37 @@ function scoreAbility(gs, side, action, ctx) {
   score += allyProtection * W.damageFrac;
   score += enemyDebuffs * 0.15;
   score += (newWalls + newTethers + newGrounds) * 0.2;
-
+  if (model.effectValue && hits === 0 && enemyDebuffs === 0 && newWalls === 0 && newTethers === 0 && newGrounds === 0) {
+    score += model.effectValue;
+  }
   if (isLeader(cp)) score += 0.08;
-  // Purely positional zero-effect actions score by board proximity.
-  let prox = 0;
-  if (hits === 0 && allyProtection === 0 && enemyDebuffs === 0 && newWalls === 0 && newTethers === 0 && newGrounds === 0) {
-    for (const e of ctx.enemies) {
-      const d = dist(data.r ?? 0, data.c ?? 0, e.row, e.col);
+
+  if (hits === 0 && allyProtection === 0) {
+    let prox = 0;
+    const enemies = ctx.enemies;
+    for (let i = 0; i < enemies.length; i++) {
+      const d = dist(data.r ?? 0, data.c ?? 0, enemies[i].row, enemies[i].col);
       if (d <= 3) prox += 1 - d / 3;
     }
-    const cp = (clone.pieces || []).find((x) => x.id === data.pieceId);
-    if (cp) {
-      for (const fr of clone.pieces || []) {
-        if (alive(fr) && fr.team === side) {
-          const d = dist(cp.row, cp.col, fr.row, fr.col);
-          if (d <= 2) prox += 0.25;
-        }
-      }
+    const allies = ctx.allies;
+    for (let i = 0; i < allies.length; i++) {
+      const d = dist(cp.row, cp.col, allies[i].row, allies[i].col);
+      if (d <= 2) prox += 0.25;
     }
     score += Math.min(prox, 1) * 0.15;
   }
 
-  const ability = C.ABILITIES[data.abilityKey];
-  const targetType = ability ? ability.targetType : null;
   const signature =
-    `${data.abilityKey}|${targetType}|${hitList.map((h) => `${h.id}:${h.dmg}`).sort().join(',')}|${[...movedEnemyIds].sort().join(',')}|${allyBuffs}|${enemyDebuffs}|${newWalls}|${newTethers}|${newGrounds}`;
+    `${abKey}|${targetType}|${hitList.sort().join(',')}|${allyBuffs}|${enemyDebuffs}|${newWalls}|${newTethers}|${newGrounds}`;
 
+  let leaderSafeAfter = !ctx.leaderThreatened;
   if (ctx.leaderThreatened && ctx.leader) {
-    const l = clone.pieces.find((p) => p.id === ctx.leader.id);
-    const leaderPos = l ? { id: l.id, r: l.row, c: l.col, hp: l.currentHp, maxHp: l.maxHp, def: l.def, isVeteran: l.isVeteran, ignoreDefAmount: l.ignoreDefAmount } : null;
-    leaderSafeAfter = Boolean(leaderPos && !leaderWillBeKilled(clone, side, leaderPos, killedIds));
+    leaderSafeAfter = !leaderWillBeKilledFast(ctx, ctx.leader.row, ctx.leader.col, killedIds);
   }
 
   return {
     score,
-    mustKeep: winInOne,
+    mustKeep: leaderKilled,
     hits,
     signature,
     targetType,
@@ -363,60 +451,37 @@ function scoreAbility(gs, side, action, ctx) {
 }
 
 function scoreGlacialWall(gs, side, action, ctx) {
-  const {data, pieceId} = action;
-  const clone = cloneForSearch(gs);
-  const cpiece = clone.pieces.find((p) => p.id === pieceId);
-  let ok = false;
-  try {
-    ok = Logic.withGameState(clone, () => {
-      for (const step of action.steps || []) {
-        const res = applyGameAction(clone, step.type, step.data || {});
-        if (res.gameOver) break;
-      }
-      return true;
-    });
-  } catch (e) {
-    ok = false;
-  }
-  if (!ok) return { score: 0, mustKeep: false, signature: `GlacialWall|${pieceId}|fail`, kind: 'ABILITY', leaderSafeAfter: !ctx.leaderThreatened };
-
+  const { pieceId } = action;
   let score = 0.25;
-  let mustKeep = false;
-  const leader = ourLeader(clone, side);
-  if (leader) {
-    const walls = clone.glacialWalls || [];
-    for (const w of walls) {
-      const nearLeader = Math.max(Math.abs(w.row - leader.row), Math.abs(w.col - leader.col)) <= 1.5;
-      if (!nearLeader) continue;
-      let enemyNear = false;
-      for (const p of clone.pieces || []) {
-        if (alive(p) && p.team !== side && dist(p.row, p.col, leader.row, leader.col) <= 4) { enemyNear = true; break; }
+  const leader = ctx.leader;
+  if (leader && Array.isArray(action.steps)) {
+    for (let i = 0; i < action.steps.length; i++) {
+      const d = action.steps[i]?.data;
+      if (!d || d.r == null || d.c == null) continue;
+      if (Math.max(Math.abs(d.r - leader.row), Math.abs(d.c - leader.col)) <= 1.5) {
+        for (let j = 0; j < ctx.enemies.length; j++) {
+          const e = ctx.enemies[j];
+          if (dist(e.row, e.col, leader.row, leader.col) <= 4) {
+            score += 0.4;
+            return { score, mustKeep: false, signature: `GlacialWall|${pieceId}`, kind: 'ABILITY', leaderSafeAfter: !ctx.leaderThreatened };
+          }
+        }
       }
-      if (enemyNear) {     score += 0.4; break; }
-    }
-    if (ctx.leaderThreatened) {
-      const killedIds = new Set();
-      ctx.enemies.forEach((e) => {
-        const aft = clone.pieces.find((x) => x.id === e.id);
-        if (!aft || (aft.currentHp ?? 0) <= 0) killedIds.add(e.id);
-      });
-      const leaderPos = { id: leader.id, r: leader.row, c: leader.col, hp: leader.currentHp, maxHp: leader.maxHp, def: leader.def, isVeteran: leader.isVeteran, ignoreDefAmount: leader.ignoreDefAmount };
-      if (!leaderWillBeKilled(clone, side, leaderPos, killedIds)) mustKeep = true;
     }
   }
-  return { score, mustKeep, signature: `GlacialWall|${pieceId}`, kind: 'ABILITY', leaderSafeAfter: mustKeep };
+  return { score, mustKeep: false, signature: `GlacialWall|${pieceId}`, kind: 'ABILITY', leaderSafeAfter: !ctx.leaderThreatened };
 }
 
 // SECTION: MOVE SCORING
 function scoreMove(gs, side, action, ctx) {
-  const {data} = action;
-  const p = (gs.pieces || []).find((x) => x.id === data.pieceId);
+  const { data } = action;
+  const p = ctx.pieceById.get(data.pieceId);
   if (!p) return { score: W.moveFlat, mustKeep: false, kind: 'MOVE' };
 
   const r = data.r;
   const c = data.c;
-  const defender = C.getPieceAt(r, c, gs.pieces);
-  const isAttack = Boolean(defender && defender.team !== side && alive(defender));
+  const defender = getPieceAtFast(r, c, ctx);
+  const isAttack = Boolean(defender && defender.team !== side);
   const isLeaderPiece = isLeader(p);
   const threatened = ctx.unitThreatened.has(p.id);
 
@@ -425,15 +490,15 @@ function scoreMove(gs, side, action, ctx) {
   let addressesLeader = false;
 
   if (isAttack) {
-    const {dmg, isFatal} = previewDamage(p, defender, gs);
-    const hp = Math.max(pieceHp(defender), 0.1);
+    const { dmg, isFatal } = ctx.getDmg(p.id, defender.id);
+    const hp = Math.max(ctx.hpMap.get(defender.id) || 1, 0.1);
     score += (dmg / hp) * W.damageFrac;
     if (isFatal) {
       score += W.kill;
       kind = 'ATTACK_KILL';
       if (isLeader(defender)) {
         score += W.leader;
-        return { score, mustKeep: true, kind, pId: p.id, r, c, defenderId: defender.id }; // win in one
+        return { score, mustKeep: true, kind, pId: p.id, r, c, defenderId: defender.id };
       }
       if (ctx.threatIds.has(defender.id)) addressesLeader = true;
     } else if (isLeader(defender)) {
@@ -445,37 +510,38 @@ function scoreMove(gs, side, action, ctx) {
     return { score, mustKeep: false, kind, pId: p.id, r, c, defenderId: defender.id };
   }
 
-  // Empty-square move: positional rewards / penalties.
+  // Empty-square move: skip damage lookup entirely.
   const shrine = C.SHAPES.shrineArea.some(([sr, sc]) => Math.hypot(sc - c, sr - r) <= 0.5);
   if (shrine) score += W.shrine;
 
   let attackNext = false;
   let bestDist = Infinity;
   let kite = false;
-  for (const e of ctx.enemies) {
+  const pMove = ctx.moveRad.get(p.id) || 0;
+  const pRng = ctx.ranged.get(p.id);
+  const pAtk = ctx.atkRad.get(p.id) || pMove;
+  const enemies = ctx.enemies;
+  let reach = 0;
+
+  for (let i = 0; i < enemies.length; i++) {
+    const e = enemies[i];
     const d = dist(r, c, e.row, e.col);
-    bestDist = Math.min(bestDist, d);
-    const canReach = d <= getPieceMoveRadius(p, gs) + 0.01;
-    const canShoot = C.isRangedAttacker(p) && d <= getPieceAttackRadius(p, gs);
-    if (canReach || canShoot) attackNext = true;
-    if (C.isRangedAttacker(p) && !C.isRangedAttacker(e) && d <= getPieceAttackRadius(p, gs) && d > getPieceMoveRadius(e, gs) + 0.4) kite = true;
+    if (d < bestDist) bestDist = d;
+    if (d <= pMove + 0.01 || (pRng && d <= pAtk)) attackNext = true;
+    const eMove = ctx.moveRad.get(e.id) || 0;
+    if (pRng && !ctx.ranged.get(e.id) && d <= pAtk && d > eMove + 0.4) kite = true;
+    if (d <= eMove + 0.01) reach++;
   }
   if (attackNext) score += W.attackNext * (0.5 + 0.5 * Math.max(0, 1 - Math.min(bestDist, 4) / 4));
   if (kite) score += W.kite;
-
-  let reach = 0;
-  for (const e of ctx.enemies) {
-    if (dist(e.row, e.col, r, c) <= getPieceMoveRadius(e, gs) + 0.01) reach++;
-  }
   score -= W.enemyReachPen * Math.min(reach, 3);
 
   if (isLeaderPiece) score -= W.leaderExposedPen;
-
   if (ctx.leaderThreatened && !addressesLeader && !isLeaderPiece) score -= W.threatenedPen;
 
   let safeRetreat = false;
   if (threatened) {
-    safeRetreat = ctx.enemies.every((e) => dist(e.row, e.col, r, c) > getPieceMoveRadius(e, gs) + 0.01);
+    safeRetreat = reach === 0;
     if (safeRetreat) {
       kind = 'RETREAT';
       score += W.retreat;
@@ -488,22 +554,20 @@ function scoreMove(gs, side, action, ctx) {
 // Whether a MOVE stops the enemy's win-in-one: leader is threatened now and
 // no enemy can kill it next turn after the move.
 function movePreventsThreat(gs, side, action, ctx) {
-  const {data} = action;
-  const p = (gs.pieces || []).find((x) => x.id === data.pieceId);
+  const { data } = action;
+  const p = ctx.pieceById.get(data.pieceId);
   if (!p) return false;
 
-  const defender = C.getPieceAt(data.r, data.c, gs.pieces);
-  const killedIds = new Set();
-  if (defender && defender.team !== side && alive(defender)) {
-    const {isFatal} = previewDamage(p, defender, gs);
-    if (isFatal) killedIds.add(defender.id);
+  const defender = getPieceAtFast(data.r, data.c, ctx);
+  let killedIds = null;
+  if (defender && defender.team !== side && ctx.getDmg(p.id, defender.id).isFatal) {
+    killedIds = new Set([defender.id]);
   }
 
   const leaderMoved = isLeader(p);
   const lr = leaderMoved ? data.r : ctx.leader.row;
   const lc = leaderMoved ? data.c : ctx.leader.col;
-  const leaderPos = { id: ctx.leader.id, r: lr, c: lc, hp: ctx.leader.currentHp, maxHp: ctx.leader.maxHp, def: ctx.leader.def, isVeteran: ctx.leader.isVeteran, ignoreDefAmount: ctx.leader.ignoreDefAmount };
-  return !leaderWillBeKilled(gs, side, leaderPos, killedIds);
+  return !leaderWillBeKilledFast(ctx, lr, lc, killedIds);
 }
 
 export function candidates(gs, actions, opts = {}) {
@@ -574,26 +638,10 @@ export function candidates(gs, actions, opts = {}) {
   }
 
   // ------------------------------------------------------------------
-  // Normal turn: score every action.
+  // Normal turn: build per-call scoring context (stats + dmg table), then score every action.
   // ------------------------------------------------------------------
-  const leader = ourLeader(gs, side);
-  const threatList = threatEnemies(gs, side, leader);
-  const threatIds = new Set(threatList.map((e) => e.id));
-  const leaderThreatened = threatList.length > 0;
-
-  const unitThreatened = new Set();
-  const pieces = gs.pieces || [];
-  for (let i = 0; i < pieces.length; i++) {
-    const p = pieces[i];
-    if (!alive(p) || p.team !== side) continue;
-    for (let j = 0; j < pieces.length; j++) {
-      const e = pieces[j];
-      if (!alive(e) || e.team === side) continue;
-      if (enemyCanKillTarget(gs, e, p)) { unitThreatened.add(p.id); break; }
-    }
-  }
-
-  const ctx = { side, enemies: pieces.filter((p) => alive(p) && p.team !== side), leader, threatIds, leaderThreatened, unitThreatened };
+  const ctx = buildScoringContext(gs, side);
+  const { leader, leaderThreatened, unitThreatened } = ctx;
 
   const scored = [];
   const abilityInfos = [];
