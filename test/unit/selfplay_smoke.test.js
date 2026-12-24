@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 
 describe('selfplay smoke test', () => {
-  it('runs 6 short games deterministically with 0 illegal moves', () => {
-    const out1 = execFileSync(process.execPath, [
+  it('runs 6 short games with notInLegal === 0 and threw === 0', () => {
+    const out = execFileSync(process.execPath, [
       'sim/selfplay.mjs',
       '--botA=sim/bots/approach.mjs',
       '--botB=sim/bots/random.mjs',
@@ -14,7 +14,9 @@ describe('selfplay smoke test', () => {
       '--workers=2'
     ], { encoding: 'utf8' });
 
-    assert.match(out1, /illegal: 0/);
-    assert.match(out1, /SELFPLAY SUMMARY \(6 games/);
+    console.log(out.trim());
+    assert.match(out, /notInLegal: 0/);
+    assert.match(out, /threw: 0/);
+    // TODO(E1b): assert noEffect === 0 after E1b is merged
   });
 });

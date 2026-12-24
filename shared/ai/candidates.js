@@ -28,6 +28,7 @@ import {
 } from '../utils.js';
 import { applyShieldAbsorption } from '../combatHelpers.js';
 import { getAbilityModel } from './abilityModels.js';
+import { selectCandidates } from './select.js';
 
 const nowMs = () => Number(process.hrtime.bigint()) / 1e6;
 
@@ -340,7 +341,46 @@ function scoreAbility(gs, side, action, ctx) {
       if (model.tetherValue) newTethers = 1;
       if (model.debuffPerTarget && hits === 0) enemyDebuffs++;
     }
-  } else if (model.shape === 'circle' || model.shape === 'cone') {
+  } else if (model.shape === 'cone') {
+    // Exact cone geometry matching shared/units/ashTyrant/ability.js (ReignOfFire):
+    // origin = caster (cp.row, cp.col), range = 2.5 + 0.45, arcSpread = PI / 6.
+    const coneRange = 2.5 + 0.45;
+    const arcSpread = Math.PI / 6;
+    const fireAngle = Math.atan2(tr - cp.row, tc - cp.col);
+    const enemies = ctx.enemies;
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      const dr = e.row - cp.row;
+      const dc = e.col - cp.col;
+      const d = Math.hypot(dr, dc);
+      if (d > coneRange) continue;
+      let diff = Math.atan2(dr, dc) - fireAngle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      if (Math.abs(diff) > arcSpread) continue;
+      const rawDmg = (model.flatDamage || 2) + wildfireBonus;
+      applyHit(e, rawDmg);
+    }
+    if (model.hitsAllies && model.allyDamage > 0) {
+      const allies = ctx.allies;
+      for (let i = 0; i < allies.length; i++) {
+        const fr = allies[i];
+        if (fr.id === cp.id || ctx.invuln.has(fr.id)) continue;
+        const dr = fr.row - cp.row;
+        const dc = fr.col - cp.col;
+        const d = Math.hypot(dr, dc);
+        if (d > coneRange) continue;
+        let diff = Math.atan2(dr, dc) - fireAngle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        if (Math.abs(diff) > arcSpread) continue;
+        const fDef = ctx.effDef.get(fr.id) || 0;
+        const fCapped = Math.min(model.allyDamage, ctx.hpMap.get(fr.id) || 1);
+        dmgFrac -= fCapped * (fDef + 6) / 6 + (isLeader(fr) ? fCapped : 0);
+      }
+    }
+    if (model.groundValue) newGrounds = 1;
+  } else if (model.shape === 'circle') {
     const rad = isVet && model.veteranRadius ? model.veteranRadius : (model.radius || 0);
     const radSq = (rad + 0.45) * (rad + 0.45);
     const enemies = ctx.enemies;
@@ -825,13 +865,24 @@ export function candidates(gs, actions, opts = {}) {
   if (bestLeaderAb) bestLeaderAb.mustKeep = true;
 
   // ------------------------------------------------------------------
-  // Trim: keep all must-keep, then diverse fill (at most 1 non-attack MOVE
-  // per piece in the first pass so one mobile unit can't crowd out other
-  // pieces' abilities/moves), then fill remaining slots by score.
+  // Trim: use selectCandidates by default (legacy trim behind opts.legacyKeep).
   // ------------------------------------------------------------------
   const must = scored.filter((s) => s.mustKeep);
   const rest = scored.filter((s) => !s.mustKeep && s.score > -0.5);
   rest.sort((a, b) => b.score - a.score || a.index - b.index);
+
+  if (!opts.legacyKeep && maxKeep < 9999) {
+    const pool = [...must, ...rest].map((s) => ({
+      action: list[s.index],
+      prior: Math.max(s.score, 0),
+      mustKeep: Boolean(s.mustKeep)
+    }));
+    const out = selectCandidates(pool, { gs, A: 5, B_ab: 8, R: 3 });
+    const stats = { calls: 1, actions: list.length, kept: out.length, mustKeep: must.length, ms: nowMs() - t0 };
+    if (log) log.push({ kind: 'CANDIDATES_STATS', ...stats });
+    Object.defineProperty(out, 'stats', { value: stats, enumerable: false, writable: false });
+    return out;
+  }
 
   const kept = [...must];
   const keptSet = new Set(kept);

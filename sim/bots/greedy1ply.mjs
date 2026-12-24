@@ -1,15 +1,28 @@
 /**
  * sim/bots/greedy1ply.mjs
  * 1-ply greedy baseline bot using EHP + Leader HP difference.
+ * Implements BOT INTERFACE:
+ *   chooseAction(gs, opts) -> { action, info: { ms, iterations, note? } }
  */
 
 import * as Logic from '../../shared/logic.js';
-import { cloneForSearch, applyAction, isTerminal } from '../../shared/ai/engine.js';
+import { cloneForSearch, legalActions, applyAction, isTerminal } from '../../shared/ai/engine.js';
 import { getEffectiveDefense } from '../../shared/utils.js';
 
 const alive = (p) => p && (typeof p.currentHp !== 'number' || p.currentHp > 0);
 const isLeader = (p) =>
   Boolean(p && (p.isLeader === true || (typeof p.key === 'string' && (p.key.includes('Lord') || p.key.includes('Tyrant')))));
+
+function seededRng(seed) {
+  let a = (seed ?? 1) >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 function evalEhp(gs, ourTeam) {
   const term = isTerminal(gs);
@@ -40,23 +53,30 @@ function evalEhp(gs, ourTeam) {
   return (ourSum - enemySum) + (ourLeaderHp - enemyLeaderHp);
 }
 
-export function chooseAction(gs, legalActions, opts = {}) {
-  if (!legalActions || legalActions.length === 0) return null;
-  const rng = opts.rng || Math.random;
+export function chooseAction(gs, opts = {}) {
+  const t0 = Number(process.hrtime.bigint()) / 1e6;
+  const acts = legalActions(gs);
+  if (!acts || acts.length === 0) {
+    return { action: null, info: { ms: Number(process.hrtime.bigint()) / 1e6 - t0, iterations: 0, note: 'no-legal-actions' } };
+  }
+  const rng = opts.rng || seededRng(opts.seed ?? 1);
   const side = gs.currentTurn;
-  const deadline = opts.deadlineMs ? Date.now() + opts.deadlineMs : Infinity;
+  const timeMs = typeof opts.timeMs === 'number' ? opts.timeMs : Infinity;
+  const deadline = t0 + timeMs;
 
   let bestScore = -Infinity;
   const ties = [];
-  for (let i = 0; i < legalActions.length; i++) {
-    if (i > 0 && Date.now() >= deadline) break;
-    const a = legalActions[i];
+  let iterations = 0;
+  for (let i = 0; i < acts.length; i++) {
+    if (i > 0 && Number(process.hrtime.bigint()) / 1e6 >= deadline) break;
+    const a = acts[i];
     const clone = cloneForSearch(gs);
     try {
       Logic.withGameState(clone, () => applyAction(clone, a));
     } catch {
       continue;
     }
+    iterations++;
     const sc = evalEhp(clone, side);
     if (sc > bestScore + 1e-9) {
       bestScore = sc;
@@ -66,6 +86,9 @@ export function chooseAction(gs, legalActions, opts = {}) {
       ties.push(a);
     }
   }
-  if (ties.length === 0) return legalActions[0];
-  return ties[Math.floor(rng() * ties.length)];
+  const action = ties.length === 0 ? acts[0] : ties[Math.floor(rng() * ties.length)];
+  return {
+    action,
+    info: { ms: Number(process.hrtime.bigint()) / 1e6 - t0, iterations }
+  };
 }

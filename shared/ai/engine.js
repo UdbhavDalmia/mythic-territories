@@ -24,7 +24,23 @@ const alive = (p) => p && (typeof p.currentHp !== 'number' || p.currentHp > 0);
 const ASCENSION_CHOICES = ['PathA', 'PathB'];
 
 function cloneArray(arr) {
-  return Array.isArray(arr) ? arr.map((item) => (item && typeof item === 'object' ? { ...item } : item)) : [];
+  if (!Array.isArray(arr) || arr.length === 0) return [];
+  const out = new Array(arr.length);
+  for (let i = 0; i < arr.length; i++) {
+    const item = arr[i];
+    out[i] = item && typeof item === 'object' ? { ...item } : item;
+  }
+  return out;
+}
+
+function boardSignature(gs) {
+  const pieces = gs.pieces || [];
+  let s = `${gs.currentTurn}|${gs.pendingAscension ? 1 : 0}|${gs.pendingHitAndRun ? 1 : 0}`;
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    if (p) s += `;${p.id}:${p.row},${p.col},${p.currentHp}`;
+  }
+  return s;
 }
 
 /**
@@ -98,12 +114,18 @@ export function cloneForSearch(gs) {
 export function isTerminal(gs) {
   if (!gs) return { over: true, winner: null };
   if (gs.gameOver) return { over: true, winner: gs.winner || null };
-  const hasSnow = (gs.pieces || []).some((p) => alive(p) && p.team === 'snow' && p.key?.includes('Lord'));
-  const hasAsh = (gs.pieces || []).some((p) => alive(p) && p.team === 'ash' && p.key?.includes('Tyrant'));
+  const pieces = gs.pieces || [];
+  let hasSnow = false;
+  let hasAsh = false;
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    if (!alive(p)) continue;
+    if (p.team === 'snow' && p.key && p.key.includes('Lord')) hasSnow = true;
+    else if (p.team === 'ash' && p.key && p.key.includes('Tyrant')) hasAsh = true;
+    if (hasSnow && hasAsh) return { over: false, winner: null };
+  }
   if (!hasSnow && !hasAsh) return { over: true, winner: null };
-  if (!hasSnow) return { over: true, winner: 'ash' };
-  if (!hasAsh) return { over: true, winner: 'snow' };
-  return { over: false, winner: null };
+  return { over: true, winner: hasSnow ? 'snow' : 'ash' };
 }
 
 function isTileBlocked(r, c, gs) {
@@ -347,26 +369,34 @@ export function legalActions(gs) {
  * when you need immutability). Silences `emit`/`flash` via `gs.quiet = true` and
  * forces `gs.gameStarted = true`.
  *
- * @returns {{ turnEnded: boolean, ascensionPending: boolean, gameOver: boolean }}
+ * @returns {{ turnEnded: boolean, ascensionPending: boolean, gameOver: boolean, applied: boolean, corrupt?: boolean }}
  */
 export function applyAction(gs, action) {
   if (!gs || !action) {
-    return { turnEnded: false, ascensionPending: false, gameOver: Boolean(gs?.gameOver) };
+    return { turnEnded: false, ascensionPending: false, gameOver: Boolean(gs?.gameOver), applied: false };
   }
   gs.quiet = true;
   gs.gameStarted = true;
   gs.testMode = false;
   if (!gs.events) gs.events = [];
 
+  const beforeSig = boardSignature(gs);
   return Logic.withGameState(gs, () => {
     if (action.type === 'COMPOSITE' && Array.isArray(action.steps)) {
       let lastRes = { turnEnded: false, ascensionPending: false, gameOver: Boolean(gs.gameOver) };
       for (const step of action.steps) {
-        lastRes = applyGameAction(gs, step.type, step.data || {});
+        const res = applyGameAction(gs, step.type, step.data || {});
+        if (!res) {
+          return { ...lastRes, applied: false, corrupt: true };
+        }
+        lastRes = res;
         if (lastRes.gameOver) break;
       }
-      return lastRes;
+      const applied = boardSignature(gs) !== beforeSig;
+      return applied ? { ...lastRes, applied: true } : { ...lastRes, applied: false, corrupt: true };
     }
-    return applyGameAction(gs, action.type, action.data || {});
+    const res = applyGameAction(gs, action.type, action.data || {});
+    const applied = boardSignature(gs) !== beforeSig;
+    return { ...res, applied };
   });
 }

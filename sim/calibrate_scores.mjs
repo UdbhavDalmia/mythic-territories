@@ -185,3 +185,63 @@ for (const [k, v] of [...legalVsKept.entries()].sort((a, b) => b[1].legalSum - a
     `${keptPct.toFixed(1)}%`.padStart(8)
   );
 }
+
+// === WITHIN-GROUP RANKING FROM STORED REFERENCE VALUES (no oracle needed) ===
+const groupStats = new Map(); // abilityKey -> { groups, top1, top3 }
+for (let i = 0; i < positions.length; i++) {
+  const pos = positions[i];
+  const gs = baseState();
+  for (const a of pos.replay) {
+    Logic.withGameState(gs, () => { applyAction(gs, a); });
+  }
+  const acts = legalActions(gs);
+  const kept = candidates(gs, acts, { maxKeep: 9999, minKeep: 9999 });
+  const priorBySig = new Map(kept.map((o) => [actionSig(o.action), o.prior]));
+
+  const groups = new Map(); // `${pieceId}:${abilityKey}` -> [{ sig, refVal, prior }]
+  for (const a of acts) {
+    if (a.type !== 'ABILITY') continue;
+    const pId = a.data?.pieceId;
+    const abKey = a.data?.abilityKey;
+    const sig = actionSig(a);
+    const refVal = pos.values[sig];
+    if (refVal == null) continue;
+    const gk = `${pId}:${abKey}`;
+    let g = groups.get(gk);
+    if (!g) { g = { abKey, items: [] }; groups.set(gk, g); }
+    g.items.push({ sig, refVal, prior: priorBySig.get(sig) ?? -Infinity });
+  }
+
+  for (const { abKey, items } of groups.values()) {
+    if (items.length < 4) continue;
+    let bestRef = -Infinity, worstRef = Infinity;
+    for (const it of items) {
+      if (it.refVal > bestRef) bestRef = it.refVal;
+      if (it.refVal < worstRef) worstRef = it.refVal;
+    }
+    const spread = bestRef - worstRef;
+    if (spread < 1e-9) continue;
+
+    items.sort((a, b) => b.prior - a.prior);
+    const isHit = (it) => (bestRef - it.refVal) <= 0.05 * spread;
+    const hit1 = isHit(items[0]);
+    const hit3 = items.slice(0, 3).some(isHit);
+
+    const st = groupStats.get(abKey) || { groups: 0, top1: 0, top3: 0 };
+    st.groups++;
+    if (hit1) st.top1++;
+    if (hit3) st.top3++;
+    groupStats.set(abKey, st);
+  }
+}
+
+console.log('\n=== WITHIN-GROUP TARGET RANKING (stored ref, >=4 targets, non-flat) ===');
+console.log('Ability'.padEnd(22), 'Groups'.padStart(7), 'Top-1%'.padStart(9), 'Top-3%'.padStart(9));
+for (const [k, st] of [...groupStats.entries()].sort((a, b) => b[1].groups - a[1].groups)) {
+  console.log(
+    k.padEnd(22),
+    String(st.groups).padStart(7),
+    `${((st.top1 / st.groups) * 100).toFixed(1)}%`.padStart(9),
+    `${((st.top3 / st.groups) * 100).toFixed(1)}%`.padStart(9)
+  );
+}

@@ -51,8 +51,8 @@ function getPieceAt(r, c, pieces) {
 
 export function selectCandidates(pool, opts = {}) {
   const A = opts.A ?? 5;
-  const B_ab = opts.B_ab ?? 5;
-  const R = opts.R ?? 4;
+  const B_ab = opts.B_ab ?? 8;
+  const R = opts.R ?? 3;
   const gs = opts.gs || null;
   const side = gs?.currentTurn || null;
   const pieces = gs?.pieces || null;
