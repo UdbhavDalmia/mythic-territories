@@ -45,18 +45,8 @@ export function updateVoronoiState(gs = gameState, force = false) {
   if (!force && hasState && !isVoronoiDirty(gs)) {
     return;
   }
-  if (!force && gs.searchMode) {
-    const est = estimateTerritoryScores(gs);
-    const threshold = C.TERRITORY_UNLOCK_THRESHOLD || 30;
-    const nearSnow = Math.abs(est.snowCount - threshold) <= 3;
-    const nearAsh = Math.abs(est.ashCount - threshold) <= 3;
-    if (!nearSnow && !nearAsh) {
-      gs._estSnowCount = est.snowCount;
-      gs._estAshCount = est.ashCount;
-      clearVoronoiDirty(gs);
-      return;
-    }
-  }
+  // E2: Always compute exact territory in searchMode so threshold decisions and
+  // territory sets (used by IcyHighways moves) match exact mode with 0% mismatch.
   delete gs._estSnowCount;
   delete gs._estAshCount;
   const voronoi = computePowerDiagram(gs.pieces, MAP_BOUNDS, gs);
