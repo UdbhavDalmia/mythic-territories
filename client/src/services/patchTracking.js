@@ -1,10 +1,12 @@
 import { PATCHES } from '../data/patchNotes.jsx';
 import { getSetting, setSetting } from './cookies.js';
 
+// SECTION: STATE
 const STORAGE_KEY = 'mt_last_viewed_patch';
 let cachedLastViewed = null;
 let cachedLatestReleased = null;
 
+// SECTION: LATEST VERSION
 export function getLatestReleasedVersion() {
   if (cachedLatestReleased) return cachedLatestReleased;
   const released = PATCHES.find(p => !p.version.includes('UPCOMING'));
@@ -12,6 +14,7 @@ export function getLatestReleasedVersion() {
   return cachedLatestReleased;
 }
 
+// SECTION: UNREAD CHECK
 export function hasUnreadPatchNotes() {
   if (typeof window === 'undefined') return false;
   try {
@@ -25,6 +28,7 @@ export function hasUnreadPatchNotes() {
   }
 }
 
+// SECTION: MARK VIEWED
 export function markPatchNotesAsViewed() {
   if (typeof window === 'undefined') return;
   try {

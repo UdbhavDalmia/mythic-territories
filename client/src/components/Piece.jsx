@@ -16,6 +16,7 @@ import { getEffectiveStrength } from '@shared/utils.js';
 import { ArrowDown, ArrowUp, Award, GitMerge, Lock, Shield, Swords, ZapOff } from "lucide-react";
 import ThreatBadge, { getThreatTier } from './ThreatBadge.jsx';
 
+/* GSAP Caching */
 let cachedGsap = null;
 const getGsap = () => {
   if (cachedGsap) return Promise.resolve(cachedGsap);
@@ -62,7 +63,7 @@ function Piece({
     }
   };
 
-  // Eagerly decode only core baseline sprites on mount
+  /* Initial Preload & Cleanup */
   useEffect(() => {
     preloadActions(['idle', 'move', 'meleeAttack']);
   }, [piece.key]);
@@ -77,7 +78,7 @@ function Piece({
     };
   }, []);
 
-  // Shield state tracking for spawn-in and shatter-out break animations
+  /* Shield State Tracking */
   const isShieldActive = !!(piece.hasDeathMeteorInvincibility || piece.hasHelpFromAboveActive);
   const prevShieldActive = useRef(isShieldActive);
   const [shieldBreaking, setShieldBreaking] = useState(false);
@@ -96,10 +97,10 @@ function Piece({
     }
   }, [isShieldActive, piece.key]);
 
-  // Faction themes
+/* Faction Themes */
   const isSnow = piece.team === 'snow';
 
-  // 1. Initial pop-in summon animation (or delayed reveal after tornado summon)
+  /* Summon Animation */
   const prevIsSummoning = useRef(!!piece.isSummoning);
   useEffect(() => {
     if (piece.isDyingPreview || piece.isSummoning) return;
@@ -115,7 +116,7 @@ function Piece({
     }
   }, []);
 
-  // 1b. Play idle <-> alert transition sprite sheet when nearby enemy state flips
+  /* Counter Stance & Enemy Detection */
   const isCounterStance = !!piece.isCounterStance;
   const prevCounterStanceRef = useRef(isCounterStance);
   const alertSheetCfg = getSpriteSheetConfig(piece.key, 'alert');
@@ -125,7 +126,7 @@ function Piece({
   const prevEnemyNearbyRef = useRef(isEnemyNearby);
   const prevRangedTriggerRef = useRef(piece.rangedAttackTrigger);
 
-  // Staged lazy preloading for combat/stance sheets
+  /* Staged Lazy Preloading */
   useEffect(() => {
     if (isSelected || isEnemyNearby) {
       preloadActions(['alert', 'toAlert', 'counterStance', 'toCounterStance']);
@@ -138,7 +139,7 @@ function Piece({
     }
   }, [isCounterStance, piece.key]);
 
-  // Shared zero-rerender action sheet player: updates DOM backgroundPosition directly
+/* Action Sheet Player */
   const startActionSheet = (config, { durationMs, stepCount, reverse = false, flipX = false, onComplete } = {}) => {
     if (!config) return;
     if (spriteCancelRef.current) spriteCancelRef.current();
@@ -253,7 +254,7 @@ function Piece({
     prevIsSummoning.current = !!piece.isSummoning;
   }, [piece.isSummoning]);
 
-  // 2. Cell Glide Movement Animation strictly on pieceRef left/top
+/* Movement Animation */
   useEffect(() => {
     if (pieceRef.current && (gameState?.turnCount ?? 0) <= 1) {
       pieceRef.current.style.transform = '';
@@ -368,7 +369,7 @@ function Piece({
     }
   }, [piece.row, piece.col, gameState?.playerTeam]);
 
-  // 3. Detect Damage & Launch Floating Damage Indicator + Hit Jolt on innerRef
+  /* Damage Detection */
   useEffect(() => {
     const currentHp = typeof piece.currentHp === 'number' ? piece.currentHp : (piece.maxHp || PIECE_TYPES[piece.key]?.stats?.hp || 5);
     if (currentHp < prevHp.current) {
@@ -389,7 +390,6 @@ function Piece({
         });
       }
 
-      // Clear damage text after animation
       const dmgTimer = setTimeout(() => {
         damageTimersRef.current.delete(dmgTimer);
         setDamageTexts(prev => prev.filter(t => t.id !== id));
@@ -399,7 +399,7 @@ function Piece({
     prevHp.current = currentHp;
   }, [piece.currentHp]);
 
-  // 4. Lunge Attack Trigger on innerRef
+  /* Lunge Attack */
   useEffect(() => {
     if (piece.isPhasing || piece.isAnimating) {
       const meleeSheet = piece.meleeLungeTarget && getMotionPreference() !== 'reduced'
@@ -490,7 +490,7 @@ function Piece({
     }
   }, [piece.isPhasing, piece.isAnimating]);
 
-  // Floating damage text animation
+  /* Floating Damage Text */
   const handleDamageTextMount = (el) => {
     if (!el) return;
     getGsap().then(gsap => {
@@ -521,10 +521,9 @@ function Piece({
     return src.startsWith('/') ? src : `/${src}`;
   };
 
-  // Determine if unit has a special status shield
+/* Shield & Status Badges */
   const activeShield = (gameState?.shields || []).find(s => s.pieceId === piece.id);
 
-  // Compute Threat / Tier badge (0-7) and compact SVG status badges
   const threatTier = (piece.team === 'snow' || piece.team === 'ash')
     ? getThreatTier(piece, gameState)
     : null;
@@ -955,7 +954,7 @@ export default React.memo(Piece, (prev, next) => {
     }
   }
 
-  // Check if status shields for this specific piece changed
+/* Memo: Status Shields */
   const prevShields = (prev.gameState?.shields || []).filter(s => s.pieceId === prev.piece.id);
   const nextShields = (next.gameState?.shields || []).filter(s => s.pieceId === next.piece.id);
   if (prevShields.length !== nextShields.length) return false;
@@ -969,12 +968,12 @@ export default React.memo(Piece, (prev, next) => {
     }
   }
 
-  // Check if threat tier changed for badge display
+  /* Memo: Threat Tier */
   if (getThreatTier(prev.piece, prev.gameState) !== getThreatTier(next.piece, next.gameState)) {
     return false;
   }
 
-  // Check if nearby-enemy alert pose state changed
+  /* Memo: Nearby Enemy Alert */
   const nextAlert = getSpriteSheetConfig(next.piece?.key, 'alert');
   if (
     nextAlert &&

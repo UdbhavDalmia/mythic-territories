@@ -1,16 +1,36 @@
-/**
- * Soul Linker Abilities
- * - Active: Fate Link (Two-target soul tether)
- */
+// SECTION: STATS & METADATA
+export const SOUL_LINKER_STATS = {
+  key: "snowSoulLinker",
+  name: "Soul Linker",
+  stats: { hp: 9, def: 2, strength: 3, range: 1.4, agility: 1.8, control: 0.9 },
+  ability: { name: "Fate Link", key: "FateLink" },
+  veteranAbility: {
+    key: "SoulAnchor",
+    isPermanentUpgrade: true,
+    isPassive: true
+  }
+};
 
+// SECTION: ASSET & VALUE CONSTANTS
+export const SOUL_LINKER_IMAGE = "units/soulLinker.webp";
+export const SOUL_LINKER_VALUE = 700;
+export const SOUL_LINKER_PASSIVE_DESCRIPTION =
+  'Cold Snap — When the linked enemy dies, Soul Linker heals 2 HP (excess healing becomes a 1-HP Frost Shield).';
+
+// SECTION: FATE LINK VALUES
 export const FATE_LINK_VALUES = {
   cooldown: 7,
   range: 3,
   duration: 4
 };
 
+// SECTION: LOCAL HELPERS
 function getPieceAt(r, c, pieces = []) {
-  return pieces.find(p => Math.hypot(p.row - r, p.col - c) < 0.7) || null;
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    if (p && Math.hypot(p.row - r, p.col - c) < 0.7) return p;
+  }
+  return null;
 }
 
 function emit(gs, event) {
@@ -18,9 +38,7 @@ function emit(gs, event) {
   gs.events.push(event);
 }
 
-/**
- * Active Ability: Fate Link
- */
+// SECTION: FATE LINK ABILITY
 export const FateLinkAbility = {
   name: "Fate Link",
   cooldown: FATE_LINK_VALUES.cooldown,
@@ -37,9 +55,15 @@ export const FateLinkAbility = {
   },
   effect: (p, t, gs) => {
     const target2 = getPieceAt(t.r, t.c, gs.pieces);
-    const target1 = t.target1 ? gs.pieces.find(pc => pc.id === t.target1.id) : null;
+    let target1 = null;
+    if (t.target1) {
+      for (let i = 0; i < (gs.pieces || []).length; i++) {
+        const pc = (gs.pieces || [])[i];
+        if (pc && pc.id === t.target1.id) { target1 = pc; break; }
+      }
+    }
     if (target1 && target2) {
-      const duration = FATE_LINK_VALUES.duration + (p?.isVeteran || p?.isVeteranSoulAnchor ? 1 : 0);
+      const duration = FATE_LINK_VALUES.duration + (Boolean(p.isVeteran || p.isVeteranSoulAnchor) ? 1 : 0);
       gs.fateLinks = gs.fateLinks || [];
       gs.fateLinks.push({
         casterId: p.id,

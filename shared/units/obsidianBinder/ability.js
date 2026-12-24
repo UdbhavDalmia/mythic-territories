@@ -1,12 +1,4 @@
-/**
- * Obsidian Binder Abilities
- * - Active: Molten Tether (Range 3, Cooldown 4)
- *   Links target enemy to another enemy within 2.5 tiles (or Obsidian Binder if none) for 2 turns (3 Veteran).
- *   Yanks the second enemy 1 tile closer on cast, slows by -0.5 Agility (-0.8 Veteran),
- *   prevents moving >2 tiles apart, echoes 50% (65% Veteran) damage, and triggers Chain Snap
- *   (2.0 unavoidable damage + 1-turn Rooted) if either linked unit dies.
- */
-
+// SECTION: MOLTEN TETHER VALUES
 export const MOLTEN_TETHER_VALUES = {
   cooldown: 4,
   range: 3,
@@ -22,6 +14,16 @@ export const MOLTEN_TETHER_VALUES = {
   snapRootTurns: 1
 };
 
+// SECTION: LOCAL HELPER
+function getPieceAt(r, c, pieces = []) {
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    if (p && Math.round(p.row) === r && Math.round(p.col) === c) return p;
+  }
+  return null;
+}
+
+// SECTION: MOLTEN TETHER ABILITY
 export const MoltenTetherAbility = {
   name: "Molten Tether",
   cooldown: MOLTEN_TETHER_VALUES.cooldown,
@@ -31,23 +33,24 @@ export const MoltenTetherAbility = {
   canBeBlocked: true,
   effect: (p, t, gs) => {
     const pieces = gs?.pieces || [];
-    const target1 = pieces.find(
-      (u) =>
-        u &&
-        u.team !== p.team &&
-        Math.round(u.row) === t.r &&
-        Math.round(u.col) === t.c &&
-        (u.currentHp === undefined || u.currentHp > 0)
-    );
+    let target1 = null;
+    for (let i = 0; i < pieces.length; i++) {
+      const u = pieces[i];
+      if (!u || u.team === p.team) continue;
+      if (typeof u.currentHp === "number" && u.currentHp <= 0) continue;
+      if (Math.round(u.row) === t.r && Math.round(u.col) === t.c) { target1 = u; break; }
+    }
     if (!target1) return null;
 
-    // Find nearest living enemy within 2.5 tiles of target1; fallback to Obsidian Binder
     let target2 = null;
     let bestDist = Infinity;
-    for (const u of pieces) {
+    for (let i = 0; i < pieces.length; i++) {
+      const u = pieces[i];
       if (!u || u.id === target1.id || u.team === p.team) continue;
       if (typeof u.currentHp === "number" && u.currentHp <= 0) continue;
-      const d = Math.hypot(u.row - target1.row, u.col - target1.col);
+      const dx = u.row - target1.row;
+      const dy = u.col - target1.col;
+      const d = Math.sqrt(dx * dx + dy * dy);
       if (d <= MOLTEN_TETHER_VALUES.linkRadius && d < bestDist) {
         bestDist = d;
         target2 = u;
@@ -55,7 +58,6 @@ export const MoltenTetherAbility = {
     }
     if (!target2) target2 = p;
 
-    // Yank target2 1 tile closer to target1 if target2 is an enemy
     if (target2.id !== p.id) {
       const dr = Math.sign(target1.row - target2.row);
       const dc = Math.sign(target1.col - target2.col);
@@ -63,9 +65,12 @@ export const MoltenTetherAbility = {
       const pullC = target2.col + dc;
       const rows = gs?.boardRows || 10;
       const cols = gs?.boardCols || 10;
-      const occupied = pieces.some(
-        (u) => u && Math.round(u.row) === pullR && Math.round(u.col) === pullC && (u.currentHp === undefined || u.currentHp > 0)
-      );
+      let occupied = false;
+      for (let i = 0; i < pieces.length; i++) {
+        const u = pieces[i];
+        if (!u) continue;
+        if (Math.round(u.row) === pullR && Math.round(u.col) === pullC && (u.currentHp === undefined || u.currentHp > 0)) { occupied = true; break; }
+      }
       if (pullR >= 0 && pullR < rows && pullC >= 0 && pullC < cols && !occupied && !(pullR === target1.row && pullC === target1.col)) {
         target2.row = pullR;
         target2.col = pullC;

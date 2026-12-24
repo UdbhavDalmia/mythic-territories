@@ -1,6 +1,4 @@
-/**
- * Magma Shaper (ashMagmaShaper) Stats & Metadata
- */
+// SECTION: STATS & METADATA
 export const MAGMA_SHAPER_STATS = {
   key: "ashMagmaShaper",
   name: "Magma Shaper",
@@ -13,6 +11,7 @@ export const MAGMA_SHAPER_STATS = {
   }
 };
 
+// SECTION: ASSET & VALUE CONSTANTS
 export const MAGMA_SHAPER_IMAGE = "units/magmaShaper.webp";
 export const MAGMA_SHAPER_VALUE = 250;
 export const MAGMA_SHAPER_PASSIVE_DESCRIPTION =

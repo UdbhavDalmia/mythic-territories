@@ -1,13 +1,14 @@
-// ── Realm Words for Auto-Generated Codes (Strictly Mythic Territories Lore & Units) ──
+// SECTION: REALM WORDS & CONSTANTS
 export const REALM_WORDS = [
   'FROST',
   'EMBER'
 ];
 
-export const INACTIVITY_TIMEOUT_MS = 90 * 1000; // 90s without heartbeat = inactive
-export const LOBBY_WAIT_TIMEOUT_MS = 3 * 60 * 1000; // 3 minutes max wait for opponent in lobby
+export const INACTIVITY_TIMEOUT_MS = 90 * 1000;
+export const LOBBY_WAIT_TIMEOUT_MS = 3 * 60 * 1000;
 const INVITE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
+// SECTION: CODE GENERATION
 export function generateRoomCode() {
   const word = REALM_WORDS[Math.floor(Math.random() * REALM_WORDS.length)];
   const random = new Uint32Array(8);
@@ -17,6 +18,7 @@ export function generateRoomCode() {
   return `${word}-${suffix.slice(0, 4)}-${suffix.slice(4)}`;
 }
 
+// SECTION: CODE FORMATTING & VALIDATION
 export function formatRoomCodeInput(raw, prev = '') {
   if (!raw) return '';
   if (raw.includes('?room=')) {
@@ -60,6 +62,7 @@ export function isValidRoomCode(code) {
   return /^(FROST|EMBER)-(?:\d{3}|[A-HJ-KM-NP-Z2-9]{4}-[A-HJ-KM-NP-Z2-9]{4})$/.test(upper);
 }
 
+// SECTION: PLAYER ID & SESSION
 export function getOrCreatePlayerId() {
   if (typeof window === 'undefined') return 'p_node';
   let tabId = '';
@@ -95,6 +98,7 @@ export function getOrCreatePlayerId() {
 
 export const getPlayerId = getOrCreatePlayerId;
 
+// SECTION: ACTIVE SESSION MANAGEMENT
 export function saveActiveSession(session) {
   if (typeof window === 'undefined') return;
   try {

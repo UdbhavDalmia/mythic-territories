@@ -1,7 +1,9 @@
+// SECTION: IMPORTS
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { SoulLinkerUnit, FateLinkAbility } from '@soulLinker/index.js';
+import { SoulLinkerUnit, FateLinkAbility } from './index.js';
 
+// SECTION: REGISTRATION TESTS
 describe('Soul Linker Unit Domain Tests', () => {
   it('manifest contains correct metadata, stats, and abilities', () => {
     assert.equal(SoulLinkerUnit.key, 'snowSoulLinker');
@@ -10,6 +12,7 @@ describe('Soul Linker Unit Domain Tests', () => {
     assert.ok(SoulLinkerUnit.abilities.FateLink);
   });
 
+  // SECTION: FATE LINK TESTS
   it('FateLink creates a tether between source and target pieces', () => {
     const linker = { id: 'sl1', key: 'snowSoulLinker', team: 'snow', row: 3, col: 3 };
     const enemyTarget = { id: 'en1', key: 'ashBeast', team: 'ash', row: 3, col: 4 };

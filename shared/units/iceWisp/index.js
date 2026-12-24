@@ -1,18 +1,20 @@
-import { 
-  ICE_WISP_STATS, 
-  ICE_WISP_IMAGE, 
-  ICE_WISP_VALUE, 
-  ICE_WISP_PASSIVE_DESCRIPTION 
+// SECTION: IMPORTS
+import {
+  ICE_WISP_STATS,
+  ICE_WISP_IMAGE,
+  ICE_WISP_VALUE,
+  ICE_WISP_PASSIVE_DESCRIPTION
 } from './constants.js';
 
-import { 
+import {
   AColdFarewellAbility,
   SummonIceWispAbility,
-  A_COLD_FAREWELL_VALUES, 
+  A_COLD_FAREWELL_VALUES,
   SUMMON_ICE_WISP_VALUES,
   handleColdFarewellDeath
 } from './ability.js';
 
+// SECTION: UNIT EXPORT
 export const IceWispUnit = {
   key: "snowIceWisp",
   team: "snow",

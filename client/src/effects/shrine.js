@@ -1,5 +1,7 @@
+// SECTION: IMPORTS
 import * as C from '@shared/constants.js';
 
+// SECTION: SHRINE PARTICLE UPDATE
 export function updateShrineParticles(chargeLevel, gameState) {
   gameState.shrineParticles = [];
   const numParticles = chargeLevel * 75;
@@ -15,6 +17,7 @@ export function updateShrineParticles(chargeLevel, gameState) {
   }
 }
 
+// SECTION: SHRINE OVERLOAD EFFECTS
 export function triggerShrineOverloadEffects(gameState, isNova = false) {
   updateShrineParticles(3, gameState);
   if (!isNova) return;
@@ -34,10 +37,10 @@ export function triggerShrineOverloadEffects(gameState, isNova = false) {
   }
 }
 
+// SECTION: DRAW SHRINE EFFECTS
 export function drawShrineEffects(ctx, gameState, dt = 16.67) {
   const centerX = 5 * C.CELL_SIZE;
   const centerY = 5 * C.CELL_SIZE;
-  // Ensure the shrineParticles array exists so drawing can safely run
   gameState.shrineParticles = gameState.shrineParticles || [];
   if (gameState.shrineParticles.length === 0) return;
 
@@ -47,6 +50,10 @@ export function drawShrineEffects(ctx, gameState, dt = 16.67) {
 
   if (!gameState.infusionTarget) {
     const isOverloaded = gameState.shrineIsOverloaded;
+    const pieces = gameState.pieces || [];
+    const piecesLen = pieces.length;
+    const hitR = C.CELL_SIZE * 0.48;
+
     for (let i = gameState.shrineParticles.length - 1; i >= 0; i--) {
       const p = gameState.shrineParticles[i];
       let currentX = centerX + Math.cos(p.angle) * p.radius;
@@ -59,10 +66,14 @@ export function drawShrineEffects(ctx, gameState, dt = 16.67) {
         p.angle += p.speed * dtScale;
       }
 
-      const underPiece = (gameState.pieces || []).some(
-        pc => (typeof pc.currentHp !== 'number' || pc.currentHp > 0) &&
-              Math.hypot((pc.col + 0.5) * C.CELL_SIZE - currentX, (pc.row + 0.5) * C.CELL_SIZE - currentY) < C.CELL_SIZE * 0.48
-      );
+      let underPiece = false;
+      for (let j = 0; j < piecesLen; j++) {
+        const pc = pieces[j];
+        if (!pc || (typeof pc.currentHp === 'number' && pc.currentHp <= 0)) continue;
+        const dx = (pc.col + 0.5) * C.CELL_SIZE - currentX;
+        const dy = (pc.row + 0.5) * C.CELL_SIZE - currentY;
+        if (dx * dx + dy * dy < hitR * hitR) { underPiece = true; break; }
+      }
       if (underPiece) continue;
 
       ctx.beginPath();
@@ -70,7 +81,6 @@ export function drawShrineEffects(ctx, gameState, dt = 16.67) {
       ctx.fill();
     }
   } else {
-    // Infusion phase drawing
     const target = gameState.infusionTarget;
     const targetX = target.col * C.CELL_SIZE + C.CELL_SIZE / 2;
     const targetY = target.row * C.CELL_SIZE + C.CELL_SIZE / 2;
@@ -94,6 +104,7 @@ export function drawShrineEffects(ctx, gameState, dt = 16.67) {
   }
 }
 
+// SECTION: DRAW SHRINE OVERLOAD EFFECTS
 export function drawShrineOverloadEffects(ctx, gameState, dt = 16.67) {
   if (!gameState?.shrineIsOverloaded) return;
 
@@ -136,11 +147,11 @@ export function drawShrineOverloadEffects(ctx, gameState, dt = 16.67) {
   ctx.shadowColor = 'red';
   ctx.shadowBlur = 5;
 
-  gameState.shrineArcs = gameState.shrineArcs || [];
-  for (let i = gameState.shrineArcs.length - 1; i >= 0; i--) {
-    const arc = gameState.shrineArcs[i];
+  const arcs = gameState.shrineArcs || [];
+  for (let i = arcs.length - 1; i >= 0; i--) {
+    const arc = arcs[i];
     arc.life -= 0.016 * dtScale;
-    if (arc.life <= 0) { gameState.shrineArcs.splice(i, 1); continue; }
+    if (arc.life <= 0) { arcs.splice(i, 1); continue; }
     ctx.globalAlpha = arc.life / 0.25;
     ctx.beginPath();
     ctx.moveTo(arc.startX, arc.startY);

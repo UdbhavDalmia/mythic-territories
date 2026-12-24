@@ -15,10 +15,7 @@
 
 import { loadGsap } from './gsap.js';
 
-// ─── FRAME SEQUENCES ─────────────────────────────────────────────────────────
-// Each frame: { scaleX, scaleY, translateY, opacity, blurPx, rotateDeg, duration }
-// duration in seconds (for GSAP); for canvas ticks, 1 tick ≈ 16 ms at 60 fps.
-
+// SECTION: FRAME SEQUENCES
 const MOVE_FRAMES = [
   // F0 – anticipation: very slight squat + backward lean
   { scaleX: 1.08, scaleY: 0.92, translateY: 3, opacity: 1, duration: 0.06 },
@@ -32,9 +29,7 @@ const MOVE_FRAMES = [
   { scaleX: 1.0, scaleY: 1.0, translateY: 0, opacity: 1, duration: 0.09 },
 ];
 
-// Canvas-layer ability cast frame sequence descriptors.
-// Each entry defines how to draw a "charge flash" on the canvas at the caster's position.
-// The board's renderEnvironmentalEffects loop draws castAnimations[] each tick.
+// SECTION: ABILITY FRAME SEQUENCES
 const ABILITY_FRAME_SEQUENCES = {
   // ── SNOW ──
   default_snow: [
@@ -83,7 +78,7 @@ const ABILITY_FRAME_SEQUENCES = {
   ],
 };
 
-// Map ability keys → sequence type
+// SECTION: ABILITY SEQUENCE MAP
 const ABILITY_SEQUENCE_MAP = {
   // Heavy ash
   ReignOfFire: 'heavy_ash',
@@ -97,15 +92,7 @@ const ABILITY_SEQUENCE_MAP = {
   // Defaults picked by team
 };
 
-// ─── MOVEMENT ANIMATION (GSAP – applied to the innerRef DOM element) ──────────
-
-/**
- * Play the 5-frame movement animation on a piece's inner element.
- * Called from Piece.jsx instead of the plain gsap.to(...) on movement.
- *
- * @param {HTMLElement} innerEl  – the piece's inner div (innerRef.current)
- * @param {function} gsap        – the loaded GSAP instance
- */
+// SECTION: MOVEMENT ANIMATION
 export function playMoveFrames(innerEl, gsap) {
   if (!innerEl || !gsap) return;
 
@@ -212,7 +199,8 @@ export function drawCastAnimations(ctx, gameState, CS, dt = 16.67) {
     }
 
     // Interpolation within frame: 0..1
-    const t = frame.ticks > 1 ? Math.min(1, anim.frameTick / (frame.ticks - 1)) : 1;
+    const ticksMinus1 = frame.ticks > 1 ? frame.ticks - 1 : 0;
+    const t = ticksMinus1 > 0 ? Math.min(1, anim.frameTick / ticksMinus1) : 1;
 
     const cx = (anim.casterCol + 0.5) * CS;
     const cy = (anim.casterRow + 0.5) * CS;

@@ -1,3 +1,4 @@
+// SECTION: GSAP LOADER
 let gsapPromise = null;
 
 export const loadGsap = () => {

@@ -1,8 +1,11 @@
+// SECTION: IMPORTS
 import React, { useState } from 'react';
 import { Sparkles, Shield } from 'lucide-react';
 
+// SECTION: CONSTANTS
 const FROST_LORD_QUOTE = 'Where my shadow falls, even fire forgets how to burn.';
 
+// SECTION: CORNER SUB-COMPONENT
 function CrystalCorner({ className = '' }) {
   return (
     <svg
@@ -25,6 +28,7 @@ function CrystalCorner({ className = '' }) {
   );
 }
 
+// SECTION: FRAME SUB-COMPONENT
 function FrostFrame() {
   return (
     <>
@@ -71,6 +75,7 @@ function FrostFrame() {
   );
 }
 
+// SECTION: MAIN COMPONENT
 export default function FrostLordCard({ unit }) {
   const [flipped, setFlipped] = useState(false);
 

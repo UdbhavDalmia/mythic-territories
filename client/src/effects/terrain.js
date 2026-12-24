@@ -1,5 +1,7 @@
+// SECTION: IMPORTS
 import * as C from '@shared/constants.js';
 
+// SECTION: GROUND EFFECT PARTICLES
 export function drawGroundEffectParticles(ctx, gameState) {
   if (gameState?.groundEffectParticles?.length) {
     gameState.groundEffectParticles.length = 0;
@@ -23,6 +25,7 @@ export function drawGroundEffectParticles(ctx, gameState) {
   ctx.shadowBlur = 0;
 }
 
+// SECTION: BURNING GROUND PARTICLE SPAWN
 export function spawnBurningGroundParticle(row, col, gameState) {
   if (Math.random() > 0.3) return;
   const x = col * C.CELL_SIZE + Math.random() * C.CELL_SIZE;
@@ -37,25 +40,24 @@ export function spawnBurningGroundParticle(row, col, gameState) {
   });
 }
 
+// SECTION: SEeded RANDOM
 function getSeededRandom(r, c, index, rFactor = 2000, cFactor = 300) {
   const seed = ((r + 1) * rFactor) + ((c + 1) * cFactor) + index;
   const val = Math.sin(seed) * 10000;
   return val - Math.floor(val);
 }
 
+// SECTION: DRAW BURNING GROUND BLOCK
 export function drawBurningGroundBlock(ctx, row, col, cellSize, duration, maxDuration = 2) {
   const x = col * cellSize;
   const y = row * cellSize;
 
-  // Progress goes from 1.0 (hot) to 0.5 (fading/cooling)
   const progress = Math.max(0.3, duration / maxDuration);
-  const pulse = (Math.sin(performance.now() * 0.005) + 1) / 2; // 0 to 1
+  const pulse = (Math.sin(performance.now() * 0.005) + 1) / 2;
 
-  // 1. Dark Charcoal Base
   ctx.fillStyle = `rgba(30, 20, 20, ${0.9 * progress})`;
   ctx.fillRect(x, y, cellSize, cellSize);
 
-  // 2. Magma Fissures
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.shadowColor = '#FF4500';
@@ -79,12 +81,11 @@ export function drawBurningGroundBlock(ctx, row, col, cellSize, duration, maxDur
 
     const green = Math.floor((100 + 100 * pulse) * progress);
     ctx.strokeStyle = `rgba(255, ${green}, 0, ${0.8 * progress})`;
-    ctx.lineWidth = 3 * progress; // Cracks literally "fill in" and get thinner
+    ctx.lineWidth = 3 * progress;
     ctx.stroke();
   }
   ctx.shadowBlur = 0;
 
-  // 3. Smoldering Coals (Dark geometric rocks floating on the magma)
   for (let i = 0; i < 5; i++) {
     const coalX = x + (getSeededRandom(row, col, seedIndex++, 2000, 300) * cellSize);
     const coalY = y + (getSeededRandom(row, col, seedIndex++, 2000, 300) * cellSize);
@@ -100,6 +101,7 @@ export function drawBurningGroundBlock(ctx, row, col, cellSize, duration, maxDur
   }
 }
 
+// SECTION: TRANSPARENT IMAGE CACHE
 const transparentCache = new Map();
 
 function getTransparentImage(img) {
@@ -132,6 +134,7 @@ function getTransparentImage(img) {
   }
 }
 
+// SECTION: DRAW GLACIAL WALL BLOCK
 export function drawGlacialWallBlock(ctx, row, col, cellSize, gameState, duration = 3) {
   const x = col * cellSize;
   const y = row * cellSize;
@@ -156,7 +159,6 @@ export function drawGlacialWallBlock(ctx, row, col, cellSize, gameState, duratio
   };
 
   if (!isObsidian) {
-    // Render dynamic ice wall segment: shorter in height, connected to adjacent wall segments
     const cx = x + cellSize / 2;
     const cy = y + cellSize / 2;
     const wallThickness = cellSize * 0.34;
@@ -176,7 +178,6 @@ export function drawGlacialWallBlock(ctx, row, col, cellSize, gameState, duratio
     ctx.lineJoin = 'round';
 
     const drawSegment = (x1, y1, x2, y2) => {
-      // Outer ice glow
       ctx.strokeStyle = 'rgba(125, 211, 252, 0.35)';
       ctx.lineWidth = wallThickness + 6;
       ctx.beginPath();
@@ -184,7 +185,6 @@ export function drawGlacialWallBlock(ctx, row, col, cellSize, gameState, duratio
       ctx.lineTo(x2, y2);
       ctx.stroke();
 
-      // Main glacial body
       const grad = ctx.createLinearGradient(x1, y1 - halfT, x2, y2 + halfT);
       grad.addColorStop(0, 'rgba(224, 247, 255, 0.95)');
       grad.addColorStop(0.5, 'rgba(100, 200, 255, 0.85)');
@@ -196,7 +196,6 @@ export function drawGlacialWallBlock(ctx, row, col, cellSize, gameState, duratio
       ctx.lineTo(x2, y2);
       ctx.stroke();
 
-      // Crisp crystal ridge highlight
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -248,8 +247,12 @@ export function drawGlacialWallBlock(ctx, row, col, cellSize, gameState, duratio
   ctx.fillStyle = gradient;
   ctx.fillRect(x, y, cellSize, cellSize);
 
-  ctx.strokeStyle = isObsidian ? 'rgba(200, 215, 230, 0.45)' : 'rgba(255, 255, 255, 0.5)'; ctx.lineWidth = 1.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  const age = 3 - duration; const numCracks = 4 + (age * 6);
+  ctx.strokeStyle = isObsidian ? 'rgba(200, 215, 230, 0.45)' : 'rgba(255, 255, 255, 0.5)';
+  ctx.lineWidth = 1.5;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const age = 3 - duration;
+  const numCracks = 4 + (age * 6);
   let seedIndex = 1;
   for (let i = 0; i < numCracks; i++) {
     ctx.beginPath();
@@ -272,7 +275,9 @@ export function drawGlacialWallBlock(ctx, row, col, cellSize, gameState, duratio
   const left = hasNeighbor(row, col - 1);
   const right = hasNeighbor(row, col + 1);
 
-  ctx.strokeStyle = isObsidian ? 'rgba(148, 163, 184, 0.55)' : 'rgba(200, 255, 255, 0.6)'; ctx.lineWidth = 2; ctx.beginPath();
+  ctx.strokeStyle = isObsidian ? 'rgba(148, 163, 184, 0.55)' : 'rgba(200, 255, 255, 0.6)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
   if (!up) ctx.moveTo(x, y), ctx.lineTo(x + cellSize, y);
   if (!right) ctx.moveTo(x + cellSize, y), ctx.lineTo(x + cellSize, y + cellSize);
   if (!down) ctx.moveTo(x + cellSize, y + cellSize), ctx.lineTo(x, y + cellSize);
@@ -280,6 +285,7 @@ export function drawGlacialWallBlock(ctx, row, col, cellSize, gameState, duratio
   ctx.stroke();
 }
 
+// SECTION: DRAW SNARE TRAP BLOCK
 export function drawSnareTrapBlock(ctx, row, col, cellSize, age, team, playerTeam) {
   const isOwnTrap = team === playerTeam;
   if (!isOwnTrap && age >= 2) return;
@@ -298,17 +304,16 @@ export function drawSnareTrapBlock(ctx, row, col, cellSize, age, team, playerTea
   ctx.restore();
 }
 
+// SECTION: DRAW MAGMA SHARDS BLOCK
 export function drawMagmaShardsBlock(ctx, row, col, cellSize, duration, maxDuration = 2) {
   const x = col * cellSize;
   const y = row * cellSize;
   const progress = Math.max(0.3, duration / maxDuration);
-  const pulse = (Math.sin(performance.now() * 0.005) + 1) / 2; // 0 to 1
+  const pulse = (Math.sin(performance.now() * 0.005) + 1) / 2;
 
-  // 1. Dark volcanic floor base (dark violetish-charcoal)
   ctx.fillStyle = `rgba(20, 10, 25, ${0.85 * progress})`;
   ctx.fillRect(x, y, cellSize, cellSize);
 
-  // 2. Glowing purple/orange cracks underneath
   ctx.save();
   ctx.shadowColor = 'rgba(180, 20, 220, 0.7)';
   ctx.shadowBlur = 10 * progress * pulse;
@@ -332,40 +337,35 @@ export function drawMagmaShardsBlock(ctx, row, col, cellSize, duration, maxDurat
   }
   ctx.restore();
 
-  // 3. Jagged obsidian / magma shards pointing upwards
   const numShards = 4;
   for (let i = 0; i < numShards; i++) {
     const shardX = x + cellSize * (0.2 + 0.6 * getSeededRandom(row, col, seedIndex++, 3000, 400));
     const shardY = y + cellSize * (0.2 + 0.6 * getSeededRandom(row, col, seedIndex++, 3000, 400));
     const shardWidth = 6 + getSeededRandom(row, col, seedIndex++, 3000, 400) * 8;
     const shardHeight = 12 + getSeededRandom(row, col, seedIndex++, 3000, 400) * 14;
-    const angle = (getSeededRandom(row, col, seedIndex++, 3000, 400) - 0.5) * 0.6; // tilt angle
+    const angle = (getSeededRandom(row, col, seedIndex++, 3000, 400) - 0.5) * 0.6;
 
     ctx.save();
     ctx.translate(shardX, shardY);
     ctx.rotate(angle);
 
-    // Glow outline for the crystal
     ctx.shadowColor = 'rgba(150, 10, 220, 0.8)';
     ctx.shadowBlur = (6 + pulse * 4) * progress;
 
-    // Dark obsidian purple crystal core
     ctx.fillStyle = `rgba(25, 10, 45, ${0.95 * progress})`;
     ctx.strokeStyle = `rgba(200, 50, 255, ${0.85 * progress})`;
     ctx.lineWidth = 1.5;
 
     ctx.beginPath();
-    // Jagged crystal shape
-    ctx.moveTo(0, -shardHeight / 2); // tip
-    ctx.lineTo(shardWidth / 2, 0); // right corner
-    ctx.lineTo(shardWidth * 0.3, shardHeight / 2); // bottom right
-    ctx.lineTo(-shardWidth * 0.3, shardHeight / 2); // bottom left
-    ctx.lineTo(-shardWidth / 2, 0); // left corner
+    ctx.moveTo(0, -shardHeight / 2);
+    ctx.lineTo(shardWidth / 2, 0);
+    ctx.lineTo(shardWidth * 0.3, shardHeight / 2);
+    ctx.lineTo(-shardWidth * 0.3, shardHeight / 2);
+    ctx.lineTo(-shardWidth / 2, 0);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Hot magma core line inside the crystal
     ctx.strokeStyle = `rgba(255, 100, 0, ${0.9 * progress * pulse})`;
     ctx.lineWidth = 1.0;
     ctx.beginPath();
@@ -376,4 +376,3 @@ export function drawMagmaShardsBlock(ctx, row, col, cellSize, duration, maxDurat
     ctx.restore();
   }
 }
-

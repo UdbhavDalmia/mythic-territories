@@ -1,8 +1,7 @@
+// SECTION: IMPORTS
 import * as C from '@shared/constants.js';
 
-/**
- * Spawns a chained ice-hook VFX for Glacial Brute's Chain of Death.
- */
+// SECTION: SPAWN CHAIN OF DEATH
 export function spawnChainOfDeathEffect(sourceRow, sourceCol, targetRow, targetCol, gameState, targetId = null) {
   if (!gameState) return;
   gameState.chainOfDeathAnimations = gameState.chainOfDeathAnimations || [];
@@ -13,23 +12,27 @@ export function spawnChainOfDeathEffect(sourceRow, sourceCol, targetRow, targetC
   const caster = (gameState.pieces || []).find(
     (p) => p && Math.hypot(p.row - sourceRow, p.col - sourceCol) < 0.7
   );
-  const pulledEnemy = targetId != null
-    ? (gameState.pieces || []).find((p) => p && p.id === targetId) || null
-    : (gameState.pieces || []).find(
-        (p) => p && caster && p.team !== caster.team && Math.hypot(p.row - sourceRow, p.col - sourceCol) <= 1.6
-      );
+  let pulledEnemy = null;
+  if (targetId != null) {
+    pulledEnemy = (gameState.pieces || []).find((p) => p && p.id === targetId) || null;
+  } else if (caster) {
+    const pieces = gameState.pieces || [];
+    const piecesLen = pieces.length;
+    for (let i = 0; i < piecesLen; i++) {
+      const p = pieces[i];
+      if (!p || p.team === caster.team) continue;
+      const dx = p.row - sourceRow;
+      const dy = p.col - sourceCol;
+      if (Math.hypot(dx, dy) <= 1.6) { pulledEnemy = p; break; }
+    }
+  }
 
   gameState.chainOfDeathAnimations.push({
-    startX,
-    startY,
-    endX,
-    endY,
-    pulledEnemy,
-    progress: 0,
-    speed: 0.026
+    startX, startY, endX, endY, pulledEnemy, progress: 0, speed: 0.026
   });
 }
 
+// SECTION: DRAW CHAIN OF DEATH ANIMATIONS
 export function drawChainOfDeathAnimations(ctx, gameState) {
   if (!gameState?.chainOfDeathAnimations?.length) return;
   for (let i = gameState.chainOfDeathAnimations.length - 1; i >= 0; i--) {
@@ -41,7 +44,6 @@ export function drawChainOfDeathAnimations(ctx, gameState) {
     const hx = anim.startX + (anim.endX - anim.startX) * hookT;
     const hy = anim.startY + (anim.endY - anim.startY) * hookT;
 
-    // Keep pulled enemy visually at original position until chain latches (t < 0.4), then pull it back smoothly at 60fps
     if (anim.pulledEnemy) {
       const ex = (anim.pulledEnemy.col + 0.5) * C.CELL_SIZE;
       const ey = (anim.pulledEnemy.row + 0.5) * C.CELL_SIZE;
@@ -58,11 +60,8 @@ export function drawChainOfDeathAnimations(ctx, gameState) {
     const dy = hy - anim.startY;
     const dist = Math.hypot(dx, dy);
     const angle = Math.atan2(dy, dx);
-
     ctx.save();
     ctx.globalAlpha = alpha;
-
-    // Interlocking chain links
     const linkSpacing = 12;
     const count = Math.max(1, Math.floor(dist / linkSpacing));
     for (let k = 0; k < count; k++) {
@@ -78,8 +77,6 @@ export function drawChainOfDeathAnimations(ctx, gameState) {
       ctx.stroke();
       ctx.restore();
     }
-
-    // Ice hook head
     ctx.save();
     ctx.translate(hx, hy);
     ctx.rotate(angle);
@@ -95,9 +92,7 @@ export function drawChainOfDeathAnimations(ctx, gameState) {
     ctx.fill();
     ctx.stroke();
     ctx.restore();
-
     ctx.restore();
-
     if (anim.progress >= 1) {
       gameState.chainOfDeathAnimations.splice(i, 1);
     }

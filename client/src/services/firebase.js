@@ -1,3 +1,4 @@
+// SECTION: FIREBASE CONFIG
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyBH4ou269wl4qEWsKqdl9a01ewNnuAbHdk",
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "mythic-territories-game.firebaseapp.com",
@@ -7,6 +8,7 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID || "1:756860123760:web:f3220ee8a61744a87cd2b5"
 };
 
+// SECTION: MODULE STATE
 let appInstance = null;
 let dbInstance = null;
 let authInstance = null;
@@ -16,6 +18,7 @@ let appPromise = null;
 let dbPromise = null;
 let authPromiseInit = null;
 
+// SECTION: APP & AUTH
 async function getFirebaseApp() {
   if (appInstance) return appInstance;
   if (!appPromise) {
@@ -36,6 +39,7 @@ async function getFirebaseApp() {
   return appPromise;
 }
 
+// SECTION: CLOUD FUNCTIONS
 export async function getCloudFunctions() {
   if (functionsInstance) return functionsInstance;
   const [app, { getFunctions }] = await Promise.all([
@@ -46,6 +50,7 @@ export async function getCloudFunctions() {
   return functionsInstance;
 }
 
+// SECTION: ROOM COMMAND
 export async function callRoomCommand(payload) {
   const user = await getAuthUser();
   const functionsUrl = import.meta.env.VITE_FUNCTIONS_URL;
@@ -82,6 +87,7 @@ export async function callRoomCommand(payload) {
   return result.data;
 }
 
+// SECTION: DATABASE & AUTH
 export async function getDb() {
   if (dbInstance) return dbInstance;
   if (!dbPromise) {
@@ -124,7 +130,7 @@ export async function getFirebaseServices() {
   return { app, db, auth };
 }
 
-// Authenticate anonymously in the background (zero friction, no credentials needed)
+// SECTION: AUTH USER
 let cachedAuthUser = null;
 let authPromise = null;
 
@@ -154,4 +160,5 @@ export async function getAuthUser() {
   return authPromise;
 }
 
+// SECTION: DEFAULT EXPORT
 export default getFirebaseServices;

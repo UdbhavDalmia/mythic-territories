@@ -1,9 +1,11 @@
+// SECTION: IMPORTS
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { YetiUnit, GROUND_STOMP_VALUES } from './index.js';
 import { ASCENSION_CHOICES, PIECE_TYPES } from '../../constants.js';
 import { executeAscensionChoice } from '../../ascension.js';
 
+// SECTION: REGISTRATION TESTS
 describe('Yeti Unit (snowYeti)', () => {
   it('registers with key snowYeti, name Yeti, and Balanced Bruiser stats', () => {
     assert.equal(YetiUnit.key, 'snowYeti');
@@ -19,6 +21,7 @@ describe('Yeti Unit (snowYeti)', () => {
     });
   });
 
+  // SECTION: GROUND STOMP TESTS
   it('Ground Stomp damages target and adjacent enemies and applies Frostbite', () => {
     const yeti = { id: 'y1', key: 'snowYeti', team: 'snow', row: 4, col: 4, currentHp: 11, maxHp: 11 };
     const e1 = { id: 'e1', key: 'ashAshblade', team: 'ash', row: 4, col: 5, currentHp: 6, maxHp: 6 };
@@ -35,6 +38,7 @@ describe('Yeti Unit (snowYeti)', () => {
     assert.equal(gs.debuffs.some((d) => d.pieceId === 'e2' && d.type === 'frostbite'), true);
   });
 
+  // SECTION: ASCENSION TESTS
   it('executes Avalanche Vanguard and Brittle Impact ascension paths', () => {
     assert.equal(ASCENSION_CHOICES.snowYeti.A.key, 'AvalancheVanguard');
     assert.equal(ASCENSION_CHOICES.snowYeti.B.key, 'BrittleImpact');

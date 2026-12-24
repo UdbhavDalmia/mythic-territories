@@ -1,15 +1,17 @@
-import { 
-  SOUL_LINKER_STATS, 
-  SOUL_LINKER_IMAGE, 
-  SOUL_LINKER_VALUE, 
-  SOUL_LINKER_PASSIVE_DESCRIPTION 
+// SECTION: IMPORTS
+import {
+  SOUL_LINKER_STATS,
+  SOUL_LINKER_IMAGE,
+  SOUL_LINKER_VALUE,
+  SOUL_LINKER_PASSIVE_DESCRIPTION
 } from './constants.js';
 
-import { 
+import {
   FateLinkAbility,
-  FATE_LINK_VALUES 
+  FATE_LINK_VALUES
 } from './ability.js';
 
+// SECTION: UNIT EXPORT
 export const SoulLinkerUnit = {
   key: "snowSoulLinker",
   team: "snow",

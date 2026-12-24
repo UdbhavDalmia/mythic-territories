@@ -1,3 +1,4 @@
+// SECTION: IMPORTS
 import {
   SCORCH_PRIEST_STATS,
   SCORCH_PRIEST_IMAGE,
@@ -7,6 +8,7 @@ import {
 
 import { FireStormAbility, FIRE_STORM_VALUES } from "./ability.js";
 
+// SECTION: UNIT EXPORT
 export const ScorchPriestUnit = {
   key: "ashScorchPriest",
   team: "ash",

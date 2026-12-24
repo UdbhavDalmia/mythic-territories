@@ -7,6 +7,7 @@ import * as C from '@shared/constants.js';
  */
 
 // Exact normalized grid coordinates (0..10) of the 4 sacrificial blood basins in the battlemap
+// SECTION: SHRINE BASINS
 export const SHRINE_BASINS = [
   { id: 'tl', col: 4.08, row: 4.03, radius: 0.26 }, // Top-Left Basin
   { id: 'tr', col: 5.99, row: 3.99, radius: 0.26 }, // Top-Right Basin

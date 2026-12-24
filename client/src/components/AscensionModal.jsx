@@ -1,7 +1,9 @@
+// SECTION: IMPORTS
 import React, { useRef } from 'react';
 import * as C from '@shared/constants.js';
 import useDialogFocus from '../hooks/useDialogFocus.js';
 
+// SECTION: COMPONENT
 function AscensionModal({ gameState, sendAction, isLocal = true, myTeam = null }) {
   const dialogRef = useRef(null);
   const pending = gameState?.pendingAscension;
@@ -14,10 +16,10 @@ function AscensionModal({ gameState, sendAction, isLocal = true, myTeam = null }
   const isSnow = pending.team === 'snow';
   const canChoose = isLocal || !myTeam || pending.team === myTeam;
 
-  const overlayBg = isSnow 
-    ? 'bg-blue-950/80 backdrop-blur-md border-blue-500/30' 
+  const overlayBg = isSnow
+    ? 'bg-blue-950/80 backdrop-blur-md border-blue-500/30'
     : 'bg-red-950/80 backdrop-blur-md border-red-500/30';
-    
+
   const textTheme = isSnow ? 'text-ice-light' : 'text-magma-core';
 
   return (
@@ -30,7 +32,6 @@ function AscensionModal({ gameState, sendAction, isLocal = true, myTeam = null }
       className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-void-black/85 backdrop-blur-xs p-4"
     >
       <div className={`border-2 rounded-xl max-w-xl w-full my-auto p-6 sm:p-8 space-y-6 shadow-2xl animate-[fadeIn_0.3s_ease-out] ${overlayBg}`}>
-        
         <header className="text-center space-y-1">
           <p className="font-label-caps text-[10px] sm:text-xs tracking-widest text-ember-gold font-bold">PRIMAL ASCENSION UNLOCKED</p>
           <h2 id="ascension-title" className="font-almendra text-2xl sm:text-3xl text-white font-bold leading-tight">
@@ -47,8 +48,8 @@ function AscensionModal({ gameState, sendAction, isLocal = true, myTeam = null }
             const descText = choice.passive || (choice.team && choice.team[pending.team]) || '';
             const pathName = choice.name;
             return (
-              <div 
-                key={index} 
+              <div
+                key={index}
                 className="bg-void-black/50 border border-outline/10 p-5 rounded-lg space-y-2 flex flex-col justify-between hover:border-outline/30 transition-all"
               >
                 <div className="space-y-1">
@@ -60,8 +61,8 @@ function AscensionModal({ gameState, sendAction, isLocal = true, myTeam = null }
                 {canChoose && (
                   <button
                     className={`w-full py-2.5 mt-4 rounded font-label-caps text-[11px] font-bold border transition-colors ${
-                      isSnow 
-                        ? 'bg-blue-600/10 border-blue-500/30 text-ice-light hover:bg-blue-600/30' 
+                      isSnow
+                        ? 'bg-blue-600/10 border-blue-500/30 text-ice-light hover:bg-blue-600/30'
                         : 'bg-red-600/10 border-red-500/30 text-magma-core hover:bg-red-600/30'
                     }`}
                     onClick={() => sendAction('ASCENSION_CHOICE', { choice: index === 0 ? 'PathA' : 'PathB' })}

@@ -1,6 +1,8 @@
+// SECTION: IMPORTS
 import React from 'react';
 import { AlertTriangle, RotateCcw, Home } from 'lucide-react';
 
+// SECTION: COMPONENT
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
@@ -55,20 +57,12 @@ export default class ErrorBoundary extends React.Component {
             )}
 
             <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-              <button
-                type="button"
-                onClick={this.handleRetry}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-ember-gold hover:bg-amber-400 text-slate-950 text-sm font-semibold transition-colors cursor-pointer"
-              >
+              <button type="button" onClick={this.handleRetry} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-ember-gold hover:bg-amber-400 text-slate-950 text-sm font-semibold transition-colors cursor-pointer">
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
                 <span>Try Again</span>
               </button>
               {this.props.onReset && (
-                <button
-                  type="button"
-                  onClick={this.handleReturnMenu}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-slate-600/80 bg-slate-800/60 hover:bg-slate-700/70 text-slate-200 text-sm font-medium transition-colors cursor-pointer"
-                >
+                <button type="button" onClick={this.handleReturnMenu} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-slate-600/80 bg-slate-800/60 hover:bg-slate-700/70 text-slate-200 text-sm font-semibold transition-colors cursor-pointer">
                   <Home className="h-4 w-4" aria-hidden="true" />
                   <span>Main Menu</span>
                 </button>

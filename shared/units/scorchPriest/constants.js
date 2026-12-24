@@ -1,6 +1,4 @@
-/**
- * Scorch Priest (ashScorchPriest) Stats & Metadata
- */
+// SECTION: STATS & METADATA
 export const SCORCH_PRIEST_STATS = {
   key: "ashScorchPriest",
   name: "Scorch Priest",
@@ -13,6 +11,7 @@ export const SCORCH_PRIEST_STATS = {
   }
 };
 
+// SECTION: ASSET & VALUE CONSTANTS
 export const SCORCH_PRIEST_IMAGE = "units/scorchPriest.webp";
 export const SCORCH_PRIEST_VALUE = 450;
 export const SCORCH_PRIEST_PASSIVE_DESCRIPTION =

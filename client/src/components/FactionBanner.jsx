@@ -1,15 +1,8 @@
+// SECTION: IMPORTS
 import React from 'react';
 import '@/styles/banners.css';
 
-/**
- * Heraldic Animated Faction Banner Component
- * Depicts the Frost and Ash elemental factions with living SVG heraldry,
- * spinning crystalline/flaming crests, glowing seams, forged finials,
- * realistic cloth fold shading, and living wave physics.
- */
-
-/* ── Crest Components ──────────────────────────────────────────────────────── */
-
+// SECTION: CREST COMPONENTS
 function SnowflakeCrest({ factionKey = 'frost', detailed = false }) {
   return (
     <>
@@ -73,26 +66,16 @@ function FlameCrest({ factionKey = 'ash', detailed = false }) {
       )}
 
       <g className="v-flame">
-        <path
-          d="M110 96 C128 124 152 142 150 182 C148 214 128 234 110 234 C92 234 72 214 70 182 C68 158 82 148 90 128 C94 140 100 146 105 146 C102 128 104 112 110 96 Z"
-          fill={`url(#${outerGradId})`}
-          stroke="#ffe3c7"
-          strokeWidth="2.2"
-          strokeLinejoin="round"
-        />
+        <path d="M110 96 C128 124 152 142 150 182 C148 214 128 234 110 234 C92 234 72 214 70 182 C68 158 82 148 90 128 C94 140 100 146 105 146 C102 128 104 112 110 96 Z" fill={`url(#${outerGradId})`} stroke="#ffe3c7" strokeWidth="2.2" strokeLinejoin="round" />
       </g>
       <g className="v-flame-in">
-        <path
-          d="M110 152 C122 170 132 178 130 198 C128 214 118 224 110 224 C102 224 92 214 90 198 C88 182 100 172 110 152 Z"
-          fill={`url(#${innerGradId})`}
-        />
+        <path d="M110 152 C122 170 132 178 130 198 C128 214 118 224 110 224 C102 224 92 214 90 198 C88 182 100 172 110 152 Z" fill={`url(#${innerGradId})`} />
       </g>
     </>
   );
 }
 
-/* ── Ornaments ─────────────────────────────────────────────────────────────── */
-
+// SECTION: ORNAMENTS
 const FrostOrnament = (
   <g className="v-orn" fill="#bfe9ff" fillOpacity="0.8">
     <circle cx="110" cy="300" r="3" />
@@ -169,9 +152,7 @@ export const FACTION_BANNER_CONFIGS = {
   }
 };
 
-/**
- * FactionBanner
- */
+// SECTION: FACTION BANNER COMPONENT
 function FactionBanner({ faction = 'frost', className = '', idPrefix = '', options = null }) {
   const normKey = faction === 'ash' ? 'ash' : 'frost';
   const cfg = FACTION_BANNER_CONFIGS[normKey];
@@ -190,13 +171,13 @@ function FactionBanner({ faction = 'frost', className = '', idPrefix = '', optio
   }
 
   const effectiveOpts = {
-    rodStyle: 'fantasy',       // Forged fantasy spearheads & curved horns
-    fabricFolds: true,         // Realistic cloth depth & crease shading
-    fabricWave: true,          // Living fabric wave
-    waveSpeed: 'storm',        // Storm wave intensity (user choice!)
-    tassels: true,             // Metallic fringe tassels along the hem
-    detailedCrest: false,      // Clean classic crest (user choice!)
-    particles: true,           // Emitted elemental particles
+    rodStyle: 'fantasy',
+    fabricFolds: true,
+    fabricWave: true,
+    waveSpeed: 'storm',
+    tassels: true,
+    detailedCrest: false,
+    particles: true,
     ...savedOpts,
     ...(options || {})
   };
@@ -209,11 +190,7 @@ function FactionBanner({ faction = 'frost', className = '', idPrefix = '', optio
   const rodGradId = `v-rod-${pfx}`;
 
   return (
-    <div 
-      className={`v-banner v-theme-${normKey} ${effectiveOpts.fabricWave ? `v-wave-${effectiveOpts.waveSpeed}` : ''} ${className}`} 
-      aria-hidden="true"
-      style={{ '--accent-rgb': cfg.accentRgb }}
-    >
+    <div className={`v-banner v-theme-${normKey} ${effectiveOpts.fabricWave ? `v-wave-${effectiveOpts.waveSpeed}` : ''} ${className}`} aria-hidden="true" style={{ '--accent-rgb': cfg.accentRgb }}>
       <svg viewBox="0 0 220 430" width="100%" height="100%" className="overflow-visible select-none">
         <defs>
           <linearGradient id={clothGradId} x1="0" y1="0" x2="0" y2="1">
@@ -277,7 +254,7 @@ function FactionBanner({ faction = 'frost', className = '', idPrefix = '', optio
           </linearGradient>
         </defs>
 
-        {/* ── 1. Hanging Suspension Rod & Forged Finials ────────────────────────── */}
+        {/* 1. Hanging Suspension Rod & Forged Finials */}
         {effectiveOpts.rodStyle === 'fantasy' && (
           <g className="v-rod-fantasy">
             {/* Main Forged Crossbar */}
@@ -333,7 +310,7 @@ function FactionBanner({ faction = 'frost', className = '', idPrefix = '', optio
           </g>
         )}
 
-        {/* ── 2. Cloth Body with Living Supple Wave ────────────────────────────── */}
+        {/* 2. Cloth Body with Living Supple Wave */}
         <g className="v-cloth-body">
           {/* Main Colored Tapestry */}
           <path d={cfg.clothPath} fill={`url(#${clothGradId})`} stroke={`url(#${rimGradId})`} strokeWidth="3" strokeLinejoin="round" />
@@ -342,27 +319,11 @@ function FactionBanner({ faction = 'frost', className = '', idPrefix = '', optio
           {effectiveOpts.fabricFolds && (
             <>
               {/* Vertical Column Folds */}
-              <path
-                d={cfg.clothPath}
-                fill={`url(#${foldsGradId})`}
-                style={{ mixBlendMode: 'multiply' }}
-                opacity="0.9"
-              />
+              <path d={cfg.clothPath} fill={`url(#${foldsGradId})`} style={{ mixBlendMode: 'multiply' }} opacity="0.9" />
               {/* Vertical Drape & Gravity Weight Shading */}
-              <path
-                d={cfg.clothPath}
-                fill={`url(#${drapeGradId})`}
-                style={{ mixBlendMode: 'multiply' }}
-                opacity="0.8"
-              />
+              <path d={cfg.clothPath} fill={`url(#${drapeGradId})`} style={{ mixBlendMode: 'multiply' }} opacity="0.8" />
               {/* Hanging Gathers / Puckers just beneath the bar */}
-              <path
-                d="M22 16 Q36 26 50 16 Q64 26 78 16 Q94 26 110 16 Q126 26 142 16 Q156 26 170 16 Q184 26 198 16"
-                fill="none"
-                stroke="#000000"
-                strokeWidth="2.2"
-                opacity="0.4"
-              />
+              <path d="M22 16 Q36 26 50 16 Q64 26 78 16 Q94 26 110 16 Q126 26 142 16 Q156 26 170 16 Q184 26 198 16" fill="none" stroke="#000000" strokeWidth="2.2" opacity="0.4" />
             </>
           )}
 
@@ -383,7 +344,7 @@ function FactionBanner({ faction = 'frost', className = '', idPrefix = '', optio
           {/* Star Ornaments */}
           {cfg.ornament}
 
-          {/* ── 3. Hanging Fringe Tassels ──────────────────────────────────────── */}
+          {/* 3. Hanging Fringe Tassels */}
           {effectiveOpts.tassels && (
             <g className="v-tassels" stroke={normKey === 'frost' ? '#bae6fd' : '#f97316'} strokeWidth="1.5" strokeLinecap="round">
               {normKey === 'frost' ? (
@@ -406,7 +367,7 @@ function FactionBanner({ faction = 'frost', className = '', idPrefix = '', optio
             </g>
           )}
 
-          {/* ── 4. Emitted Elemental Micro-Particles ───────────────────────────── */}
+          {/* 4. Emitted Elemental Micro-Particles */}
           {effectiveOpts.particles && normKey === 'frost' && (
             <g className="v-particles-frost" opacity="0.85">
               <circle className="v-banner-spark v-spark-snow" cx="42" cy="130" r="1.8" fill="#e0f2fe" style={{ animationDelay: '0s' }} />

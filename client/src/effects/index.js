@@ -1,9 +1,10 @@
+// SECTION: IMPORTS & CORE RE-EXPORTS
 import * as Core from './core.js';
 import { clearShrineEffects } from './shrineEffects.js';
 
-// Re-export all core systems
 export * from './core.js';
 
+// SECTION: UNIT EFFECTS LAZY LOADER
 let unitEffectsModule = null;
 let unitEffectsPromise = null;
 
@@ -23,6 +24,7 @@ export async function loadUnitEffects() {
   return unitEffectsPromise;
 }
 
+// SECTION: ANIMATED UNITS PRELOAD
 const ANIMATED_UNITS_REGEX = /Lord|Tyrant|Glacial|Wisp|Yeti|Weaver|Shaper|Reaper|Archer|Duelist|Ravager|Monk|Brute|SoulLinker|ScorchPriest|FurnaceGolem|ObsidianBinder|SlagMortar|Ashblade|AshMimic|BloodWing/;
 
 // Preload unit effects if active units on board have custom abilities
@@ -34,14 +36,14 @@ export function checkAndPreloadUnitEffects(gs) {
   }
 }
 
-// Intercept initParticles to reset pools cleanly and trigger checkAndPreload
+// SECTION: INIT PARTICLES WRAPPER
 export const initParticles = gs => {
   Core.initParticles(gs);
   clearShrineEffects();
   checkAndPreloadUnitEffects(gs);
 };
 
-// Generic proxy creators for transparent lazy invocation
+// SECTION: PROXY CREATORS
 const makeSpawnProxy = (fnName) => (...args) => {
   if (unitEffectsModule && unitEffectsModule[fnName]) {
     return unitEffectsModule[fnName](...args);
@@ -70,6 +72,7 @@ const makeDrawProxy = (fnName) => (first, second, third) => {
   loadUnitEffects().catch(() => null);
 };
 
+// SECTION: PROXY EXPORTS
 export const spawnSummonWispEffect = makeSpawnProxy('spawnSummonWispEffect');
 export const drawSummonWispAnimations = makeDrawProxy('drawSummonWispAnimations');
 export const spawnGlacialWallEffect = makeSpawnProxy('spawnGlacialWallEffect');

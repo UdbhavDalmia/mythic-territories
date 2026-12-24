@@ -1,3 +1,4 @@
+// SECTION: IMPORTS
 import {
   PERMAFROST_RAVAGER_STATS,
   PERMAFROST_RAVAGER_IMAGE,
@@ -7,6 +8,7 @@ import {
 
 import { AvalancheChargeAbility, AVALANCHE_CHARGE_VALUES } from "./ability.js";
 
+// SECTION: UNIT EXPORT
 export const PermafrostRavagerUnit = {
   key: "snowPermafrostRavager",
   team: "snow",

@@ -43,7 +43,7 @@ export function hasNearbyEnemy(piece, gameState, radius = 2.2) {
       other &&
       other.team !== piece.team &&
       (other.currentHp === undefined || other.currentHp > 0) &&
-      Math.hypot(other.row - piece.row, other.col - piece.col) <= radius
+      (other.row - piece.row) * (other.row - piece.row) + (other.col - piece.col) * (other.col - piece.col) <= radius * radius
   );
 }
 

@@ -1,10 +1,7 @@
-/**
- * Permafrost Ravager Abilities
- * - Active: Avalanche Charge (Bull-style straight-line charge: smashes walls/pillars, deals 2 dmg & knocks enemies aside)
- */
-
+// SECTION: IMPORTS
 import { applyAbilityDamage, getPushbackDistance } from "../../combatHelpers.js";
 
+// SECTION: AVALANCHE CHARGE VALUES
 export const AVALANCHE_CHARGE_VALUES = {
   cooldown: 6,
   range: 4,
@@ -14,17 +11,24 @@ export const AVALANCHE_CHARGE_VALUES = {
   veteranAgiDuration: 2
 };
 
+// SECTION: LOCAL HELPERS
 function getPieceAt(r, c, pieces = []) {
-  return pieces.find((p) => Math.hypot(p.row - r, p.col - c) < 0.7) || null;
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    if (p && Math.hypot(p.row - r, p.col - c) < 0.7) return p;
+  }
+  return null;
 }
 
 function pointToSegmentDist(px, py, x1, y1, x2, y2) {
   const dx = x2 - x1;
   const dy = y2 - y1;
   const lenSq = dx * dx + dy * dy;
-  if (lenSq === 0) return Math.hypot(px - x1, py - y1);
-  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
-  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  if (lenSq === 0) return Math.sqrt((px - x1) * (px - x1) + (py - y1) * (py - y1));
+  let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+  if (t < 0) t = 0;
+  else if (t > 1) t = 1;
+  return Math.sqrt((px - (x1 + t * dx)) * (px - (x1 + t * dx)) + (py - (y1 + t * dy)) * (py - (y1 + t * dy)));
 }
 
 function segmentsIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
@@ -41,11 +45,13 @@ function segmentsIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
 function doesWallIntersectCharge(w, startR, startC, endR, endC) {
   if (!w || (w.duration !== undefined && w.duration <= 0)) return false;
   if (w.type === "glacialArc" && Array.isArray(w.points) && w.points.length > 0) {
-    for (let i = 0; i < w.points.length; i++) {
-      const pt = w.points[i];
+    const points = w.points;
+    const ptsLen = points.length;
+    for (let i = 0; i < ptsLen; i++) {
+      const pt = points[i];
       if (pointToSegmentDist(pt.row, pt.col, startR, startC, endR, endC) <= 0.85) return true;
       if (i > 0) {
-        const prev = w.points[i - 1];
+        const prev = points[i - 1];
         if (segmentsIntersect(prev.row, prev.col, pt.row, pt.col, startR, startC, endR, endC)) return true;
         const midR = (prev.row + pt.row) / 2;
         const midC = (prev.col + pt.col) / 2;
@@ -57,12 +63,7 @@ function doesWallIntersectCharge(w, startR, startC, endR, endC) {
   return pointToSegmentDist(w.row, w.col, startR, startC, endR, endC) <= 0.85;
 }
 
-/**
- * Active Ability: Avalanche Charge
- * Barrels in a straight line to the target tile, destroying any Glacial Walls or
- * Obsidian Pillars in its path, dealing 2 damage (2.5 when Veteran: Bloodlust Frenzy)
- * and knocking aside enemies caught along the charge line (respecting displacement immunity).
- */
+// SECTION: AVALANCHE CHARGE ABILITY
 export const AvalancheChargeAbility = {
   name: "Avalanche Charge",
   cooldown: AVALANCHE_CHARGE_VALUES.cooldown,
@@ -77,10 +78,11 @@ export const AvalancheChargeAbility = {
     const endC = t.c;
     const isVet = Boolean(p.isVeteran || p.isVeteranBloodlustFrenzy);
 
-    // Destroy Glacial Walls (both glacialArc & legacy cells) and Obsidian Pillars along the charge line
     if (Array.isArray(gs.glacialWalls)) {
       const survivingWalls = [];
-      for (const w of gs.glacialWalls) {
+      const walls = gs.glacialWalls;
+      for (let i = 0; i < walls.length; i++) {
+        const w = walls[i];
         if (doesWallIntersectCharge(w, startR, startC, endR, endC)) {
           if (!gs.events) gs.events = [];
           gs.events.push({
@@ -97,34 +99,43 @@ export const AvalancheChargeAbility = {
       }
       gs.glacialWalls = survivingWalls;
     }
-    if (Array.isArray(gs.obsidianPillars)) {
-      gs.obsidianPillars = gs.obsidianPillars.filter(
-        (op) => pointToSegmentDist(op.row, op.col, startR, startC, endR, endC) > 0.85
-      );
+
+    const obsidianPillars = gs.obsidianPillars;
+    if (Array.isArray(obsidianPillars)) {
+      const survivingPillars = [];
+      for (let i = 0; i < obsidianPillars.length; i++) {
+        const op = obsidianPillars[i];
+        if (pointToSegmentDist(op.row, op.col, startR, startC, endR, endC) > 0.85) {
+          survivingPillars.push(op);
+        }
+      }
+      gs.obsidianPillars = survivingPillars;
     }
 
-    // Hit and knock aside enemies along the charge line FIRST
     const dx = endC - startC;
     const dy = endR - startR;
-    const len = Math.hypot(dy, dx) || 1;
+    const len = Math.sqrt(dy * dy + dx * dx) || 1;
     const perpR = -dx / len;
     const perpC = dy / len;
 
-    const hitEnemies = (gs.pieces || []).filter(
-      (u) =>
-        u &&
-        u.id !== p.id &&
-        u.team !== p.team &&
-        (u.currentHp === undefined || u.currentHp > 0) &&
-        pointToSegmentDist(u.row, u.col, startR, startC, endR, endC) <= 0.85
-    );
+    const pieces = gs.pieces || [];
+    const hitEnemies = [];
+    for (let i = 0; i < pieces.length; i++) {
+      const u = pieces[i];
+      if (!u || u.id === p.id || u.team === p.team) continue;
+      if (typeof u.currentHp === "number" && u.currentHp <= 0) continue;
+      if (pointToSegmentDist(u.row, u.col, startR, startC, endR, endC) <= 0.85) {
+        hitEnemies.push(u);
+      }
+    }
 
     const dmg = AVALANCHE_CHARGE_VALUES.damage + (isVet ? AVALANCHE_CHARGE_VALUES.veteranBonusDamage : 0);
     gs.lastAvalancheKnocks = [];
-    for (const enemy of hitEnemies) {
+    const hitLen = hitEnemies.length;
+    for (let i = 0; i < hitLen; i++) {
+      const enemy = hitEnemies[i];
       applyAbilityDamage(enemy, dmg, gs, { sourcePiece: p });
 
-      // Respect displacement immunity / Steadfast / Thick Hide
       const pushDist = getPushbackDistance(enemy, 1, gs);
       if (pushDist <= 0) continue;
 
@@ -133,10 +144,21 @@ export const AvalancheChargeAbility = {
       const sideSign = (enemy.row - startR) * perpR + (enemy.col - startC) * perpC >= 0 ? 1 : -1;
       const destR = Math.round((enemy.row + perpR * sideSign * 1.4) * 100) / 100;
       const destC = Math.round((enemy.col + perpC * sideSign * 1.4) * 100) / 100;
-      const voidBlocked = (gs.voidSquares || []).some((v) => Math.hypot(v.row - destR, v.col - destC) < 0.6);
-      const craterBlocked = (gs.specialTerrains || []).some(
-        (st) => st.type === "crater" && Math.round(st.row) === Math.round(destR) && Math.round(st.col) === Math.round(destC)
-      );
+
+      let voidBlocked = false;
+      const voids = gs.voidSquares || [];
+      for (let j = 0; j < voids.length; j++) {
+        const v = voids[j];
+        if (v && Math.hypot(v.row - destR, v.col - destC) < 0.6) { voidBlocked = true; break; }
+      }
+
+      let craterBlocked = false;
+      const terrains = gs.specialTerrains || [];
+      for (let j = 0; j < terrains.length; j++) {
+        const st = terrains[j];
+        if (st && st.type === "crater" && Math.round(st.row) === Math.round(destR) && Math.round(st.col) === Math.round(destC)) { craterBlocked = true; break; }
+      }
+
       if (
         destR >= 0 && destR <= 9 && destC >= 0 && destC <= 9 &&
         !voidBlocked && !craterBlocked && !getPieceAt(destR, destC, gs.pieces)
@@ -149,19 +171,17 @@ export const AvalancheChargeAbility = {
       }
     }
 
-    // Veteran (Bloodlust Frenzy): +0.3 Agility per enemy hit for 2 turns
-    if (isVet && hitEnemies.length > 0) {
+    if (isVet && hitLen > 0) {
       gs.temporaryBoosts = gs.temporaryBoosts || [];
       gs.temporaryBoosts.push({
         pieceId: p.id,
         name: "BloodlustAgi",
-        amount: Math.round(hitEnemies.length * AVALANCHE_CHARGE_VALUES.veteranAgiPerHit * 100) / 100,
+        amount: Math.round(hitLen * AVALANCHE_CHARGE_VALUES.veteranAgiPerHit * 100) / 100,
         duration: AVALANCHE_CHARGE_VALUES.veteranAgiDuration,
         ownerTeam: p.team
       });
     }
 
-    // Move Ravager to target tile (or furthest clear spot just before target if an immovable enemy blocks it)
     if (!getPieceAt(endR, endC, gs.pieces)) {
       p.row = endR;
       p.col = endC;

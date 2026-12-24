@@ -1,6 +1,8 @@
+// SECTION: IMPORTS
 import * as C from '@shared/constants.js';
 import { initCastAnimations } from '../services/spriteAnimator.js';
 
+// SECTION: ATTACK TEXTS
 export function drawAttackTexts(ctx, gameState, dt = 16.67) {
   if (!gameState?.attackTexts?.length) return;
   const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
@@ -20,16 +22,16 @@ export function drawAttackTexts(ctx, gameState, dt = 16.67) {
   }
 }
 
-// Module-scoped persistent pools to maintain smooth animation across React renders
+// SECTION: PARTICLE POOLS & TERRITORY CACHE
 let snowParticlesPool = [];
 let ashParticlesPool = [];
 
-// Cache territory extraction across frames while detecting in-place Set/trail mutations
 const cachedTerritory = {
   snow: { raw: null, rawSig: null, trails: null, trailsSig: null, cells: [], set: new Set() },
   ash: { raw: null, rawSig: null, trails: null, trailsSig: null, cells: [], set: new Set() }
 };
 
+// SECTION: TERRITORY SIGNATURES & EXTRACTION
 function getTerritorySignature(territory) {
   if (!territory) return '';
   if (typeof territory.size === 'number') {
@@ -76,7 +78,7 @@ function getTerritoryData(territory, territoryTrails, team) {
   return cache;
 }
 
-// Helper to extract clean array of { r, c, key: 'r,c' } from any territory data shape or trails
+// SECTION: EXTRACT TERRITORY CELLS
 function extractTerritoryCells(territory, territoryTrails, team) {
   const result = [];
   const visited = new Set();
@@ -128,6 +130,7 @@ function extractTerritoryCells(territory, territoryTrails, team) {
   return result;
 }
 
+// SECTION: DRAW PARTICLES
 export function drawParticles(ctx, gameState, dt = 16.67) {
   if (!gameState || !ctx) return;
   const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
@@ -310,6 +313,7 @@ export function drawParticles(ctx, gameState, dt = 16.67) {
   }
 }
 
+// SECTION: DRAW PROJECTILES
 export function drawProjectiles(ctx, gameState, dt = 16.67) {
   if (!gameState?.projectiles?.length) return;
   const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
@@ -342,6 +346,7 @@ export function drawProjectiles(ctx, gameState, dt = 16.67) {
   ctx.shadowBlur = 0;
 }
 
+// SECTION: DRAW SHOCKWAVES
 export function drawShockwaves(ctx, gameState, dt = 16.67) {
   if (!gameState?.shockwaves?.length) return;
   const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
@@ -361,7 +366,7 @@ export function drawShockwaves(ctx, gameState, dt = 16.67) {
   }
 }
 
-// Keep small helper spawners in particles core
+// SECTION: SPAWN HELPERS
 export function initParticles(gameState) {
   snowParticlesPool = [];
   ashParticlesPool = [];
@@ -416,6 +421,7 @@ export function spawnBattleParticles(attacker, defender, gameState) {
   }
 }
 
+// SECTION: SPAWN MARK HIT PARTICLES
 export function spawnMarkHitParticles(hitTarget, gameState) {
   const x = hitTarget.col * C.CELL_SIZE + C.CELL_SIZE / 2;
   const y = hitTarget.row * C.CELL_SIZE + C.CELL_SIZE / 2;

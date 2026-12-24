@@ -1,3 +1,4 @@
+// SECTION: IMPORTS
 import React, { useEffect, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { ArrowLeft } from "lucide-react";
@@ -5,13 +6,7 @@ import FactionBanner from "./FactionBanner.jsx";
 import '@/styles/victory.css';
 import useDialogFocus from '../hooks/useDialogFocus.js';
 
-/**
- * VictoryScreen — Heraldic Animated Faction Banners, Living Ambient Particles,
- * and Dominion Presentation for Frost & Ash.
- */
-
-/* ---------- Themes ---------- */
-
+// SECTION: THEMES
 const themes = {
   frost: {
     name: "Frost",
@@ -37,7 +32,6 @@ const themes = {
       "--speed": "1.2",
     },
   },
-
   ash: {
     name: "Ash",
     titleLine: "Ascendant!",
@@ -64,8 +58,7 @@ const themes = {
   },
 };
 
-/* ---------- Particles Generator ---------- */
-
+// SECTION: PARTICLES GENERATOR
 const rnd = (i, k) => {
   const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
   return x - Math.floor(x);
@@ -80,8 +73,7 @@ const PARTICLES = Array.from({ length: 34 }, (_, i) => ({
   "--o": (0.35 + rnd(i, 6) * 0.55).toFixed(2),
 }));
 
-/* ---------- Main Component ---------- */
-
+// SECTION: MAIN COMPONENT
 function VictoryScreen({
   team = "frost",
   isLocal = true,
@@ -125,27 +117,27 @@ function VictoryScreen({
   };
 
   return (
-    <div 
+    <div
       id="gameOverModal"
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="v-title"
       tabIndex={-1}
-      className={`v-root v-theme-${key} ${modalVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'} ${isExiting ? 'v-exiting' : ''}`} 
+      className={`v-root v-theme-${key} ${modalVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'} ${isExiting ? 'v-exiting' : ''}`}
       style={theme.vars}
     >
       {/* Radiant Exit Transition Veil */}
       <div className={`v-exit-veil ${isExiting ? 'active' : ''}`} aria-hidden="true" />
-      
-      {/* 1. Living Ambient Particle Engine (Snow falling / Embers rising) */}
+
+      {/* Living Ambient Particle Engine (Snow falling / Embers rising) */}
       <div className="v-particles" aria-hidden="true" key={`v-particles-${key}`}>
         {PARTICLES.map((p, i) => (
           <span key={i} className={`v-p v-p-${theme.particle}`} style={p} />
         ))}
       </div>
 
-      {/* 2. Main Compact Single-Viewport Stage */}
+      {/* Main Compact Single-Viewport Stage */}
       <section key={`v-stage-${key}`} className="v-stage" aria-labelledby="v-title">
         {/* Animated Heraldic Faction Banner */}
         <FactionBanner faction={key} mode="storm" className="v-banner" />
@@ -160,9 +152,7 @@ function VictoryScreen({
 
           <h1 id="v-title" className="v-title">
             <span className="v-title-reveal">
-              {isLocal
-                ? `${theme.name} ${theme.titleLine}`
-                : (key === myTeam ? 'Victory!' : 'Defeat')}
+              {isLocal ? `${theme.name} ${theme.titleLine}` : (key === myTeam ? 'Victory!' : 'Defeat')}
             </span>
           </h1>
 
@@ -176,11 +166,7 @@ function VictoryScreen({
           </div>
 
           {/* Territory Dominion Bar */}
-          <div 
-            className={`v-dominion v-lose-${theme.loser}`} 
-            role="img"
-            aria-label={`Final territory dominion: ${theme.name} ${safeWinnerShare} percent, ${loser.name} ${safeLoserShare} percent${neutralShare > 0 ? `, Uncontested ${Number(neutralShare).toFixed(1)} percent` : ''}`}
-          >
+          <div className={`v-dominion v-lose-${theme.loser}`} role="img" aria-label={`Final territory dominion: ${theme.name} ${safeWinnerShare} percent, ${loser.name} ${safeLoserShare} percent${neutralShare > 0 ? `, Uncontested ${Number(neutralShare).toFixed(1)} percent` : ''}`}>
             <div className="v-dom-head">
               <span className="v-dom-win">{theme.name} {safeWinnerShare}%</span>
               <span className="v-dom-lose" style={{ color: loser.vars["--accent"] }}>{loser.name} {safeLoserShare}%</span>
@@ -193,22 +179,12 @@ function VictoryScreen({
           {/* Command Action Buttons */}
           <div className="v-actions">
             {isLocal && (
-              <button 
-                id="playAgainBtn" 
-                className={`v-btn v-btn-primary ${isExiting && exitTarget === 'playAgain' ? 'v-btn-active-exit' : ''}`} 
-                onClick={() => handleExit(onPlayAgain, 'playAgain')}
-                disabled={isExiting}
-              >
+              <button id="playAgainBtn" className={`v-btn v-btn-primary ${isExiting && exitTarget === 'playAgain' ? 'v-btn-active-exit' : ''}`} onClick={() => handleExit(onPlayAgain, 'playAgain')} disabled={isExiting}>
                 <RotateCcw className={`h-5 w-5 ${isExiting && exitTarget === 'playAgain' ? 'animate-spin' : ''}`} />
                 <span>Play again</span>
               </button>
             )}
-            <button 
-              id="gameOverExitBtn" 
-              className={`v-btn v-btn-ghost ${isExiting && exitTarget === 'mainMenu' ? 'v-btn-active-exit' : ''}`} 
-              onClick={() => handleExit(onMainMenu, 'mainMenu')}
-              disabled={isExiting}
-            >
+            <button id="gameOverExitBtn" className={`v-btn v-btn-ghost ${isExiting && exitTarget === 'mainMenu' ? 'v-btn-active-exit' : ''}`} onClick={() => handleExit(onMainMenu, 'mainMenu')} disabled={isExiting}>
               <ArrowLeft className={`h-5 w-5 ${isExiting && exitTarget === 'mainMenu' ? '-translate-x-1.5 transition-transform' : ''}`} />
               <span>Main menu</span>
             </button>

@@ -1,7 +1,9 @@
+// SECTION: IMPORTS
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { MagmaShaperUnit, ObsidianPillarAbility } from '@magmaShaper/index.js';
+import { MagmaShaperUnit, ObsidianPillarAbility } from './index.js';
 
+// SECTION: REGISTRATION TESTS
 describe('Magma Shaper Unit Domain Tests', () => {
   it('manifest contains correct metadata, stats, and abilities', () => {
     assert.equal(MagmaShaperUnit.key, 'ashMagmaShaper');
@@ -10,6 +12,7 @@ describe('Magma Shaper Unit Domain Tests', () => {
     assert.ok(MagmaShaperUnit.abilities.ObsidianPillar);
   });
 
+  // SECTION: OBSIDIAN PILLAR TESTS
   it('ObsidianPillar on empty tile raises pillar wall and claims Ash territory', () => {
     const shaper = { id: 'ms1', key: 'ashMagmaShaper', team: 'ash', row: 5, col: 5 };
     const gs = {

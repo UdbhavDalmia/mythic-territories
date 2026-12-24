@@ -1,6 +1,8 @@
+// SECTION: IMPORTS
 import React from 'react';
 import { Swords } from "lucide-react";
 
+// SECTION: COMPONENT
 function RecoverableSessionBanner({
   recoverableSession,
   handleResumeSession,

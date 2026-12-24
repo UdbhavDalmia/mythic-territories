@@ -1,3 +1,4 @@
+// SECTION: IMPORTS
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { ObsidianBinderUnit, MOLTEN_TETHER_VALUES } from './index.js';
@@ -6,6 +7,7 @@ import { executeAscensionChoice } from '../../ascension.js';
 import { computeCombatDamage, getEffectiveAgility, getSynergyTier } from '../../utils.js';
 import { handlePieceCapture } from '../../logic.js';
 
+// SECTION: REGISTRATION TESTS
 describe('Obsidian Binder Unit (ashObsidianBinder)', () => {
   it('registers with key ashObsidianBinder, name Obsidian Binder, T3 Mage slot, and no passive', () => {
     assert.equal(ObsidianBinderUnit.key, 'ashObsidianBinder');
@@ -23,6 +25,7 @@ describe('Obsidian Binder Unit (ashObsidianBinder)', () => {
     assert.ok(SHAPES.topLayout.some(([r, c, k]) => r === 1 && c === 9 && k === 'ashObsidianBinder'));
   });
 
+  // SECTION: MOLTEN TETHER TESTS
   it('Molten Tether links two enemies, yanks the second 1 tile closer, and slows Agility', () => {
     const ob = { id: 'ob1', key: 'ashObsidianBinder', team: 'ash', row: 2, col: 2, isVeteran: false };
     const e1 = { id: 'e1', key: 'snowYeti', team: 'snow', row: 4, col: 2, agility: 1.5, currentHp: 11, maxHp: 11 };
@@ -33,12 +36,13 @@ describe('Obsidian Binder Unit (ashObsidianBinder)', () => {
     assert.ok(res);
     assert.equal(res.unitAId, 'e1');
     assert.equal(res.unitBId, 'e2');
-    assert.equal(e2.col, 3); // Yanked 1 tile closer to (4, 2)
+    assert.equal(e2.col, 3);
     assert.equal(gs.moltenTethers.length, 1);
     assert.equal(gs.moltenTethers[0].echoRatio, MOLTEN_TETHER_VALUES.echoRatio);
-    assert.equal(getEffectiveAgility(e1, gs), 1.0); // 1.5 - 0.5
+    assert.equal(getEffectiveAgility(e1, gs), 1.0);
   });
 
+  // SECTION: CHAIN SNAP TESTS
   it('Chain Snap deals 2.0 damage and Roots the surviving partner when a tethered unit dies', () => {
     const ob = { id: 'ob1', key: 'ashObsidianBinder', team: 'ash', row: 0, col: 6 };
     const e1 = { id: 'e1', key: 'snowYeti', team: 'snow', row: 4, col: 2, currentHp: 0, maxHp: 11 };
@@ -53,12 +57,13 @@ describe('Obsidian Binder Unit (ashObsidianBinder)', () => {
     };
 
     handlePieceCapture(e1, ob, gs);
-    assert.equal(e2.currentHp, 5); // 7 - 2.0 Chain Snap
+    assert.equal(e2.currentHp, 5);
     assert.equal(e2.isRooted, true);
     assert.equal(e2.rootedFor, 1);
     assert.equal(gs.moltenTethers.length, 0);
   });
 
+  // SECTION: ASCENSION TESTS
   it('executes SharedAgony and IronShackles ascension paths', () => {
     assert.equal(ASCENSION_CHOICES.ashObsidianBinder.A.key, 'SharedAgony');
     assert.equal(ASCENSION_CHOICES.ashObsidianBinder.B.key, 'IronShackles');
@@ -82,7 +87,6 @@ describe('Obsidian Binder Unit (ashObsidianBinder)', () => {
     const attacker = { id: 'a1', key: 'ashAshblade', team: 'ash', strength: 2, row: 3, col: 3 };
     const tetheredTarget = { id: 's1', key: 'snowYeti', team: 'snow', def: 0, currentHp: 11, maxHp: 11, row: 3, col: 4 };
     gsB.moltenTethers = [{ unitAId: 's1', unitBId: 'ob1', duration: 2 }];
-    // Base 2 + 0.5 Iron Shackles = 2.5
     assert.equal(computeCombatDamage(attacker, tetheredTarget, gsB), 2.5);
   });
 });

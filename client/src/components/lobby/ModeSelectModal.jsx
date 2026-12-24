@@ -1,3 +1,4 @@
+// SECTION: IMPORTS
 import React from 'react';
 import { Users } from "lucide-react";
 import { Globe2 } from "lucide-react";
@@ -5,6 +6,7 @@ import { Bot } from "lucide-react";
 import { ArrowLeft } from "lucide-react";
 import useDialogFocus from '../../hooks/useDialogFocus.js';
 
+// SECTION: COMPONENT
 function ModeSelectModal({
   showModes,
   showMultiplayer,

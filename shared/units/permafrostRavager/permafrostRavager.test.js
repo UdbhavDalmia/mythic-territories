@@ -1,9 +1,11 @@
+// SECTION: IMPORTS
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { PermafrostRavagerUnit } from './index.js';
 import { ASCENSION_CHOICES, PIECE_TYPES } from '../../constants.js';
 import { executeAscensionChoice } from '../../ascension.js';
 
+// SECTION: REGISTRATION TESTS
 describe('Permafrost Ravager Unit (snowPermafrostRavager)', () => {
   it('registers with key snowPermafrostRavager, name Permafrost Ravager, and Ravager stats', () => {
     assert.equal(PermafrostRavagerUnit.key, 'snowPermafrostRavager');
@@ -18,6 +20,7 @@ describe('Permafrost Ravager Unit (snowPermafrostRavager)', () => {
     });
   });
 
+  // SECTION: AVALANCHE CHARGE TESTS
   it('Avalanche Charge smashes walls, moves to target, deals 2 damage and knocks enemies aside', () => {
     const ravager = { id: 'pr1', key: 'snowPermafrostRavager', team: 'snow', row: 4, col: 2, currentHp: 9, maxHp: 9 };
     const enemy = { id: 'e1', key: 'ashAshTyrant', team: 'ash', row: 4, col: 4, def: 3, currentHp: 12, maxHp: 12 };
@@ -37,6 +40,7 @@ describe('Permafrost Ravager Unit (snowPermafrostRavager)', () => {
     assert.notEqual(enemy.row, 4);
   });
 
+  // SECTION: ASCENSION TESTS
   it('executes Frozen Fangs and Armor Shred ascension paths', () => {
     assert.equal(ASCENSION_CHOICES.snowPermafrostRavager.A.key, 'FrozenFangs');
     assert.equal(ASCENSION_CHOICES.snowPermafrostRavager.B.key, 'ArmorShred');

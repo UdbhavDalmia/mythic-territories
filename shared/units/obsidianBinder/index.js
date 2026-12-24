@@ -1,3 +1,4 @@
+// SECTION: IMPORTS
 import {
   OBSIDIAN_BINDER_STATS,
   OBSIDIAN_BINDER_IMAGE,
@@ -8,6 +9,7 @@ import {
 
 import { MoltenTetherAbility, MOLTEN_TETHER_VALUES } from "./ability.js";
 
+// SECTION: UNIT EXPORT
 export const ObsidianBinderUnit = {
   key: "ashObsidianBinder",
   team: "ash",

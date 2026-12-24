@@ -1,6 +1,4 @@
-/**
- * Ice Wisp (snowIceWisp) Stats & Metadata
- */
+// SECTION: STATS & METADATA
 export const ICE_WISP_STATS = {
   key: "snowIceWisp",
   name: "Ice Wisp",
@@ -8,6 +6,7 @@ export const ICE_WISP_STATS = {
   passiveAbility: "AColdFarewell"
 };
 
+// SECTION: ASSET & VALUE CONSTANTS
 export const ICE_WISP_IMAGE = "units/wisp.webp";
 export const ICE_WISP_VALUE = 50;
 export const ICE_WISP_PASSIVE_DESCRIPTION =

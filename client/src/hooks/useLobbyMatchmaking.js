@@ -1,3 +1,4 @@
+// SECTION: IMPORTS
 import { useState, useEffect, useRef } from 'react';
 import {
   formatRoomCodeInput,
@@ -11,6 +12,7 @@ import { triggerHaptic } from '../services/haptics.js';
 
 const loadMultiplayer = () => import('../services/multiplayer.js');
 
+// SECTION: COMPONENT
 export function useLobbyMatchmaking({
   showMultiplayer,
   showFactionSelection,
@@ -26,8 +28,7 @@ export function useLobbyMatchmaking({
   const [mySelectedFaction, setMySelectedFaction] = useState(null);
   const [playersList, setPlayersList] = useState([]);
 
-  // Multiplayer Hub State
-  const [mpPanel, setMpPanel] = useState(null); // null | 'host' | 'join'
+  const [mpPanel, setMpPanel] = useState(null);
   const [openRooms, setOpenRooms] = useState([]);
   const [isLoadingRooms, setIsLoadingRooms] = useState(false);
   const [isMatching, setIsMatching] = useState(false);
@@ -44,7 +45,7 @@ export function useLobbyMatchmaking({
   const playersListRef = useRef([]);
   const mySelectedFactionRef = useRef(null);
 
-  // Active Battle Recovery Detection (deferred so it never blocks initial paint)
+  // SECTION: ACTIVE BATTLE RECOVERY
   useEffect(() => {
     const session = getActiveSession();
     if (!session || !session.roomId) return;
@@ -69,6 +70,7 @@ export function useLobbyMatchmaking({
     return () => clearTimeout(timer);
   }, []);
 
+  // SECTION: SESSION RESUME & ABANDON
   const handleResumeSession = () => {
     if (!recoverableSession) return;
     triggerHaptic('medium');
@@ -87,7 +89,7 @@ export function useLobbyMatchmaking({
     } catch (_) { }
   };
 
-  // Unmount cleanup (App.jsx centralizes document overflow per view)
+  // SECTION: CLEANUP ON UNMOUNT
   useEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -103,7 +105,7 @@ export function useLobbyMatchmaking({
     };
   }, []);
 
-  // Listen to live open rooms when multiplayer hub is open
+  // SECTION: OPEN ROOMS SUBSCRIPTION
   useEffect(() => {
     if (!showMultiplayer) {
       if (openRoomsUnsubRef.current) {
@@ -140,6 +142,7 @@ export function useLobbyMatchmaking({
     };
   }, [showMultiplayer]);
 
+  // SECTION: ROOM SUBSCRIPTION ATTACH
   const attachRoomSubscription = (code, playerId) => {
     if (roomUnsubRef.current) {
       roomUnsubRef.current();
@@ -151,7 +154,6 @@ export function useLobbyMatchmaking({
       roomUnsubRef.current = subscribeToRoom(code, (roomData) => {
         if (!mountedRef.current || !roomData) return;
 
-        // Disbanded room handler
         if (roomData.status === 'DISBANDED') {
           if (roomUnsubRef.current) {
             roomUnsubRef.current();
@@ -197,6 +199,7 @@ export function useLobbyMatchmaking({
     });
   };
 
+  // SECTION: JOIN SPECIFIC ROOM
   const handleJoinSpecificRoom = async (rawCode) => {
     const code = (rawCode || '').trim().toUpperCase();
     if (!isValidRoomCode(code)) {
@@ -218,7 +221,6 @@ export function useLobbyMatchmaking({
 
       setCurrentRoomData(res.room);
 
-      // Reconnecting to active game
       if (res.room.gameState?.gameStarted && res.team) {
         navigateTo('GAME', { room: code, team: res.team });
         return;
@@ -239,7 +241,7 @@ export function useLobbyMatchmaking({
     }
   };
 
-  // Direct join from URL invite (?room=...)
+  // SECTION: URL INVITE JOIN
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     const roomFromUrl = p.get('room');
@@ -249,7 +251,7 @@ export function useLobbyMatchmaking({
     }
   }, []);
 
-  // Heartbeat & Lobby Inactivity Timer in Faction Selection
+  // SECTION: HEARTBEAT & INACTIVITY COUNTDOWN
   useEffect(() => {
     if (!showFactionSelection || !currentRoomId) return;
 
@@ -294,6 +296,7 @@ export function useLobbyMatchmaking({
     };
   }, [showFactionSelection, currentRoomId]);
 
+  // SECTION: QUICK MATCH
   const handleQuickMatch = async () => {
     triggerHaptic('medium');
     setIsMatching(true);
@@ -327,6 +330,7 @@ export function useLobbyMatchmaking({
     }
   };
 
+  // SECTION: HOST REALM
   const handleHostRealm = async () => {
     triggerHaptic('medium');
     const codeToUse = hostAutoCode;
@@ -339,7 +343,7 @@ export function useLobbyMatchmaking({
     try {
       const { createRoom, createCustomRoom, getOrCreatePlayerId } = await loadMultiplayer();
       const playerId = getOrCreatePlayerId();
-      const makeRoom = createRoom 
+      const makeRoom = createRoom
         ? (pId, opts) => createRoom(pId, opts)
         : (pId, opts) => createCustomRoom(opts.customCode, opts.isPublic, pId);
       const res = await makeRoom(playerId, {
@@ -368,6 +372,7 @@ export function useLobbyMatchmaking({
     }
   };
 
+  // SECTION: CODE UTILITIES
   const handleRerollCode = () => {
     triggerHaptic('light');
     setHostAutoCode(generateRoomCode());
@@ -407,6 +412,7 @@ export function useLobbyMatchmaking({
     }
   };
 
+  // SECTION: FACTION SELECTION
   const handleSelectFaction = async (faction) => {
     triggerHaptic('select');
 
@@ -447,6 +453,7 @@ export function useLobbyMatchmaking({
     else setShowModes(true);
   };
 
+  // SECTION: FACTION BUTTON STATE
   const getFactionBtnState = (faction) => {
     const pId = getPlayerId();
     const myPlayer = playersList.find(p => p.id === pId);
@@ -464,6 +471,7 @@ export function useLobbyMatchmaking({
   const snowBtnState = getFactionBtnState('snow');
   const ashBtnState = getFactionBtnState('ash');
 
+  // SECTION: RETURN
   return {
     roomCode,
     setRoomCode,

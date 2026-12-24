@@ -1,12 +1,15 @@
+// SECTION: IMPORTS
 import * as C from '@shared/constants.js';
 import * as Particles from './particles.js';
 import * as Shrine from './shrine.js';
 import * as Terrain from './terrain.js';
 import { spawnCastAnimation } from '../services/spriteAnimator.js';
 
+// SECTION: MODULE STATE
 let ctx, effectsCtx;
 const legacyParticles = [];
 
+// SECTION: CTX ACCESSORS
 export function initEffects(mCtx, eCtx) {
   ctx = mCtx;
   effectsCtx = eCtx;
@@ -20,11 +23,11 @@ export function getEffectsCtx() {
   return effectsCtx;
 }
 
+// SECTION: PARTICLE / PROJECTILE DRAWING
 export const drawAttackTexts = (gs, dt) => Particles.drawAttackTexts(ctx, gs, dt);
 export const drawGroundEffectParticles = gs => Terrain.drawGroundEffectParticles(ctx, gs);
 export const drawParticles = (gs, dt) => Particles.drawParticles(ctx, gs, dt);
 export const drawProjectiles = (gs, dt) => Particles.drawProjectiles(ctx, gs, dt);
-
 export const drawShockwaves = (gs, dt) => Particles.drawShockwaves(ctx, gs, dt);
 export const initParticles = gs => Particles.initParticles(gs);
 export const spawnBattleParticles = (...a) => Particles.spawnBattleParticles(...a);
@@ -32,6 +35,7 @@ export const drawShrineEffects = (gs, dt) => Shrine.drawShrineEffects(ctx, gs, d
 export const drawShrineOverloadEffects = (gs, dt) => Shrine.drawShrineOverloadEffects(ctx, gs, dt);
 export const updateShrineParticles = (charge, gs) => Shrine.updateShrineParticles(charge, gs);
 
+// SECTION: LEGACY PARTICLES (shatter capture)
 export function triggerShatterCapture(x, y, color) {
   for (let i = 0; i < 20; i++) {
     legacyParticles.push({
@@ -47,6 +51,7 @@ export function triggerShatterCapture(x, y, color) {
   }
 }
 
+// SECTION: STATUS ICONS
 export function drawStatusIcons(ctxParam, piece, x, y) {
   const s = C.CELL_SIZE * 0.15;
   const cctx = ctxParam || ctx;
@@ -64,6 +69,7 @@ export function drawStatusIcons(ctxParam, piece, x, y) {
   }
 }
 
+// SECTION: LEGACY PARTICLE UPDATE & RENDER
 export function updateEffects(dt = 16.67) {
   const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
   for (let i = legacyParticles.length - 1; i >= 0; i--) {
@@ -93,10 +99,11 @@ export function renderEffects(ctxParam) {
   c.restore();
 }
 
+// SECTION: TERRAIN BLOCK DRAWING
 export const drawGlacialWallBlock = (...a) => Terrain.drawGlacialWallBlock(...a);
 export const drawBurningGroundBlock = (...a) => Terrain.drawBurningGroundBlock(...a);
 export const drawSnareTrapBlock = (...a) => Terrain.drawSnareTrapBlock(...a);
 export const drawMagmaShardsBlock = (...a) => Terrain.drawMagmaShardsBlock(...a);
 
-// ── Ability cast-frame animations ──
+// SECTION: ABILITY CAST FRAME ANIMATIONS
 export { spawnCastAnimation };

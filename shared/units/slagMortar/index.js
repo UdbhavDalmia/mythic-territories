@@ -1,3 +1,4 @@
+// SECTION: IMPORTS
 import {
   SLAG_MORTAR_STATS,
   SLAG_MORTAR_IMAGE,
@@ -8,6 +9,7 @@ import {
 
 import { HIGH_ARC_SHELL_VALUES } from "./ability.js";
 
+// SECTION: UNIT EXPORT
 export const SlagMortarUnit = {
   key: "ashSlagMortar",
   team: "ash",

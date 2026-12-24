@@ -1,3 +1,4 @@
+// SECTION: IMPORTS
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { SlagMortarUnit } from './index.js';
@@ -6,6 +7,7 @@ import { executeAscensionChoice } from '../../ascension.js';
 import { getSynergyTier } from '../../utils.js';
 import { initGame, movePiece } from '../../logic.js';
 
+// SECTION: REGISTRATION TESTS
 describe('Slag Mortar Unit (ashSlagMortar)', () => {
   it('registers with key ashSlagMortar, name Slag Mortar, T2 Vanguard slot, and passive-only kit', () => {
     assert.equal(SlagMortarUnit.key, 'ashSlagMortar');
@@ -24,6 +26,7 @@ describe('Slag Mortar Unit (ashSlagMortar)', () => {
     assert.ok(SHAPES.topLayout.some(([r, c, k]) => r === 2 && c === 9 && k === 'ashSlagMortar'));
   });
 
+  // SECTION: BLIND SPOT + SPLASH TESTS
   it('enforces close-range blind spot (<=1.5 tiles) and deals post-impact AoE splash including surviving target', () => {
     const gs = {};
     initGame(gs);
@@ -40,7 +43,7 @@ describe('Slag Mortar Unit (ashSlagMortar)', () => {
     mortar.row = 3;
     mortar.col = 3;
     e1.row = 3;
-    e1.col = 4; // 1.0 tile away -> inside 1.5 blind spot
+    e1.col = 4;
     e1.currentHp = 7;
     e1.def = 0;
 
@@ -49,10 +52,8 @@ describe('Slag Mortar Unit (ashSlagMortar)', () => {
     gs.board[3][3] = mortar;
     gs.board[3][4] = e1;
 
-    // Blind spot blocks close attack
     assert.equal(movePiece(mortar, 3, 4, false, gs), false);
 
-    // Move target to 3 tiles away with adjacent e2 -> both take splash after impact
     e1.row = 3;
     e1.col = 6;
     e2.row = 4;
@@ -64,12 +65,11 @@ describe('Slag Mortar Unit (ashSlagMortar)', () => {
     gs.board[4][6] = e2;
 
     movePiece(mortar, 3, 6, false, gs);
-    // e1 took 2.0 ranged primary combat damage (no melee momentum) + 0.8 splash -> 4.2 HP
     assert.equal(e1.currentHp, 4.2);
-    // e2 took 0.8 splash -> 6.2 HP
     assert.equal(e2.currentHp, 6.2);
   });
 
+  // SECTION: ASCENSION TESTS
   it('executes ShrapnelShells and Siegebreaker ascension paths', () => {
     assert.equal(ASCENSION_CHOICES.ashSlagMortar.A.key, 'ShrapnelShells');
     assert.equal(ASCENSION_CHOICES.ashSlagMortar.B.key, 'Siegebreaker');

@@ -1,3 +1,4 @@
+// SECTION: IMPORTS
 import {
   YETI_STATS,
   YETI_IMAGE,
@@ -10,6 +11,7 @@ import {
   GROUND_STOMP_VALUES
 } from "./ability.js";
 
+// SECTION: UNIT EXPORT
 export const YetiUnit = {
   key: "snowYeti",
   team: "snow",

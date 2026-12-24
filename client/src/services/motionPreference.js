@@ -5,6 +5,7 @@
 
 import { getSetting, setSetting } from './cookies.js';
 
+// SECTION: MOTION PREFERENCE STATE
 let cachedMotionMode = null;
 
 export function getMotionPreference() {
@@ -23,6 +24,7 @@ export function getMotionPreference() {
   return cachedMotionMode;
 }
 
+// SECTION: APPLY MOTION PREFERENCE
 export function applyMotionPreference(mode) {
   cachedMotionMode = mode;
   if (typeof document === 'undefined') return;

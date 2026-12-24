@@ -1,15 +1,17 @@
-import { 
-  MAGMA_SHAPER_STATS, 
-  MAGMA_SHAPER_IMAGE, 
-  MAGMA_SHAPER_VALUE, 
-  MAGMA_SHAPER_PASSIVE_DESCRIPTION 
+// SECTION: IMPORTS
+import {
+  MAGMA_SHAPER_STATS,
+  MAGMA_SHAPER_IMAGE,
+  MAGMA_SHAPER_VALUE,
+  MAGMA_SHAPER_PASSIVE_DESCRIPTION
 } from './constants.js';
 
-import { 
+import {
   ObsidianPillarAbility,
-  OBSIDIAN_PILLAR_VALUES 
+  OBSIDIAN_PILLAR_VALUES
 } from './ability.js';
 
+// SECTION: UNIT EXPORT
 export const MagmaShaperUnit = {
   key: "ashMagmaShaper",
   team: "ash",

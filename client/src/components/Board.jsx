@@ -1,3 +1,4 @@
+// SECTION: IMPORTS
 import React, { useEffect, useRef, useMemo, useState } from 'react';
 import Piece from './Piece.jsx';
 import * as C from '@shared/constants.js';
@@ -12,6 +13,7 @@ import {
   renderEnvironmentalEffects
 } from '../rendering/boardRenderer.js';
 
+// SECTION: COMPONENT
 function Board({
   gameState,
   myTeam,
@@ -49,7 +51,7 @@ function Board({
   const hoveredAbilityKeyRef = useRef(hoveredAbilityKey);
   hoveredAbilityKeyRef.current = hoveredAbilityKey;
 
-  // 1. Particle Canvas Overlay Render Loop
+  // 1. PARTICLE CANVAS OVERLAY RENDER LOOP
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -79,6 +81,7 @@ function Board({
         requestRef.current = null;
         return;
       }
+
       const currentGs = gameStateRef.current;
       if (!currentGs) {
         requestRef.current = requestAnimationFrame(animationLoop);
@@ -157,7 +160,6 @@ function Board({
 
       // Render environmental particle systems, remnants, clash sparks
       renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, ambientSnowRef, ambientEmbersRef);
-
       ctx.restore();
 
       requestRef.current = requestAnimationFrame(animationLoop);
@@ -185,7 +187,7 @@ function Board({
     };
   }, []);
 
-  // Helper to map visual index to logical grid coordinates
+  // 2. GRID CELL COORDINATE HELPER
   const getCellCoords = (index) => {
     const visualRow = Math.floor(index / 10);
     const visualCol = index % 10;
@@ -196,6 +198,7 @@ function Board({
     return { r: visualRow, c: visualCol };
   };
 
+  // 3. FOCUSED CELL DESCRIPTION (accessibility)
   const focusedCellDescription = useMemo(() => {
     if (!gameState) return '';
     const { r, c } = getCellCoords(keyboardIndex);
@@ -214,7 +217,7 @@ function Board({
     ].filter(Boolean).join(' ');
   }, [gameState, isAsh, keyboardIndex]);
 
-  // Render grid cells (memoized to eliminate redundant 100-cell VDOM allocations)
+  // 4. MEMOIZED GRID CELLS (eliminate redundant 100-cell VDOM allocations)
   const memoizedCells = useMemo(() => {
     if (!gameState) return null;
     const cells = [];
@@ -296,8 +299,6 @@ function Board({
               )}
             </div>
           )}
-
-
         </div>
       );
     }
@@ -316,7 +317,7 @@ function Board({
     keyboardIndex
   ]);
 
-  // Render SVG Paths representing active Fate Links / tethers
+  // 5. SVG PATHS RENDERING (Active Fate Links / tethers)
   const renderSVGOverlays = () => {
     if (!gameState || !gameState.pieces) return null;
 
@@ -325,19 +326,25 @@ function Board({
     const toPctY = (row) => (isAsh ? 95 - row * 10 : row * 10 + 5);
 
     // Legacy piece tethers (if any)
-    gameState.pieces.forEach(piece => {
-      if (!piece.tethers || !Array.isArray(piece.tethers)) return;
+    const pieces = gameState.pieces || [];
+    const piecesLen = pieces.length;
+    for (let pi = 0; pi < piecesLen; pi++) {
+      const piece = pieces[pi];
+      if (!piece.tethers || !Array.isArray(piece.tethers)) continue;
       const fromCol = toPctX(piece.col);
       const fromRow = toPctY(piece.row);
       const strokeColor = piece.team === 'snow' ? '#64c8ff' : '#ff6450';
-      piece.tethers.forEach((tether, idx) => {
+      const tethers = piece.tethers || [];
+      const tethersLen = tethers.length;
+      for (let ti = 0; ti < tethersLen; ti++) {
+        const tether = tethers[ti];
         const targetId = typeof tether === 'object' ? (tether.allyId ?? tether.enemyId ?? tether.targetId) : tether;
         const target = gameState.pieces.find(p => p.id === targetId);
-        if (!target) return;
+        if (!target) continue;
         const toCol = toPctX(target.col);
         const toRow = toPctY(target.row);
         lines.push(
-          <g key={`tether-${piece.id}-${targetId}-${idx}`}>
+          <g key={`tether-${piece.id}-${targetId}-${ti}`}>
             <line
               x1={`${fromCol}%`} y1={`${fromRow}%`}
               x2={`${toCol}%`} y2={`${toRow}%`}
@@ -348,8 +355,8 @@ function Board({
             />
           </g>
         );
-      });
-    });
+      }
+    }
 
     return (
       <svg className="absolute inset-0 w-full h-full pointer-events-none z-10">
@@ -358,145 +365,147 @@ function Board({
     );
   };
 
-const handleBoardContainerClick = (e) => {
-  if (!onBoardClick) return;
-  const rect = e.currentTarget.getBoundingClientRect();
-  const clickX = e.clientX - rect.left;
-  const clickY = e.clientY - rect.top;
-  const visualCol = Math.max(0, Math.min(10, (clickX / rect.width) * 10));
-  const visualRow = Math.max(0, Math.min(10, (clickY / rect.height) * 10));
-  const rawR = isAsh ? 10 - visualRow : visualRow;
-  const rawC = isAsh ? 10 - visualCol : visualCol;
-  const r = Number(rawR.toFixed(2));
-  const c = Number(rawC.toFixed(2));
-  onBoardClick(r, c);
-};
-
-const handlePointerMove = (e) => {
-  const rect = e.currentTarget.getBoundingClientRect();
-  const clickX = e.clientX - rect.left;
-  const clickY = e.clientY - rect.top;
-  const visualCol = Math.max(0, Math.min(10, (clickX / rect.width) * 10));
-  const visualRow = Math.max(0, Math.min(10, (clickY / rect.height) * 10));
-  const rawR = isAsh ? 10 - visualRow : visualRow;
-  const rawC = isAsh ? 10 - visualCol : visualCol;
-  mousePosRef.current = {
-    r: Number(rawR.toFixed(2)),
-    c: Number(rawC.toFixed(2)),
-    visualCol,
-    visualRow,
-    active: true
+  // 6. EVENT HANDLERS
+  const handleBoardContainerClick = (e) => {
+    if (!onBoardClick) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const clickY = e.clientY - rect.top;
+    const visualCol = Math.max(0, Math.min(10, (clickX / rect.width) * 10));
+    const visualRow = Math.max(0, Math.min(10, (clickY / rect.height) * 10));
+    const rawR = isAsh ? 10 - visualRow : visualRow;
+    const rawC = isAsh ? 10 - visualCol : visualCol;
+    const r = Number(rawR.toFixed(2));
+    const c = Number(rawC.toFixed(2));
+    onBoardClick(r, c);
   };
-};
 
-const handlePointerLeave = () => {
-  mousePosRef.current.active = false;
-};
+  const handlePointerMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const clickY = e.clientY - rect.top;
+    const visualCol = Math.max(0, Math.min(10, (clickX / rect.width) * 10));
+    const visualRow = Math.max(0, Math.min(10, (clickY / rect.height) * 10));
+    const rawR = isAsh ? 10 - visualRow : visualRow;
+    const rawC = isAsh ? 10 - visualCol : visualCol;
+    mousePosRef.current = {
+      r: Number(rawR.toFixed(2)),
+      c: Number(rawC.toFixed(2)),
+      visualCol,
+      visualRow,
+      active: true
+    };
+  };
 
-const handleKeyDown = (event) => {
-  let next = keyboardIndex;
-  if (event.key === 'ArrowLeft') next = Math.max(0, keyboardIndex - 1);
-  else if (event.key === 'ArrowRight') next = Math.min(99, keyboardIndex + 1);
-  else if (event.key === 'ArrowUp') next = Math.max(0, keyboardIndex - 10);
-  else if (event.key === 'ArrowDown') next = Math.min(99, keyboardIndex + 10);
-  else if (event.key === 'Home') next = Math.floor(keyboardIndex / 10) * 10;
-  else if (event.key === 'End') next = Math.floor(keyboardIndex / 10) * 10 + 9;
-  else if (event.key === 'Enter' || event.key === ' ') {
+  const handlePointerLeave = () => {
+    mousePosRef.current.active = false;
+  };
+
+  const handleKeyDown = (event) => {
+    let next = keyboardIndex;
+    if (event.key === 'ArrowLeft') next = Math.max(0, keyboardIndex - 1);
+    else if (event.key === 'ArrowRight') next = Math.min(99, keyboardIndex + 1);
+    else if (event.key === 'ArrowUp') next = Math.max(0, keyboardIndex - 10);
+    else if (event.key === 'ArrowDown') next = Math.min(99, keyboardIndex + 10);
+    else if (event.key === 'Home') next = Math.floor(keyboardIndex / 10) * 10;
+    else if (event.key === 'End') next = Math.floor(keyboardIndex / 10) * 10 + 9;
+    else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      const { r, c } = getCellCoords(keyboardIndex);
+      (onCellClick || onBoardClick)?.(r + 0.5, c + 0.5);
+      return;
+    } else {
+      return;
+    }
     event.preventDefault();
-    const { r, c } = getCellCoords(keyboardIndex);
-    (onCellClick || onBoardClick)?.(r + 0.5, c + 0.5);
-    return;
-  } else {
-    return;
-  }
-  event.preventDefault();
-  setKeyboardIndex(next);
-};
+    setKeyboardIndex(next);
+  };
 
-return (
-  <>
-  <div
-    id="gameBoard"
-    role="grid"
-    tabIndex={0}
-    aria-label="Battlefield. Use arrow keys to move between cells and Enter or Space to act."
-    aria-activedescendant={`board-cell-${keyboardIndex}`}
-    aria-describedby="board-focused-cell-details"
-    className="relative select-none overflow-hidden"
-    onClick={handleBoardContainerClick}
-    onKeyDown={handleKeyDown}
-    onPointerMove={handlePointerMove}
-    onPointerLeave={handlePointerLeave}
-    style={{
-      backgroundImage: isAsh ? "url('/images/bg-game2.webp')" : "url('/images/bg-game.webp')",
-      backgroundSize: '100% 100%',
-      backgroundRepeat: 'no-repeat',
-      backgroundPosition: 'center center'
-    }}
-  >
-    {/* 1. Grid Cells Layer */}
-    <div className="absolute inset-0 grid grid-cols-10 grid-rows-10 z-0">
-      {Array.from({ length: 10 }, (_, row) => (
-        <div key={row} role="row" className="contents">
-          {memoizedCells?.slice(row * 10, row * 10 + 10)}
-        </div>
-      ))}
+  // 7. RENDER
+  return (
+    <>
+    <div
+      id="gameBoard"
+      role="grid"
+      tabIndex={0}
+      aria-label="Battlefield. Use arrow keys to move between cells and Enter or Space to act."
+      aria-activedescendant={`board-cell-${keyboardIndex}`}
+      aria-describedby="board-focused-cell-details"
+      className="relative select-none overflow-hidden"
+      onClick={handleBoardContainerClick}
+      onKeyDown={handleKeyDown}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+      style={{
+        backgroundImage: isAsh ? "url('/images/bg-game2.webp')" : "url('/images/bg-game.webp')",
+        backgroundSize: '100% 100%',
+        backgroundRepeat: 'no-repeat',
+        backgroundPosition: 'center center'
+      }}
+    >
+      {/* Grid Cells Layer */}
+      <div className="absolute inset-0 grid grid-cols-10 grid-rows-10 z-0">
+        {Array.from({ length: 10 }, (_, row) => (
+          <div key={row} role="row" className="contents">
+            {memoizedCells?.slice(row * 10, row * 10 + 10)}
+          </div>
+        ))}
+      </div>
+
+      {/* Background Canvas Layer for territory trails (renders UNDER pieces) */}
+      <canvas
+        ref={bgCanvasRef}
+        width={C.CANVAS_SIZE}
+        height={C.CANVAS_SIZE}
+        className="absolute inset-0 w-full h-full pointer-events-none"
+        style={{ zIndex: 5 }}
+      />
+
+      {/* SVG Tether & Ley Line Connections Overlay */}
+      {renderSVGOverlays()}
+
+      {/* Canvas Layer for high-performance particle animation effects (above pieces) */}
+      <canvas
+        ref={canvasRef}
+        width={C.CANVAS_SIZE}
+        height={C.CANVAS_SIZE}
+        className="absolute inset-0 w-full h-full pointer-events-none z-30"
+      />
+
+      {/* Piece Component Tokens absolute overlay */}
+      {gameState?.pieces && gameState.pieces.map(piece => {
+        return (
+          <Piece
+            key={piece.id}
+            piece={piece}
+            gameState={gameState}
+            isAsh={isAsh}
+            isSelected={gameState.selectedPiece?.id === piece.id}
+            onClick={onPieceClick}
+            onLungeComplete={onLungeComplete}
+            onMouseEnter={onMouseEnterPiece}
+            onMouseMove={onMouseMovePiece}
+            onMouseLeave={onMouseLeavePiece}
+          />
+        );
+      })}
+      {gameState?.dyingPieces && gameState.dyingPieces.map(piece => {
+        return (
+          <Piece
+            key={`dying-${piece.id}`}
+            piece={piece}
+            gameState={gameState}
+            isAsh={isAsh}
+            isSelected={false}
+          />
+        );
+      })}
     </div>
-
-    {/* 1b. Background Canvas Layer for territory trails (renders UNDER pieces) */}
-    <canvas
-      ref={bgCanvasRef}
-      width={C.CANVAS_SIZE}
-      height={C.CANVAS_SIZE}
-      className="absolute inset-0 w-full h-full pointer-events-none"
-      style={{ zIndex: 5 }}
-    />
-
-    {/* 2. SVG Tether & Ley Line Connections Overlay */}
-    {renderSVGOverlays()}
-
-    {/* 3. Canvas Layer for high-performance particle animation effects (above pieces) */}
-    <canvas
-      ref={canvasRef}
-      width={C.CANVAS_SIZE}
-      height={C.CANVAS_SIZE}
-      className="absolute inset-0 w-full h-full pointer-events-none z-30"
-    />
-
-    {/* 4. Piece Component Tokens absolute overlay */}
-    {gameState?.pieces && gameState.pieces.map(piece => {
-      return (
-        <Piece
-          key={piece.id}
-          piece={piece}
-          gameState={gameState}
-          isAsh={isAsh}
-          isSelected={gameState.selectedPiece?.id === piece.id}
-          onClick={onPieceClick}
-          onLungeComplete={onLungeComplete}
-          onMouseEnter={onMouseEnterPiece}
-          onMouseMove={onMouseMovePiece}
-          onMouseLeave={onMouseLeavePiece}
-        />
-      );
-    })}
-    {gameState?.dyingPieces && gameState.dyingPieces.map(piece => {
-      return (
-        <Piece
-          key={`dying-${piece.id}`}
-          piece={piece}
-          gameState={gameState}
-          isAsh={isAsh}
-          isSelected={false}
-        />
-      );
-    })}
-  </div>
-  <p id="board-focused-cell-details" className="sr-only" aria-live="polite">
-    {focusedCellDescription}
-  </p>
-  </>
-);
+    <p id="board-focused-cell-details" className="sr-only" aria-live="polite">
+      {focusedCellDescription}
+    </p>
+    </>
+  );
 }
 
 export default React.memo(Board);

@@ -1,8 +1,10 @@
+// SECTION: IMPORTS
 import React, { useEffect, useRef } from 'react';
 import DOMPurify from 'dompurify';
 import * as C from '@shared/constants.js';
 import * as E from '@shared/utils.js';
 
+// SECTION: UTILITY FUNCTIONS
 export function formatHp(v) {
   if (v == null || v === '') return '?';
   const num = typeof v === 'number' ? v : parseFloat(v);
@@ -11,6 +13,7 @@ export function formatHp(v) {
   return Number.isInteger(rounded) ? Math.round(rounded) : parseFloat(rounded.toFixed(1));
 }
 
+// SECTION: HTML INFO GENERATION
 export function generatePieceInfoHtml(piece, gameState) {
   if (!piece) return '';
   const typeInfo = C.PIECE_TYPES[piece.key] || {};
@@ -154,7 +157,7 @@ export function generatePieceInfoHtml(piece, gameState) {
   }
 
   if (statuses.length > 0) info += `<span style="color:#ffff55;font-size:11px;">Status: ${statuses.join(', ')}</span><br>`;
-  
+
   if (piece.ability?.key) {
     const cdText = (piece.ability.cooldown || 0) > 0 ? `CD: ${piece.ability.cooldown}` : 'Ready';
     info += `<div style="margin-top:5px;font-size:11px;line-height:1.3;"><span style="color:#88ccff">Active:</span> <span style="color:#ffcc00">${piece.ability.name}</span> (${cdText})`;
@@ -164,7 +167,7 @@ export function generatePieceInfoHtml(piece, gameState) {
     }
     info += `</div>`;
   }
-  
+
   const handler = C.PASSIVE_DESCRIPTIONS[piece.key];
   if (handler) {
     const cd = piece.helpFromAboveCooldown || piece.deathMeteorCooldown || 0;
@@ -184,8 +187,8 @@ export function generatePieceInfoHtml(piece, gameState) {
       const strBonus = wCount >= 2 ? '+1 STR, ' : '';
       const agiBonus = `+${(0.2 * wCount).toFixed(1)} AGI`;
       const ctrlBonus = `+${(0.2 * wCount).toFixed(1)} CTRL`;
-      const activeText = wCount > 0 
-        ? ` <span style="color:#38bdf8;font-weight:bold;">[Active: ${wCount}/2 Wisps — ${strBonus}${agiBonus}, ${ctrlBonus}]</span>` 
+      const activeText = wCount > 0
+        ? ` <span style="color:#38bdf8;font-weight:bold;">[Active: ${wCount}/2 Wisps — ${strBonus}${agiBonus}, ${ctrlBonus}]</span>`
         : ` <span style="color:#94a3b8;">[0/2 Wisps — Inactive]</span>`;
       passiveText = `Frost Duo${activeText}<br><span style="color:#ccc">${handler.split(' — ')[1] || handler}</span>`;
     }
@@ -229,6 +232,7 @@ export function generatePieceInfoHtml(piece, gameState) {
   return info;
 }
 
+// SECTION: COMPONENT
 function PieceTooltip({ hoveredPiece, gameState, initialMousePos }) {
   const popupRef = useRef(null);
   const targetMousePosRef = useRef(initialMousePos || { x: 0, y: 0 });
@@ -264,13 +268,10 @@ function PieceTooltip({ hoveredPiece, gameState, initialMousePos }) {
         sizeRef.current.h = popupRef.current.offsetHeight;
         sizeRef.current.measured = true;
       }
-
       const tooltipWidth = sizeRef.current.w;
       const tooltipHeight = sizeRef.current.h;
-
       let left = x + 18;
       let top = y + 18;
-
       if (left + tooltipWidth > window.innerWidth - 15) {
         left = x - tooltipWidth - 18;
       }
@@ -279,18 +280,14 @@ function PieceTooltip({ hoveredPiece, gameState, initialMousePos }) {
       }
       left = Math.max(10, left);
       top = Math.max(10, top);
-
       popupRef.current.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
     };
 
     const updatePosition = () => {
       const target = targetMousePosRef.current;
       const current = currentMousePosRef.current;
-
       const dx = target.x - current.x;
       const dy = target.y - current.y;
-
-      // When settled within 0.2px, snap and sleep animation loop to prevent continuous CPU usage & layout thrash
       if (Math.abs(dx) < 0.2 && Math.abs(dy) < 0.2) {
         current.x = target.x;
         current.y = target.y;
@@ -298,11 +295,8 @@ function PieceTooltip({ hoveredPiece, gameState, initialMousePos }) {
         popupRafRef.current = null;
         return;
       }
-
-      // Organic fluid trailing lerp (factor: 0.22)
       current.x += dx * 0.22;
       current.y += dy * 0.22;
-
       applyTransform(current.x, current.y);
       popupRafRef.current = requestAnimationFrame(updatePosition);
     };
@@ -348,7 +342,7 @@ function PieceTooltip({ hoveredPiece, gameState, initialMousePos }) {
         left: 0,
         zIndex: 10000,
         willChange: 'transform',
-        transform: `translate3d(${Math.round((currentMousePosRef.current.x || 100) + 18)}px, ${Math.round((currentMousePosRef.current.y || 100) + 18)}px, 0)`,
+        transform: `translate3d(${Math.round((currentMousePosRef.current.x || 100) + 18)}px, ${Math.round((currentMousePosRef.current.y || 100) + 18)}px, 0)`
       }}
       dangerouslySetInnerHTML={{ __html: html }}
     />

@@ -1,9 +1,11 @@
+// SECTION: IMPORTS
 import React from 'react';
 import { Swords } from "lucide-react";
 import { ChevronRight } from "lucide-react";
 import { triggerHaptic } from '../../services/haptics.js';
 import RecoverableSessionBanner from './RecoverableSessionBanner.jsx';
 
+// SECTION: COMPONENT
 function LobbyHero({
   recoverableSession,
   handleResumeSession,

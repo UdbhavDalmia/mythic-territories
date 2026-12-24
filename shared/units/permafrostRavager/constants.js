@@ -1,6 +1,4 @@
-/**
- * Permafrost Ravager (snowPermafrostRavager) Stats & Metadata
- */
+// SECTION: STATS & METADATA
 export const PERMAFROST_RAVAGER_STATS = {
   key: "snowPermafrostRavager",
   name: "Permafrost Ravager",
@@ -13,6 +11,7 @@ export const PERMAFROST_RAVAGER_STATS = {
   }
 };
 
+// SECTION: ASSET & VALUE CONSTANTS
 export const PERMAFROST_RAVAGER_IMAGE = "units/permafrostRavager.webp";
 export const PERMAFROST_RAVAGER_VALUE = 250;
 export const PERMAFROST_RAVAGER_PASSIVE_DESCRIPTION =

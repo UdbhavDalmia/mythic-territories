@@ -1,9 +1,11 @@
+// SECTION: IMPORTS
 import React, { useState, useEffect } from 'react';
 import { ScrollText } from "lucide-react";
 import { BookOpen } from "lucide-react";
 import { Settings } from "lucide-react";
 import { hasUnreadPatchNotes } from '../../services/patchTracking.js';
 
+// SECTION: COMPONENT
 function LobbyFooter({
   footerLinksRef,
   handleNavigate,

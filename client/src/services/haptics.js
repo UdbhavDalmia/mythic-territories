@@ -6,6 +6,7 @@
 
 import { getSetting, setSetting } from './cookies.js';
 
+// SECTION: HAPTICS STATE
 let cachedHapticsEnabled = null;
 
 export function getHapticsEnabled() {
@@ -30,6 +31,7 @@ export function setHapticsEnabled(enabled) {
   }
 }
 
+// SECTION: TRIGGER HAPTIC
 export function triggerHaptic(type = 'light') {
   if (typeof window === 'undefined' || typeof navigator === 'undefined' || !('vibrate' in navigator)) {
     return;

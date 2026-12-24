@@ -1,9 +1,11 @@
+// SECTION: IMPORTS
 import React, { lazy, Suspense, useState, useEffect } from 'react';
 import { flushSync } from 'react-dom';
 import Lobby from './components/Lobby.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { soundEngine } from '@sounds';
 
+// SECTION: LAZY ROUTES
 const loadGame = () => import('./components/Game.jsx');
 const loadGuide = () => import('./components/Guide.jsx');
 const loadNotes = () => import('./components/Notes.jsx');
@@ -14,6 +16,7 @@ const Guide = lazy(loadGuide);
 const Notes = lazy(loadNotes);
 const Settings = lazy(loadSettings);
 
+// SECTION: ASSET LOADING
 const loadSecondaryFonts = () => {
   if (typeof document === 'undefined') return;
   if (document.querySelector('link[data-secondary-fonts]')) return;
@@ -38,6 +41,7 @@ const warmGameAssets = () => {
   });
 };
 
+// SECTION: ROUTE METADATA
 const ROUTE_METADATA = {
   LOBBY: {
     title: 'Mythic Territories — Elemental Turn-Based Strategy Game',
@@ -71,6 +75,7 @@ const ROUTE_METADATA = {
   }
 };
 
+// SECTION: COMPONENTS
 function ScreenLoader() {
   return (
     <div className="flex min-h-screen w-full items-center justify-center bg-void-black text-on-surface">
@@ -82,6 +87,7 @@ function ScreenLoader() {
   );
 }
 
+// SECTION: APP
 export default function App() {
   const parseCurrentView = () => {
     const params = new URLSearchParams(window.location.search);
@@ -121,7 +127,6 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [showAudioGate, gateFading]);
 
-  // Play click SFX on all menu buttons outside active gameplay
   useEffect(() => {
     if (typeof document === 'undefined' || view === 'GAME' || showAudioGate) return;
     const handleMenuClick = (e) => {
@@ -156,7 +161,6 @@ export default function App() {
     };
     window.addEventListener('popstate', handlePopState);
 
-    // Only load secondary fonts if the user landed directly on a game/guide/notes/settings subpage
     if (view !== 'LOBBY') {
       loadSecondaryFonts();
     }
@@ -166,20 +170,14 @@ export default function App() {
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    if (['LOBBY', 'SETTINGS', 'GAME'].includes(view)) {
-      document.documentElement.classList.add('overflow-hidden');
-      document.body.classList.add('overflow-hidden');
-      document.documentElement.style.overflow = 'hidden';
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.documentElement.classList.remove('overflow-hidden');
-      document.body.classList.remove('overflow-hidden');
-      document.documentElement.style.overflow = '';
-      document.body.style.overflow = '';
-    }
+    const hiddenViews = ['LOBBY', 'SETTINGS', 'GAME'];
+    const hidden = hiddenViews.includes(view);
+    document.documentElement.classList.toggle('overflow-hidden', hidden);
+    document.body.classList.toggle('overflow-hidden', hidden);
+    document.documentElement.style.overflow = hidden ? 'hidden' : '';
+    document.body.style.overflow = hidden ? 'hidden' : '';
   }, [view]);
 
-  // Main menu BGM management: plays in lobby / menu screens, stops inside active game
   useEffect(() => {
     if (view === 'GAME') {
       soundEngine.stopBgm(0.6);
@@ -191,25 +189,29 @@ export default function App() {
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const meta = ROUTE_METADATA[view] || ROUTE_METADATA.LOBBY;
+
     document.title = meta.title;
 
-    const descEl = document.querySelector('meta[name="description"]');
-    if (descEl) descEl.setAttribute('content', meta.description);
+    const setMeta = (name, content) => {
+      const el = document.querySelector(`meta[name="${name}"]`);
+      if (el) el.setAttribute('content', content);
+    };
+    setMeta('description', meta.description);
 
-    const ogTitle = document.querySelector('meta[property="og:title"]');
-    if (ogTitle) ogTitle.setAttribute('content', meta.title);
+    const setProp = (prop, content) => {
+      const el = document.querySelector(`meta[property="${prop}"]`);
+      if (el) el.setAttribute('content', content);
+    };
+    setProp('og:title', meta.title);
+    setProp('og:description', meta.description);
+    setProp('og:url', meta.canonical);
 
-    const ogDesc = document.querySelector('meta[property="og:description"]');
-    if (ogDesc) ogDesc.setAttribute('content', meta.description);
-
-    const ogUrl = document.querySelector('meta[property="og:url"]');
-    if (ogUrl) ogUrl.setAttribute('content', meta.canonical);
-
-    const twTitle = document.querySelector('meta[name="twitter:title"]');
-    if (twTitle) twTitle.setAttribute('content', meta.title);
-
-    const twDesc = document.querySelector('meta[name="twitter:description"]');
-    if (twDesc) twDesc.setAttribute('content', meta.description);
+    const setName = (name, content) => {
+      const el = document.querySelector(`meta[name="${name}"]`);
+      if (el) el.setAttribute('content', content);
+    };
+    setName('twitter:title', meta.title);
+    setName('twitter:description', meta.description);
 
     const robotsEl = document.querySelector('meta[name="robots"]');
     if (robotsEl && meta.robots) robotsEl.setAttribute('content', meta.robots);
@@ -270,8 +272,10 @@ export default function App() {
     transitionView(newView);
   };
 
+  const isMenuView = ['LOBBY', 'SETTINGS', 'GAME'].includes(view);
+
   return (
-    <div className={`w-full flex flex-col ${['LOBBY', 'SETTINGS', 'GAME'].includes(view) ? 'h-screen h-[100dvh] max-h-screen max-h-[100dvh] overflow-hidden' : 'min-h-screen'} ${view === 'GAME' ? 'bg-transparent' : 'bg-surface'} text-on-surface select-none font-body-md`}>
+    <div className={`w-full flex flex-col ${isMenuView ? 'h-screen h-[100dvh] max-h-screen max-h-[100dvh] overflow-hidden' : 'min-h-screen'} ${view === 'GAME' ? 'bg-transparent' : 'bg-surface'} text-on-surface select-none font-body-md`}>
       <ErrorBoundary onReset={() => navigateTo('LOBBY')}>
         <Suspense fallback={<ScreenLoader />}>
           {view === 'LOBBY' && <Lobby navigateTo={navigateTo} onWarm={warmRoute} />}

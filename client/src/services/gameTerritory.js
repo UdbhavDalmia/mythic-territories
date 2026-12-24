@@ -1,4 +1,5 @@
 import { computePowerDiagram } from '@shared/voronoi.js';
+// SECTION: UNIT KEY REGISTRIES
 export const INITIAL_SNOW_KEYS = [
   'snowFrostLord',
   'snowSoulLinker',
@@ -31,24 +32,22 @@ let lastTerritoryCache = {
   scores: { snow: 50.0, ash: 50.0, neutral: 0.0 }
 };
 
+// SECTION: CALCULATE DYNAMIC TERRITORY AREAS
 export function calculateDynamicTerritoryAreas(gs) {
   if (!gs || !gs.pieces || gs.pieces.length === 0) return { snow: 50.0, ash: 50.0, neutral: 0.0 };
-  
-  // Fast cache check: piece id, coordinates, hp
+
   const piecesKey = gs._piecesKey || gs.pieces
     .map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.isVeteran ? 1 : 0}`)
     .join('|');
-  if (!gs._piecesKey && !Object.isFrozen(gs)) {
+  if (!gs._piecesKey) {
     gs._piecesKey = piecesKey;
   }
 
-  // Ensure gs.voronoiData is populated
   if (!gs.voronoiData) {
     gs.voronoiData = computePowerDiagram(gs.pieces, undefined, gs);
   }
 
-  // Fast return if cached pieces and cached voronoiData match
-  if (lastTerritoryCache.piecesKey === piecesKey && lastTerritoryCache.scores && lastTerritoryCache.voronoiData === gs.voronoiData) {
+  if (lastTerritoryCache.piecesKey === piecesKey && lastTerritoryCache.voronoiData === gs.voronoiData) {
     return lastTerritoryCache.scores;
   }
 

@@ -1,10 +1,23 @@
-/**
- * Yeti Abilities
- * - Active: Glacial Cleave (Melee AoE + Frostbite debuff)
- */
+// SECTION: STATS & METADATA
+export const YETI_STATS = {
+  key: "snowYeti",
+  name: "Yeti",
+  stats: { hp: 10, def: 3, strength: 3, range: 1.5, agility: 1.3, control: 0.6 },
+  ability: { name: "Ground Stomp", key: "GroundStomp" },
+  veteranAbility: {
+    key: "PermafrostPlating",
+    isPermanentUpgrade: true,
+    isPassive: true
+  }
+};
 
-import { applyAbilityDamage, applyDebuffToPiece } from "../../combatHelpers.js";
+// SECTION: ASSET & VALUE CONSTANTS
+export const YETI_IMAGE = "units/yeti.webp";
+export const YETI_VALUE = 300;
+export const YETI_PASSIVE_DESCRIPTION =
+  "Thick Hide — Takes 1 less damage from ranged attacks (Range > 1.5) and is immune to push/displacement.";
 
+// SECTION: GROUND STOMP VALUES
 export const GROUND_STOMP_VALUES = {
   cooldown: 5,
   range: 1.5,
@@ -15,15 +28,19 @@ export const GROUND_STOMP_VALUES = {
   duration: 2
 };
 
+// SECTION: IMPORTS
+import { applyAbilityDamage, applyDebuffToPiece } from "../../combatHelpers.js";
+
+// SECTION: LOCAL HELPERS
 function getPieceAt(r, c, pieces = []) {
-  return pieces.find((p) => Math.hypot(p.row - r, p.col - c) < 0.7) || null;
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    if (p && Math.hypot(p.row - r, p.col - c) < 0.7) return p;
+  }
+  return null;
 }
 
-/**
- * Active Ability: Glacial Cleave
- * Sweeps target + adjacent enemies within 1.5 of target, dealing 2 damage
- * and applying Frostbite (-0.5 Strength, -0.3 Agility for 2 turns).
- */
+// SECTION: GROUND STOMP ABILITY
 export const GroundStompAbility = {
   name: "Ground Stomp",
   cooldown: GROUND_STOMP_VALUES.cooldown,
@@ -35,19 +52,23 @@ export const GroundStompAbility = {
     const primary = getPieceAt(t.r, t.c, gs.pieces);
     if (!primary) return;
 
-    const targets = (gs.pieces || []).filter(
-      (u) =>
-        u &&
-        u.team !== p.team &&
-        (u.currentHp === undefined || u.currentHp > 0) &&
-        Math.hypot(u.row - t.r, u.col - t.c) <= GROUND_STOMP_VALUES.radius + 0.05
-    );
+    const pieces = gs.pieces || [];
+    const tr = t.r;
+    const tc = t.c;
+    const radiusSq = GROUND_STOMP_VALUES.radius * GROUND_STOMP_VALUES.radius + 0.05;
 
-    for (const enemy of targets) {
-      applyAbilityDamage(enemy, GROUND_STOMP_VALUES.damage, gs);
+    for (let i = 0; i < pieces.length; i++) {
+      const u = pieces[i];
+      if (!u || u.team === p.team) continue;
+      if (typeof u.currentHp === "number" && u.currentHp <= 0) continue;
+      const dx = u.row - tr;
+      const dy = u.col - tc;
+      if (dx * dx + dy * dy > radiusSq) continue;
+
+      applyAbilityDamage(u, GROUND_STOMP_VALUES.damage, gs);
 
       applyDebuffToPiece(
-        enemy,
+        u,
         p.team,
         {
           type: "frostbite",

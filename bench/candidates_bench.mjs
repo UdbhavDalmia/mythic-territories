@@ -1,6 +1,7 @@
 import * as Logic from './shared/logic.js';
 import * as C from './shared/constants.js';
 import { cloneForSearch, legalActions, applyAction, isTerminal } from './shared/ai/engine.js';
+import { assertApplied } from '../test/helpers/assertApplied.js';
 import { candidates, actionSig } from './shared/ai/candidates.js';
 
 const nowMs = () => Number(process.hrtime.bigint()) / 1e6;
@@ -62,7 +63,7 @@ for (let i = 0; i < positions.length; i++) {
   for (const a of actions) {
     if (nowMs() - start > 500) break;
     const c = cloneForSearch(gs); let ok = false;
-    try { Logic.withGameState(c, () => { ok = Boolean(applyAction(c, a.type, a.data || {})); }); } catch { continue; }
+    try { Logic.withGameState(c, () => { assertApplied(c, a); ok = true; }); } catch { continue; }
     if (!ok) continue;
     const term = isTerminal(c);
     let evalv;
@@ -71,7 +72,7 @@ for (let i = 0; i < positions.length; i++) {
       const ea = legalActions(c); let worst = Infinity;
       for (const e of ea) {
         if (nowMs() - start > 500) break;
-        const c2 = cloneForSearch(c); try { Logic.withGameState(c2, () => { applyAction(c2, e.type, e.data || {}); }); } catch { continue; }
+        const c2 = cloneForSearch(c); try { Logic.withGameState(c2, () => { assertApplied(c2, e); }); } catch { continue; }
         const t2 = isTerminal(c2);
         let v2 = t2.over ? (t2.winner === ourTeam ? 1e9 : t2.winner === null ? 0 : -1e9) : 0;
         for (const p of c2.pieces || []) { if (!alive(p)) continue; const val = C.PIECE_VALUES[p.key] ?? 5; const hf = Math.min(1, p.currentHp / Math.max(p.maxHp ?? 5, 0.1)); v2 += (p.team === ourTeam ? 1 : -1) * (val * 0.6 + hf * 4); }

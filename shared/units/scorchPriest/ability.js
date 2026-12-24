@@ -1,10 +1,7 @@
-/**
- * Scorch Priest Abilities
- * - Active: Fire Storm (AoE fiery eruption + -1 DEF scorch + Unstable Ground center)
- */
-
+// SECTION: IMPORTS
 import { applyAbilityDamage, getEffectiveDefenseSafe } from "../../combatHelpers.js";
 
+// SECTION: FIRE STORM VALUES
 export const FIRE_STORM_VALUES = {
   cooldown: 6,
   range: 3.2,
@@ -16,12 +13,7 @@ export const FIRE_STORM_VALUES = {
   hazardDuration: 2
 };
 
-/**
- * Active Ability: Fire Storm
- * Calls down a magical vortex of sacred fire on the target zone, dealing 4 base damage
- * (reduced by enemy Defence) to all enemies in the area, applying -1 Defence for 2 turns,
- * and igniting the center tile as Unstable Ground for 2 turns.
- */
+// SECTION: FIRE STORM ABILITY
 export const FireStormAbility = {
   name: "Fire Storm",
   cooldown: FIRE_STORM_VALUES.cooldown,
@@ -34,33 +26,39 @@ export const FireStormAbility = {
       p.isVeteran || p.isVeteranHeartOfTheInferno
         ? FIRE_STORM_VALUES.veteranRadius
         : FIRE_STORM_VALUES.radius;
+    const radiusSq = radius * radius;
+    const tr = t.r;
+    const tc = t.c;
 
     const wildfireBonus = gs?.factionPassives?.ash?.ascension?.wildfire ? 0.5 : 0;
 
-    const enemies = (gs.pieces || []).filter(
-      (u) =>
-        u &&
-        u.team !== p.team &&
-        (u.currentHp === undefined || u.currentHp > 0) &&
-        Math.hypot(u.row - t.r, u.col - t.c) <= radius + 0.05
-    );
-
+    const pieces = gs.pieces || [];
+    const piecesLen = pieces.length;
     gs.debuffs = gs.debuffs || [];
 
-    for (const enemy of enemies) {
-      const def = getEffectiveDefenseSafe(enemy, gs);
-      const dmg = Math.max(0, FIRE_STORM_VALUES.baseDamage - def) + wildfireBonus;
-      applyAbilityDamage(enemy, dmg, gs);
+    for (let i = 0; i < piecesLen; i++) {
+      const u = pieces[i];
+      if (!u || u.team === p.team) continue;
+      if (typeof u.currentHp === "number" && u.currentHp <= 0) continue;
+      const dx = u.row - tr;
+      const dy = u.col - tc;
+      if (dx * dx + dy * dy > radiusSq + 0.05) continue;
 
-      if (enemy.currentHp === undefined || enemy.currentHp > 0) {
-        const existing = gs.debuffs.find(
-          (d) => d && d.pieceId === enemy.id && d.name === "FireStormScorch"
-        );
+      const def = getEffectiveDefenseSafe(u, gs);
+      const dmg = Math.max(0, FIRE_STORM_VALUES.baseDamage - def) + wildfireBonus;
+      applyAbilityDamage(u, dmg, gs);
+
+      if (typeof u.currentHp === "number" && u.currentHp > 0) {
+        let existing = null;
+        for (let j = 0; j < gs.debuffs.length; j++) {
+          const d = gs.debuffs[j];
+          if (d && d.pieceId === u.id && d.name === "FireStormScorch") { existing = d; break; }
+        }
         if (existing) {
           existing.duration = Math.max(existing.duration || 0, FIRE_STORM_VALUES.defShredDuration);
         } else {
           gs.debuffs.push({
-            pieceId: enemy.id,
+            pieceId: u.id,
             name: "FireStormScorch",
             amount: FIRE_STORM_VALUES.defShredAmount,
             duration: FIRE_STORM_VALUES.defShredDuration,
@@ -70,12 +68,15 @@ export const FireStormAbility = {
       }
     }
 
-    // Ignite the center tile as Unstable Ground if empty/valid
-    const gridR = Math.round(t.r);
-    const gridC = Math.round(t.c);
+    const gridR = Math.round(tr);
+    const gridC = Math.round(tc);
     if (gridR >= 0 && gridR < 10 && gridC >= 0 && gridC < 10) {
       gs.unstableGrounds = gs.unstableGrounds || [];
-      const existingHazard = gs.unstableGrounds.find((ug) => ug.r === gridR && ug.c === gridC);
+      let existingHazard = null;
+      for (let i = 0; i < gs.unstableGrounds.length; i++) {
+        const ug = gs.unstableGrounds[i];
+        if (ug && ug.r === gridR && ug.c === gridC) { existingHazard = ug; break; }
+      }
       if (existingHazard) {
         existingHazard.duration = Math.max(existingHazard.duration || 0, FIRE_STORM_VALUES.hazardDuration);
       } else {

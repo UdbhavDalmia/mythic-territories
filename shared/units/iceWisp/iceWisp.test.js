@@ -1,7 +1,9 @@
+// SECTION: IMPORTS
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { IceWispUnit, handleColdFarewellDeath } from '@iceWisp/index.js';
+import { IceWispUnit, handleColdFarewellDeath } from './index.js';
 
+// SECTION: REGISTRATION TESTS
 describe('Ice Wisp Unit Domain Tests', () => {
   it('manifest contains correct metadata, stats, and abilities', () => {
     assert.equal(IceWispUnit.key, 'snowIceWisp');
@@ -11,6 +13,7 @@ describe('Ice Wisp Unit Domain Tests', () => {
     assert.ok(typeof IceWispUnit.handlers.cannotAttack === 'function');
   });
 
+  // SECTION: CANNOT ATTACK TESTS
   it('cannotAttack returns true when strength is 0 or less', () => {
     const wispZero = { key: 'snowIceWisp', strength: 0 };
     const wispBuffed = { key: 'snowIceWisp', strength: 1 };
@@ -18,6 +21,7 @@ describe('Ice Wisp Unit Domain Tests', () => {
     assert.equal(IceWispUnit.handlers.cannotAttack(wispBuffed), false);
   });
 
+  // SECTION: COLD FAREWELL TESTS
   it('handleColdFarewellDeath damages enemies and buffs allies upon destruction', () => {
     const wisp = { id: 'w1', key: 'snowIceWisp', team: 'snow', row: 4, col: 4, currentHp: 0 };
     const enemy = { id: 'en1', key: 'ashBeast', team: 'ash', row: 4, col: 5, currentHp: 3 };
@@ -32,7 +36,7 @@ describe('Ice Wisp Unit Domain Tests', () => {
 
     handleColdFarewellDeath(wisp, null, gs);
 
-    assert.equal(enemy.currentHp, 1); // 3 - 2 dmg
+    assert.equal(enemy.currentHp, 1);
     assert.ok(gs.debuffs.some(d => d.pieceId === 'en1' && d.name === 'ColdFarewellAgi'));
     assert.ok(gs.temporaryBoosts.some(b => b.pieceId === 'al1' && b.name === 'ColdFarewellStr'));
     assert.equal(gs.blizzardStorms.length, 1);

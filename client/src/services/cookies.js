@@ -1,15 +1,13 @@
-/**
- * Lightweight browser cookie helpers for persisting user settings.
- * Safely no-ops in non-browser (Node/SSR) or restricted storage environments.
- */
-
+// SECTION: COOKIE HELPERS
 const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
 
+// SECTION: READ / WRITE / DELETE
 export function getCookie(name) {
   if (typeof document === 'undefined' || !document.cookie) return null;
   const encodedName = `${encodeURIComponent(name)}=`;
   const parts = document.cookie.split(';');
-  for (let i = 0; i < parts.length; i += 1) {
+  const partsLen = parts.length;
+  for (let i = 0; i < partsLen; i += 1) {
     const part = parts[i].trim();
     if (part.startsWith(encodedName)) {
       try {
@@ -41,10 +39,7 @@ export function deleteCookie(name) {
   }
 }
 
-/**
- * Reads a setting from cookies first, falling back to localStorage to migrate
- * existing users seamlessly into cookies.
- */
+// SECTION: SETTINGS WITH LOCALSTORAGE MIGRATION
 export function getSetting(key) {
   const fromCookie = getCookie(key);
   if (fromCookie !== null) return fromCookie;

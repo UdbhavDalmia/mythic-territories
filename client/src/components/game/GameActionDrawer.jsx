@@ -1,3 +1,4 @@
+// SECTION: IMPORTS
 import React, { useState, useEffect } from 'react';
 import { ScrollText } from "lucide-react";
 import { Users } from "lucide-react";
@@ -7,6 +8,7 @@ import { Skull } from "lucide-react";
 import { Zap } from "lucide-react";
 import * as C from '@shared/constants.js';
 
+// SECTION: COMPONENT
 function GameActionDrawer({
   eventLog = [],
   isLocal,
@@ -78,7 +80,7 @@ function GameActionDrawer({
             })}
           </ul>
         </div>
-        
+
         <div id="roomStatusOverlay">
           {!isLocal && (
             <div id="playerCountDisplay">
@@ -94,7 +96,7 @@ function GameActionDrawer({
           )}
         </div>
       </div>
-      
+
       {/* Mobile/Compact Collapsible Action & Ability Drawer */}
       <div id="mobileDrawer" className={`mobile-drawer ${drawerExpanded ? 'expanded' : 'peek'}`}>
         <button
@@ -214,14 +216,14 @@ function GameActionDrawer({
                     <div className="mobile-action-container">
                       <div className="mobile-button-grid">
                         {hasPrimaryAbility && !selectedPiece.isTrapped && (
-                          <button 
-                            className="ability-btn-mobile primary-action" 
+                          <button
+                            className="ability-btn-mobile primary-action"
                             onClick={() => {
                               if (isMyTurn && (selectedPiece.ability.cooldown || 0) <= 0) {
                                 sendAction('ABILITY', { pieceId: selectedPiece.id, abilityKey: selectedPiece.ability.key });
                                 setDrawerExpanded(false);
                               }
-                            }} 
+                            }}
                             onMouseEnter={() => setHoveredAbilityKey(selectedPiece.ability.key)}
                             onMouseLeave={() => setHoveredAbilityKey(null)}
                             disabled={!isMyTurn || (selectedPiece.ability.cooldown || 0) > 0}
@@ -266,8 +268,8 @@ function GameActionDrawer({
                           </>
                         )}
                         {canDespawn && !pendingHitAndRun && (
-                          <button 
-                            className="ability-btn-mobile" 
+                          <button
+                            className="ability-btn-mobile"
                             onClick={() => { if (isMyTurn) { sendAction('DESPAWN', { pieceId: selectedPiece.id }); setDrawerExpanded(false); } }}
                             disabled={!isMyTurn}
                           >

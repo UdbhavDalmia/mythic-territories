@@ -1,6 +1,4 @@
-/**
- * Slag Mortar Passive Constants
- */
+// SECTION: HIGH-ARC SHELL VALUES
 export const HIGH_ARC_SHELL_VALUES = {
   minRange: 1.5,
   veteranMinRange: 1.2,

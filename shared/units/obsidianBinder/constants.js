@@ -1,7 +1,4 @@
-/**
- * Obsidian Binder (ashObsidianBinder) Stats & Metadata
- * Tier-3 (Apex) Control Warlock — no passive, pure Molten Tether active.
- */
+// SECTION: STATS & METADATA
 export const OBSIDIAN_BINDER_STATS = {
   key: "ashObsidianBinder",
   name: "Obsidian Binder",
@@ -14,6 +11,7 @@ export const OBSIDIAN_BINDER_STATS = {
   }
 };
 
+// SECTION: ASSET & VALUE CONSTANTS
 export const OBSIDIAN_BINDER_IMAGE = "units/obsidianBinder.webp";
 export const OBSIDIAN_BINDER_VALUE = 500;
 export const OBSIDIAN_BINDER_ROLE = "Mage";
