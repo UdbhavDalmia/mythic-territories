@@ -341,8 +341,16 @@ export function legalActions(gs) {
     if (!alive(p) || p.team !== side) continue;
 
     const moves = getValidMoves(p, gs);
+    const walls = gs.glacialWalls || [];
     for (let j = 0; j < moves.length; j++) {
       const m = moves[j];
+      let onWall = false;
+      for (let wi = 0; wi < walls.length; wi++) {
+        const w = walls[wi];
+        if (!w || (w.duration !== undefined && w.duration <= 0)) continue;
+        if (Math.hypot(w.row - m.row, w.col - m.col) < 0.6) { onWall = true; break; }
+      }
+      if (onWall) continue;
       const isHighway = Boolean(
         m.isIcyHighway ||
         (isIcyHighways && hasTerritory(gs.snowTerritory, `${p.row},${p.col}`) && hasTerritory(gs.snowTerritory, `${m.row},${m.col}`))
