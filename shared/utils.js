@@ -846,17 +846,37 @@ export function getValidMoves(piece, gameState, options = {}) {
   const minBoxC = Math.max(0, Math.floor(piece.col - reachPad - 1));
   const maxBoxC = Math.min(C.COLS - 1, Math.ceil(piece.col + reachPad + 1));
 
-  const globalMoveSig = `${gameState?.testMode ? 1 : 0}|${gameState?.factionPassives?.ash?.territory?.ScorchedEarth ? 1 : 0}|${gameState?.factionPassives?.snow?.ascension?.TargetedWeakness ? 1 : 0}|${gameState?.factionPassives?.ash?.ascension?.TargetedWeakness ? 1 : 0}`;
+  const globalMoveSig =
+    (gameState?.testMode ? 1 : 0) |
+    (gameState?.factionPassives?.ash?.territory?.ScorchedEarth ? 2 : 0) |
+    (gameState?.factionPassives?.snow?.ascension?.TargetedWeakness ? 4 : 0) |
+    (gameState?.factionPassives?.ash?.ascension?.TargetedWeakness ? 8 : 0);
   let localSig = 0;
   let posKey = '';
   let flagsKey = '';
+  let moveCacheKey = '';
   if (spatial) {
     if (spatial.globalMoveSig !== globalMoveSig) {
       if (spatial.moveCache.size > 0) moveCacheStats.globalSigClears++;
       spatial.globalMoveSig = globalMoveSig;
       spatial.moveCache.clear();
     }
-    if (!bypassMoveCache && spatial.hasFractionalPiece) {
+    let localFractional = false;
+    if (spatial.hasFractionalPiece) {
+      const fps = spatial.fractionalPieces;
+      if (fps) {
+        for (let i = 0; i < fps.length; i++) {
+          const fp = fps[i];
+          if (fp && fp.row >= minBoxR - 1 && fp.row <= maxBoxR + 1 && fp.col >= minBoxC - 1 && fp.col <= maxBoxC + 1) {
+            localFractional = true;
+            break;
+          }
+        }
+      } else {
+        localFractional = true;
+      }
+    }
+    if (!bypassMoveCache && localFractional) {
       moveCacheStats.misses++;
       moveCacheStats.reasonFractional++;
     } else {
@@ -905,7 +925,7 @@ export function getValidMoves(piece, gameState, options = {}) {
 
       posKey = `${piece.row},${piece.col},${moveRadius},${reachRadius}`;
       flagsKey = `${isRestricted ? 1 : 0},${isIcyHighways ? 1 : 0},${piece.isCounterStance ? 1 : 0},${piece.isAcrobat ? 1 : 0},${pendingHR}`;
-      const moveCacheKey = `${posKey}|${flagsKey}|${localSig}`;
+      moveCacheKey = `${posKey}|${flagsKey}|${localSig}`;
       if (!bypassMoveCache) {
         const cached = spatial.moveCache.get(piece.id);
         if (cached && cached.key === moveCacheKey) {
@@ -922,7 +942,6 @@ export function getValidMoves(piece, gameState, options = {}) {
       }
     }
   }
-  const moveCacheKey = `${posKey}|${flagsKey}|${localSig}`;
 
   const getCellPiece = (r, c) => {
     if (spatial && !spatial.hasFractionalPiece && Number.isInteger(r) && Number.isInteger(c) && r >= 0 && r < C.ROWS && c >= 0 && c < C.COLS) {

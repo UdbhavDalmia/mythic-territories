@@ -1,8 +1,8 @@
-import * as Logic from './shared/logic.js';
-import * as C from './shared/constants.js';
-import { cloneForSearch, legalActions, applyAction, isTerminal } from './shared/ai/engine.js';
+import * as Logic from '../shared/logic.js';
+import * as C from '../shared/constants.js';
+import { cloneForSearch, legalActions, applyAction, isTerminal } from '../shared/ai/engine.js';
 import { assertApplied } from '../test/helpers/assertApplied.js';
-import { candidates, actionSig } from './shared/ai/candidates.js';
+import { candidates, actionSig } from '../shared/ai/candidates.js';
 
 const nowMs = () => Number(process.hrtime.bigint()) / 1e6;
 function seededRng(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

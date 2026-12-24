@@ -26,7 +26,7 @@ const ALWAYS_KEEP_TYPES = new Set([
 const isLeader = (p) =>
   Boolean(p && (p.isLeader === true || (typeof p.key === 'string' && (p.key.includes('Lord') || p.key.includes('Tyrant')))));
 
-const alive = (p) => p && (typeof p.currentHp === 'number' || p.currentHp > 0);
+const alive = (p) => p && (typeof p.currentHp !== 'number' || p.currentHp > 0);
 
 function getPieceAt(r, c, pieces) {
   if (!pieces) return null;
@@ -53,6 +53,9 @@ export function selectCandidates(pool, opts = {}) {
   const A = opts.A ?? 5;
   const B_ab = opts.B_ab ?? 8;
   const R = opts.R ?? 3;
+  const minKeep = typeof opts.minKeep === 'number' ? opts.minKeep : 0;
+  const maxKeep = typeof opts.maxKeep === 'number' ? opts.maxKeep : Infinity;
+  const rankOf = (o) => (typeof o.score === 'number' ? o.score : o.prior);
   const gs = opts.gs || null;
   const side = gs?.currentTurn || null;
   const pieces = gs?.pieces || null;
@@ -100,10 +103,10 @@ export function selectCandidates(pool, opts = {}) {
     }
   }
 
-  // Sort attacks: Leader attacks first, then by prior desc
+  // Sort attacks: Leader attacks first, then by raw score (or prior) desc
   attacks.sort((x, y) => {
     if (x.isLeaderTarget !== y.isLeaderTarget) return x.isLeaderTarget ? -1 : 1;
-    return y.item.prior - x.item.prior;
+    return rankOf(y.item) - rankOf(x.item);
   });
 
   const kept = [...always];
@@ -121,7 +124,7 @@ export function selectCandidates(pool, opts = {}) {
   const extras = [];
   let abCount = 0;
   for (const group of abilitiesByKey.values()) {
-    group.sort((a, b) => b.prior - a.prior);
+    group.sort((a, b) => rankOf(b) - rankOf(a));
     const best = group[0];
     if (best && !keptSet.has(best)) {
       kept.push(best);
@@ -132,7 +135,7 @@ export function selectCandidates(pool, opts = {}) {
       extras.push(group[i]);
     }
   }
-  extras.sort((a, b) => b.prior - a.prior);
+  extras.sort((a, b) => rankOf(b) - rankOf(a));
   for (let i = 0; i < extras.length && abCount < B_ab; i++) {
     if (!keptSet.has(extras[i])) {
       kept.push(extras[i]);
@@ -142,7 +145,7 @@ export function selectCandidates(pool, opts = {}) {
   }
 
   // Quiet moves budget: best quiet move of up to R different pieces
-  quietMoves.sort((a, b) => b.prior - a.prior);
+  quietMoves.sort((a, b) => rankOf(b) - rankOf(a));
   const seenPieces = new Set();
   let qCount = 0;
   for (let i = 0; i < quietMoves.length && qCount < R; i++) {
@@ -154,6 +157,28 @@ export function selectCandidates(pool, opts = {}) {
       kept.push(it);
       keptSet.add(it);
       qCount++;
+    }
+  }
+
+  // Optional minKeep backfill from highest-ranked remaining items (quiet moves, extras, attacks)
+  if (minKeep > 0 && kept.length < minKeep) {
+    const overflow = [];
+    for (let i = 0; i < quietMoves.length; i++) {
+      if (!keptSet.has(quietMoves[i])) overflow.push(quietMoves[i]);
+    }
+    for (let i = 0; i < extras.length; i++) {
+      if (!keptSet.has(extras[i])) overflow.push(extras[i]);
+    }
+    for (let i = 0; i < attacks.length; i++) {
+      if (!keptSet.has(attacks[i].item)) overflow.push(attacks[i].item);
+    }
+    overflow.sort((a, b) => rankOf(b) - rankOf(a));
+    for (let i = 0; i < overflow.length && kept.length < minKeep && kept.length < maxKeep; i++) {
+      const it = overflow[i];
+      if (!keptSet.has(it)) {
+        kept.push(it);
+        keptSet.add(it);
+      }
     }
   }
 

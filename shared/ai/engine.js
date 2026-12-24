@@ -130,9 +130,27 @@ export function isTerminal(gs) {
 
 function isTileBlocked(r, c, gs) {
   if (r < 0 || r >= C.ROWS || c < 0 || c >= C.COLS) return true;
-  if ((gs.glacialWalls || []).some((w) => w && (w.duration === undefined || w.duration > 0) && w.row === r && w.col === c)) return true;
-  if ((gs.voidSquares || []).some((v) => v && v.row === r && v.col === c)) return true;
-  if ((gs.specialTerrains || []).some((t) => t && t.type === 'crater' && Math.round(t.row) === r && Math.round(t.col) === c)) return true;
+  const walls = gs.glacialWalls;
+  if (walls) {
+    for (let i = 0; i < walls.length; i++) {
+      const w = walls[i];
+      if (w && (w.duration === undefined || w.duration > 0) && w.row === r && w.col === c) return true;
+    }
+  }
+  const voids = gs.voidSquares;
+  if (voids) {
+    for (let i = 0; i < voids.length; i++) {
+      const v = voids[i];
+      if (v && v.row === r && v.col === c) return true;
+    }
+  }
+  const terrains = gs.specialTerrains;
+  if (terrains) {
+    for (let i = 0; i < terrains.length; i++) {
+      const t = terrains[i];
+      if (t && t.type === 'crater' && Math.round(t.row) === r && Math.round(t.col) === c) return true;
+    }
+  }
   return false;
 }
 

@@ -99,7 +99,9 @@ describe('Unit: shared/ai/engine.js', () => {
         assert.equal(p?.isTrapped, true);
       } else if (a.type === 'COMPOSITE') {
         assert.equal(a.abilityKey, 'GlacialWall');
-        assert.equal(a.steps.length, 4);
+        assert.equal(a.steps.length, 5);
+        assert.equal(a.steps[0].type, 'SELECT_PIECE');
+        assert.equal(a.steps[1].type, 'ABILITY');
       }
     }
   });

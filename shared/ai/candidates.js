@@ -878,9 +878,10 @@ export function candidates(gs, actions, opts = {}) {
     const pool = [...must, ...rest].map((s) => ({
       action: list[s.index],
       prior: Math.max(s.score, 0),
+      score: s.score,
       mustKeep: Boolean(s.mustKeep)
     }));
-    const out = selectCandidates(pool, { gs, A: 5, B_ab: 8, R: 3 });
+    const out = selectCandidates(pool, { gs, A: 5, B_ab: 8, R: 5, minKeep, maxKeep });
     const stats = { calls: 1, actions: list.length, kept: out.length, mustKeep: must.length, ms: nowMs() - t0 };
     if (log) log.push({ kind: 'CANDIDATES_STATS', ...stats });
     Object.defineProperty(out, 'stats', { value: stats, enumerable: false, writable: false });

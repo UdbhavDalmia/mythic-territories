@@ -86,7 +86,7 @@ export function buildCtx(gs) {
     const isRanged = rng >= 2.5;
     const isLeader = Boolean(p.isLeader === true || isLeaderKey(key));
     const hasActive = hasActiveAbility(p);
-    const activeReady = hasActive && (p.cooldown || 0) <= 0 && !p.isRooted && !(p.stuck > 0);
+    const activeReady = hasActive && ((p.ability?.cooldown ?? p.cooldown ?? 0) <= 0) && !((p.rootedFor ?? 0) > 0 || p.isRooted) && !(p.stuck > 0);
     const heat = key === 'ashFurnaceGolem' ? (p.heat || 0) : 0;
 
     const idx = units.length;
