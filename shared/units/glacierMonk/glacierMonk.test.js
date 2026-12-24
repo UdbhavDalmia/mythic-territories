@@ -1,3 +1,4 @@
+// SECTION: IMPORTS
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { GlacierMonkUnit, COUNTER_STANCE_VALUES } from './index.js';
@@ -5,6 +6,7 @@ import { ASCENSION_CHOICES, PIECE_TYPES, isRangedAttacker } from '../../constant
 import { getPieceAttackRadius, getPieceMoveRadius } from '../../utils.js';
 import { executeAscensionChoice } from '../../ascension.js';
 
+// SECTION: REGISTRATION TESTS
 describe('Glacier Monk Unit (snowGlacierMonk)', () => {
   it('registers with key snowGlacierMonk, name Glacier Monk, melee Mystic stats', () => {
     assert.equal(GlacierMonkUnit.key, 'snowGlacierMonk');
@@ -20,6 +22,7 @@ describe('Glacier Monk Unit (snowGlacierMonk)', () => {
     });
   });
 
+  // SECTION: COUNTER-STANCE TESTS
   it('Counter-Stance grants +1.5 Defence, Steadfast, and Veteran heals 1 HP', () => {
     const monk = {
       id: 'gm1',
@@ -43,7 +46,6 @@ describe('Glacier Monk Unit (snowGlacierMonk)', () => {
     assert.equal(monk.currentHp, 6);
     assert.equal(gs.counterStances[0].reflectDamage, COUNTER_STANCE_VALUES.veteranReflectDamage);
 
-    // Exiting Counter-Stance returns Glacier Monk to melee
     GlacierMonkUnit.abilities.CounterStance.effect(monk, null, gs);
     assert.equal(monk.isCounterStance, false);
     assert.equal(monk.range, 1.5);
@@ -51,6 +53,7 @@ describe('Glacier Monk Unit (snowGlacierMonk)', () => {
     assert.equal(getPieceAttackRadius(monk, gs), getPieceMoveRadius(monk, gs));
   });
 
+  // SECTION: ASCENSION TESTS
   it('executes Monastic Ward and Chi Resonance ascension paths', () => {
     assert.equal(ASCENSION_CHOICES.snowGlacierMonk.A.key, 'MonasticWard');
     assert.equal(ASCENSION_CHOICES.snowGlacierMonk.B.key, 'ChiResonance');

@@ -1,9 +1,11 @@
+// SECTION: IMPORTS
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { IceWeaverUnit } from '@iceWeaver/index.js';
-import { isValidWallPoint, executeGlacialWallPlacement } from '@iceWeaver/ability.js';
-import * as C from '@shared/constants.js';
+import { IceWeaverUnit } from './index.js';
+import { isValidWallPoint, executeGlacialWallPlacement } from './ability.js';
+import * as C from '../../constants.js';
 
+// SECTION: REGISTRATION TESTS
 describe('Ice Weaver Unit Domain Tests', () => {
   it('manifest contains correct metadata, stats, and abilities', () => {
     assert.equal(IceWeaverUnit.key, 'snowIceWeaver');
@@ -16,6 +18,7 @@ describe('Ice Weaver Unit Domain Tests', () => {
     assert.ok(IceWeaverUnit.descriptions.GlacialWall);
   });
 
+  // SECTION: WALL VALIDATION TESTS
   it('isValidWallPoint rejects bounds, occupied tiles, and void squares', () => {
     const gs = {
       pieces: [{ id: 1, row: 4, col: 4, currentHp: 5 }],
@@ -29,6 +32,7 @@ describe('Ice Weaver Unit Domain Tests', () => {
     assert.equal(isValidWallPoint(5.5, 5.5, gs, 10, 10), true);
   });
 
+  // SECTION: WALL PLACEMENT TESTS
   it('executeGlacialWallPlacement creates 3-point glacialArc across three placement steps', () => {
     const GameState = {
       PLAYER_TURN: 'PLAYER_TURN',
@@ -65,7 +69,6 @@ describe('Ice Weaver Unit Domain Tests', () => {
       emit: (s, ev) => emitted.push(ev)
     };
 
-    // rawRow/rawCol are converted via raw - 0.5
     assert.equal(executeGlacialWallPlacement(5.5, 6.5, gs, deps), false);
     assert.equal(gs.currentState, GameState.WALL_PLACEMENT_SECOND);
     assert.equal(gs.wallPoints.length, 1);
@@ -85,6 +88,7 @@ describe('Ice Weaver Unit Domain Tests', () => {
     assert.equal(gs.selectedPiece, null);
   });
 
+  // SECTION: ANGLE VALIDATION TESTS
   it('executeGlacialWallPlacement rejects acute fold-back angles (< 90 deg) for point 3', () => {
     const GameState = {
       PLAYER_TURN: 'PLAYER_TURN',
@@ -111,9 +115,8 @@ describe('Ice Weaver Unit Domain Tests', () => {
       emit: () => {}
     };
 
-    executeGlacialWallPlacement(5.5, 6.5, gs, deps); // p1 = (5, 6)
-    executeGlacialWallPlacement(5.5, 7.5, gs, deps); // p2 = (5, 7), dir = (0, +1)
-    // Fold back toward (5, 6.2) -> dot product < 0, should cancel instead of creating spike wall
+    executeGlacialWallPlacement(5.5, 6.5, gs, deps);
+    executeGlacialWallPlacement(5.5, 7.5, gs, deps);
     executeGlacialWallPlacement(5.6, 6.7, gs, deps);
     assert.equal(gs.glacialWalls.length, 0);
     assert.deepEqual(gs.wallPoints, []);

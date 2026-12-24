@@ -1,10 +1,7 @@
-/**
- * Iceblade Duelist Abilities
- * - Active: Shatterstrike (Ignores 100% Defence, deals Strength damage, steals 0.5 Strength for 2 turns)
- */
-
+// SECTION: IMPORTS
 import { applyAbilityDamage, getEffectiveStrengthSafe } from "../../combatHelpers.js";
 
+// SECTION: SHATTERSTRIKE VALUES
 export const SHATTERSTRIKE_VALUES = {
   cooldown: 5,
   range: 1.5,
@@ -13,15 +10,16 @@ export const SHATTERSTRIKE_VALUES = {
   veteranBonusDamage: 1
 };
 
+// SECTION: LOCAL HELPER
 function getPieceAt(r, c, pieces = []) {
-  return pieces.find((p) => Math.hypot(p.row - r, p.col - c) < 0.7) || null;
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    if (p && Math.hypot(p.row - r, p.col - c) < 0.7) return p;
+  }
+  return null;
 }
 
-/**
- * Active Ability: Shatterstrike
- * Strikes an adjacent enemy using Iceblade Duelist's effective Strength ignoring 100% of enemy Defence,
- * (+1 bonus damage when Veteran: Winter's Edge) and steals 0.5 Strength from the target for 2 turns.
- */
+// SECTION: SHATTERSTRIKE ABILITY
 export const ShatterstrikeAbility = {
   name: "Shatterstrike",
   cooldown: SHATTERSTRIKE_VALUES.cooldown,
@@ -39,7 +37,6 @@ export const ShatterstrikeAbility = {
     const dmg = Math.round((baseStr + vetBonus) * 10) / 10;
     applyAbilityDamage(enemy, dmg, gs, { sourcePiece: p });
 
-    // Steal 0.5 Strength for 2 turns (record exact delta for reversible upkeep)
     const steal = SHATTERSTRIKE_VALUES.strSteal;
     const enemyStr = enemy.strength ?? 1;
     const nextEnemyStr = Math.max(0.5, Math.round((enemyStr - steal) * 10) / 10);

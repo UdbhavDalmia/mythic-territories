@@ -1,26 +1,45 @@
-/**
- * Ice Weaver Abilities: Glacial Wall & Glacial Fortress
- */
+// SECTION: GLACIAL WALL VALUES
 export const GLACIAL_WALL_VALUES = {
   GlacialWall: { cooldown: 6, duration: 6, range: 1.5 }
 };
 
+// SECTION: GLACIAL WALL DESCRIPTIONS
 export const GLACIAL_WALL_DESCRIPTIONS = {
   GlacialWall: "Select 3 connected points (each within 1.5 tiles of the caster or previous point) to raise an impassable 6-turn ice wall arc."
 };
 
+// SECTION: LOCAL HELPER
+function getPieceAt(r, c, pieces = []) {
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    if (p && Math.hypot(r - p.row, c - p.col) < 0.45) return p;
+  }
+  return null;
+}
+
+// SECTION: WALL VALIDATION
 export function isValidWallPoint(row, col, gs, rows, cols) {
   if (row < 0 || row >= rows || col < 0 || col >= cols) return false;
-  const hitPiece = (gs.pieces || []).some(
-    (p) => (typeof p.currentHp !== "number" || p.currentHp > 0) && Math.hypot(row - p.row, col - p.col) < 0.45
-  );
-  if (hitPiece) return false;
+  const pieces = gs.pieces || [];
+  const piecesLen = pieces.length;
+  for (let i = 0; i < piecesLen; i++) {
+    const p = pieces[i];
+    if (!p) continue;
+    if (typeof p.currentHp !== "number" || p.currentHp > 0) {
+      if (Math.hypot(row - p.row, col - p.col) < 0.45) return false;
+    }
+  }
   const gridR = Math.floor(row);
   const gridC = Math.floor(col);
-  if ((gs.voidSquares || []).some((v) => v.row === gridR && v.col === gridC)) return false;
+  const voids = gs.voidSquares || [];
+  for (let i = 0; i < voids.length; i++) {
+    const v = voids[i];
+    if (v && v.row === gridR && v.col === gridC) return false;
+  }
   return true;
 }
 
+// SECTION: GLACIAL WALL PLACEMENT
 export function executeGlacialWallPlacement(rawRow, rawCol, gs, deps) {
   const { C, GameState, isState, setCurrentState, flash, deselectPiece, emit, onInvalidPlacement } = deps;
   const row = Math.max(0, Math.min(C.ROWS - 1, rawRow - 0.5));
@@ -30,7 +49,9 @@ export function executeGlacialWallPlacement(rawRow, rawCol, gs, deps) {
   if (!Array.isArray(gs.wallPoints)) gs.wallPoints = [];
 
   if (isState(GameState.WALL_PLACEMENT_FIRST, gs)) {
-    const inRange = Math.hypot(row - piece.row, col - piece.col) <= 1.5;
+    const dr = row - piece.row;
+    const dc = col - piece.col;
+    const inRange = dr * dr + dc * dc <= 1.5 * 1.5;
     const hasLos = C.hasLineOfSight(piece.row, piece.col, row, col, gs, { ignoredPieceId: piece.id }).hasLos;
     if (inRange && hasLos && isValidWallPoint(row, col, gs, C.ROWS, C.COLS)) {
       gs.wallPoints = [{ row, col }];
@@ -50,7 +71,9 @@ export function executeGlacialWallPlacement(rawRow, rawCol, gs, deps) {
 
   if (isState(GameState.WALL_PLACEMENT_SECOND, gs)) {
     const p1 = gs.wallPoints[0];
-    const dist12 = p1 ? Math.hypot(row - p1.row, col - p1.col) : 0;
+    const dr12 = row - (p1 ? p1.row : 0);
+    const dc12 = col - (p1 ? p1.col : 0);
+    const dist12 = p1 ? Math.hypot(dr12, dc12) : 0;
     const inRange = p1 && dist12 >= 0.35 && dist12 <= 1.5;
     if (inRange && isValidWallPoint(row, col, gs, C.ROWS, C.COLS)) {
       gs.wallPoints.push({ row, col });
@@ -69,9 +92,11 @@ export function executeGlacialWallPlacement(rawRow, rawCol, gs, deps) {
 
   const p1 = gs.wallPoints[0];
   const p2 = gs.wallPoints[1];
-  const dist23 = p2 ? Math.hypot(row - p2.row, col - p2.col) : 0;
+  const dr23 = row - (p2 ? p2.row : 0);
+  const dc23 = col - (p2 ? p2.col : 0);
+  const dist23 = p2 ? Math.hypot(dr23, dc23) : 0;
   const inRange = p2 && dist23 >= 0.35 && dist23 <= 1.5;
-  const validAngle = !!(p1 && p2 && ((p2.row - p1.row) * (row - p2.row) + (p2.col - p1.col) * (col - p2.col)) >= 0);
+  const validAngle = !!(p1 && p2 && ((p2.row - p1.row) * dr23 + (p2.col - p1.col) * dc23) >= 0);
 
   if (inRange && validAngle && isValidWallPoint(row, col, gs, C.ROWS, C.COLS)) {
     gs.wallPoints.push({ row, col });
@@ -86,7 +111,8 @@ export function executeGlacialWallPlacement(rawRow, rawCol, gs, deps) {
       col: pt2.col,
       duration: wallDuration
     });
-    for (const pt of [pt1, pt2, pt3]) {
+    for (let i = 0; i < 3; i++) {
+      const pt = gs.wallPoints[i];
       emit(gs, {
         type: "ANIMATION",
         name: "GlacialWall",

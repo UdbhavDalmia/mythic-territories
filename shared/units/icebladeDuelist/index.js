@@ -1,3 +1,4 @@
+// SECTION: IMPORTS
 import {
   ICEBLADE_DUELIST_STATS,
   ICEBLADE_DUELIST_IMAGE,
@@ -7,6 +8,7 @@ import {
 
 import { ShatterstrikeAbility, SHATTERSTRIKE_VALUES } from "./ability.js";
 
+// SECTION: UNIT EXPORT
 export const IcebladeDuelistUnit = {
   key: "snowIcebladeDuelist",
   team: "snow",

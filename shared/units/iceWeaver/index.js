@@ -1,9 +1,13 @@
-/**
- * Ice Weaver Unit Manifest
- */
+// SECTION: IMPORTS
 import { ICE_WEAVER_CONFIG, ICE_WEAVER_PASSIVE_DESCRIPTION } from "./constants.js";
-import { GLACIAL_WALL_VALUES, GLACIAL_WALL_DESCRIPTIONS, executeGlacialWallPlacement, isValidWallPoint } from "./ability.js";
+import {
+  GLACIAL_WALL_VALUES,
+  GLACIAL_WALL_DESCRIPTIONS,
+  executeGlacialWallPlacement,
+  isValidWallPoint
+} from "./ability.js";
 
+// SECTION: UNIT EXPORT
 export const IceWeaverUnit = {
   key: ICE_WEAVER_CONFIG.key,
   name: ICE_WEAVER_CONFIG.name,

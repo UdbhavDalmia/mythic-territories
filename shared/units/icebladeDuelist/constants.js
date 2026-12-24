@@ -1,6 +1,4 @@
-/**
- * Iceblade Duelist (snowIcebladeDuelist) Stats & Metadata
- */
+// SECTION: STATS & METADATA
 export const ICEBLADE_DUELIST_STATS = {
   key: "snowIcebladeDuelist",
   name: "Iceblade Duelist",
@@ -13,6 +11,7 @@ export const ICEBLADE_DUELIST_STATS = {
   }
 };
 
+// SECTION: ASSET & VALUE CONSTANTS
 export const ICEBLADE_DUELIST_IMAGE = "units/icebladeDuelist.webp";
 export const ICEBLADE_DUELIST_VALUE = 200;
 export const ICEBLADE_DUELIST_PASSIVE_DESCRIPTION =

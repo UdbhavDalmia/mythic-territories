@@ -1,6 +1,4 @@
-/**
- * Ice Weaver (snowIceWeaver) Stats & Metadata
- */
+// SECTION: STATS & METADATA
 export const ICE_WEAVER_CONFIG = {
   key: "snowIceWeaver",
   name: "Ice Weaver",
@@ -19,5 +17,6 @@ export const ICE_WEAVER_CONFIG = {
   }
 };
 
+// SECTION: PASSIVE DESCRIPTION
 export const ICE_WEAVER_PASSIVE_DESCRIPTION =
   "Glacial Resonance — Friendly units within 1.5 tiles of your active Glacial Wall gain +0.5 Defence.";

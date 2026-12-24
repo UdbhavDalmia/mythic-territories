@@ -1,3 +1,4 @@
+// SECTION: IMPORTS
 import {
   GLACIER_MONK_STATS,
   GLACIER_MONK_IMAGE,
@@ -7,6 +8,7 @@ import {
 
 import { CounterStanceAbility, COUNTER_STANCE_VALUES } from "./ability.js";
 
+// SECTION: UNIT EXPORT
 export const GlacierMonkUnit = {
   key: "snowGlacierMonk",
   team: "snow",

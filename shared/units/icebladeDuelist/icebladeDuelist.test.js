@@ -1,9 +1,11 @@
+// SECTION: IMPORTS
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { IcebladeDuelistUnit, SHATTERSTRIKE_VALUES } from './index.js';
 import { ASCENSION_CHOICES, PIECE_TYPES } from '../../constants.js';
 import { executeAscensionChoice } from '../../ascension.js';
 
+// SECTION: REGISTRATION TESTS
 describe('Iceblade Duelist Unit (snowIcebladeDuelist)', () => {
   it('registers with key snowIcebladeDuelist, name Iceblade Duelist, and updated stats', () => {
     assert.equal(IcebladeDuelistUnit.key, 'snowIcebladeDuelist');
@@ -18,6 +20,7 @@ describe('Iceblade Duelist Unit (snowIcebladeDuelist)', () => {
     });
   });
 
+  // SECTION: SHATTERSTRIKE TESTS
   it('Shatterstrike deals Strength damage ignoring Defence and steals 0.5 Strength for 2 turns', () => {
     const duelist = { id: 'id1', key: 'snowIcebladeDuelist', team: 'snow', row: 4, col: 4, strength: 2.5, currentHp: 7, maxHp: 7 };
     const enemy = { id: 'e1', key: 'ashAshTyrant', team: 'ash', row: 4, col: 5, def: 3, strength: 5, currentHp: 12, maxHp: 12 };
@@ -25,13 +28,14 @@ describe('Iceblade Duelist Unit (snowIcebladeDuelist)', () => {
 
     IcebladeDuelistUnit.abilities.Shatterstrike.effect(duelist, { r: 4, c: 5 }, gs);
 
-    assert.equal(enemy.currentHp, 9.5); // 12 - 2.5 ignoring 3 Def
+    assert.equal(enemy.currentHp, 9.5);
     assert.equal(enemy.strength, 4.5);
     assert.equal(duelist.strength, 3.0);
     assert.equal(gs.shatterstrikeSteals.length, 1);
     assert.equal(gs.shatterstrikeSteals[0].duration, SHATTERSTRIKE_VALUES.duration);
   });
 
+  // SECTION: ASCENSION TESTS
   it("executes Duelist's Reflex and Crippling Edge ascension paths", () => {
     assert.equal(ASCENSION_CHOICES.snowIcebladeDuelist.A.key, 'DuelistsReflex');
     assert.equal(ASCENSION_CHOICES.snowIcebladeDuelist.B.key, 'CripplingEdge');

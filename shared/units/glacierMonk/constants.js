@@ -1,6 +1,4 @@
-/**
- * Glacier Monk (snowGlacierMonk) Stats & Metadata
- */
+// SECTION: STATS & METADATA
 export const GLACIER_MONK_STATS = {
   key: "snowGlacierMonk",
   name: "Glacier Monk",
@@ -13,6 +11,7 @@ export const GLACIER_MONK_STATS = {
   }
 };
 
+// SECTION: ASSET & VALUE CONSTANTS
 export const GLACIER_MONK_IMAGE = "units/sprites/glacierMonk/idle.webp";
 export const GLACIER_MONK_VALUE = 250;
 export const GLACIER_MONK_PASSIVE_DESCRIPTION =

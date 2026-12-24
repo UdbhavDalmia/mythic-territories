@@ -1,8 +1,4 @@
-/**
- * Glacier Monk Abilities
- * - Active: Counter-Stance (Toggleable infinite levitate: cannot move, +2 Def & Steadfast, reflects damage + Root)
- */
-
+// SECTION: COUNTER-STANCE VALUES
 export const COUNTER_STANCE_VALUES = {
   cooldown: 4,
   duration: 999,
@@ -13,13 +9,7 @@ export const COUNTER_STANCE_VALUES = {
   veteranHeal: 1
 };
 
-/**
- * Active Ability: Counter-Stance
- * Toggles infinite levitation (cannot move), gaining +1.5 Defence and Steadfast.
- * Any enemy attacking Glacier Monk takes 1 (1.5 if Veteran) unavoidable reflected damage
- * and is Rooted for 1 turn. Veteran also heals 1 HP on activation.
- * Cast again to exit Counter-Stance and regain movement.
- */
+// SECTION: COUNTER-STANCE ABILITY
 export const CounterStanceAbility = {
   name: "Counter-Stance",
   cooldown: COUNTER_STANCE_VALUES.cooldown,
@@ -34,8 +24,14 @@ export const CounterStanceAbility = {
       p.isSteadfast = Boolean(p.hasPermanentSteadfast);
       p.def = Math.max(0, Math.round(((p.def ?? 1.5) - COUNTER_STANCE_VALUES.defBoost) * 10) / 10);
       p.range = 1.5;
-      if (Array.isArray(gs.counterStances)) {
-        gs.counterStances = gs.counterStances.filter((cs) => cs.pieceId !== p.id);
+      const counterStances = gs.counterStances;
+      if (Array.isArray(counterStances)) {
+        for (let i = counterStances.length - 1; i >= 0; i--) {
+          if (counterStances[i] && counterStances[i].pieceId === p.id) {
+            counterStances.splice(i, 1);
+            break;
+          }
+        }
       }
       return;
     }
