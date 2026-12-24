@@ -702,8 +702,12 @@ export default function Game({ navigateTo }) {
       aiPendingRef.current = false;
       const latestState = gameStateRef.current;
       if (!latestState || latestState.gameOver || latestState.currentTurn !== aiTeam) return;
-      if (bestAction) {
-        if (bestAction.type === 'move') {
+      if (bestAction && bestAction.type !== 'SWITCH_TURN') {
+        if (bestAction.type === 'COMPOSITE' && Array.isArray(bestAction.steps)) {
+          for (const step of bestAction.steps) {
+            processLocalAction(step.type, step.data || {});
+          }
+        } else if (bestAction.type === 'move') {
           processLocalAction('MOVE', {
             pieceId: bestAction.piece.id,
             r: bestAction.target.row,
@@ -718,6 +722,10 @@ export default function Game({ navigateTo }) {
           });
         } else if (bestAction.type === 'cancelHitAndRun') {
           processLocalAction('CANCEL_HIT_AND_RUN', {});
+        } else {
+          // New BOT INTERFACE contract: MOVE, ABILITY, SACRIFICE, RELEASE,
+          // ASCENSION_CHOICE, DESPAWN, CANCEL_HIT_AND_RUN, etc.
+          processLocalAction(bestAction.type, bestAction.data || {});
         }
       }
     };
