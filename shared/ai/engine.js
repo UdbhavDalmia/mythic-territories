@@ -202,11 +202,13 @@ function pushAbilityActions(piece, gs, actions) {
     let count = 0;
     for (let r = minR; r <= maxR && count < 8; r++) {
       for (let c = minC; c <= maxC && count < 8; c++) {
-        if (Math.max(Math.abs(r - piece.row), Math.abs(c - piece.col)) > range) continue;
+        const dr = r - piece.row;
+        const dc = c - piece.col;
+        if (dr * dr + dc * dc > range * range) continue;
         if (isTileBlocked(r, c, gs) || C.getPieceAt(r, c, gs.pieces)) continue;
-        for (const [dr, dc] of dirs) {
-          const p2 = { r: r + dr, c: c + dc };
-          const p3 = { r: r + 2 * dr, c: c + 2 * dc };
+        for (const [ddr, ddc] of dirs) {
+          const p2 = { r: r + ddr, c: c + ddc };
+          const p3 = { r: r + 2 * ddr, c: c + 2 * ddc };
           if (isTileBlocked(p2.r, p2.c, gs) || C.getPieceAt(p2.r, p2.c, gs.pieces)) continue;
           if (isTileBlocked(p3.r, p3.c, gs) || C.getPieceAt(p3.r, p3.c, gs.pieces)) continue;
           actions.push({
@@ -214,10 +216,11 @@ function pushAbilityActions(piece, gs, actions) {
             abilityKey: 'GlacialWall',
             pieceId: piece.id,
             steps: [
+              { type: 'SELECT_PIECE', data: { pieceId: piece.id } },
               { type: 'ABILITY', data: { pieceId: piece.id, abilityKey: 'GlacialWall' } },
-              { type: 'HANDLE_CLICK', data: { r, c } },
-              { type: 'HANDLE_CLICK', data: { r: p2.r, c: p2.c } },
-              { type: 'HANDLE_CLICK', data: { r: p3.r, c: p3.c } }
+              { type: 'HANDLE_CLICK', data: { r: r + 0.5, c: c + 0.5 } },
+              { type: 'HANDLE_CLICK', data: { r: p2.r + 0.5, c: p2.c + 0.5 } },
+              { type: 'HANDLE_CLICK', data: { r: p3.r + 0.5, c: p3.c + 0.5 } }
             ]
           });
           count++;
