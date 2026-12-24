@@ -65,7 +65,7 @@ export const ABILITY_MODELS = Object.freeze({
     flatDamage: REIGN_OF_FIRE_VALUES.damage, // 2
     hitsAllies: true,
     allyDamage: 1,
-    effectValue: 0.2, // creates fire zone / buffs allies
+    effectValue: 0.2,
     groundValue: 0.2
   },
   FrostfallBlessing: {
@@ -75,7 +75,7 @@ export const ABILITY_MODELS = Object.freeze({
     flatDamage: FROSTFALL_BLESSING_VALUES.damage, // 2
     hitsAllies: false,
     allyProtection: true,
-    effectValue: 0.25 // shields + heals allies + damages enemies in zone
+    effectValue: 0.5
   },
 
   // Area damage / zone abilities
@@ -85,7 +85,10 @@ export const ABILITY_MODELS = Object.freeze({
     damageMult: 0,
     flatDamage: GLACIAL_FRACTURE_VALUES.damage, // 2
     hitsAllies: false,
-    effectValue: 0.2, // remnant zone + wisp summon
+    summonWisp: true,
+    wispCap: GLACIAL_FRACTURE_VALUES.wispCap, // 2
+    wispEhp: 2 * (1 + 6) / 6, // 2.3333... (hp 2, def 1)
+    effectValue: 0.2,
     groundValue: 0.2
   },
   GroundStomp: {
@@ -230,21 +233,24 @@ export const ABILITY_MODELS = Object.freeze({
     radius: 0,
     damageMult: 0,
     hitsAllies: false,
-    effectValue: 0.25 // summons Ice Wisp
+    summonWisp: true,
+    wispCap: 2,
+    wispEhp: 2 * (1 + 6) / 6, // 2.3333...
+    effectValue: 2 * (1 + 6) / 6
   },
   ShadowProjection: {
     shape: 'self',
     radius: 0,
     damageMult: 0,
     hitsAllies: false,
-    effectValue: 0.2 // summons Ash Clone
+    effectValue: 3 * (1 + 6) / 6 // 3.5 EHP Ash Clone
   },
   CounterStance: {
     shape: 'self',
     radius: 0,
     damageMult: 0,
     hitsAllies: false,
-    effectValue: 0.25 // +def, steadfast, ranged attack
+    effectValue: 1.5 // +1.5 def boost EHP value
   }
 });
 

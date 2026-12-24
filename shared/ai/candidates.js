@@ -299,9 +299,12 @@ function scoreAbility(gs, side, action, ctx) {
     const shield = ctx.shieldHp.get(e.id) || 0;
     const actualDmg = Math.max(0, rawDmg - shield);
     const before = ctx.hpMap.get(e.id) || 1;
+    const eDef = ctx.effDef.get(e.id) || 0;
+    const capped = Math.min(actualDmg, before);
+    const ehpLoss = capped * (eDef + 6) / 6 + (isLeader(e) ? capped : 0);
     hits++;
     if (actualDmg > 0) {
-      dmgFrac += Math.min(actualDmg, before) / before;
+      dmgFrac += ehpLoss;
       hitList.push(`${e.id}:${Math.round(actualDmg * 10) / 10}`);
       if (isLeader(e)) leaderHit = true;
       if (actualDmg >= before) {
@@ -356,6 +359,19 @@ function scoreAbility(gs, side, action, ctx) {
       applyHit(e, rawDmg);
     }
     if (model.groundValue) newGrounds = 1;
+    if (model.hitsAllies && model.allyDamage > 0) {
+      const allies = ctx.allies;
+      for (let i = 0; i < allies.length; i++) {
+        const fr = allies[i];
+        if (ctx.invuln.has(fr.id)) continue;
+        const dr = fr.row - tr;
+        const dc = fr.col - tc;
+        if (dr * dr + dc * dc > radSq) continue;
+        const fDef = ctx.effDef.get(fr.id) || 0;
+        const fCapped = Math.min(model.allyDamage, ctx.hpMap.get(fr.id) || 1);
+        dmgFrac -= fCapped * (fDef + 6) / 6 + (isLeader(fr) ? fCapped : 0);
+      }
+    }
   } else if (model.shape === 'line') {
     const rad = model.radius || 0.7;
     const enemies = ctx.enemies;
@@ -393,6 +409,19 @@ function scoreAbility(gs, side, action, ctx) {
   }
 
   let score = W.abilityFlat;
+  // Wisp summon value (GlacialFracture / SummonIceWisp): add wisp EHP when below cap
+  if (model.summonWisp) {
+    let wispCount = 0;
+    for (let i = 0; i < ctx.allies.length; i++) {
+      if (ctx.allies[i].key === 'snowIceWisp') wispCount++;
+    }
+    if (wispCount < (model.wispCap ?? 2)) {
+      const casterDist = dist(cp.row, cp.col, tr, tc);
+      // Prefer targets closer to caster (matching executeGlacialFracture's closestToMage placement)
+      score += (model.wispEhp ?? 2.3333) + Math.max(0, 1 - casterDist / 4) * 0.1;
+    }
+  }
+
   // Protection value: injured allies within reach of target for blessings/shields.
   let allyProtection = 0;
   if (hits === 0 && model.allyProtection) {
@@ -405,7 +434,7 @@ function scoreAbility(gs, side, action, ctx) {
     allyProtection /= Math.max(1, ourAlive);
   }
 
-  if (hits > 0) score += dmgFrac * W.damageFrac;
+  if (hits > 0 || dmgFrac !== 0) score += dmgFrac * W.damageFrac;
   score += killedIds.size * W.kill;
   if (leaderHit) score += W.leader;
   score += allyProtection * W.damageFrac;
@@ -491,8 +520,11 @@ function scoreMove(gs, side, action, ctx) {
 
   if (isAttack) {
     const { dmg, isFatal } = ctx.getDmg(p.id, defender.id);
-    const hp = Math.max(ctx.hpMap.get(defender.id) || 1, 0.1);
-    score += (dmg / hp) * W.damageFrac;
+    const dHp = ctx.hpMap.get(defender.id) || 1;
+    const dDef = ctx.effDef.get(defender.id) || 0;
+    const capped = Math.min(dmg, dHp);
+    const gainEhp = capped * (dDef + 6) / 6 + (isLeader(defender) ? capped : 0);
+    score += gainEhp * W.damageFrac;
     if (isFatal) {
       score += W.kill;
       kind = 'ATTACK_KILL';
@@ -507,6 +539,19 @@ function scoreMove(gs, side, action, ctx) {
     } else if (ctx.threatIds.has(defender.id)) {
       addressesLeader = true;
     }
+    // Reply term: enemy's best EHP gain against us after this attack
+    let bestReply = 0;
+    const pDef = ctx.effDef.get(p.id) || 0;
+    const pHp = ctx.hpMap.get(p.id) || 1;
+    for (let i = 0; i < ctx.enemies.length; i++) {
+      const e = ctx.enemies[i];
+      if (isFatal && e.id === defender.id) continue;
+      if (!ctx.canReach(e, r, c)) continue;
+      const rDmg = Math.min(ctx.getDmg(e.id, p.id).dmg, pHp);
+      const rEhp = rDmg * (pDef + 6) / 6 + (isLeaderPiece ? rDmg : 0);
+      if (rEhp > bestReply) bestReply = rEhp;
+    }
+    score -= bestReply * 0.5;
     return { score, mustKeep: false, kind, pId: p.id, r, c, defenderId: defender.id };
   }
 
