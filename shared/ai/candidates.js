@@ -757,31 +757,54 @@ export function candidates(gs, actions, opts = {}) {
   // ------------------------------------------------------------------
   // Dedupe ALL abilities (including 'any', 'empty', 'special', and COMPOSITE
   // GlacialWall):
-  // - Targets affecting at least one enemy: keep best target per effect signature.
-  // - Purely positional / zero-hit targets: keep at most one per abilityKey.
+  // - Group by abilityKey (or signature fallback).
+  // - Keep up to 3 targets per ready ability, ordered by model score and
+  //   preferring distinct effect signatures.
+  // - Always keep the best target of every ready ability in the pool (no
+  //   hard negative cutoff that could drop e.g. ReignOfFire).
   // ------------------------------------------------------------------
-  const sigBest = new Map();
-  const posBestByAbility = new Map();
+  const byAbilityKey = new Map();
   for (const info of abilityInfos) {
-    if (info.hits === 0) {
-      const abKey = list[info.index]?.data?.abilityKey || list[info.index]?.abilityKey || info.signature;
-      const cur = posBestByAbility.get(abKey);
-      if (!cur || info.score > cur.score) posBestByAbility.set(abKey, info);
-    } else {
-      const cur = sigBest.get(info.signature);
-      if (!cur || info.score > cur.score) sigBest.set(info.signature, info);
+    const abKey = list[info.index]?.data?.abilityKey || list[info.index]?.abilityKey || info.signature;
+    let group = byAbilityKey.get(abKey);
+    if (!group) {
+      group = [];
+      byAbilityKey.set(abKey, group);
+    }
+    group.push(info);
+  }
+  const keptAbilitySet = new Set();
+  for (const group of byAbilityKey.values()) {
+    group.sort((a, b) => b.score - a.score || a.index - b.index);
+    const seenSigs = new Set();
+    let keptInGroup = 0;
+    // Pass 1: best target per distinct effect signature, up to 3
+    for (let i = 0; i < group.length && keptInGroup < 3; i++) {
+      const info = group[i];
+      if (!seenSigs.has(info.signature)) {
+        seenSigs.add(info.signature);
+        keptAbilitySet.add(info);
+        keptInGroup++;
+      }
+    }
+    // Pass 2: fill up to 3 with highest-scoring remaining targets
+    for (let i = 0; i < group.length && keptInGroup < 3; i++) {
+      const info = group[i];
+      if (!keptAbilitySet.has(info)) {
+        keptAbilitySet.add(info);
+        keptInGroup++;
+      }
     }
   }
-  const keptPosSet = new Set(posBestByAbility.values());
-  const keptEffSet = new Set(sigBest.values());
 
   for (const info of abilityInfos) {
     const entry = scored[info.index];
     if (!entry || entry.mustKeep) continue;
-    if (info.hits === 0) {
-      if (!keptPosSet.has(info)) entry.score = -1;
-    } else {
-      if (!keptEffSet.has(info)) entry.score = -1;
+    if (!keptAbilitySet.has(info)) {
+      entry.score = -1;
+    } else if (entry.score <= -0.5) {
+      // Keep the best target of every ready ability in the pool for final trim.
+      entry.score = Math.max(entry.score, -0.49);
     }
   }
 

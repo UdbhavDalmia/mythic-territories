@@ -31,7 +31,8 @@ import { candidates, actionSig } from '../shared/ai/candidates.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
-const REF_FILE = path.join(ROOT, 'docs', 'ref', 'phase2_reference.json');
+const SET_ARG = (process.argv.find((a) => a.startsWith('--set=')) || '--set=design').split('=')[1];
+const REF_FILE = path.join(ROOT, 'docs', 'ref', SET_ARG === 'test' ? 'phase2_reference_test.json' : 'phase2_reference.json');
 
 const nowMs = () => Number(process.hrtime.bigint()) / 1e6;
 const FLAT_THRESHOLD = 0.2;

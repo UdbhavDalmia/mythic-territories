@@ -144,23 +144,44 @@ for (let attempt = 0; attempt < 2000 && collected < maxSamples; attempt++) {
   collected++;
 }
 
+function stdDev(arr) {
+  const n = arr.length;
+  if (n < 2) return 0;
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += arr[i];
+  const m = sum / n;
+  let v = 0;
+  for (let i = 0; i < n; i++) {
+    const d = arr[i] - m;
+    v += d * d;
+  }
+  return Math.sqrt(v / n);
+}
+
 console.log(`=== CALIBRATION: PRODUCTION PRIOR vs ORACLE EHP DELTA (n=${collected}) ===`);
-console.log('Key'.padEnd(22), 'N'.padStart(4), 'Spearman'.padStart(10), 'MeanErr'.padStart(10));
+console.log('Key'.padEnd(22), 'N'.padStart(4), 'OracleStd'.padStart(10), 'Spearman'.padStart(10), 'MeanErr'.padStart(10), 'Note');
 for (const [k, b] of [...pairsByKey.entries()].sort((a, b) => b[1].prod.length - a[1].prod.length)) {
-  const r = spearman(b.prod, b.oracle);
+  const sd = stdDev(b.oracle);
   let errSum = 0;
   for (let i = 0; i < b.prod.length; i++) errSum += Math.abs(b.prod[i] - b.oracle[i]);
   const meanErr = errSum / b.prod.length;
-  console.log(k.padEnd(22), String(b.prod.length).padStart(4), (Number.isNaN(r) ? 'n/a' : r.toFixed(3)).padStart(10), meanErr.toFixed(3).padStart(10));
+  if (sd < 1e-9) {
+    console.log(k.padEnd(22), String(b.prod.length).padStart(4), sd.toFixed(3).padStart(10), '—'.padStart(10), meanErr.toFixed(3).padStart(10), 'EHP-neutral: cannot be calibrated here');
+  } else {
+    const r = spearman(b.prod, b.oracle);
+    console.log(k.padEnd(22), String(b.prod.length).padStart(4), sd.toFixed(3).padStart(10), (Number.isNaN(r) ? 'n/a' : r.toFixed(3)).padStart(10), meanErr.toFixed(3).padStart(10));
+  }
 }
 
 console.log('\n=== LEGAL vs KEPT TARGETS PER ABILITY ===');
-console.log('Ability'.padEnd(22), 'Pos'.padStart(4), 'AvgLegal'.padStart(10), 'AvgKept'.padStart(10));
+console.log('Ability'.padEnd(22), 'Pos'.padStart(4), 'AvgLegal'.padStart(10), 'AvgKept'.padStart(10), 'Kept%'.padStart(8));
 for (const [k, v] of [...legalVsKept.entries()].sort((a, b) => b[1].legalSum - a[1].legalSum)) {
+  const keptPct = v.positions > 0 ? (v.keptSum > 0 ? Math.min(100, (v.keptSum / v.positions) * 100) : 0) : 0;
   console.log(
     k.padEnd(22),
     String(v.positions).padStart(4),
     (v.legalSum / v.positions).toFixed(2).padStart(10),
-    (v.keptSum / v.positions).toFixed(2).padStart(10)
+    (v.keptSum / v.positions).toFixed(2).padStart(10),
+    `${keptPct.toFixed(1)}%`.padStart(8)
   );
 }
