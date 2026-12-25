@@ -744,8 +744,8 @@ export function candidates(gs, actions, opts = {}) {
         log.push({ kind: 'SACRIFICE', action: sac, prior: sacPrior, turn: gs.turnCount, reason: `sacrifice ${trapped.key} (value ${value}) for Ascension` });
         log.push({ kind: 'RELEASE', action: rel, prior: 1 - sacPrior, turn: gs.turnCount, reason: `release ${trapped.key}` });
       }
+      if (out.length > 0) return out;
     }
-    return out;
   }
 
   // ------------------------------------------------------------------
@@ -894,8 +894,19 @@ export function candidates(gs, actions, opts = {}) {
   // Trim: use selectCandidates by default (legacy trim behind opts.legacyKeep).
   // ------------------------------------------------------------------
   const must = scored.filter((s) => s.mustKeep);
-  const rest = scored.filter((s) => !s.mustKeep && s.score > -0.5);
+  let rest = scored.filter((s) => !s.mustKeep && s.score > -0.5);
   rest.sort((a, b) => b.score - a.score || a.index - b.index);
+  const preFallbackCount = must.length + rest.length;
+  {
+    // Never let a fixed score cutoff empty the pool.
+    const floor = Math.max(minKeep || 0, 12);
+    if (must.length + rest.length < floor) {
+      const extra = scored
+        .filter((s) => !s.mustKeep && !(s.score > -0.5) && Number.isFinite(s.score))
+        .sort((a, b) => b.score - a.score || a.index - b.index);
+      rest = rest.concat(extra.slice(0, floor - must.length - rest.length));
+    }
+  }
 
   if (!opts.legacyKeep && maxKeep < 9999) {
     const pool = [...must, ...rest].map((s) => ({
@@ -905,7 +916,7 @@ export function candidates(gs, actions, opts = {}) {
       mustKeep: Boolean(s.mustKeep)
     }));
     const out = selectCandidates(pool, { gs, A: 5, B_ab: 8, R: 5, minKeep, maxKeep });
-    const stats = { calls: 1, actions: list.length, kept: out.length, mustKeep: must.length, ms: nowMs() - t0 };
+    const stats = { calls: 1, actions: list.length, kept: out.length, mustKeep: must.length, preFallbackCount, ms: nowMs() - t0 };
     if (log) log.push({ kind: 'CANDIDATES_STATS', ...stats });
     Object.defineProperty(out, 'stats', { value: stats, enumerable: false, writable: false });
     return out;
