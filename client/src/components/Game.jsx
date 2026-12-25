@@ -57,6 +57,38 @@ import { loadGsap } from '../services/gsap.js';
 import { getMotionPreference } from '../services/motionPreference.js';
 import useDialogFocus from '../hooks/useDialogFocus.js';
 
+const AI_LEVEL_TIME_MS = Object.freeze({ easy: 300, normal: 1000, hard: 3000 });
+const AI_PERSONALITIES = ['balanced', 'aggressor', 'turtle'];
+const AI_CONFIG_STORAGE_KEY = 'mythic_territories_ai_config';
+
+function freshAiSeed() {
+  return (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1;
+}
+
+function loadSavedAiConfig() {
+  try {
+    const raw = typeof window !== 'undefined' && window.localStorage?.getItem(AI_CONFIG_STORAGE_KEY);
+    if (!raw) return { side: 'snow', level: 'normal', personality: 'balanced' };
+    const parsed = JSON.parse(raw);
+    const side = parsed?.side === 'ash' ? 'ash' : 'snow';
+    const level = AI_LEVEL_TIME_MS[parsed?.level] ? parsed.level : 'normal';
+    const personality = AI_PERSONALITIES.includes(parsed?.personality) ? parsed.personality : 'balanced';
+    return { side, level, personality };
+  } catch {
+    return { side: 'snow', level: 'normal', personality: 'balanced' };
+  }
+}
+
+function saveAiConfig(cfg) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(AI_CONFIG_STORAGE_KEY, JSON.stringify(cfg));
+    }
+  } catch {
+    // Ignore storage quota/privacy errors
+  }
+}
+
 export default function Game({ navigateTo }) {
   const [gameState, setGameState] = useState(null);
   const [myTeam, setMyTeam] = useState(null);
@@ -78,6 +110,8 @@ export default function Game({ navigateTo }) {
   const battleCountdownRef = useRef(null);
   const [showGameOverModal, setShowGameOverModal] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
+  const [aiThinking, setAiThinking] = useState(false);
+  const [aiSetup, setAiSetup] = useState(() => loadSavedAiConfig());
   const [timers, setTimers] = useState({ snow: 600, ash: 600 });
   const gameStateRef = useRef(gameState);
   const pageRef = useRef(null);
@@ -139,6 +173,7 @@ export default function Game({ navigateTo }) {
       }
       aiRequestIdRef.current += 1;
       aiPendingRef.current = false;
+      setAiThinking(false);
       const isWinner = gameState.winner === myTeam;
       if (isWinner) {
         triggerHaptic('victory');
@@ -232,6 +267,7 @@ export default function Game({ navigateTo }) {
   const aiWorkerRef = useRef(null);
   const aiRequestIdRef = useRef(0);
   const aiPendingRef = useRef(false);
+  const aiGameSeedRef = useRef(freshAiSeed());
   const timerIntervalRef = useRef(null);
   const disconnectTimerIntervalRef = useRef(null);
   const heartbeatIntervalRef = useRef(null);
@@ -240,7 +276,7 @@ export default function Game({ navigateTo }) {
   const roomId = params.get('room');
   const gameMode = params.get('mode');
   const isLocal = gameMode === 'local';
-  const vsAI = params.get('ai') === '1';
+  const vsAI = isLocal && !roomId && params.get('ai') === '1';
 
   // Toast/Flash messages
   const showFlash = (msg, type = 'neutral') => {
@@ -333,8 +369,16 @@ export default function Game({ navigateTo }) {
         setMyTeam('snow');
         gs.gameStarted = false;
       } else {
-        const teamParam = params.get('team') || 'snow';
-        setMyTeam(teamParam);
+        const teamParam = params.get('team');
+        const initialSide = teamParam === 'ash' || teamParam === 'snow' ? teamParam : aiSetup.side;
+        setMyTeam(initialSide);
+        if (teamParam === 'ash' || teamParam === 'snow') {
+          setAiSetup((prev) => {
+            const next = { ...prev, side: teamParam };
+            saveAiConfig(next);
+            return next;
+          });
+        }
         gs.gameStarted = false;
       }
 
@@ -687,7 +731,7 @@ export default function Game({ navigateTo }) {
   // Web Worker AI player decision execution
   const checkAITurn = () => {
     const currentState = gameStateRef.current;
-    if (!isLocal || !vsAI || !currentState || currentState.gameOver || aiPendingRef.current) return;
+    if (!isLocal || Boolean(roomId) || !vsAI || !currentState || currentState.gameOver || aiPendingRef.current) return;
 
     const aiTeam = myTeam === 'snow' ? 'ash' : 'snow';
     if (currentState.currentTurn !== aiTeam) return;
@@ -695,11 +739,13 @@ export default function Game({ navigateTo }) {
     const worker = getOrCreateAiWorker();
     const requestId = ++aiRequestIdRef.current;
     aiPendingRef.current = true;
+    setAiThinking(true);
 
     worker.onmessage = (ev) => {
       const { bestAction, requestId: responseId } = ev.data;
       if (responseId !== aiRequestIdRef.current) return;
       aiPendingRef.current = false;
+      setAiThinking(false);
       const latestState = gameStateRef.current;
       if (!latestState || latestState.gameOver || latestState.currentTurn !== aiTeam) return;
       if (bestAction && bestAction.type !== 'SWITCH_TURN') {
@@ -730,7 +776,10 @@ export default function Game({ navigateTo }) {
       }
     };
     worker.onerror = () => {
-      if (requestId === aiRequestIdRef.current) aiPendingRef.current = false;
+      if (requestId === aiRequestIdRef.current) {
+        aiPendingRef.current = false;
+        setAiThinking(false);
+      }
     };
 
     const workerState = cloneState(currentState);
@@ -738,10 +787,14 @@ export default function Game({ navigateTo }) {
       delete workerState.images;
       delete workerState.boardImgs;
     }
+    const level = AI_LEVEL_TIME_MS[aiSetup.level] ? aiSetup.level : 'normal';
+    const personality = AI_PERSONALITIES.includes(aiSetup.personality) ? aiSetup.personality : 'balanced';
+    const timeMs = AI_LEVEL_TIME_MS[level];
+    const seed = aiGameSeedRef.current;
     worker.postMessage({
       requestId,
       gameState: workerState,
-      aiConfig: {}
+      aiConfig: { level, personality, timeMs, seed }
     });
   };
 
@@ -1319,6 +1372,8 @@ export default function Game({ navigateTo }) {
     }
     aiRequestIdRef.current += 1;
     aiPendingRef.current = false;
+    setAiThinking(false);
+    aiGameSeedRef.current = freshAiSeed();
     setTimers({ snow: 600, ash: 600 });
     const prev = gameStateRef.current;
     if (!prev) return;
@@ -1702,6 +1757,119 @@ export default function Game({ navigateTo }) {
               Go to Main Menu
             </button>
           </div>
+        </div>
+      )}
+
+      {/* Single-Player Bot Setup Overlay (local ?mode=local&ai=1 only; unreachable in online rooms) */}
+      {isLocal && !roomId && vsAI && gameState && !gameState.gameStarted && !gameState.gameOver && (
+        <div
+          id="aiSetupModal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ai-setup-title"
+          className="fixed inset-0 z-[9998] flex items-center justify-center bg-void-black/80 backdrop-blur-md p-4"
+        >
+          <div className="w-full max-w-md glass-obsidian border border-ember-gold/40 p-6 sm:p-8 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.8)]">
+            <h2 id="ai-setup-title" className="almendra-font text-2xl font-bold tracking-widest text-ember-gold uppercase text-center mb-5">
+              Single-Player Setup
+            </h2>
+            <div className="space-y-4 font-label-caps text-xs tracking-wider text-pure-snow">
+              <div>
+                <div className="text-on-surface-variant mb-1.5">Your Side</div>
+                <div className="grid grid-cols-2 gap-2">
+                  {['snow', 'ash'].map((side) => (
+                    <button
+                      key={side}
+                      type="button"
+                      onClick={() => {
+                        const next = { ...aiSetup, side };
+                        setAiSetup(next);
+                        setMyTeam(side);
+                        saveAiConfig(next);
+                      }}
+                      className={`py-2 rounded-lg border uppercase transition-colors ${
+                        aiSetup.side === side
+                          ? 'bg-ember-gold/25 border-ember-gold text-ember-gold'
+                          : 'bg-void-black/40 border-outline/30 text-on-surface-variant hover:border-outline/60'
+                      }`}
+                    >
+                      {side === 'snow' ? 'Frost (Snow)' : 'Ash'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <div className="text-on-surface-variant mb-1.5">Difficulty</div>
+                <div className="grid grid-cols-3 gap-2">
+                  {['easy', 'normal', 'hard'].map((level) => (
+                    <button
+                      key={level}
+                      type="button"
+                      onClick={() => {
+                        const next = { ...aiSetup, level };
+                        setAiSetup(next);
+                        saveAiConfig(next);
+                      }}
+                      className={`py-2 rounded-lg border uppercase transition-colors ${
+                        aiSetup.level === level
+                          ? 'bg-ember-gold/25 border-ember-gold text-ember-gold'
+                          : 'bg-void-black/40 border-outline/30 text-on-surface-variant hover:border-outline/60'
+                      }`}
+                    >
+                      {level}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <div className="text-on-surface-variant mb-1.5">Personality</div>
+                <div className="grid grid-cols-3 gap-2">
+                  {AI_PERSONALITIES.map((personality) => (
+                    <button
+                      key={personality}
+                      type="button"
+                      onClick={() => {
+                        const next = { ...aiSetup, personality };
+                        setAiSetup(next);
+                        saveAiConfig(next);
+                      }}
+                      className={`py-2 rounded-lg border uppercase transition-colors ${
+                        aiSetup.personality === personality
+                          ? 'bg-ember-gold/25 border-ember-gold text-ember-gold'
+                          : 'bg-void-black/40 border-outline/30 text-on-surface-variant hover:border-outline/60'
+                      }`}
+                    >
+                      {personality}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <button
+              id="startAiGameBtn"
+              type="button"
+              onClick={() => {
+                setMyTeam(aiSetup.side);
+                saveAiConfig(aiSetup);
+                handleStartReset();
+              }}
+              className="mt-6 w-full py-3 rounded-lg bg-ember-gold/25 border border-ember-gold/70 hover:bg-ember-gold/40 text-ember-gold font-label-caps text-sm tracking-widest uppercase transition-all"
+            >
+              Start Battle
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* AI Thinking Indicator */}
+      {isLocal && !roomId && vsAI && aiThinking && (
+        <div
+          id="aiThinkingBadge"
+          role="status"
+          aria-live="polite"
+          className="fixed top-4 right-4 z-[9000] px-3 py-1.5 rounded-full glass-obsidian border border-ember-gold/40 text-ember-gold font-label-caps text-xs tracking-widest uppercase shadow-lg"
+        >
+          thinking...
         </div>
       )}
 
