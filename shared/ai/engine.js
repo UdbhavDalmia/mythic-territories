@@ -154,6 +154,70 @@ function isTileBlocked(r, c, gs) {
   return false;
 }
 
+function pointToSegDist(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+function segsIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
+  const ccw = (p1x, p1y, p2x, p2y, p3x, p3y) =>
+    (p3y - p1y) * (p2x - p1x) > (p2y - p1y) * (p3x - p1x);
+  return (
+    ccw(ax, ay, cx, cy, dx, dy) !== ccw(bx, by, cx, cy, dx, dy) &&
+    ccw(ax, ay, bx, by, cx, cy) !== ccw(ax, ay, bx, by, dx, dy)
+  );
+}
+
+/**
+ * Matches `movePiece` blocking checks in `shared/logic.js` for empty-tile moves,
+ * including `glacialArc` segment distance/intersection, void squares, craters,
+ * and non-highway line of sight.
+ */
+function isEmptyMoveBlocked(piece, targetRow, targetCol, isHighway, gs) {
+  const voids = gs.voidSquares;
+  if (voids) {
+    for (let i = 0; i < voids.length; i++) {
+      const v = voids[i];
+      if (v && Math.hypot(v.row - targetRow, v.col - targetCol) < 0.6) return true;
+    }
+  }
+  const walls = gs.glacialWalls;
+  if (walls) {
+    for (let i = 0; i < walls.length; i++) {
+      const w = walls[i];
+      if (!w || (w.duration !== undefined && w.duration <= 0)) continue;
+      if (w.type === 'glacialArc' && Array.isArray(w.points) && w.points.length >= 2) {
+        for (let k = 0; k < w.points.length - 1; k++) {
+          const a = w.points[k];
+          const b = w.points[k + 1];
+          if (pointToSegDist(targetRow, targetCol, a.row, a.col, b.row, b.col) < 0.45) return true;
+          if (segsIntersect(piece.row, piece.col, targetRow, targetCol, a.row, a.col, b.row, b.col)) return true;
+        }
+        continue;
+      }
+      if (Math.hypot(w.row - targetRow, w.col - targetCol) < 0.6) return true;
+    }
+  }
+  const terrains = gs.specialTerrains;
+  if (terrains) {
+    for (let i = 0; i < terrains.length; i++) {
+      const t = terrains[i];
+      if (t && t.type === 'crater' && Math.hypot(t.row - targetRow, t.col - targetCol) < 0.65) return true;
+    }
+  }
+  if (!isHighway) {
+    const los = C.hasLineOfSight(piece.row, piece.col, targetRow, targetCol, gs, {
+      ignoredPieceId: piece.id
+    });
+    if (!los.hasLos) return true;
+  }
+  return false;
+}
+
 function pushAbilityActions(piece, gs, actions) {
   if (!piece || !piece.ability?.key) return;
   if ((piece.stuck || 0) > 0 || (piece.rootedFor ?? 0) > 0 || (piece.isRooted && piece.rootedFor === undefined)) return;
@@ -359,20 +423,18 @@ export function legalActions(gs) {
     if (!alive(p) || p.team !== side) continue;
 
     const moves = getValidMoves(p, gs);
-    const walls = gs.glacialWalls || [];
     for (let j = 0; j < moves.length; j++) {
       const m = moves[j];
-      let onWall = false;
-      for (let wi = 0; wi < walls.length; wi++) {
-        const w = walls[wi];
-        if (!w || (w.duration !== undefined && w.duration <= 0)) continue;
-        if (Math.hypot(w.row - m.row, w.col - m.col) < 0.6) { onWall = true; break; }
-      }
-      if (onWall) continue;
       const isHighway = Boolean(
         m.isIcyHighway ||
         (isIcyHighways && hasTerritory(gs.snowTerritory, `${p.row},${p.col}`) && hasTerritory(gs.snowTerritory, `${m.row},${m.col}`))
       );
+      const targetPiece = C.getPieceAt(m.row, m.col, gs.pieces);
+      if (targetPiece && targetPiece.team !== p.team && p.key === 'ashSlagMortar') {
+        const minR = (p.isVeteran || p.isVeteranHeavyPayload) ? 1.2 : 1.5;
+        if (Math.hypot(targetPiece.row - p.row, targetPiece.col - p.col) <= minR) continue;
+      }
+      if (!targetPiece && isEmptyMoveBlocked(p, m.row, m.col, isHighway, gs)) continue;
       actions.push({ type: 'MOVE', data: { pieceId: p.id, r: m.row, c: m.col, isHighway } });
     }
 
