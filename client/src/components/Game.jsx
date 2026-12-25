@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspens
 import { soundEngine } from '@sounds';
 import { formatTime, cloneGameState as cloneState } from '../utils/gameStateClone.js';
 import { applyGameAction } from '@shared/actions.js';
-import { boardSig as aiBoardSig } from '@shared/ai/mcts.js';
 import '@/styles/game.css';
 import { ArrowLeft } from "lucide-react";
 import { ChevronDown } from "lucide-react";
@@ -61,6 +60,17 @@ import useDialogFocus from '../hooks/useDialogFocus.js';
 const AI_LEVEL_TIME_MS = Object.freeze({ easy: 300, normal: 1000, hard: 3000 });
 const AI_PERSONALITIES = ['balanced', 'aggressor', 'turtle'];
 const AI_CONFIG_STORAGE_KEY = 'mythic_territories_ai_config';
+
+// Lightweight local copy avoids pulling the entire AI bundle onto the main UI thread.
+function aiBoardSig(gs) {
+  let s = `${gs.currentTurn}|${gs.pendingAscension ? 1 : 0}|${gs.pendingHitAndRun ? 1 : 0}|${gs.gameOver ? 1 : 0}`;
+  const pieces = gs.pieces || [];
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    if (p) s += `;${p.id}:${p.row},${p.col},${p.currentHp}`;
+  }
+  return s;
+}
 
 function freshAiSeed() {
   return (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1;
@@ -271,6 +281,10 @@ export default function Game({ navigateTo }) {
   const aiPendingRef = useRef(false);
   const aiGameSeedRef = useRef(freshAiSeed());
   const aiHistoryRef = useRef([]);
+  const myTeamRef = useRef(myTeam);
+  const aiSetupRef = useRef(aiSetup);
+  myTeamRef.current = myTeam;
+  aiSetupRef.current = aiSetup;
   const timerIntervalRef = useRef(null);
   const disconnectTimerIntervalRef = useRef(null);
   const heartbeatIntervalRef = useRef(null);
@@ -737,7 +751,9 @@ export default function Game({ navigateTo }) {
     const currentState = gameStateRef.current;
     if (!isLocal || Boolean(roomId) || !vsAI || !currentState || currentState.gameOver || aiPendingRef.current) return;
 
-    const aiTeam = myTeam === 'snow' ? 'ash' : 'snow';
+    const activeMyTeam = myTeamRef.current;
+    const activeAiSetup = aiSetupRef.current;
+    const aiTeam = activeMyTeam === 'snow' ? 'ash' : 'snow';
     if (currentState.currentTurn !== aiTeam) return;
 
     const worker = getOrCreateAiWorker();
@@ -816,18 +832,15 @@ export default function Game({ navigateTo }) {
       return out;
     };
     const workerState = stripForWorker(cloneState(currentState));
-    const level = AI_LEVEL_TIME_MS[aiSetup.level] ? aiSetup.level : 'normal';
-    const personality = AI_PERSONALITIES.includes(aiSetup.personality) ? aiSetup.personality : 'balanced';
+    const level = AI_LEVEL_TIME_MS[activeAiSetup.level] ? activeAiSetup.level : 'normal';
+    const personality = AI_PERSONALITIES.includes(activeAiSetup.personality) ? activeAiSetup.personality : 'balanced';
     const timeMs = AI_LEVEL_TIME_MS[level];
     const seed = aiGameSeedRef.current;
-    const sig = aiBoardSig(currentState);
-    const nextHistory = aiHistoryRef.current.slice(-11);
-    nextHistory.push(sig);
-    aiHistoryRef.current = nextHistory;
+    const history = aiHistoryRef.current.slice(-12);
     worker.postMessage({
       requestId,
       gameState: workerState,
-      aiConfig: { level, personality, timeMs, seed, history: nextHistory }
+      aiConfig: { level, personality, timeMs, seed, history }
     });
   };
 
@@ -947,8 +960,14 @@ export default function Game({ navigateTo }) {
     gameStateRef.current = committedState;
     setGameState(committedState);
 
+    if (vsAI && committedState.gameStarted && !committedState.gameOver) {
+      const nextHistory = aiHistoryRef.current.slice(-11);
+      nextHistory.push(aiBoardSig(committedState));
+      aiHistoryRef.current = nextHistory;
+    }
+
     // Check if AI turn scheduled
-    if (vsAI && finalState.gameStarted && finalState.currentTurn !== myTeam && !finalState.gameOver) {
+    if (vsAI && finalState.gameStarted && finalState.currentTurn !== myTeamRef.current && !finalState.gameOver) {
       setTimeout(checkAITurn, 500);
     }
   };
@@ -1419,7 +1438,10 @@ export default function Game({ navigateTo }) {
       const committed = cloneState(gs);
       gameStateRef.current = committed;
       setGameState(committed);
-      if (vsAI && committed.currentTurn !== myTeam && !committed.gameOver) {
+      if (vsAI) {
+        aiHistoryRef.current = [aiBoardSig(committed)];
+      }
+      if (vsAI && committed.currentTurn !== myTeamRef.current && !committed.gameOver) {
         setTimeout(checkAITurn, 200);
       }
     } else {
@@ -1957,6 +1979,8 @@ export default function Game({ navigateTo }) {
                 type="button"
                 onClick={() => {
                   setMyTeam(aiSetup.side);
+                  myTeamRef.current = aiSetup.side;
+                  aiSetupRef.current = aiSetup;
                   saveAiConfig(aiSetup);
                   handleStartReset();
                 }}

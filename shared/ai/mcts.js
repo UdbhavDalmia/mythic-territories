@@ -328,7 +328,10 @@ export function search(gs, opts = {}) {
   }
 
   const rootSig = boardSig(rootState);
-  const reused = opts.prevTree ? tryReuseSubtree(opts.prevTree, rootSig, rootSide, profile) : null;
+  const forcedDefense = rootCandidatesInput !== legalNonSwitch;
+  const reused = (!forcedDefense && opts.prevTree)
+    ? tryReuseSubtree(opts.prevTree, rootSig, rootSide, profile)
+    : null;
   const root = reused || createNode(rootState, null, 1, null, profile);
   if (!reused) {
     root.ranked = normalizePriors(
@@ -433,15 +436,15 @@ export function search(gs, opts = {}) {
     return raw - childPenalty(ch);
   };
 
+  // Strict weak order: when repetition history is active (and Leader not under
+  // threat), sort consistently by penalized value; otherwise by visits then value.
+  const usePenaltyOrder = hasHistory && !rootLeaderThreatened;
   const rankedChildren = root.children
     .slice()
     .sort((a, b) => {
-      if (hasHistory && !rootLeaderThreatened) {
-        const pa = childPenalty(a);
-        const pb = childPenalty(b);
-        if (pa !== pb) {
-          return childAdjustedValue(b) - childAdjustedValue(a);
-        }
+      if (usePenaltyOrder) {
+        const diff = childAdjustedValue(b) - childAdjustedValue(a);
+        if (diff !== 0) return diff;
       }
       if (b.visits !== a.visits) return b.visits - a.visits;
       return childAdjustedValue(b) - childAdjustedValue(a);

@@ -107,7 +107,8 @@ export function chooseAction(gs, opts = {}) {
       for (let i = 0; i < res.stats.top.length; i++) {
         const entry = res.stats.top[i];
         if (!entry?.action || (entry.action.type === 'SWITCH_TURN' && nonSwitch.length > 0)) continue;
-        const noisy = entry.value + (rng() * 2 - 1) * levelCfg.noise;
+        const pen = entry.repetitionPenalty || 0;
+        const noisy = (entry.value - pen) + (rng() * 2 - 1) * levelCfg.noise;
         if (noisy > bestScore) {
           bestScore = noisy;
           chosen = entry.action;
