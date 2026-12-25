@@ -29,7 +29,10 @@ function hasEscapeTile(leader, enemies, ctx) {
     let safe = true;
     for (let k = 0; k < enemies.length; k++) {
       const e = ctx.units[enemies[k]];
-      if (Math.hypot(e.row - r, e.col - c) <= e.reach) {
+      const dr = e.row - r;
+      const dc = e.col - c;
+      const reach = e.reach;
+      if (dr * dr + dc * dc <= reach * reach) {
         safe = false;
         break;
       }

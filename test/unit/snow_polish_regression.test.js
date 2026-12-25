@@ -154,10 +154,10 @@ describe('Snow Team Deep Polish & Balance Regression Suite', () => {
     isolatePieces(gs, [archer, monk]);
     Logic.promoteToVeteran(archer, gs);
 
-    UNIT_REGISTRY.snowGlacierMonk.abilities.CounterStance.effect(monk, null, gs); // def becomes 3.0
+    UNIT_REGISTRY.snowGlacierMonk.abilities.CounterStance.effect(monk, null, gs); // def becomes 2.5 (defBoost = 1)
     Logic.executeAbility(archer, { r: 5, c: 5 }, 'FrostShower', gs);
-    // 4 baseDamage - 3.0 CounterStance DEF = 1.0 damage -> HP 6.0
-    assert.equal(monk.currentHp, 6);
+    // 4 baseDamage - 2.5 CounterStance DEF = 1.5 damage -> HP 5.5
+    assert.equal(monk.currentHp, 5.5);
     const fsAnim = gs.events.find((e) => e.type === 'ANIMATION' && e.name === 'FrostShower');
     assert.equal(fsAnim?.radius, 2.0);
 
@@ -280,13 +280,15 @@ describe('Snow Team Deep Polish & Balance Regression Suite', () => {
     Logic.switchTurn(gs); // Snow turn ended without Monk moving -> Inner Chill active, Steadfast preserved!
     assert.equal(monk.innerChillActive, true);
     assert.equal(monk.isSteadfast, true);
-    assert.equal(Utils.getEffectiveDefense(monk, gs), 3.5); // 1.5 base + 1.5 stance + 0.5 Inner Chill
+    // Broken Focus (bc49c43): strider at (4,5) within 1.5 tiles suppresses stance DEF bonus -> 1.5 base + 0.5 Inner Chill = 2.0
+    assert.equal(Utils.getEffectiveDefense(monk, gs), 2);
 
     Logic.movePiece(strider, 4, 4, false, gs);
-    assert.equal(strider.currentHp, 4, 'Veteran Counter-Stance reflects 2 unavoidable damage');
-    assert.equal(strider.isRooted, true);
-    Logic.switchTurn(gs); // Ash turn ends -> attacker stays rooted through upcoming Ash turn
-    assert.equal(strider.rootedFor, 1);
+    // Broken Focus (bc49c43): adjacent attacker within 1.5 tiles suppresses Counter-Stance reflect & root
+    assert.equal(strider.currentHp, 6, 'Broken Focus suppresses Counter-Stance reflect from adjacent attacker');
+    assert.equal(Boolean(strider.isRooted), false);
+    Logic.switchTurn(gs); // Ash turn ends
+    assert.equal(strider.rootedFor || 0, 0);
 
     // ChiResonance Ascension deterministic trigger (supports both lowercase & PascalCase keys)
     const gsChi = makeCleanState('ash');

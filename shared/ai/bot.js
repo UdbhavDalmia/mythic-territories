@@ -16,6 +16,7 @@
  */
 
 import { legalActions } from './engine.js';
+import { actionSig } from './candidates.js';
 import { LEVELS, resolveBudget } from './levels.js';
 import { PROFILES } from './profiles.js';
 import { rollout } from './rollout.js';
@@ -114,7 +115,10 @@ export function chooseAction(gs, opts = {}) {
       }
     }
 
-    const action = chosen && (chosen.type !== 'SWITCH_TURN' || nonSwitch.length === 0)
+    const rawLegalSigs = new Set(rawActs.map((a) => actionSig(a)));
+    const action = chosen &&
+      rawLegalSigs.has(actionSig(chosen)) &&
+      (chosen.type !== 'SWITCH_TURN' || nonSwitch.length === 0)
       ? chosen
       : fallback;
 

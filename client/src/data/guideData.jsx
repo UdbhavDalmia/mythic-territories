@@ -18,7 +18,7 @@ export const UNIT_PROFILES = {
       name: "Frost Lord",
       title: "King of absolute order and cold geometry",
       portrait: "/units/frostLord.webp",
-      stats: { HP: 13, DEF: 3, STR: 4.5, RNG: 1.5, AGI: 1.8 },
+      stats: { HP: 12.5, DEF: 3, STR: 4.5, RNG: 1.5, AGI: 1.8 },
       abilities: [
         {
           name: "Frostfall Blessing",
@@ -59,7 +59,7 @@ export const UNIT_PROFILES = {
       name: "Yeti",
       title: "Bastion of permafrost and crushing resolve",
       portrait: "/units/yeti.webp",
-      stats: { HP: 10, DEF: 3, STR: 3, RNG: 1.5, AGI: 1.3 },
+      stats: { HP: 10, DEF: 2.5, STR: 3, RNG: 1.5, AGI: 1.3 },
       abilities: [
         {
           name: "Ground Stomp",
@@ -82,7 +82,7 @@ export const UNIT_PROFILES = {
       name: "Glacial Brute",
       title: "Relentless hunter of the frozen vanguard",
       portrait: "/units/glacialBrute.webp",
-      stats: { HP: 9.5, DEF: 2, STR: 3.5, RNG: 1.5, AGI: 1.5 },
+      stats: { HP: 9.5, DEF: 2, STR: 3, RNG: 1.5, AGI: 1.5 },
       abilities: [
         {
           name: "Chain of Death",
@@ -151,7 +151,7 @@ export const UNIT_PROFILES = {
       name: "Ice Weaver",
       title: "Architect of living crystalline barriers",
       portrait: "/units/iceWeaver.webp",
-      stats: { HP: 8, DEF: 1, STR: 2, RNG: 3, AGI: 1.9 },
+      stats: { HP: 7.5, DEF: 1, STR: 2, RNG: 3, AGI: 1.9 },
       abilities: [
         {
           name: "Glacial Wall",

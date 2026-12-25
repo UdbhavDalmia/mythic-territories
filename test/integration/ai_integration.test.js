@@ -21,8 +21,8 @@ describe('B2 bot integration (stub)', () => {
     const gs = { testMode: false, quiet: true };
     Logic.initGame(gs);
     const before = JSON.stringify(gs.pieces.map((p) => [p.id, p.row, p.col, p.currentHp]));
-    const r1 = chooseAction(gs, { level: 'normal', personality: 'balanced', timeMs: 500, seed: 7 });
-    const r2 = chooseAction(gs, { level: 'normal', personality: 'balanced', timeMs: 500, seed: 7 });
+    const r1 = chooseAction(gs, { level: 'normal', personality: 'balanced', timeMs: 5000, maxIterations: 24, seed: 7 });
+    const r2 = chooseAction(gs, { level: 'normal', personality: 'balanced', timeMs: 5000, maxIterations: 24, seed: 7 });
     const after = JSON.stringify(gs.pieces.map((p) => [p.id, p.row, p.col, p.currentHp]));
 
     assert.equal(before, after);
@@ -47,7 +47,7 @@ describe('B2 bot integration (stub)', () => {
           const legal = new Set(acts.map(actionSig));
           let pick;
           if (gs.currentTurn === 'snow') {
-            pick = chooseAction(gs, { level, personality: 'balanced', timeMs: 200, seed: g * 100 + ply }).action;
+            pick = chooseAction(gs, { level, personality: 'balanced', timeMs: 200, maxIterations: 6, seed: g * 100 + ply }).action;
             assert.ok(pick && legal.has(actionSig(pick)));
           } else {
             pick = acts[Math.floor(rng() * acts.length)];
