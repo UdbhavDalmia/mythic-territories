@@ -337,6 +337,14 @@ export function search(gs, opts = {}) {
         minKeep: rootCandidatesInput.length
       })
     );
+    if (root.ranked.length === 0 && rootCandidatesInput.length > 0) {
+      const msg = `MCTS root candidate pool unexpectedly empty (legal=${rootCandidatesInput.length})`;
+      if (typeof process !== 'undefined' && process.env?.NODE_ENV === 'test') {
+        throw new Error(msg);
+      }
+      if (typeof console !== 'undefined' && console.warn) console.warn(msg);
+      root.ranked = normalizePriors(rootCandidatesInput.map((a) => ({ action: a, prior: 1 })));
+    }
   }
 
   let nodes = reused ? Math.max(1, reused.visits) : 1;
@@ -417,7 +425,7 @@ export function search(gs, opts = {}) {
     const repeats = historyCounts.get(child.sig) || 0;
     if (repeats === 0) return 0;
     if (isAttackOrKill(child)) return 0;
-    return Math.min(0.3, repeats * 0.05);
+    return Math.min(0.3, repeats * 0.08);
   };
 
   const childAdjustedValue = (ch) => {

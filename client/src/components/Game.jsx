@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspens
 import { soundEngine } from '@sounds';
 import { formatTime, cloneGameState as cloneState } from '../utils/gameStateClone.js';
 import { applyGameAction } from '@shared/actions.js';
+import { boardSig as aiBoardSig } from '@shared/ai/mcts.js';
 import '@/styles/game.css';
 import { ArrowLeft } from "lucide-react";
 import { ChevronDown } from "lucide-react";
@@ -174,6 +175,7 @@ export default function Game({ navigateTo }) {
       aiRequestIdRef.current += 1;
       aiPendingRef.current = false;
       setAiThinking(false);
+      aiHistoryRef.current = [];
       const isWinner = gameState.winner === myTeam;
       if (isWinner) {
         triggerHaptic('victory');
@@ -268,6 +270,7 @@ export default function Game({ navigateTo }) {
   const aiRequestIdRef = useRef(0);
   const aiPendingRef = useRef(false);
   const aiGameSeedRef = useRef(freshAiSeed());
+  const aiHistoryRef = useRef([]);
   const timerIntervalRef = useRef(null);
   const disconnectTimerIntervalRef = useRef(null);
   const heartbeatIntervalRef = useRef(null);
@@ -747,6 +750,7 @@ export default function Game({ navigateTo }) {
       if (responseId !== aiRequestIdRef.current) return;
       aiPendingRef.current = false;
       setAiThinking(false);
+      aiHistoryRef.current = [];
       const latestState = gameStateRef.current;
       if (!latestState || latestState.gameOver || latestState.currentTurn !== aiTeam) return;
       if (bestAction && bestAction.type !== 'SWITCH_TURN') {
@@ -817,10 +821,14 @@ export default function Game({ navigateTo }) {
     const personality = AI_PERSONALITIES.includes(aiSetup.personality) ? aiSetup.personality : 'balanced';
     const timeMs = AI_LEVEL_TIME_MS[level];
     const seed = aiGameSeedRef.current;
+    const sig = aiBoardSig(currentState);
+    const nextHistory = aiHistoryRef.current.slice(-11);
+    nextHistory.push(sig);
+    aiHistoryRef.current = nextHistory;
     worker.postMessage({
       requestId,
       gameState: workerState,
-      aiConfig: { level, personality, timeMs, seed }
+      aiConfig: { level, personality, timeMs, seed, history: nextHistory }
     });
   };
 
@@ -1400,6 +1408,7 @@ export default function Game({ navigateTo }) {
     aiPendingRef.current = false;
     setAiThinking(false);
     aiGameSeedRef.current = freshAiSeed();
+    aiHistoryRef.current = [];
     setTimers({ snow: 600, ash: 600 });
     const prev = gameStateRef.current;
     if (!prev) return;

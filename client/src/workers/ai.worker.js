@@ -20,6 +20,7 @@ if (typeof self !== 'undefined') {
         personality: cfg.personality || 'balanced',
         timeMs: typeof cfg.timeMs === 'number' ? cfg.timeMs : 1500,
         seed: typeof cfg.seed === 'number' ? cfg.seed : (requestId || 1),
+        history: Array.isArray(cfg.history) ? cfg.history : undefined,
         reuseTree: true
       });
       self.postMessage({ requestId, bestAction: action, info });
