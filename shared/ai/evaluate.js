@@ -13,6 +13,7 @@ import { buildCtx } from './ctx.js';
 import { isTerminal } from './engine.js';
 import { PROFILES } from './profiles.js';
 import { term as leaderPressure } from './terms/leaderPressure.js';
+import { term as leaderDanger } from './terms/leaderDanger.js';
 import { term as materialEHP } from './terms/materialEHP.js';
 import { term as abilityReadiness } from './terms/abilityReadiness.js';
 import { term as territory } from './terms/territory.js';
@@ -22,6 +23,7 @@ import { term as formation } from './terms/formation.js';
 
 const TERM_ENTRIES = [
   ['leaderPressure', leaderPressure],
+  ['leaderDanger', leaderDanger],
   ['materialEHP', materialEHP],
   ['abilityReadiness', abilityReadiness],
   ['territory', territory],

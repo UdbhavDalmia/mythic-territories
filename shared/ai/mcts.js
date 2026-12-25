@@ -14,7 +14,7 @@ import { evaluate } from './evaluate.js';
 
 const nowMs = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
 
-function boardSig(gs) {
+export function boardSig(gs) {
   let s = `${gs.currentTurn}|${gs.pendingAscension ? 1 : 0}|${gs.pendingHitAndRun ? 1 : 0}|${gs.gameOver ? 1 : 0}`;
   const pieces = gs.pieces || [];
   for (let i = 0; i < pieces.length; i++) {
@@ -387,19 +387,63 @@ export function search(gs, opts = {}) {
     depthSum += depth;
   }
 
+  // Build recent 12-ply repetition count map if opts.history is supplied
+  const recentHistory = Array.isArray(opts.history) ? opts.history.slice(-12) : [];
+  const historyCounts = new Map();
+  for (let i = 0; i < recentHistory.length; i++) {
+    const h = recentHistory[i];
+    historyCounts.set(h, (historyCounts.get(h) || 0) + 1);
+  }
+  const hasHistory = historyCounts.size > 0;
+  const rootLeaderThreatened = hasHistory ? enemyHasWinInOne(rootState, rootSide) : false;
+
+  const isAttackOrKill = (child) => {
+    const act = child.action;
+    if (!act || act.type !== 'MOVE') return false;
+    const pieces = rootState.pieces || [];
+    const r = act.data?.r;
+    const c = act.data?.c;
+    if (r == null || c == null) return false;
+    for (let i = 0; i < pieces.length; i++) {
+      const p = pieces[i];
+      if (!alivePiece(p) || p.team === rootSide) continue;
+      if (Math.hypot(p.col - c, p.row - r) < 0.7) return true;
+    }
+    return false;
+  };
+
+  const childPenalty = (child) => {
+    if (!hasHistory || rootLeaderThreatened) return 0;
+    const repeats = historyCounts.get(child.sig) || 0;
+    if (repeats === 0) return 0;
+    if (isAttackOrKill(child)) return 0;
+    return Math.min(0.3, repeats * 0.05);
+  };
+
+  const childAdjustedValue = (ch) => {
+    const raw = ch.visits > 0 ? (ch.side === root.side ? ch.valueSum / ch.visits : -ch.valueSum / ch.visits) : -Infinity;
+    return raw - childPenalty(ch);
+  };
+
   const rankedChildren = root.children
     .slice()
     .sort((a, b) => {
+      if (hasHistory && !rootLeaderThreatened) {
+        const pa = childPenalty(a);
+        const pb = childPenalty(b);
+        if (pa !== pb) {
+          return childAdjustedValue(b) - childAdjustedValue(a);
+        }
+      }
       if (b.visits !== a.visits) return b.visits - a.visits;
-      const va = a.visits > 0 ? (a.side === root.side ? a.valueSum / a.visits : -a.valueSum / a.visits) : -Infinity;
-      const vb = b.visits > 0 ? (b.side === root.side ? b.valueSum / b.visits : -b.valueSum / b.visits) : -Infinity;
-      return vb - va;
+      return childAdjustedValue(b) - childAdjustedValue(a);
     });
 
   const top = rankedChildren.slice(0, 5).map((ch) => ({
     action: ch.action,
     visits: ch.visits,
-    value: ch.visits > 0 ? (ch.side === root.side ? ch.valueSum / ch.visits : -ch.valueSum / ch.visits) : 0
+    value: ch.visits > 0 ? (ch.side === root.side ? ch.valueSum / ch.visits : -ch.valueSum / ch.visits) : 0,
+    repetitionPenalty: childPenalty(ch)
   }));
 
   // Safety: verify returned action is in legalActions(gs), not SWITCH_TURN if alternatives exist, and effective

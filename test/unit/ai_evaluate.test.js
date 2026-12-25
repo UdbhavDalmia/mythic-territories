@@ -80,7 +80,7 @@ describe('I1: shared/ai/evaluate.js', () => {
     const ex = explain(gs, 'snow', 'balanced');
     const score = evaluate(gs, 'snow', 'balanced');
     assert.equal(ex.terminal, false);
-    assert.equal(Object.keys(ex.terms).length, 7);
+    assert.equal(Object.keys(ex.terms).length, 8);
     assert.ok(Math.abs(ex.total - score) < 1e-12);
     const sumContrib = Object.values(ex.terms).reduce((s, t) => s + t.contribution, 0);
     assert.ok(Math.abs(sumContrib - ex.raw) < 1e-12);

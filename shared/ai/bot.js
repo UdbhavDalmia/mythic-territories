@@ -92,7 +92,8 @@ export function chooseAction(gs, opts = {}) {
       widening: levelCfg.widening,
       leafMode: rolloutFn ? 'rollout' : 'static',
       rollout: rolloutFn,
-      prevTree: opts.reuseTree ? cachedTree : null
+      prevTree: opts.reuseTree ? cachedTree : null,
+      history: Array.isArray(opts.history) ? opts.history : undefined
     });
     if (opts.reuseTree && res.tree) {
       cachedTree = res.tree;
