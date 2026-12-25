@@ -15,12 +15,12 @@ describe('Blood Wing Unit (ashBloodWing)', () => {
     assert.equal(getSynergyTier({ key: 'ashBloodWing' }), 'light');
     assert.ok(PASSIVE_DESCRIPTIONS.ashBloodWing);
     assert.deepEqual(PIECE_TYPES.ashBloodWing.stats, {
-      hp: 6,
+      hp: 6.5,
       def: 1,
       strength: 2,
       range: 1.5,
       agility: 2.6,
-      control: 0.3
+      control: 0.4
     });
     assert.ok(SHAPES.topLayout.some(([r, c, k]) => r === 2 && c === 8 && k === 'ashBloodWing'));
   });

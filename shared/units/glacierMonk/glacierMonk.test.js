@@ -18,7 +18,7 @@ describe('Glacier Monk Unit (snowGlacierMonk)', () => {
       strength: 2.5,
       range: 1.5,
       agility: 1.3,
-      control: 0.9
+      control: 0.7
     });
   });
 

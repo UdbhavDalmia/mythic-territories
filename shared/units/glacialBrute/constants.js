@@ -2,7 +2,7 @@
 export const GLACIAL_BRUTE_STATS = {
   key: "snowGlacialBrute",
   name: "Glacial Brute",
-  stats: { hp: 9.5, def: 2, strength: 3.5, range: 1.5, agility: 1.5, control: 0.7 },
+  stats: { hp: 9.5, def: 2, strength: 3, range: 1.5, agility: 1.5, control: 0.7 },
   ability: { name: "Chain of Death", key: "ChainOfDeath" },
   veteranAbility: {
     key: "ExecutionersChill",

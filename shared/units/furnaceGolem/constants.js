@@ -2,7 +2,7 @@
 export const FURNACE_GOLEM_STATS = {
   key: "ashFurnaceGolem",
   name: "Furnace Golem",
-  stats: { hp: 10, def: 2, strength: 1.5, range: 1.5, agility: 1.5, control: 0.6 },
+  stats: { hp: 10, def: 2, strength: 2, range: 1.5, agility: 1.5, control: 0.7 },
   ability: { name: "Furnace Beam", key: "FurnaceBeam" },
   veteranAbility: {
     key: "PressurizedCore",

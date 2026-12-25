@@ -2,7 +2,7 @@
 export const ASHBLADE_STATS = {
   key: "ashAshblade",
   name: "Ashblade",
-  stats: { hp: 6.5, def: 1, strength: 2, range: 1.5, agility: 2.5, control: 0.3 },
+  stats: { hp: 7, def: 1, strength: 2.5, range: 1.5, agility: 2.5, control: 0.5 },
   ability: null,
   veteranAbility: {
     key: "ExecutionersMomentum",

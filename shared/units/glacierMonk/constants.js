@@ -2,7 +2,7 @@
 export const GLACIER_MONK_STATS = {
   key: "snowGlacierMonk",
   name: "Glacier Monk",
-  stats: { hp: 6.5, def: 1.5, strength: 2.5, range: 1.5, agility: 1.3, control: 0.9 },
+  stats: { hp: 6.5, def: 1.5, strength: 2.5, range: 1.5, agility: 1.3, control: 0.7 },
   ability: { name: "Counter-Stance", key: "CounterStance" },
   veteranAbility: {
     key: "EnlightenedFocus",

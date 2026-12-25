@@ -3,7 +3,7 @@ export const FROST_LORD_STATS = {
   key: "snowFrostLord",
   name: "Frost Lord",
   stats: {
-    hp: 13,
+    hp: 12.5,
     def: 3,
     strength: 4.5,
     range: 1.5,

@@ -4,7 +4,7 @@
 export const YETI_STATS = {
   key: "snowYeti",
   name: "Yeti",
-  stats: { hp: 10, def: 3, strength: 3, range: 1.5, agility: 1.3, control: 0.6 },
+  stats: { hp: 10, def: 2.5, strength: 3, range: 1.5, agility: 1.3, control: 0.6 },
   ability: { name: "Ground Stomp", key: "GroundStomp" },
   veteranAbility: {
     key: "PermafrostPlating",

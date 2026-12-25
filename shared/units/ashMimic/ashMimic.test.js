@@ -20,7 +20,7 @@ describe('Ash Mimic Unit (ashAshMimic)', () => {
       strength: 2,
       range: 1.5,
       agility: 2.4,
-      control: 0.3
+      control: 0.5
     });
     assert.ok(SHAPES.topLayout.some(([r, c, k]) => r === 3 && c === 9 && k === 'ashAshMimic'));
   });

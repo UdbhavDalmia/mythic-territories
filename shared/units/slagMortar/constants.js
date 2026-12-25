@@ -2,7 +2,7 @@
 export const SLAG_MORTAR_STATS = {
   key: "ashSlagMortar",
   name: "Slag Mortar",
-  stats: { hp: 7, def: 1, strength: 2.0, range: 3.5, agility: 1.2, control: 0.5 },
+  stats: { hp: 7, def: 1, strength: 2.0, range: 3.5, agility: 1.2, control: 0.6 },
   ability: null,
   veteranAbility: {
     key: "HeavyPayload",

@@ -13,7 +13,7 @@ describe('Yeti Unit (snowYeti)', () => {
     assert.equal(PIECE_TYPES.snowYeti.name, 'Yeti');
     assert.deepEqual(PIECE_TYPES.snowYeti.stats, {
       hp: 10,
-      def: 3,
+      def: 2.5,
       strength: 3,
       range: 1.5,
       agility: 1.3,

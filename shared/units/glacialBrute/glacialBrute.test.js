@@ -13,7 +13,7 @@ describe('Glacial Brute Unit (snowGlacialBrute)', () => {
     assert.deepEqual(PIECE_TYPES.snowGlacialBrute.stats, {
       hp: 9.5,
       def: 2,
-      strength: 3.5,
+      strength: 3,
       range: 1.5,
       agility: 1.5,
       control: 0.7

@@ -15,12 +15,12 @@ describe('Ashblade Unit (ashAshblade)', () => {
     assert.equal(getSynergyTier({ key: 'ashAshblade' }), 'light');
     assert.equal(PIECE_TYPES.ashAshblade.ability, null);
     assert.deepEqual(PIECE_TYPES.ashAshblade.stats, {
-      hp: 6.5,
+      hp: 7,
       def: 1,
-      strength: 2,
+      strength: 2.5,
       range: 1.5,
       agility: 2.5,
-      control: 0.3
+      control: 0.5
     });
   });
 

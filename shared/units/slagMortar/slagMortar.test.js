@@ -21,7 +21,7 @@ describe('Slag Mortar Unit (ashSlagMortar)', () => {
       strength: 2.0,
       range: 3.5,
       agility: 1.2,
-      control: 0.5
+      control: 0.6
     });
     assert.ok(SHAPES.topLayout.some(([r, c, k]) => r === 2 && c === 9 && k === 'ashSlagMortar'));
   });
