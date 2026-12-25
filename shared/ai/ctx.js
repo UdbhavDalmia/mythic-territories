@@ -27,7 +27,7 @@ function computeRosterMaxEhp(layout) {
   let total = 0;
   for (let i = 0; i < layout.length; i++) {
     const key = layout[i][2];
-    const stats = UNIT_REGISTRY[key]?.stats;
+    const stats = C.PIECE_TYPES[key]?.stats;
     if (!stats) continue;
     const hp = stats.hp ?? 5;
     const def = stats.def ?? 0;
@@ -115,7 +115,7 @@ export function buildCtx(gs) {
     if (!alive(p)) continue;
     const team = p.team === 'snow' ? 'snow' : 'ash';
     const key = p.key;
-    const regStats = UNIT_REGISTRY[key]?.stats;
+    const regStats = C.PIECE_TYPES[key]?.stats;
 
     const maxHp = p.maxHp ?? regStats?.hp ?? 5;
     const hp = typeof p.currentHp === 'number' ? p.currentHp : maxHp;

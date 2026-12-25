@@ -87,6 +87,46 @@ describe('AI Engine Exactness (F1)', () => {
     assert.equal(tooClose.length, 0, 'ashSlagMortar must not have legal attacks within min range <= 1.5');
   });
 
+  it('filters out attack whose 0.7-radius occupyingPiece is blocked by LOS', () => {
+    const gs = baseState();
+    gs.currentTurn = 'ash';
+    const mimic = gs.pieces.find((p) => p && p.key === 'ashAshMimic');
+    const duelist = gs.pieces.find((p) => p && p.key === 'snowIcebladeDuelist');
+    const ravager = gs.pieces.find((p) => p && p.key === 'snowPermafrostRavager');
+    assert.ok(mimic && duelist && ravager);
+    // Ensure duelist precedes ravager in gs.pieces just like real init order
+    const di = gs.pieces.indexOf(duelist);
+    const ri = gs.pieces.indexOf(ravager);
+    assert.ok(di < ri, 'expected snowIcebladeDuelist before snowPermafrostRavager');
+    mimic.row = 6.9;
+    mimic.col = 3.64;
+    duelist.row = 7;
+    duelist.col = 2;
+    ravager.row = 6.55;
+    ravager.col = 2.61;
+    // Clear other pieces out of the way
+    for (const p of gs.pieces) {
+      if (p && p !== mimic && p !== duelist && p !== ravager && !p.isLeader) {
+        p.row = 0;
+        p.col = 0;
+        p.currentHp = 0;
+      }
+    }
+    bumpBoardVersion(gs);
+    invalidateStatCache(gs);
+    markVoronoiDirty(gs);
+
+    const acts = legalActions(gs);
+    const blocked = acts.find(
+      (a) =>
+        a.type === 'MOVE' &&
+        a.data.pieceId === mimic.id &&
+        Math.abs(a.data.r - 6.9) < 0.02 &&
+        Math.abs(a.data.c - 2.64) < 0.02
+    );
+    assert.equal(blocked, undefined, 'move onto ravager blocked by earlier 0.7-radius duelist LOS must be filtered');
+  });
+
   it('has 0 no-op legal actions in seeded approach-vs-random games (n=40)', () => {
     const alive = (p) => p && (typeof p.currentHp !== 'number' || p.currentHp > 0);
     let total = 0;

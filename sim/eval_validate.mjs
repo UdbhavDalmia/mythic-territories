@@ -21,7 +21,7 @@ import { buildCtx } from '../shared/ai/ctx.js';
 const __filename = fileURLToPath(import.meta.url);
 const NUM_WORKERS = Math.max(1, Math.min(Number(process.env.EVAL_WORKERS || os.cpus().length - 1 || 2), 8));
 const ROLLOUTS_PER_POS = 16;
-const MAX_ROLLOUT_PLIES = 120;
+const MAX_ROLLOUT_PLIES = 240;
 const PROFILES = ['balanced', 'aggressor', 'turtle'];
 const TERMS = [
   'leaderPressure',
@@ -197,24 +197,32 @@ function evalWorkerItem(pos) {
     }
   }
 
-  // 16 seeded rollouts (approach policy both sides, 120 plies max)
+  // 16 seeded rollouts (approach policy both sides, MAX_ROLLOUT_PLIES max)
   let snowWins = 0;
+  let terminalRollouts = 0;
+  let snowWinsTiebreak = 0;
   for (let r = 0; r < ROLLOUTS_PER_POS; r++) {
     const rand = seededRng(pos.seed * 1009 + pos.turn * 97 + r * 31);
     const sim = cloneForSearch(gs);
     let winner = null;
     for (let ply = 0; ply < MAX_ROLLOUT_PLIES; ply++) {
       const term = isTerminal(sim);
-      if (term.over) { winner = term.winner; break; }
+      if (term.over) { winner = term.winner; terminalRollouts++; break; }
       const acts = legalActions(sim);
       if (acts.length === 0) break;
       const a = approachAction(sim, acts, rand);
       applyAction(sim, a);
     }
-    if (winner === 'snow') snowWins += 1;
-    else if (winner === null) snowWins += 0.5;
+    if (winner === 'snow') { snowWins += 1; snowWinsTiebreak += 1; }
+    else if (winner === 'ash') { /* 0 */ }
+    else {
+      snowWins += 0.5;
+      const mDiff = simpleMaterial(sim, 'snow');
+      snowWinsTiebreak += mDiff > 0.5 ? 1 : (mDiff < -0.5 ? 0 : 0.5);
+    }
   }
   const snowShare = snowWins / ROLLOUTS_PER_POS;
+  const snowShareTb = snowWinsTiebreak / ROLLOUTS_PER_POS;
 
   const termContribs = {};
   const termZero = {};
@@ -227,6 +235,8 @@ function evalWorkerItem(pos) {
   return {
     mode: pos.mode,
     snowShare,
+    snowShareTb,
+    terminalRollouts,
     evalScores,
     evalUs,
     raw: balancedExplain?.raw ?? 0,
@@ -304,10 +314,13 @@ if (!isMainThread) {
   )).flat();
 
   const allShares = results.map((r) => r.snowShare);
+  const allSharesTb = results.map((r) => r.snowShareTb);
+  const termRate = (100 * results.reduce((s, r) => s + r.terminalRollouts, 0)) / (results.length * ROLLOUTS_PER_POS);
   const decisive = results.filter((r) => r.snowShare <= 0.25 || r.snowShare >= 0.75);
-  console.log(`Done in ${((Date.now() - t0) / 1000).toFixed(1)}s. Total=${results.length}, Decisive=${decisive.length}`);
+  const decisiveTb = results.filter((r) => r.snowShareTb <= 0.25 || r.snowShareTb >= 0.75);
+  console.log(`Done in ${((Date.now() - t0) / 1000).toFixed(1)}s. Total=${results.length}, Decisive(terminal)=${decisive.length}, Decisive(tiebreak)=${decisiveTb.length}, TerminalRolloutRate=${termRate.toFixed(1)}%`);
 
-  console.log('\n=== PROFILE RESULTS ===');
+  console.log('\n=== PROFILE RESULTS (PURE TERMINAL LABELS) ===');
   for (const prof of PROFILES) {
     const scores = results.map((r) => r.evalScores[prof]);
     const rho = spearman(scores, allShares);
@@ -320,6 +333,20 @@ if (!isMainThread) {
     const [lo, hi] = bootstrapCI(hits);
     const avgUs = results.reduce((s, r) => s + r.evalUs[prof], 0) / results.length;
     console.log(`${prof.padEnd(10)} n=${results.length} dec=${decisive.length} acc=${(acc * 100).toFixed(1)}% [${(lo * 100).toFixed(1)}%, ${(hi * 100).toFixed(1)}%]  spearman=${rho.toFixed(4)}  avgUs=${avgUs.toFixed(1)}`);
+  }
+
+  console.log('\n=== PROFILE RESULTS (WITH MATERIAL TIEBREAK AT 240 PLIES) ===');
+  for (const prof of PROFILES) {
+    const scores = results.map((r) => r.evalScores[prof]);
+    const rho = spearman(scores, allSharesTb);
+    const hits = decisiveTb.map((r) => {
+      const label = r.snowShareTb >= 0.75 ? 1 : -1;
+      const pred = r.evalScores[prof] >= 0 ? 1 : -1;
+      return pred === label ? 1 : 0;
+    });
+    const acc = hits.length ? hits.reduce((s, x) => s + x, 0) / hits.length : 0;
+    const [lo, hi] = bootstrapCI(hits);
+    console.log(`${prof.padEnd(10)} n=${results.length} dec=${decisiveTb.length} acc=${(acc * 100).toFixed(1)}% [${(lo * 100).toFixed(1)}%, ${(hi * 100).toFixed(1)}%]  spearman=${rho.toFixed(4)}`);
   }
 
   // Ablation on balanced

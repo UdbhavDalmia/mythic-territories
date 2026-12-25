@@ -429,12 +429,25 @@ export function legalActions(gs) {
         m.isIcyHighway ||
         (isIcyHighways && hasTerritory(gs.snowTerritory, `${p.row},${p.col}`) && hasTerritory(gs.snowTerritory, `${m.row},${m.col}`))
       );
-      const targetPiece = C.getPieceAt(m.row, m.col, gs.pieces);
-      if (targetPiece && targetPiece.team !== p.team && p.key === 'ashSlagMortar') {
-        const minR = (p.isVeteran || p.isVeteranHeavyPayload) ? 1.2 : 1.5;
-        if (Math.hypot(targetPiece.row - p.row, targetPiece.col - p.col) <= minR) continue;
+      const targetPiece = pieces.find(
+        (other) => other && other.id !== p.id && alive(other) && Math.hypot(other.col - m.col, other.row - m.row) < 0.7
+      );
+      if (targetPiece && targetPiece.team === p.team) continue;
+      if (targetPiece && targetPiece.team !== p.team) {
+        if (p.key === 'ashSlagMortar') {
+          const minR = (p.isVeteran || p.isVeteranHeavyPayload) ? 1.2 : 1.5;
+          if (Math.hypot(targetPiece.row - p.row, targetPiece.col - p.col) <= minR) continue;
+        }
+        if (!isHighway) {
+          const los = C.hasLineOfSight(p.row, p.col, targetPiece.row, targetPiece.col, gs, {
+            ignoredPieceId: p.id,
+            targetPieceId: targetPiece.id
+          });
+          if (!los.hasLos) continue;
+        }
+      } else if (isEmptyMoveBlocked(p, m.row, m.col, isHighway, gs)) {
+        continue;
       }
-      if (!targetPiece && isEmptyMoveBlocked(p, m.row, m.col, isHighway, gs)) continue;
       actions.push({ type: 'MOVE', data: { pieceId: p.id, r: m.row, c: m.col, isHighway } });
     }
 
