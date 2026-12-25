@@ -6,6 +6,7 @@
 
 const BALANCED_WEIGHTS = Object.freeze({
   leaderPressure: 0.8,
+  leaderDanger: 0.7,
   materialEHP: 2.0,
   abilityReadiness: 0.1,
   territory: 0.15,

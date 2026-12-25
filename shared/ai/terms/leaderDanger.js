@@ -1,0 +1,76 @@
+/**
+ * shared/ai/terms/leaderDanger.js
+ *
+ * Evaluates Leader safety for each team from EvalCtx only ("higher = safer for team").
+ * Combines:
+ *   1. Sum of enemy dmgFrac against our Leader within (agi + reach).
+ *   2. Whether our Leader has at least one adjacent escape tile outside all enemy reach.
+ *
+ * Pure: reads only `ctx`, no hardcoded unit keys.
+ */
+
+export const name = 'leaderDanger';
+
+const clamp01 = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
+
+const DIRS = [
+  [-1, -1], [-1, 0], [-1, 1],
+  [0, -1],           [0, 1],
+  [1, -1],  [1, 0],  [1, 1]
+];
+
+function hasEscapeTile(leader, enemies, ctx) {
+  const lr = leader.row;
+  const lc = leader.col;
+  for (let d = 0; d < DIRS.length; d++) {
+    const r = Math.round(lr + DIRS[d][0]);
+    const c = Math.round(lc + DIRS[d][1]);
+    if (r < 0 || r > 9 || c < 0 || c > 9) continue;
+    let safe = true;
+    for (let k = 0; k < enemies.length; k++) {
+      const e = ctx.units[enemies[k]];
+      if (Math.hypot(e.row - r, e.col - c) <= e.reach) {
+        safe = false;
+        break;
+      }
+    }
+    if (safe) return true;
+  }
+  return false;
+}
+
+function teamScore(ctx, team, enemyTeam) {
+  const leaderIdx = ctx.leaders[team];
+  if (leaderIdx < 0) return 0;
+  const leader = ctx.units[leaderIdx];
+  const enemies = ctx.byTeam[enemyTeam];
+  if (enemies.length === 0) return 1;
+
+  let incomingDmgFrac = 0;
+  let nearestProx = 0;
+  for (let k = 0; k < enemies.length; k++) {
+    const ei = enemies[k];
+    const e = ctx.units[ei];
+    const threatRadius = (e.agi || 0) + (e.reach || 0);
+    const d = ctx.dist(ei, leaderIdx);
+    if (d <= threatRadius) {
+      incomingDmgFrac += ctx.dmgFrac(ei, leaderIdx);
+      nearestProx = 1;
+    } else {
+      const gap = d - threatRadius;
+      const prox = 1 / (1 + gap / 3);
+      if (prox > nearestProx) nearestProx = prox;
+    }
+  }
+
+  const trappedPenalty = hasEscapeTile(leader, enemies, ctx) ? 0 : 0.25;
+  const danger = clamp01(incomingDmgFrac * 0.55 + nearestProx * 0.20 + trappedPenalty);
+  return clamp01(1 - danger);
+}
+
+export function term(ctx) {
+  return {
+    snow: teamScore(ctx, 'snow', 'ash'),
+    ash: teamScore(ctx, 'ash', 'snow')
+  };
+}
