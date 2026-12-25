@@ -6,6 +6,17 @@ import { ensureSpatialGrid, invalidateStatCache, markVoronoiDirty } from "./stat
 
 export { applyShieldAbsorption, applyAbilityDamage };
 
+export function updateBoardMap(gs) {
+  if (!gs || !gs.pieces) return;
+  const board = {};
+  for (const piece of gs.pieces) {
+    if (!piece || !piece.row || !piece.col) continue;
+    const key = `${piece.row},${piece.col}`;
+    board[key] = piece;
+  }
+  gs.boardMap = board;
+}
+
 registerStatHelpers({
   getEffectiveDefense: (piece, gs) => getEffectiveDefense(piece, gs),
   getEffectiveStrength: (piece, gs, opponent) => getEffectiveStrength(piece, gs, opponent)
@@ -758,7 +769,7 @@ export function getPieceMoveRadius(piece, gameState) {
   }
 
   if (gameState?.pendingHitAndRun?.pieceId === piece.id) {
-    return gameState.pendingHitAndRun.maxDist ?? 1.05;
+    return gameState.pendingHitAndRun.maxDist ?? 1.5;
   }
 
   if (gameState?.testMode) {
@@ -839,7 +850,7 @@ export function getValidMoves(piece, gameState, options = {}) {
   const spatial = ensureSpatialGrid(gameState);
   const moveRadius = getPieceMoveRadius(piece, gameState);
 
-  const pendingHR = gameState?.pendingHitAndRun?.pieceId === piece.id ? (gameState.pendingHitAndRun.maxDist ?? 1.05) : -1;
+  const pendingHR = gameState?.pendingHitAndRun?.pieceId === piece.id ? (gameState.pendingHitAndRun.maxDist ?? 1.5) : -1;
   const isRanged = C.isRangedAttacker(piece);
   const mortarMinR = piece.key === "ashSlagMortar"
     ? ((piece.isVeteran || piece.isVeteranHeavyPayload) ? 1.2 : 1.5)
@@ -968,12 +979,12 @@ export function getValidMoves(piece, gameState, options = {}) {
   };
 
   if (gameState?.pendingHitAndRun?.pieceId === piece.id) {
-    const maxDist = gameState.pendingHitAndRun.maxDist ?? 1.05;
+    const maxDist = gameState.pendingHitAndRun.maxDist ?? 1.5;
     const stepMoves = [];
     for (let r = Math.max(0, Math.floor(piece.row - maxDist)); r <= Math.min(C.ROWS - 1, Math.ceil(piece.row + maxDist)); r++) {
       for (let c = Math.max(0, Math.floor(piece.col - maxDist)); c <= Math.min(C.COLS - 1, Math.ceil(piece.col + maxDist)); c++) {
         if (r === piece.row && c === piece.col) continue;
-        if (Math.hypot(r - piece.row, c - piece.col) > maxDist) continue;
+        if (Math.hypot(r - piece.row, c - piece.col) > maxDist + 0.35) continue;
         if (!isFree(r, c) || getCellPiece(r, c)) continue;
         const los = C.hasLineOfSight(piece.row, piece.col, r, c, gameState, { ignoredPieceId: piece.id, spatial });
         if (los.hasLos) stepMoves.push({ row: r, col: c, isHitAndRunReposition: true });

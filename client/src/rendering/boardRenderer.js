@@ -1569,21 +1569,25 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
           const sideNy = side === 0 ? nyAsh : nyFrost;
           const isFire = side === 0;
 
-          for (let i = 0; i < 12; i++) {
-            const t = (i + 0.5) / 12;
+          for (let i = 0; i < 14; i++) {
+            const seed = i * 1.9 + fIdx * 3.1 + (isFire ? 0.4 : 2.3);
+            const cycle = ((animTime * (isFire ? 1.55 : 1.2) + i * 0.37 + fIdx * 0.61) % 1);
+            const t = (i + 0.5) / 14 + Math.sin(animTime * 0.9 + seed) * 0.03;
             const baseLX = x1 + t * dx;
             const baseLY = y1 + t * dy;
-            const phase = animTime * (isFire ? 0.012 : 0.010) + i * (isFire ? 1.7 : 2.1) + fIdx * (isFire ? 1 : 0.5);
-            const dist = 3 + Math.sin(phase) * 5 + (isFire ? Math.sin(phase * 2.3) * 2.5 : Math.cos(phase * 1.9) * 2.5);
-            const jitter = isFire ? Math.cos(phase * 1.8) * 2.5 : Math.sin(phase * 2.1) * 2.5;
-            const fx = baseLX + sideNx * dist + ux * jitter;
-            const fy = baseLY + sideNy * dist + uy * jitter;
-            const size = isFire ? (1.4 + 0.9 * Math.abs(Math.sin(phase))) : (1.3 + 0.8 * Math.abs(Math.cos(phase)));
-            const alpha = isFire ? (0.65 + 0.35 * Math.sin(phase * 1.5)) : (0.60 + 0.40 * Math.cos(phase * 1.4));
+            const outward = (isFire ? 2 : 1.5) + cycle * (isFire ? 14 : 11);
+            const tangent = Math.sin(cycle * Math.PI * 2 + seed) * (isFire ? 5.5 : 4.0);
+            const fx = baseLX + sideNx * outward + ux * tangent;
+            const fy = baseLY + sideNy * outward + uy * tangent;
+            const lifeFade = Math.sin(cycle * Math.PI);
+            const size = (isFire ? 1.6 : 1.4) + (isFire ? 1.6 : 1.3) * lifeFade;
+            const alpha = (0.25 + 0.75 * lifeFade) * (0.75 + 0.25 * Math.sin(animTime * 4.5 + seed));
 
-            ctx.fillStyle = isFire ? (i % 2 === 0 ? `rgba(255, 69, 0, ${alpha})` : `rgba(255, 180, 40, ${alpha})`) : (i % 2 === 0 ? `rgba(224, 242, 254, ${alpha})` : `rgba(56, 189, 248, ${alpha})`);
-            ctx.shadowColor = isFire ? '#ff4500' : '#38bdf8';
-            ctx.shadowBlur = 6;
+            ctx.fillStyle = isFire
+              ? (i % 3 === 0 ? `rgba(255, 240, 150, ${alpha})` : i % 2 === 0 ? `rgba(255, 90, 20, ${alpha})` : `rgba(255, 175, 45, ${alpha})`)
+              : (i % 3 === 0 ? `rgba(255, 255, 255, ${alpha})` : i % 2 === 0 ? `rgba(186, 230, 253, ${alpha})` : `rgba(56, 189, 248, ${alpha})`);
+            ctx.shadowColor = isFire ? '#ff5a14' : '#38bdf8';
+            ctx.shadowBlur = isFire ? 9 : 8;
             ctx.beginPath();
             ctx.arc(fx, fy, size, 0, Math.PI * 2);
             ctx.fill();

@@ -188,7 +188,7 @@ describe('Snow Team Deep Polish & Balance Regression Suite', () => {
     const turnEndedOnAttack = Logic.movePiece(duelist, 4, 5, false, gs);
     assert.equal(turnEndedOnAttack, false);
     assert.equal(gs.pendingHitAndRun?.pieceId, duelist.id);
-    assert.equal(Utils.getPieceMoveRadius(duelist, gs), 1.05, 'getPieceMoveRadius tightens to Hit & Run maxDist');
+    assert.equal(Utils.getPieceMoveRadius(duelist, gs), 1.5, 'getPieceMoveRadius tightens to Hit & Run maxDist');
     const repos = Utils.getValidMoves(duelist, gs);
     assert.ok(repos.length > 0 && repos.every((m) => m.isHitAndRunReposition));
     const endFromMove = Logic.movePiece(duelist, repos[0].row, repos[0].col, false, gs);

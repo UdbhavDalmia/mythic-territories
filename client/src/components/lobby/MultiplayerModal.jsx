@@ -418,8 +418,8 @@ function MultiplayerModal({
                 )}
               </div>
             )}
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

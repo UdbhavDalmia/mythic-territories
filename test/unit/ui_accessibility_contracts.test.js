@@ -135,12 +135,12 @@ describe('UI contract: controls, keyboard access, and touch sizing', () => {
     assert.match(css, /\.game-screen \.action-btn:disabled/);
   });
 
-  test('Ancient Trials remains unavailable in the player-facing mode selector', () => {
+  test('Ancient Trials launches local AI mode in the player-facing mode selector', () => {
     const source = read('client/src/components/lobby/ModeSelectModal.jsx');
     const ancient = source.slice(source.indexOf('Ancient Trials'));
-    assert.match(ancient, /disabled=\{true\}/);
-    assert.match(ancient, /Coming soon/);
-    assert.doesNotMatch(ancient.slice(0, 900), /onClick=/);
+    assert.match(ancient, /navigateTo\('GAME', \{ mode: 'local', ai: '1' \}\)/);
+    assert.match(ancient, /Available/);
+    assert.doesNotMatch(ancient.slice(0, 900), /disabled=\{true\}/);
   });
 
   test('tooltip markup is sanitized before injection', () => {

@@ -828,8 +828,8 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
     if (gs.pendingHitAndRun.pieceId !== piece.id) {
       return false;
     }
-    const maxDist = gs.pendingHitAndRun.maxDist ?? 1.05;
-    if (Math.hypot(targetRow - startRow, targetCol - startCol) > maxDist + 0.08) {
+    const maxDist = gs.pendingHitAndRun.maxDist ?? 1.5;
+    if (Math.hypot(targetRow - startRow, targetCol - startCol) > maxDist + 0.35) {
       return false;
     }
   }
@@ -906,7 +906,7 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
         !gs.gameOver &&
         (piece.currentHp === undefined || piece.currentHp > 0)
       ) {
-        const maxDist = (piece.isVeteran || piece.isVeteranExecutionersMomentum) ? 2.55 : 1.55;
+        const maxDist = (piece.isVeteran || piece.isVeteranExecutionersMomentum) ? 3.0 : 2.0;
         const prevPending = gs.pendingHitAndRun;
         gs.pendingHitAndRun = { pieceId: piece.id, team: piece.team, maxDist };
         const disengageMoves = getValidMoves(piece, gs);
@@ -1382,7 +1382,7 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
     !gs.gameOver &&
     (piece.currentHp === undefined || piece.currentHp > 0)
   ) {
-    const maxDist = (piece.isVeteran || piece.isVeteranWintersEdge) ? 1.55 : 1.05;
+    const maxDist = (piece.isVeteran || piece.isVeteranWintersEdge) ? 2.0 : 1.5;
     const prevPending = gs.pendingHitAndRun;
     gs.pendingHitAndRun = { pieceId: piece.id, team: piece.team, maxDist };
     const repositionMoves = getValidMoves(piece, gs);

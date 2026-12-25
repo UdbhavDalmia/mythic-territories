@@ -12,8 +12,11 @@ export async function loadUnitEffects() {
   if (unitEffectsModule) return unitEffectsModule;
   if (!unitEffectsPromise) {
     unitEffectsPromise = import('./unitEffects.js')
-      .then(m => {
+      .then(async (m) => {
         unitEffectsModule = m;
+        if (typeof m.loadUnitEffects === 'function') {
+          await m.loadUnitEffects().catch(() => null);
+        }
         return m;
       })
       .catch(() => {
@@ -22,6 +25,11 @@ export async function loadUnitEffects() {
       });
   }
   return unitEffectsPromise;
+}
+
+// Preload all unit ability VFX eagerly in the browser so first cast never drops visuals
+if (typeof window !== 'undefined') {
+  loadUnitEffects().catch(() => null);
 }
 
 // SECTION: ANIMATED UNITS PRELOAD
