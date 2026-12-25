@@ -10,7 +10,7 @@
  */
 
 import * as C from '../constants.js';
-import { getEffectiveDefense } from '../utils.js';
+import { getEffectiveDefense, getEffectiveStrength } from '../utils.js';
 import { cloneForSearch, legalActions, applyAction, isTerminal } from './engine.js';
 import { evaluate } from './evaluate.js';
 
@@ -101,12 +101,17 @@ function pickRolloutAction(gs, acts, rand) {
     return best;
   }
 
+  // Build fast piece lookups once per ply (alive enemies + id -> piece)
+  const byId = Object.create(null);
+  const enemies = [];
   let enemyLeader = null;
   for (let i = 0; i < pieces.length; i++) {
     const p = pieces[i];
-    if (alive(p) && p.team !== side && isLeader(p)) {
-      enemyLeader = p;
-      break;
+    if (!alive(p)) continue;
+    byId[p.id] = p;
+    if (p.team !== side) {
+      enemies.push(p);
+      if (!enemyLeader && isLeader(p)) enemyLeader = p;
     }
   }
 
@@ -116,23 +121,46 @@ function pickRolloutAction(gs, acts, rand) {
   const moves = [];
   const moveWeights = [];
 
+  let bestKill = null;
+  let bestKillScore = -Infinity;
+
   for (let i = 0; i < pool.length; i++) {
     const a = pool[i];
     if (a.type === 'MOVE') {
-      const def = findOccupyingEnemy(gs, a.data.r, a.data.c, side);
+      const r = a.data.r;
+      const c = a.data.c;
+      let def = null;
+      for (let eIdx = 0; eIdx < enemies.length; eIdx++) {
+        const e = enemies[eIdx];
+        const dr = e.row - r;
+        if (dr > 0.7 || dr < -0.7) continue;
+        const dc = e.col - c;
+        if (dc > 0.7 || dc < -0.7) continue;
+        if (dr * dr + dc * dc < 0.49) { def = e; break; }
+      }
       if (def) {
+        const attacker = byId[a.data.pieceId];
         const hp = typeof def.currentHp === 'number' ? def.currentHp : (def.maxHp ?? 5);
-        const effDef = getEffectiveDefense(def, gs);
+        const effDef = typeof def.def === 'number' ? def.def : 0;
+        const effStr = attacker && typeof attacker.strength === 'number' ? attacker.strength : 2;
+        const estDmg = Math.max(0.5, effStr - effDef * 0.5);
+        const isKill = estDmg >= hp;
+        const defIsLeader = isLeader(def);
+        if (isKill) {
+          const ks = defIsLeader ? 100 : (10 + hp);
+          if (ks > bestKillScore) { bestKillScore = ks; bestKill = a; }
+        }
         const ehp = Math.max(0.5, hp * (effDef + 6) / 6);
-        // Prefer lowest-EHP targets and heavily prefer enemy Leader
-        const w = (10 / ehp) + (isLeader(def) ? 12 : 0);
+        // Strongly prefer kills, Leader attacks, and lowest-EHP targets
+        const w = (10 / ehp) + (defIsLeader ? 18 : 0) + (isKill ? 25 : 0);
         attacks.push(a);
         atkWeights.push(w);
       } else {
         let w = 1;
         if (enemyLeader) {
-          const d = Math.hypot(a.data.r - enemyLeader.row, a.data.c - enemyLeader.col);
-          w = 1 / (1 + d * 0.5);
+          const dr = r - enemyLeader.row;
+          const dc = c - enemyLeader.col;
+          w = 1 / (1 + (dr * dr + dc * dc) * 0.2);
         }
         moves.push(a);
         moveWeights.push(w);
@@ -142,11 +170,14 @@ function pickRolloutAction(gs, acts, rand) {
     }
   }
 
-  // Tiered fast policy: attacks > ready abilities (35% chance) > approach moves > fallback
-  if (attacks.length > 0 && (abilities.length === 0 || rand() < 0.8)) {
+  // Always take a likely killing blow immediately in rollouts for sharper tactical signal
+  if (bestKill) return bestKill;
+
+  // Tiered fast policy: attacks (85%) > ready abilities (35%) > approach moves > fallback
+  if (attacks.length > 0 && (abilities.length === 0 || rand() < 0.85)) {
     return pickWeighted(attacks, atkWeights, rand);
   }
-  if (abilities.length > 0 && rand() < 0.5) {
+  if (abilities.length > 0 && rand() < 0.35) {
     return abilities[Math.floor(rand() * abilities.length)];
   }
   if (moves.length > 0) {

@@ -30,7 +30,7 @@ import { applyShieldAbsorption } from '../combatHelpers.js';
 import { getAbilityModel } from './abilityModels.js';
 import { selectCandidates } from './select.js';
 
-const nowMs = () => Number(process.hrtime.bigint()) / 1e6;
+const nowMs = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
 
 const isLeader = (p) =>
   Boolean(p && (p.isLeader === true || (typeof p.key === 'string' && (p.key.includes('Lord') || p.key.includes('Tyrant')))));
@@ -134,30 +134,36 @@ function buildScoringContext(gs, side) {
     }
   }
 
-  // Precompute dmg[attackerId][defenderId] once per call.
+  // Lazy-memoized dmg[attackerId][defenderId] per call: computes computeCombatDamage
+  // + applyShieldAbsorption only for pairs actually queried instead of all ~200 pairs.
   const dmgTable = new Map(); // attackerId -> Map(defenderId -> { dmg, isFatal })
-  for (let i = 0; i < alivePieces.length; i++) {
-    const atk = alivePieces[i];
-    const row = new Map();
-    for (let j = 0; j < alivePieces.length; j++) {
-      const def = alivePieces[j];
-      if (atk.team === def.team) continue;
-      if (invuln.has(def.id)) {
-        row.set(def.id, { dmg: 0, isFatal: false });
-        continue;
-      }
-      const raw = computeCombatDamage(atk, def, gs);
-      const { remainingDmg } = applyShieldAbsorption(def, raw, gs, { mutate: false });
-      const dHp = hpMap.get(def.id);
-      row.set(def.id, { dmg: remainingDmg, isFatal: remainingDmg >= dHp });
-    }
-    dmgTable.set(atk.id, row);
-  }
-
   const getDmg = (atkId, defId) => {
-    const row = dmgTable.get(atkId);
-    if (!row) return { dmg: 0, isFatal: false };
-    return row.get(defId) || { dmg: 0, isFatal: false };
+    let row = dmgTable.get(atkId);
+    if (row) {
+      const cached = row.get(defId);
+      if (cached) return cached;
+    } else {
+      row = new Map();
+      dmgTable.set(atkId, row);
+    }
+    const atk = pieceById.get(atkId);
+    const def = pieceById.get(defId);
+    if (!atk || !def || atk.team === def.team) {
+      const zero = { dmg: 0, isFatal: false };
+      row.set(defId, zero);
+      return zero;
+    }
+    if (invuln.has(defId)) {
+      const zero = { dmg: 0, isFatal: false };
+      row.set(defId, zero);
+      return zero;
+    }
+    const raw = computeCombatDamage(atk, def, gs);
+    const { remainingDmg } = applyShieldAbsorption(def, raw, gs, { mutate: false });
+    const dHp = hpMap.get(defId);
+    const entry = { dmg: remainingDmg, isFatal: remainingDmg >= dHp };
+    row.set(defId, entry);
+    return entry;
   };
 
   const canReach = (e, targetR, targetC) => {
@@ -599,28 +605,45 @@ function scoreMove(gs, side, action, ctx) {
   }
 
   // Empty-square move: skip damage lookup entirely.
-  const shrine = C.SHAPES.shrineArea.some(([sr, sc]) => Math.hypot(sc - c, sr - r) <= 0.5);
+  let shrine = false;
+  if (r >= 3.5 && r <= 5.5 && c >= 3.5 && c <= 5.5) {
+    const sa = C.SHAPES.shrineArea;
+    for (let si = 0; si < sa.length; si++) {
+      const dr = sa[si][0] - r;
+      const dc = sa[si][1] - c;
+      if (dr * dr + dc * dc <= 0.25) { shrine = true; break; }
+    }
+  }
   if (shrine) score += W.shrine;
 
   let attackNext = false;
-  let bestDist = Infinity;
+  let bestDistSq = Infinity;
   let kite = false;
   const pMove = ctx.moveRad.get(p.id) || 0;
+  const pMoveThreshSq = (pMove + 0.01) * (pMove + 0.01);
   const pRng = ctx.ranged.get(p.id);
   const pAtk = ctx.atkRad.get(p.id) || pMove;
+  const pAtkSq = pAtk * pAtk;
   const enemies = ctx.enemies;
   let reach = 0;
 
   for (let i = 0; i < enemies.length; i++) {
     const e = enemies[i];
-    const d = dist(r, c, e.row, e.col);
-    if (d < bestDist) bestDist = d;
-    if (d <= pMove + 0.01 || (pRng && d <= pAtk)) attackNext = true;
+    const dr = r - e.row;
+    const dc = c - e.col;
+    const dSq = dr * dr + dc * dc;
+    if (dSq < bestDistSq) bestDistSq = dSq;
+    if (dSq <= pMoveThreshSq || (pRng && dSq <= pAtkSq)) attackNext = true;
     const eMove = ctx.moveRad.get(e.id) || 0;
-    if (pRng && !ctx.ranged.get(e.id) && d <= pAtk && d > eMove + 0.4) kite = true;
-    if (d <= eMove + 0.01) reach++;
+    const eReach = eMove + 0.4;
+    if (pRng && !ctx.ranged.get(e.id) && dSq <= pAtkSq && dSq > eReach * eReach) kite = true;
+    const eMoveT = eMove + 0.01;
+    if (dSq <= eMoveT * eMoveT) reach++;
   }
-  if (attackNext) score += W.attackNext * (0.5 + 0.5 * Math.max(0, 1 - Math.min(bestDist, 4) / 4));
+  if (attackNext) {
+    const bestDist = Math.sqrt(bestDistSq);
+    score += W.attackNext * (0.5 + 0.5 * Math.max(0, 1 - Math.min(bestDist, 4) / 4));
+  }
   if (kite) score += W.kite;
   score -= W.enemyReachPen * Math.min(reach, 3);
 

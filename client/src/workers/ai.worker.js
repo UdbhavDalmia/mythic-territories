@@ -19,7 +19,8 @@ if (typeof self !== 'undefined') {
         level: cfg.level || 'normal',
         personality: cfg.personality || 'balanced',
         timeMs: typeof cfg.timeMs === 'number' ? cfg.timeMs : 1500,
-        seed: typeof cfg.seed === 'number' ? cfg.seed : (requestId || 1)
+        seed: typeof cfg.seed === 'number' ? cfg.seed : (requestId || 1),
+        reuseTree: true
       });
       self.postMessage({ requestId, bestAction: action, info });
     } catch (err) {

@@ -5,13 +5,13 @@
  */
 
 const BALANCED_WEIGHTS = Object.freeze({
-  leaderPressure: 1.0,
-  materialEHP: 1.0,
-  abilityReadiness: 0.4,
-  territory: 0.4,
-  shrineAscension: 0.2,
-  exposure: 0.5,
-  formation: 0.2
+  leaderPressure: 0.8,
+  materialEHP: 2.0,
+  abilityReadiness: 0.1,
+  territory: 0.15,
+  shrineAscension: 0.05,
+  exposure: 0.6,
+  formation: 0.5
 });
 
 export const PROFILES = Object.freeze({

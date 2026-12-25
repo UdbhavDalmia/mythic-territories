@@ -4,18 +4,24 @@
  * Production AI bot entry point. Implements BOT INTERFACE:
  *   chooseAction(gs, opts) -> { action, info: { ms, iterations, note? } }
  *
- * Currently a deterministic STUB using the approach policy (attack, then
- * ability, then move toward enemy Leader). Never mutates `gs`, never returns
- * SWITCH_TURN when another legal action exists.
+ * Assembles:
+ *   - LEVELS / resolveBudget from ./levels.js
+ *   - PROFILES from ./profiles.js
+ *   - rollout from ./rollout.js
+ *   - search from ./mcts.js
+ *
+ * Pure and deterministic for the same (gs, opts). Never mutates `gs`,
+ * never returns SWITCH_TURN when another legal action exists, and catches
+ * internal errors with a safe legal fallback.
  */
 
-import * as C from '../constants.js';
 import { legalActions } from './engine.js';
+import { LEVELS, resolveBudget } from './levels.js';
+import { PROFILES } from './profiles.js';
+import { rollout } from './rollout.js';
+import { search } from './mcts.js';
 
 const nowMs = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
-const alive = (p) => p && (typeof p.currentHp !== 'number' || p.currentHp > 0);
-const isLeader = (p) =>
-  Boolean(p && (p.isLeader === true || (typeof p.key === 'string' && (p.key.includes('Lord') || p.key.includes('Tyrant')))));
 
 function seededRng(seed) {
   let a = (seed ?? 1) >>> 0;
@@ -28,66 +34,108 @@ function seededRng(seed) {
   };
 }
 
+const PERSONALITY_CPUCT_MULT = Object.freeze({
+  balanced: 1.0,
+  aggressor: 0.9,
+  turtle: 1.1
+});
+
+// Single-slot per-worker subtree cache (used only when opts.reuseTree === true)
+let cachedTree = null;
+
 export function chooseAction(gs, opts = {}) {
   const t0 = nowMs();
-  const rawActs = legalActions(gs);
+  let rawActs;
+  try {
+    rawActs = legalActions(gs);
+  } catch {
+    return { action: null, info: { ms: nowMs() - t0, iterations: 0, note: 'legal-actions-error' } };
+  }
   if (!rawActs || rawActs.length === 0) {
     return { action: null, info: { ms: nowMs() - t0, iterations: 0, note: 'no-legal-actions' } };
   }
 
-  // Never use SWITCH_TURN if any other legal action exists.
-  const nonSwitch = rawActs.filter((a) => a.type !== 'SWITCH_TURN');
-  const acts = nonSwitch.length > 0 ? nonSwitch : rawActs;
+  const nonSwitch = rawActs.filter((a) => a && a.type !== 'SWITCH_TURN');
+  const fallback = nonSwitch[0] || rawActs[0] || null;
 
-  const rng = seededRng(opts.seed ?? 1);
-  const side = gs.currentTurn;
-  const pieces = gs.pieces || [];
+  const levelName = LEVELS[opts.level] ? opts.level : 'normal';
+  const levelCfg = LEVELS[levelName];
+  const personality = PROFILES[opts.personality] ? opts.personality : 'balanced';
+  const budgetCap = resolveBudget(levelName, gs);
+  const timeMs = typeof opts.timeMs === 'number' && opts.timeMs > 0
+    ? Math.min(opts.timeMs, budgetCap)
+    : budgetCap;
+  const maxIterations = typeof opts.maxIterations === 'number' && opts.maxIterations > 0
+    ? opts.maxIterations
+    : levelCfg.maxIterations;
+  const seed = typeof opts.seed === 'number' ? opts.seed : 1;
+  const rng = typeof opts.rng === 'function' ? opts.rng : seededRng(seed);
 
-  const attacks = [];
-  const abilities = [];
-  const moves = [];
-  for (let i = 0; i < acts.length; i++) {
-    const a = acts[i];
-    if (a.type === 'MOVE') {
-      const def = C.getPieceAt(a.data?.r, a.data?.c, pieces);
-      if (def && alive(def) && def.team !== side) attacks.push(a);
-      else moves.push(a);
-    } else if (a.type === 'ABILITY' || a.type === 'COMPOSITE') {
-      abilities.push(a);
+  try {
+    const rolloutFn = levelCfg.leafMode === 'rollout' && levelCfg.rolloutDepth > 0
+      ? (state, side) => rollout(state, {
+          team: side,
+          depth: levelCfg.rolloutDepth,
+          rng,
+          profile: personality
+        })
+      : null;
+
+    const cPuct = levelCfg.cPuct * (PERSONALITY_CPUCT_MULT[personality] || 1.0);
+    const res = search(gs, {
+      team: gs.currentTurn,
+      profile: personality,
+      timeMs,
+      maxIterations,
+      seed,
+      cPuct,
+      widening: levelCfg.widening,
+      leafMode: rolloutFn ? 'rollout' : 'static',
+      rollout: rolloutFn,
+      prevTree: opts.reuseTree ? cachedTree : null
+    });
+    if (opts.reuseTree && res.tree) {
+      cachedTree = res.tree;
     }
-  }
 
-  let action;
-  let note;
-  if (attacks.length > 0) {
-    action = attacks[Math.floor(rng() * attacks.length)];
-    note = 'stub-attack';
-  } else if (abilities.length > 0 && rng() < 0.3) {
-    action = abilities[Math.floor(rng() * abilities.length)];
-    note = 'stub-ability';
-  } else {
-    const enemyLeader = pieces.find((p) => alive(p) && p.team !== side && isLeader(p));
-    if (moves.length > 0 && enemyLeader) {
-      let best = moves[0];
-      let bestDist = Infinity;
-      for (let i = 0; i < moves.length; i++) {
-        const m = moves[i];
-        const d = Math.hypot(m.data.r - enemyLeader.row, m.data.c - enemyLeader.col);
-        if (d < bestDist) {
-          bestDist = d;
-          best = m;
+    let chosen = res.action;
+    // Optional seeded noise on Easy/Normal among top searched root children
+    if (levelCfg.noise > 0 && Array.isArray(res.stats?.top) && res.stats.top.length > 1) {
+      let bestScore = -Infinity;
+      for (let i = 0; i < res.stats.top.length; i++) {
+        const entry = res.stats.top[i];
+        if (!entry?.action || (entry.action.type === 'SWITCH_TURN' && nonSwitch.length > 0)) continue;
+        const noisy = entry.value + (rng() * 2 - 1) * levelCfg.noise;
+        if (noisy > bestScore) {
+          bestScore = noisy;
+          chosen = entry.action;
         }
       }
-      action = best;
-      note = 'stub-approach';
-    } else {
-      action = acts[Math.floor(rng() * acts.length)];
-      note = 'stub-fallback';
     }
-  }
 
-  return {
-    action,
-    info: { ms: nowMs() - t0, iterations: 1, note }
-  };
+    const action = chosen && (chosen.type !== 'SWITCH_TURN' || nonSwitch.length === 0)
+      ? chosen
+      : fallback;
+
+    return {
+      action,
+      info: {
+        ms: nowMs() - t0,
+        iterations: res.stats?.iterations ?? 0,
+        nodes: res.stats?.nodes ?? 0,
+        depthAvg: res.stats?.depthAvg ?? 0,
+        rootValue: res.stats?.rootValue ?? 0,
+        note: `mcts-${levelName}-${personality}-${rolloutFn ? `r${levelCfg.rolloutDepth}` : 'static'}${res.stats?.reused ? '-reused' : ''}`
+      }
+    };
+  } catch (err) {
+    return {
+      action: fallback,
+      info: {
+        ms: nowMs() - t0,
+        iterations: 0,
+        note: `error-fallback: ${err?.message || 'unknown'}`
+      }
+    };
+  }
 }
