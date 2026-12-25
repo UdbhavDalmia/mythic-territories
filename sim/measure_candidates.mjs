@@ -21,6 +21,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import * as Logic from '../shared/logic.js';
@@ -105,6 +106,8 @@ function parseMoveSig(sig) {
 
 const data = JSON.parse(fs.readFileSync(REF_FILE, 'utf8'));
 const positions = data.positions || [];
+const MANIFEST_FILE = path.join(ROOT, 'docs', 'ref', 'MANIFEST.json');
+const SET_KEY = SET_ARG === 'test' ? 'test' : 'design';
 
 let top1Hits = 0;
 let totalTop3 = 0;
@@ -118,6 +121,8 @@ const flatHits = [];
 const nonFlatHits = [];
 const moveMisses = [];
 const samplePositions = [];
+const mismatchPositions = [];
+const hashLines = [];
 
 const byType = new Map();
 const byBucket = new Map();
@@ -127,6 +132,8 @@ const bump = (map, key, hit) => {
   map.set(key, arr);
 };
 
+// First pass: validate every position's stored action set equals legalActions(replay)
+const replayedStates = [];
 for (let idx = 0; idx < positions.length; idx++) {
   const pos = positions[idx];
   const gs = baseState();
@@ -134,11 +141,35 @@ for (let idx = 0; idx < positions.length; idx++) {
     Logic.withGameState(gs, () => { applyAction(gs, a); });
   }
   const actions = legalActions(gs);
-  assert.equal(
-    pos.evaluatedCount,
-    actions.length,
-    `seed=${pos.seed} turn=${pos.turn}: evaluatedCount (${pos.evaluatedCount}) !== legalActions (${actions.length})`
-  );
+  const currentSigs = actions.map((a) => actionSig(a)).sort();
+  const storedSigs = Object.keys(pos.values || {}).sort();
+  const same =
+    currentSigs.length === storedSigs.length &&
+    currentSigs.every((s, i) => s === storedSigs[i]);
+  if (!same) {
+    mismatchPositions.push(`idx=${idx} seed=${pos.seed} turn=${pos.turn} stored=${storedSigs.length} current=${currentSigs.length}`);
+  }
+  hashLines.push(`${pos.seed}:${pos.turn}:${currentSigs.join(',')}`);
+  replayedStates.push({ pos, gs, actions });
+}
+
+if (fs.existsSync(MANIFEST_FILE)) {
+  const manifest = JSON.parse(fs.readFileSync(MANIFEST_FILE, 'utf8'));
+  const expectedHash = manifest?.sets?.[SET_KEY]?.actionSetHash;
+  const currentHash = crypto.createHash('sha256').update(hashLines.join('\n')).digest('hex');
+  if (expectedHash && expectedHash !== currentHash) {
+    console.warn(`WARNING: MANIFEST actionSetHash mismatch for ${SET_KEY}: manifest=${expectedHash.slice(0, 12)} current=${currentHash.slice(0, 12)}`);
+  }
+}
+
+if (mismatchPositions.length > 0) {
+  console.error(`ERROR: ${mismatchPositions.length}/${positions.length} positions have mismatched action sets:`);
+  for (const msg of mismatchPositions.slice(0, 20)) console.error(`  ${msg}`);
+  process.exit(1);
+}
+
+for (let idx = 0; idx < replayedStates.length; idx++) {
+  const { pos, gs, actions } = replayedStates[idx];
 
   const t0 = nowMs();
   const kept = candidates(gs, actions);

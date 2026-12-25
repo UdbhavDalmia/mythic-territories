@@ -7,6 +7,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import * as Logic from '../shared/logic.js';
 import { legalActions, applyAction } from '../shared/ai/engine.js';
@@ -34,18 +35,47 @@ function baseState() {
   return gs;
 }
 
-function loadPositions(file) {
+const MANIFEST_FILE = path.join(ROOT, 'docs', 'ref', 'MANIFEST.json');
+
+function loadPositions(file, setKey) {
   const data = JSON.parse(fs.readFileSync(file, 'utf8'));
   const positions = data.positions || [];
-  return positions.map((pos) => {
+  const mismatchPositions = [];
+  const hashLines = [];
+  const items = positions.map((pos, idx) => {
     const gs = baseState();
     for (const a of pos.replay) {
       Logic.withGameState(gs, () => { applyAction(gs, a); });
     }
     const acts = legalActions(gs);
+    const currentSigs = acts.map((a) => actionSig(a)).sort();
+    const storedSigs = Object.keys(pos.values || {}).sort();
+    const same =
+      currentSigs.length === storedSigs.length &&
+      currentSigs.every((s, j) => s === storedSigs[j]);
+    if (!same) {
+      mismatchPositions.push(`idx=${idx} seed=${pos.seed} turn=${pos.turn} stored=${storedSigs.length} current=${currentSigs.length}`);
+    }
+    hashLines.push(`${pos.seed}:${pos.turn}:${currentSigs.join(',')}`);
     const pool = candidates(gs, acts, { maxKeep: 9999, minKeep: 9999 });
     return { pos, gs, pool };
   });
+
+  if (fs.existsSync(MANIFEST_FILE)) {
+    const manifest = JSON.parse(fs.readFileSync(MANIFEST_FILE, 'utf8'));
+    const expectedHash = manifest?.sets?.[setKey]?.actionSetHash;
+    const currentHash = crypto.createHash('sha256').update(hashLines.join('\n')).digest('hex');
+    if (expectedHash && expectedHash !== currentHash) {
+      console.warn(`WARNING: MANIFEST actionSetHash mismatch for ${setKey}: manifest=${expectedHash.slice(0, 12)} current=${currentHash.slice(0, 12)}`);
+    }
+  }
+
+  if (mismatchPositions.length > 0) {
+    console.error(`ERROR: ${mismatchPositions.length}/${positions.length} positions in ${setKey} have mismatched action sets:`);
+    for (const msg of mismatchPositions.slice(0, 20)) console.error(`  ${msg}`);
+    process.exit(1);
+  }
+  return items;
 }
 
 function evalConfig(items, cfg) {
@@ -98,28 +128,34 @@ function evalConfig(items, cfg) {
   };
 }
 
-console.log('Loading design set...');
-const designItems = loadPositions(DESIGN_FILE);
-console.log(`\n=== SELECT SWEEP ON DESIGN SET (n=${designItems.length}) ===`);
-console.log('Config'.padEnd(11), 'Kept'.padStart(6), 'OutAlw'.padStart(7), 'Always'.padStart(7), 'All%'.padStart(7), 'NF%'.padStart(7), 'MOVE%'.padStart(7), 'AB%'.padStart(7), 'DESP'.padStart(6));
-const results = CONFIGS.map((cfg) => evalConfig(designItems, cfg));
-for (const r of results) {
-  const label = `(${r.cfg.A},${r.cfg.B_ab},${r.cfg.R})`;
-  console.log(
-    label.padEnd(11),
-    r.avgKept.toFixed(2).padStart(6),
-    r.avgOutside.toFixed(2).padStart(7),
-    r.avgAlways.toFixed(2).padStart(7),
-    `${r.overall.toFixed(1)}%`.padStart(7),
-    `${r.nonFlat.toFixed(1)}%`.padStart(7),
-    `${r.moveRecall.toFixed(1)}%`.padStart(7),
-    `${r.abRecall.toFixed(1)}%`.padStart(7),
-    r.despawn.padStart(6)
-  );
+function printTable(title, items) {
+  console.log(`\n=== ${title} (n=${items.length}) ===`);
+  console.log('Config'.padEnd(11), 'Kept'.padStart(6), 'OutAlw'.padStart(7), 'Always'.padStart(7), 'All%'.padStart(7), 'NF%'.padStart(7), 'MOVE%'.padStart(7), 'AB%'.padStart(7), 'DESP'.padStart(6));
+  const results = CONFIGS.map((cfg) => evalConfig(items, cfg));
+  for (const r of results) {
+    const label = `(${r.cfg.A},${r.cfg.B_ab},${r.cfg.R})`;
+    console.log(
+      label.padEnd(11),
+      r.avgKept.toFixed(2).padStart(6),
+      r.avgOutside.toFixed(2).padStart(7),
+      r.avgAlways.toFixed(2).padStart(7),
+      `${r.overall.toFixed(1)}%`.padStart(7),
+      `${r.nonFlat.toFixed(1)}%`.padStart(7),
+      `${r.moveRecall.toFixed(1)}%`.padStart(7),
+      `${r.abRecall.toFixed(1)}%`.padStart(7),
+      r.despawn.padStart(6)
+    );
+  }
 }
 
+console.log('Loading design set...');
+const designItems = loadPositions(DESIGN_FILE, 'design');
+printTable('SELECT SWEEP ON DESIGN SET', designItems);
+
 if (fs.existsSync(TEST_FILE)) {
-  console.log('\nTest set found; run on best 2 configs...');
+  console.log('\nLoading test set...');
+  const testItems = loadPositions(TEST_FILE, 'test');
+  printTable('SELECT SWEEP ON TEST SET', testItems);
 } else {
   console.log('\nTest set (docs/ref/phase2_reference_test.json) does not exist yet.');
 }

@@ -14,6 +14,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import * as Logic from '../shared/logic.js';
 import * as C from '../shared/constants.js';
@@ -96,10 +97,46 @@ function rankBucket(r) {
 const data = JSON.parse(fs.readFileSync(REF_FILE, 'utf8'));
 const positions = data.positions || [];
 const n = positions.length;
+const MANIFEST_FILE = path.join(ROOT, 'docs', 'ref', 'MANIFEST.json');
+const SET_KEY = SET_ARG === 'test' ? 'test' : 'design';
 
-// Precompute ranked values per position
-for (const pos of positions) {
+// Precompute ranked values per position and validate action sets
+const mismatchPositions = [];
+const hashLines = [];
+const replayed = [];
+for (let i = 0; i < n; i++) {
+  const pos = positions[i];
   pos._ranked = Object.entries(pos.values).sort((a, b) => b[1] - a[1]);
+  const gs = baseState();
+  for (const a of pos.replay) {
+    Logic.withGameState(gs, () => { applyAction(gs, a); });
+  }
+  const actions = legalActions(gs);
+  const currentSigs = actions.map((a) => actionSig(a)).sort();
+  const storedSigs = Object.keys(pos.values || {}).sort();
+  const same =
+    currentSigs.length === storedSigs.length &&
+    currentSigs.every((s, j) => s === storedSigs[j]);
+  if (!same) {
+    mismatchPositions.push(`idx=${i} seed=${pos.seed} turn=${pos.turn} stored=${storedSigs.length} current=${currentSigs.length}`);
+  }
+  hashLines.push(`${pos.seed}:${pos.turn}:${currentSigs.join(',')}`);
+  replayed.push({ pos, gs, actions });
+}
+
+if (fs.existsSync(MANIFEST_FILE)) {
+  const manifest = JSON.parse(fs.readFileSync(MANIFEST_FILE, 'utf8'));
+  const expectedHash = manifest?.sets?.[SET_KEY]?.actionSetHash;
+  const currentHash = crypto.createHash('sha256').update(hashLines.join('\n')).digest('hex');
+  if (expectedHash && expectedHash !== currentHash) {
+    console.warn(`WARNING: MANIFEST actionSetHash mismatch for ${SET_KEY}: manifest=${expectedHash.slice(0, 12)} current=${currentHash.slice(0, 12)}`);
+  }
+}
+
+if (mismatchPositions.length > 0) {
+  console.error(`ERROR: ${mismatchPositions.length}/${n} positions have mismatched action sets:`);
+  for (const msg of mismatchPositions.slice(0, 20)) console.error(`  ${msg}`);
+  process.exit(1);
 }
 
 // 1. Negative controls
@@ -124,12 +161,7 @@ let atkHitCount = 0;
 let totalDupAbilities = 0;
 
 for (let i = 0; i < n; i++) {
-  const pos = positions[i];
-  const gs = baseState();
-  for (const a of pos.replay) {
-    Logic.withGameState(gs, () => { applyAction(gs, a); });
-  }
-  const actions = legalActions(gs);
+  const { pos, gs, actions } = replayed[i];
   const allSigs = actions.map((a) => actionSig(a));
 
   // Negative controls
