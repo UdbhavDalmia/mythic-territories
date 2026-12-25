@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { GlacierMonkUnit, COUNTER_STANCE_VALUES } from './index.js';
 import { ASCENSION_CHOICES, PIECE_TYPES, isRangedAttacker } from '../../constants.js';
-import { getPieceAttackRadius, getPieceMoveRadius } from '../../utils.js';
+import { getEffectiveDefense, getPieceAttackRadius, getPieceMoveRadius } from '../../utils.js';
 import { executeAscensionChoice } from '../../ascension.js';
 
 // SECTION: REGISTRATION TESTS
@@ -23,7 +23,7 @@ describe('Glacier Monk Unit (snowGlacierMonk)', () => {
   });
 
   // SECTION: COUNTER-STANCE TESTS
-  it('Counter-Stance grants +1.5 Defence, Steadfast, and Veteran heals 1 HP', () => {
+  it('Counter-Stance grants +1.0 Defence, Steadfast, and Veteran heals 1 HP', () => {
     const monk = {
       id: 'gm1',
       key: 'snowGlacierMonk',
@@ -39,7 +39,7 @@ describe('Glacier Monk Unit (snowGlacierMonk)', () => {
 
     assert.equal(monk.isCounterStance, true);
     assert.equal(monk.isSteadfast, true);
-    assert.equal(monk.def, 3);
+    assert.equal(monk.def, 2.5);
     assert.equal(monk.range, 2.5);
     assert.equal(isRangedAttacker(monk), true);
     assert.equal(getPieceAttackRadius(monk, gs), 2.5);
@@ -51,6 +51,16 @@ describe('Glacier Monk Unit (snowGlacierMonk)', () => {
     assert.equal(monk.range, 1.5);
     assert.equal(isRangedAttacker(monk), false);
     assert.equal(getPieceAttackRadius(monk, gs), getPieceMoveRadius(monk, gs));
+  });
+
+  it('Broken Focus suppresses Counter-Stance Defence bonus when an enemy is within melee range', () => {
+    const monk = { id: 'gm1', key: 'snowGlacierMonk', team: 'snow', row: 4, col: 4, def: 1.5, currentHp: 6.5, maxHp: 6.5 };
+    const farEnemy = { id: 'a1', key: 'ashAshblade', team: 'ash', row: 4, col: 7, currentHp: 7, maxHp: 7 };
+    const gs = { pieces: [monk, farEnemy] };
+    GlacierMonkUnit.abilities.CounterStance.effect(monk, null, gs);
+    assert.equal(getEffectiveDefense(monk, gs), 2.5);
+    farEnemy.col = 5;
+    assert.equal(getEffectiveDefense(monk, gs), 1.5);
   });
 
   // SECTION: ASCENSION TESTS

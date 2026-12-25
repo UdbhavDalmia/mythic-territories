@@ -15,4 +15,4 @@ export const GLACIER_MONK_STATS = {
 export const GLACIER_MONK_IMAGE = "units/sprites/glacierMonk/idle.webp";
 export const GLACIER_MONK_VALUE = 250;
 export const GLACIER_MONK_PASSIVE_DESCRIPTION =
-  "Inner Chill — Gains +0.5 Defence if Glacier Monk did not move on its previous turn.";
+  "Inner Chill — Gains +0.5 Defence if Glacier Monk did not move on its previous turn. Broken Focus — While in Counter-Stance, enemies within 1.5 tiles disrupt his prayers, suppressing his stance Defence bonus and reflect.";

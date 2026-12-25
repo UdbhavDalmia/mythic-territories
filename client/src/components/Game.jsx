@@ -750,7 +750,6 @@ export default function Game({ navigateTo }) {
       if (responseId !== aiRequestIdRef.current) return;
       aiPendingRef.current = false;
       setAiThinking(false);
-      aiHistoryRef.current = [];
       const latestState = gameStateRef.current;
       if (!latestState || latestState.gameOver || latestState.currentTurn !== aiTeam) return;
       if (bestAction && bestAction.type !== 'SWITCH_TURN') {

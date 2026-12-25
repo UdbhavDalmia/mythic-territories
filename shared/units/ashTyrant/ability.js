@@ -8,11 +8,11 @@ import { applyAbilityDamage } from "../../combatHelpers.js";
 
 export const REIGN_OF_FIRE_VALUES = {
   cooldown: 11,
-  duration: 3,
+  duration: 4,
   range: 2.5,
   radius: 2,
   damage: 2,
-  allyDamage: 1,
+  allyDamage: 0.5,
   strengthBoost: 2
 };
 

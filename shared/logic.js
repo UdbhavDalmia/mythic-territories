@@ -1153,7 +1153,15 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
     }
 
     const tookDamage = attackWasFatal || (typeof defender.currentHp === "number" && typeof defenderHpBefore === "number" && defender.currentHp < defenderHpBefore);
-    if (defender.key === "snowGlacierMonk" && defender.isCounterStance && (piece.currentHp === undefined || piece.currentHp > 0)) {
+    const monkDistracted = defender.key === "snowGlacierMonk" && defender.isCounterStance &&
+      typeof defender.row === "number" && typeof defender.col === "number" &&
+      Array.isArray(gs?.pieces) &&
+      gs.pieces.some((e) => e && e.team !== defender.team && (e.currentHp === undefined || e.currentHp > 0) &&
+        typeof e.row === "number" && typeof e.col === "number" &&
+        Math.hypot(e.row - defender.row, e.col - defender.col) <= 1.55);
+    if (monkDistracted) {
+      flash("Counter-Stance disrupted! An enemy within melee range broke Glacier Monk's focus.", "ash", gs);
+    } else if (defender.key === "snowGlacierMonk" && defender.isCounterStance && (piece.currentHp === undefined || piece.currentHp > 0)) {
       const reflectAmt = (defender.isVeteran || defender.isVeteranEnlightenedFocus) ? 2 : 1.5;
       applyAbilityDamage(piece, reflectAmt, gs, { sourcePiece: defender });
       const rootTurns = piece.team === gs.currentTurn ? 2 : 1;

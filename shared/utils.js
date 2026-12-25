@@ -431,6 +431,25 @@ export function getEffectiveDefense(piece, gameState) {
   if (piece.key === "snowGlacierMonk" && piece.innerChillActive) {
     def += 0.5;
   }
+  if (
+    piece.key === "snowGlacierMonk" &&
+    piece.isCounterStance &&
+    typeof piece.row === "number" &&
+    typeof piece.col === "number" &&
+    Array.isArray(gameState?.pieces)
+  ) {
+    const distracted = gameState.pieces.some(
+      (e) => e && e.team !== piece.team && (e.currentHp === undefined || e.currentHp > 0) &&
+        typeof e.row === "number" && typeof e.col === "number" &&
+        Math.hypot(e.row - piece.row, e.col - piece.col) <= 1.55
+    );
+    if (distracted) {
+      const entry = Array.isArray(gameState.counterStances)
+        ? gameState.counterStances.find((cs) => cs && cs.pieceId === piece.id)
+        : null;
+      def = Math.max(0, def - (entry?.defBoost ?? 1));
+    }
+  }
 
   if (piece.team === "snow" && Array.isArray(gameState?.glacialWalls) && typeof piece.row === "number" && typeof piece.col === "number") {
     const hasAliveIceWeaver = gameState.pieces.some(

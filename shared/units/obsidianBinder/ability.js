@@ -1,6 +1,6 @@
 // SECTION: MOLTEN TETHER VALUES
 export const MOLTEN_TETHER_VALUES = {
-  cooldown: 4,
+  cooldown: 5,
   range: 3,
   linkRadius: 2.55,
   maxApart: 2.1,

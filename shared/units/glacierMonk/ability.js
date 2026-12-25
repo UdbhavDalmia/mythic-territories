@@ -2,7 +2,7 @@
 export const COUNTER_STANCE_VALUES = {
   cooldown: 4,
   duration: 999,
-  defBoost: 1.5,
+  defBoost: 1,
   rangedAttackRange: 2.5,
   reflectDamage: 1,
   veteranReflectDamage: 1.5,

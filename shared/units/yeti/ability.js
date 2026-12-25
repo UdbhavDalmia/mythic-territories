@@ -19,7 +19,7 @@ export const YETI_PASSIVE_DESCRIPTION =
 
 // SECTION: GROUND STOMP VALUES
 export const GROUND_STOMP_VALUES = {
-  cooldown: 5,
+  cooldown: 6,
   range: 1.5,
   radius: 1.5,
   damage: 2,
