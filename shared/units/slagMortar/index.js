@@ -4,10 +4,9 @@ import {
   SLAG_MORTAR_IMAGE,
   SLAG_MORTAR_VALUE,
   SLAG_MORTAR_ROLE,
-  SLAG_MORTAR_PASSIVE_DESCRIPTION
+  SLAG_MORTAR_PASSIVE_DESCRIPTION,
+  HIGH_ARC_SHELL_VALUES
 } from "./constants.js";
-
-import { HIGH_ARC_SHELL_VALUES } from "./ability.js";
 
 // SECTION: UNIT EXPORT
 export const SlagMortarUnit = {
