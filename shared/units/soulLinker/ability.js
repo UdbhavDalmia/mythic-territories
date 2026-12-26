@@ -44,7 +44,7 @@ export const FateLinkAbility = {
       }
     }
     if (target1 && target2) {
-      const duration = FATE_LINK_VALUES.duration + (Boolean(p.isVeteran || p.isVeteranSoulAnchor) ? 1 : 0);
+      const duration = FATE_LINK_VALUES.duration + (p.isVeteran || p.isVeteranSoulAnchor ? 1 : 0);
       gs.fateLinks = gs.fateLinks || [];
       gs.fateLinks.push({
         casterId: p.id,

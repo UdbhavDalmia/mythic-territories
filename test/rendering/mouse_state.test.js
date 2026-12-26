@@ -57,7 +57,7 @@ describe('Rendering: Mouse State useRef Decoupling & Event Handling', () => {
     });
 
     test('Component unmount does not leave dangling animation frames reading unmounted refs', () => {
-      let animId = requestAnimationFrame(() => {});
+      const animId = requestAnimationFrame(() => {});
       cancelAnimationFrame(animId);
       assert.ok(animId);
     });

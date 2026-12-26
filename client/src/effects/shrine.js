@@ -56,8 +56,8 @@ export function drawShrineEffects(ctx, gameState, dt = 16.67) {
 
     for (let i = gameState.shrineParticles.length - 1; i >= 0; i--) {
       const p = gameState.shrineParticles[i];
-      let currentX = centerX + Math.cos(p.angle) * p.radius;
-      let currentY = centerY + Math.sin(p.angle) * p.radius;
+      const currentX = centerX + Math.cos(p.angle) * p.radius;
+      const currentY = centerY + Math.sin(p.angle) * p.radius;
 
       if (isOverloaded) {
         p.angle += p.speed * 4 * dtScale;
@@ -87,8 +87,8 @@ export function drawShrineEffects(ctx, gameState, dt = 16.67) {
 
     for (let i = gameState.shrineParticles.length - 1; i >= 0; i--) {
       const p = gameState.shrineParticles[i];
-      let currentX = centerX + Math.cos(p.angle) * p.radius;
-      let currentY = centerY + Math.sin(p.angle) * p.radius;
+      const currentX = centerX + Math.cos(p.angle) * p.radius;
+      const currentY = centerY + Math.sin(p.angle) * p.radius;
       const tdx = targetX - currentX;
       const tdy = targetY - currentY;
       if (tdx * tdx + tdy * tdy < 100) {

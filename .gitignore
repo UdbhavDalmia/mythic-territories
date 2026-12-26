@@ -68,3 +68,5 @@ Thumbs.db
 .vercel
 /public/
 *-firebase-adminsdk-*.json
+header.md
+HEADER.md

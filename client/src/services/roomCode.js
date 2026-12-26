@@ -29,7 +29,7 @@ export function formatRoomCodeInput(raw, prev = '') {
     } catch (_) { }
   }
 
-  let val = raw.toUpperCase().replace(/[^A-Z0-9-]/g, '');
+  const val = raw.toUpperCase().replace(/[^A-Z0-9-]/g, '');
 
   // Handle backspacing over hyphen (e.g. 'FROST-' -> user pressed Backspace -> 'FROST')
   if (prev.endsWith('-') && val === prev.slice(0, -1)) {

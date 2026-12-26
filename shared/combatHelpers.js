@@ -237,7 +237,7 @@ export function applyDebuffToPiece(target, sourceTeam, debuffSpec = {}, gs) {
 }
 
 // SECTION: SAFE STAT ACCESSORS (late-bound to avoid circular imports)
-let _statHelpers = {
+const _statHelpers = {
   getEffectiveDefense: null,
   getEffectiveStrength: null,
   getEffectiveControl: null

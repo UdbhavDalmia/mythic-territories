@@ -267,8 +267,8 @@ export function drawFrostfallBlessingAnimations(ctx, gameState, dt = 16.67) {
     }
     if (!s.hitProcessed && s.y >= s.targetY) {
       s.hitProcessed = true;
-      let col = Math.floor(s.x / C.CELL_SIZE);
-      let row = Math.floor(s.targetY / C.CELL_SIZE);
+      const col = Math.floor(s.x / C.CELL_SIZE);
+      const row = Math.floor(s.targetY / C.CELL_SIZE);
       const hitPiece = C.getPieceAt(row, col, gameState.pieces);
       const isInsideRadius = hitPiece ? Math.hypot(hitPiece.row - Math.floor(s.cy / C.CELL_SIZE), hitPiece.col - Math.floor(s.cx / C.CELL_SIZE)) <= s.maxRadius / C.CELL_SIZE : false;
       if (hitPiece && isInsideRadius) {

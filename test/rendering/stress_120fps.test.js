@@ -47,7 +47,7 @@ describe('Rendering: 120 FPS Interaction Stress & Zero-DOM Re-render', () => {
   // =========================================================================
   test('RW-11: High-frequency hover across entire 10x10 board with zero DOM re-renders', () => {
     const mousePosRef = { current: null };
-    let domRenderCount = 0;
+    const domRenderCount = 0;
 
     const handleMouseMove = (e) => {
       mousePosRef.current = { x: e.clientX, y: e.clientY };

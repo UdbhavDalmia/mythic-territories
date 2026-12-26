@@ -96,7 +96,7 @@ export function cellIntersectsSector(r, c, sourceR, sourceC, targetR, targetC, r
   if (dist > range + 0.45) return false;
 
   const theta = Math.atan2(ty - cy, tx - cx);
-  let angle = Math.atan2(dy, dx);
+  const angle = Math.atan2(dy, dx);
   let diff = angle - theta;
   while (diff < -Math.PI) diff += Math.PI * 2;
   while (diff > Math.PI) diff -= Math.PI * 2;

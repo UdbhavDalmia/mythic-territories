@@ -111,7 +111,7 @@ for (let i = 0; i < positions.length; i++) {
           Logic.withGameState(c2, () => { assertApplied(c2, e); });
         } catch { continue; }
         const t2 = isTerminal(c2);
-        let v2 = t2.over ? (t2.winner === ourTeam ? 1e9 : t2.winner === null ? 0 : -1e9) : 0;
+        const v2 = t2.over ? (t2.winner === ourTeam ? 1e9 : t2.winner === null ? 0 : -1e9) : 0;
         for (const p of (c2.pieces || [])) { if (!alive(p)) continue; }
         if (v2 < worst) worst = v2;
       }

@@ -741,10 +741,10 @@ export function handleAbilityClick(row, col, gs = gameState) {
 // SECTION: LINE CELLS
 function getLineCells(r1, c1, r2, c2) {
   const cells = [];
-  let dr = Math.abs(r2 - r1);
-  let dc = Math.abs(c2 - c1);
-  let sr = r1 < r2 ? 1 : -1;
-  let sc = c1 < c2 ? 1 : -1;
+  const dr = Math.abs(r2 - r1);
+  const dc = Math.abs(c2 - c1);
+  const sr = r1 < r2 ? 1 : -1;
+  const sc = c1 < c2 ? 1 : -1;
   let err = dr - dc;
   let r = r1;
   let c = c1;
@@ -924,7 +924,7 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
   targetCol = finalTargetCol;
 
   const isActualHighway = isHighwayMove;
-  let addedBoost = false;
+  const addedBoost = false;
   let ashbladeScoredKill = false;
 
   const actionTaken = () => {

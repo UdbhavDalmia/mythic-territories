@@ -55,7 +55,7 @@ if (fs.existsSync(indexPath)) {
   ];
 
   for (const route of STATIC_ROUTES) {
-    let routeHtml = html
+    const routeHtml = html
       .replace(/<title>[^<]*<\/title>/, `<title>${route.title}</title>`)
       .replace(/(<meta\s+name="description"\s+content=")[^"]*(")/s, `$1${route.description}$2`)
       .replace(/(<link\s+rel="canonical"\s+href=")[^"]*(")/, `$1${route.url}$2`)

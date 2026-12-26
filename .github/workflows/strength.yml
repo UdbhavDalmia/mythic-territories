@@ -1,0 +1,57 @@
+name: AI strength run
+
+on:
+  workflow_dispatch:
+    inputs:
+      pair:
+        description: Bot matchup
+        required: true
+        type: choice
+        options:
+          - normal-vs-greedy1ply
+          - hard-vs-normal
+          - normal-vs-approach
+          - balanced-vs-aggressor
+          - balanced-vs-turtle
+      games:
+        description: Games per matchup (fixed seeds, resumes existing artifact if supplied)
+        required: true
+        default: '20'
+        type: number
+
+jobs:
+  strength:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Restore cached state
+        uses: actions/cache/restore@v4
+        with:
+          path: strength-state.json
+          key: strength-${{ inputs.pair }}-${{ github.run_id }}
+          restore-keys: strength-${{ inputs.pair }}-
+      - name: Restore prior state
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: strength-state-${{ inputs.pair }}
+          path: strength-artifact
+      - name: Run strength matchup
+        run: |
+          STATE=strength-state.json
+          if [ -f strength-artifact/strength-state.json ]; then cp strength-artifact/strength-state.json "$STATE"; fi
+          node sim/strength_run.mjs --pair='${{ inputs.pair }}' --games='${{ inputs.games }}' --workers="$(nproc)" --state="$STATE"
+      - name: Upload resumable state
+        uses: actions/upload-artifact@v4
+        with:
+          name: strength-state-${{ inputs.pair }}
+          path: strength-state.json
+          retention-days: 90
+      - name: Cache state for the next run
+        uses: actions/cache/save@v4
+        with:
+          path: strength-state.json
+          key: strength-${{ inputs.pair }}-${{ github.run_id }}

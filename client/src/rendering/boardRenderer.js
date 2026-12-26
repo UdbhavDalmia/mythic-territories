@@ -380,7 +380,7 @@ function drawSpecialTerrains(ctx, gs, CS, craterCache) {
 }
 
 // SECTION: RETICLE ANIMATION
-let _reticleTransition = {
+const _reticleTransition = {
   pieceId: null,
   currentRadius: null,
   lastTime: 0
