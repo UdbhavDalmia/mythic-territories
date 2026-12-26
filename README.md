@@ -88,7 +88,10 @@ npm run preview
 | Command | Description |
 | :--- | :--- |
 | `npm test` | Run all unit, integration, and unit-specific tests |
-| `npm run test:core` | Run core unit tests (`test/unit/**/*.test.js`) |
+| `npm run test:core` | Run core rules/state tests (`test/core/**/*.test.js`) |
+| `npm run test:ai` | Run AI engine, eval, MCTS & worker tests (`test/ai/**/*.test.js`) |
+| `npm run test:client` | Run client services, data & a11y contract tests (`test/client/**/*.test.js`) |
+| `npm run test:rendering` | Run canvas rendering & perf tests (`test/rendering/**/*.test.js`) |
 | `npm run test:units` | Run per-unit tests (`shared/units/**/*.test.js`) |
 | `npm run test:integration` | Run integration tests (`test/integration/**/*.test.js`) |
 | `npm run test:coverage` | Run tests with V8 coverage thresholds |

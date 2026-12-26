@@ -13,8 +13,6 @@
  * gameState.castAnimations[], which boardRenderer picks up each frame.
  */
 
-import { loadGsap } from './gsap.js';
-
 // SECTION: FRAME SEQUENCES
 const MOVE_FRAMES = [
   // F0 – anticipation: very slight squat + backward lean
@@ -113,15 +111,12 @@ export function playMoveFrames(innerEl, gsap) {
 
 // ─── ABILITY CAST ANIMATION (canvas-layer, tick-based) ───────────────────────
 
-let _castAnimations = null; // shared ref to gameState.castAnimations
-
 /**
  * Initialise the castAnimations array on gameState (called from initParticles).
  */
 export function initCastAnimations(gameState) {
   if (!gameState) return;
   gameState.castAnimations = gameState.castAnimations || [];
-  _castAnimations = gameState.castAnimations;
 }
 
 /**

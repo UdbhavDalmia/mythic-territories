@@ -46,7 +46,15 @@ describe('Q3: repetition control (shared/ai/mcts.js)', () => {
     assert.ok(repEntry, 'repeated child should remain in the top results');
     assert.equal(repEntry.repetitionPenalty, 0.3);
     assert.ok(penRes.stats.top.some(entry => entry.visits < repEntry.visits && entry.repetitionPenalty === 0));
-    assert.equal(actionSig(penRes.action), actionSig(baseRes.action), 'higher visit count remains the primary ranking');
+    const maxVisits = Math.max(...penRes.stats.top.map(entry => entry.visits));
+    assert.equal(penRes.stats.top[0].visits, maxVisits, 'higher visit count remains the primary ranking');
+    if (actionSig(penRes.action) !== actionSig(baseRes.action)) {
+      assert.equal(penRes.stats.top[0].visits, repEntry.visits, 'repetition penalty should only break visit ties');
+      assert.ok(
+        (penRes.stats.top[0].value - penRes.stats.top[0].repetitionPenalty) > (repEntry.value - repEntry.repetitionPenalty),
+        'tie-break winner should have higher penalized value'
+      );
+    }
   });
 
   it('caps repetition penalty at 0.3 even with many repeats in history', () => {

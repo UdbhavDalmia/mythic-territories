@@ -11,24 +11,9 @@
 import { cloneForSearch, legalActions, applyAction, isTerminal } from './engine.js';
 import { candidates, actionSig } from './candidates.js';
 import { evaluate } from './evaluate.js';
+import { fullStateKey, nowMs, alive as alivePiece, isLeader as isLeaderPiece } from './helpers.js';
 
-const nowMs = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
-
-export function boardSig(gs) {
-  let s = `${gs.currentTurn}|${gs.turnCount || 0}|${gs.pendingAscension ? `${gs.pendingAscension.team}:${gs.pendingAscension.sacrificedPieceId}` : 0}|${gs.pendingHitAndRun ? `${gs.pendingHitAndRun.pieceId}:${gs.pendingHitAndRun.maxDist}` : 0}|${gs.gameOver ? 1 : 0}|${gs.shrineIsOverloaded ? 1 : 0}:${gs.shrineChargeLevel || 0}:${gs.trappedPiece ?? ''}`;
-  const pieces = gs.pieces || [];
-  for (let i = 0; i < pieces.length; i++) {
-    const p = pieces[i];
-    if (p) s += `;${p.id}:${p.row},${p.col},${p.currentHp},${p.ability?.cooldown || 0},${p.secondaryAbilityCooldown || 0},${p.rootedFor || 0},${p.stuck || 0},${p.isVeteran ? 1 : 0},${p.isCounterStance ? 1 : 0},${p.heat || 0}`;
-  }
-  if (gs.glacialWalls?.length) s += `|w:${gs.glacialWalls.length}`;
-  if (gs.shields?.length) s += `|s:${gs.shields.map((sh) => `${sh.pieceId}:${sh.hp ?? 1}`).join(',')}`;
-  if (gs.debuffs?.length) s += `|d:${gs.debuffs.length}`;
-  if (gs.temporaryBoosts?.length) s += `|b:${gs.temporaryBoosts.length}`;
-  if (gs.moltenTethers?.length) s += `|mt:${gs.moltenTethers.length}`;
-  if (gs.fateLinks?.length) s += `|fl:${gs.fateLinks.length}`;
-  return s;
-}
+export const boardSig = fullStateKey;
 
 function isEffectiveOnClone(gs, action) {
   const c = cloneForSearch(gs);
@@ -73,9 +58,7 @@ function filterNonSwitch(acts) {
   return non.length > 0 ? non : acts;
 }
 
-const alivePiece = (p) => p && (typeof p.currentHp !== 'number' || p.currentHp > 0);
-const isLeaderPiece = (p) =>
-  Boolean(p && (p.isLeader === true || (typeof p.key === 'string' && (p.key.includes('Lord') || p.key.includes('Tyrant')))));
+
 
 function findLeader(gs, team) {
   const pieces = gs.pieces || [];
@@ -341,8 +324,8 @@ export function search(gs, opts = {}) {
   if (!reused) {
     root.ranked = normalizePriors(
       candidates(rootState, rootCandidatesInput, {
-        maxKeep: rootCandidatesInput.length,
-        minKeep: rootCandidatesInput.length
+        maxKeep: 20,
+        minKeep: Math.min(12, rootCandidatesInput.length)
       })
     );
     if (root.ranked.length === 0 && rootCandidatesInput.length > 0) {
@@ -419,7 +402,7 @@ export function search(gs, opts = {}) {
     const pieces = rootState.pieces || [];
     const r = act.data?.r;
     const c = act.data?.c;
-    if (r == null || c == null) return false;
+    if (r === null || c === null) return false;
     for (let i = 0; i < pieces.length; i++) {
       const p = pieces[i];
       if (!alivePiece(p) || p.team === rootSide) continue;

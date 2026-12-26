@@ -9,7 +9,7 @@
 ## 1. Files Created / Changed
 
 - Created `shared/ai/mcts.js` — pure, deterministic, Web-Worker-safe MCTS core (`search(gs, opts)`).
-- Created `test/unit/mcts_core.test.js` — win-in-one, forced-defense, determinism, time budget, and legality tests.
+- Created `test/ai/mcts-core.test.js` — win-in-one, forced-defense, determinism, time budget, and legality tests.
 - Edited `client/src/components/lobby/ModeSelectModal.jsx` — enabled **Ancient Trials (AI)** button navigating to `GAME` with `{ mode: 'local', ai: '1' }` (explicitly requested by user).
 - Created `docs/ai_mcts.md`.
 
@@ -33,4 +33,4 @@
 ## 3. Open Issues / Notes
 
 - `shared/ai/candidates.js` (read-only) calls `process.hrtime.bigint()` at line 34, which is a Node global; in a browser Web Worker it will need a `performance.now()` fallback.
-- In `test/unit/mcts_core.test.js`, the win-in-one test sets `ashTyrant.deathMeteorCooldown = 99` so Ash Tyrant's Death Meteor lethal-intercept passive doesn't keep it alive at 1 HP.
+- In `test/ai/mcts-core.test.js`, the win-in-one test sets `ashTyrant.deathMeteorCooldown = 99` so Ash Tyrant's Death Meteor lethal-intercept passive doesn't keep it alive at 1 HP.

@@ -1,7 +1,7 @@
 /**
  * sim/measure_extra.mjs
  *
- * Extended diagnostics for candidates() on docs/ref/phase2_reference.json:
+ * Extended diagnostics for candidates() on docs/ai/reference/phase2_reference.json:
  *   1. Negative controls (random-20 x20 seeds, first-20, oracle top-20)
  *   2. Tie analysis (actions within 0.001 of bestValue)
  *   3. Recall-at-K curve (K = 8, 10, 12, 14, 16, 20, 24, 30)
@@ -20,35 +20,18 @@ import * as Logic from '../shared/logic.js';
 import * as C from '../shared/constants.js';
 import { legalActions, applyAction } from '../shared/ai/engine.js';
 import { candidates, actionSig } from '../shared/ai/candidates.js';
+import { seededRng } from '../shared/ai/helpers.js';
+import { baseState } from './lib/positions.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
 const SET_ARG = (process.argv.find((a) => a.startsWith('--set=')) || '--set=design').split('=')[1];
-const REF_FILE = path.join(ROOT, 'docs', 'ref', SET_ARG === 'test' ? 'phase2_reference_test.json' : 'phase2_reference.json');
+const ALLOW_STALE = process.argv.includes('--allow-stale');
+const REF_FILE = path.join(ROOT, 'docs', 'ai', 'reference', SET_ARG === 'test' ? 'phase2_reference_test.json' : 'phase2_reference.json');
 
 const FLAT_THRESHOLD = 0.2;
 const K_VALUES = [8, 10, 12, 14, 16, 20, 24, 30];
-
-function seededRng(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function baseState() {
-  const gs = { testMode: false };
-  Logic.initGame(gs);
-  gs.gameStarted = true;
-  gs.quiet = true;
-  gs.searchMode = true;
-  return gs;
-}
 
 function actionTypeOf(sig) {
   return sig ? sig.split('|')[0] : 'UNKNOWN';
@@ -97,7 +80,7 @@ function rankBucket(r) {
 const data = JSON.parse(fs.readFileSync(REF_FILE, 'utf8'));
 const positions = data.positions || [];
 const n = positions.length;
-const MANIFEST_FILE = path.join(ROOT, 'docs', 'ref', 'MANIFEST.json');
+const MANIFEST_FILE = path.join(ROOT, 'docs', 'ai', 'reference', 'MANIFEST.json');
 const SET_KEY = SET_ARG === 'test' ? 'test' : 'design';
 
 // Precompute ranked values per position and validate action sets
@@ -129,7 +112,9 @@ if (fs.existsSync(MANIFEST_FILE)) {
   const expectedHash = manifest?.sets?.[SET_KEY]?.actionSetHash;
   const currentHash = crypto.createHash('sha256').update(hashLines.join('\n')).digest('hex');
   if (expectedHash && expectedHash !== currentHash) {
-    console.warn(`WARNING: MANIFEST actionSetHash mismatch for ${SET_KEY}: manifest=${expectedHash.slice(0, 12)} current=${currentHash.slice(0, 12)}`);
+    const msg = `MANIFEST actionSetHash mismatch for ${SET_KEY}: manifest=${expectedHash.slice(0, 12)} current=${currentHash.slice(0, 12)} (rebuild docs/ai/reference or pass --allow-stale)`;
+    if (ALLOW_STALE) console.warn(`WARNING: ${msg}`);
+    else { console.error(`ERROR: ${msg}`); process.exit(1); }
   }
 }
 
@@ -204,7 +189,7 @@ for (let i = 0; i < n; i++) {
   }
 
   // Full ranked list from candidates() for recall-at-K and attack rank distribution
-  const fullScored = candidates(gs, actions, { maxKeep: actions.length, minKeep: actions.length });
+  const fullScored = candidates(gs, actions, { raw: true });
   const fullRanked = fullScored
     .map((o) => ({ sig: actionSig(o.action), prior: o.prior }))
     .sort((a, b) => b.prior - a.prior);

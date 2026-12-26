@@ -99,7 +99,7 @@ function tryCanonicalAbility(gs, piece, seed, turn) {
         for (const t of piece.ability.getValidTargets(piece, gs) || []) {
           const r = t.r ?? t.row;
           const c = t.c ?? t.col;
-          if (r != null && c != null) targets.push({ r, c });
+          if (r !== null && r !== undefined && c !== null && c !== undefined) targets.push({ r, c });
         }
       } catch { /* ignore */ }
     }

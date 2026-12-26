@@ -2,7 +2,7 @@
 
 **Node Version:** `v26.14.0`  
 **Rules:** Real rules only (`testMode = false`).  
-**Files changed:** `shared/ai/evaluate.js` (wired `leaderDanger`, user-approved), `test/unit/ai_evaluate.test.js` (expect 8 terms), `shared/ai/mcts.js` (root repetition penalty + exported `boardSig`), `shared/ai/bot.js` (pass `opts.history`), `test/unit/repetition.test.js` (new), `docs/ai_q3.md`.
+**Files changed:** `shared/ai/evaluate.js` (wired `leaderDanger`, user-approved), `test/ai/evaluate.test.js` (expect 8 terms), `shared/ai/mcts.js` (root repetition penalty + exported `boardSig`), `shared/ai/bot.js` (pass `opts.history`), `test/ai/mcts-repetition.test.js` (new), `docs/ai/reports/q3-repetition-control.md`.
 
 ## 1. Implementation
 

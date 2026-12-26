@@ -2,7 +2,7 @@
 
 **Node Version:** `v26.14.0`  
 **Rules:** Real rules only (`testMode = false`).  
-**Files changed:** `shared/ai/candidates.js`, `test/unit/candidates_nonempty.test.js`, `docs/ai_q1.md`.
+**Files changed:** `shared/ai/candidates.js`, `test/ai/candidates-nonempty.test.js`, `docs/ai/reports/q1-candidates-nonempty.md`.
 
 ## 1. Fixes Applied (`shared/ai/candidates.js`)
 

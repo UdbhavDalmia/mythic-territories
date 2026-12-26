@@ -3,7 +3,7 @@ import * as C from '@shared/constants.js';
 import * as E from '@shared/utils.js';
 
 export function formatHp(value) {
-  if (value == null || value === '') return '?';
+  if (value === null || value === undefined || value === '') return '?';
   const number = typeof value === 'number' ? value : parseFloat(value);
   if (Number.isNaN(number)) return value;
   const rounded = Math.round(number * 10) / 10;
@@ -102,7 +102,11 @@ function PieceTooltip({ hoveredPiece, gameState, initialMousePos }) {
     piece.key === 'snowGlacierMonk' && piece.innerChillActive && 'Inner Chill (+0.5 DEF)',
     piece.key === 'snowGlacierMonk' && piece.isCounterStance && 'Counter-Stance (Steadfast)',
     (gameState?.debuffs || []).some(item => item.pieceId === piece.id && item.name === 'ShatterfangDef') && 'Shatterfang (-DEF)',
-    piece.key === 'ashFurnaceGolem' && `Heat: ${piece.heat || 0}/${piece.isVeteran ? 4 : 3}`
+    piece.key === 'ashFurnaceGolem' && `Heat: ${piece.heat || 0}/${piece.isVeteran ? 4 : 3}`,
+    piece.key === 'ashBloodWing' && (piece.coiledCharges || 0) > 0 && (
+      piece.coiledCharges >= 2 ? 'Coiled Strike READY (+1 Range)' : `Coiled: ${piece.coiledCharges}/2`
+    ),
+    (gameState?.moltenTethers || []).some(mt => mt && (mt.unitAId === piece.id || mt.unitBId === piece.id) && (mt.duration === undefined || mt.duration > 0)) && 'Molten Tethered'
   ].filter(Boolean);
   const selected = gameState?.selectedPiece;
   let preview = null;
@@ -112,13 +116,13 @@ function PieceTooltip({ hoveredPiece, gameState, initialMousePos }) {
   const statItems = stats || typeof piece.strength === 'number' ? [
     ['⚔️', E.getEffectiveStrength(piece, gameState), 'Strength'],
     ['🛡️', E.getEffectiveDefense(piece, gameState), 'Defense'],
-    ['🎯', piece.range ?? stats?.range ?? 1, 'Range'],
+    ['🎯', gameState ? E.getPieceAttackRadius(piece, gameState) : (piece.range ?? stats?.range ?? 1), 'Range'],
     ['💨', E.getEffectiveAgility(piece, gameState), 'Agility'],
     ['🌐', E.getEffectiveControl(piece, gameState), 'Control']
   ] : [];
 
   return (
-    <div ref={popupRef} id="piecePopup" className="piece-popup pointer-events-none" style={{ display: 'block', position: 'fixed', top: 0, left: 0, zIndex: 10000, willChange: 'transform', transform: `translate3d(${Math.round((currentMousePosRef.current.x || 100) + 18)}px, ${Math.round((currentMousePosRef.current.y || 100) + 18)}px, 0)` }}>
+    <div ref={popupRef} id="piecePopup" className="piece-popup pointer-events-none" style={{ display: 'block', position: 'fixed', top: 0, left: 0, zIndex: 10000, willChange: 'transform', transform: `translate3d(${Math.round(((initialMousePos?.x) || 100) + 18)}px, ${Math.round(((initialMousePos?.y) || 100) + 18)}px, 0)` }}>
       <strong>{type.name || 'Unit'}</strong> ({piece.team?.[0]?.toUpperCase()}{piece.team?.slice(1)})<br />
       <div style={{ margin: '3px 0 4px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}><span>HP</span><span style={{ color: hpColor }}>{formatHp(hpValue)}/{formatHp(maxHpValue)}</span></div>

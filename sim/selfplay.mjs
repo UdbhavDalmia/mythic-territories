@@ -7,29 +7,18 @@
 
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { isMainThread, parentPort, workerData } from 'node:worker_threads';
 import * as C from '../shared/constants.js';
 import * as Logic from '../shared/logic.js';
 import { legalActions, applyAction, isTerminal } from '../shared/ai/engine.js';
 import { actionSig } from '../shared/ai/candidates.js';
+import { seededRng } from '../shared/ai/helpers.js';
+import { parseCliArgs, intArg } from './lib/args.mjs';
+import { runWorkerPool } from './lib/workers.mjs';
+import { boardSig } from './lib/positions.mjs';
+import { eloDiff } from './lib/stats.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
-
-function seededRng(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function boardSig(gs) {
-  const pieces = (gs.pieces || []).map((p) => `${p.id}:${p.row},${p.col},${p.currentHp}`).join(';');
-  return `${gs.currentTurn}|${gs.pendingAscension ? 1 : 0}|${gs.pendingHitAndRun ? 1 : 0}|${pieces}`;
-}
 
 function wilson95(wins, n) {
   if (n === 0) return [0, 0];
@@ -52,6 +41,8 @@ async function runGame(botAPath, botBPath, gameSeed, snowIsA, maxTurns, timeMs) 
 
   let attacks = 0;
   let abilities = 0;
+  const abilityCasts = { snow: 0, ash: 0 };
+  const ascensions = { snow: { PathA: 0, PathB: 0 }, ash: { PathA: 0, PathB: 0 } };
   let notInLegal = 0;
   let threw = 0;
   let noEffect = 0;
@@ -67,7 +58,7 @@ async function runGame(botAPath, botBPath, gameSeed, snowIsA, maxTurns, timeMs) 
     if (term.over) {
       leaderKillTurn = gs.turnCount ?? Math.floor(ply / 2);
       const winnerBot = term.winner === 'snow' ? (snowIsA ? 'A' : 'B') : term.winner === 'ash' ? (snowIsA ? 'B' : 'A') : 'draw';
-      return { seed: gameSeed, snowBot: snowIsA ? 'A' : 'B', winner: term.winner || 'draw', winnerBot, turns: gs.turnCount ?? Math.floor(ply / 2), leaderKillTurn, attacks, abilities, notInLegal, threw, noEffect, late, stuck, maxMs, meanMs: moves > 0 ? sumMs / moves : 0 };
+      return { seed: gameSeed, snowBot: snowIsA ? 'A' : 'B', winner: term.winner || 'draw', winnerBot, turns: gs.turnCount ?? Math.floor(ply / 2), leaderKillTurn, attacks, abilities, abilityCasts, ascensions, notInLegal, threw, noEffect, late, stuck, maxMs, meanMs: moves > 0 ? sumMs / moves : 0 };
     }
 
     const acts = legalActions(gs);
@@ -137,15 +128,21 @@ async function runGame(botAPath, botBPath, gameSeed, snowIsA, maxTurns, timeMs) 
       }
       if (!applied) {
         stuck++;
-        return { seed: gameSeed, snowBot: snowIsA ? 'A' : 'B', winner: 'draw', winnerBot: 'draw', turns: gs.turnCount ?? Math.floor(ply / 2), leaderKillTurn, attacks, abilities, notInLegal, threw, noEffect, late, stuck, maxMs, meanMs: moves > 0 ? sumMs / moves : 0 };
+        return { seed: gameSeed, snowBot: snowIsA ? 'A' : 'B', winner: 'draw', winnerBot: 'draw', turns: gs.turnCount ?? Math.floor(ply / 2), leaderKillTurn, attacks, abilities, abilityCasts, ascensions, notInLegal, threw, noEffect, late, stuck, maxMs, meanMs: moves > 0 ? sumMs / moves : 0 };
       }
     }
 
     if (isAttack) attacks++;
-    else if (chosen && (chosen.type === 'ABILITY' || chosen.type === 'COMPOSITE')) abilities++;
+    else if (chosen && (chosen.type === 'ABILITY' || chosen.type === 'COMPOSITE')) {
+      abilities++;
+      if (side === 'snow' || side === 'ash') abilityCasts[side]++;
+    } else if (chosen && chosen.type === 'ASCENSION' && (side === 'snow' || side === 'ash')) {
+      const ch = chosen.data?.choice;
+      if (ch === 'PathA' || ch === 'PathB') ascensions[side][ch]++;
+    }
   }
 
-  return { seed: gameSeed, snowBot: snowIsA ? 'A' : 'B', winner: 'draw', winnerBot: 'draw', turns: gs.turnCount ?? maxTurns, leaderKillTurn, attacks, abilities, notInLegal, threw, noEffect, late, stuck, maxMs, meanMs: moves > 0 ? sumMs / moves : 0 };
+  return { seed: gameSeed, snowBot: snowIsA ? 'A' : 'B', winner: 'draw', winnerBot: 'draw', turns: gs.turnCount ?? maxTurns, leaderKillTurn, attacks, abilities, abilityCasts, ascensions, notInLegal, threw, noEffect, late, stuck, maxMs, meanMs: moves > 0 ? sumMs / moves : 0 };
 }
 
 if (!isMainThread) {
@@ -156,19 +153,22 @@ if (!isMainThread) {
   }
   parentPort.postMessage(results);
 } else {
-  const args = Object.fromEntries(
-    process.argv.slice(2).map((a) => {
-      const [k, v] = a.replace(/^--/, '').split('=');
-      return [k, v];
-    })
-  );
-  const botA = args.botA || 'sim/bots/approach.mjs';
-  const botB = args.botB || 'sim/bots/random.mjs';
-  const games = Number(args.games || 20);
-  const seedBase = Number(args.seed || 1000);
-  const maxTurns = Number(args.maxTurns || 200);
-  const workers = Math.max(1, Number(args.workers || 4));
-  const timeMs = Number(args.timeMs || 500);
+  const { values: cli } = parseCliArgs({
+    botA: { type: 'string' },
+    botB: { type: 'string' },
+    games: { type: 'string' },
+    seed: { type: 'string' },
+    maxTurns: { type: 'string' },
+    workers: { type: 'string' },
+    timeMs: { type: 'string' }
+  });
+  const botA = cli.botA || 'sim/bots/approach.mjs';
+  const botB = cli.botB || 'sim/bots/random.mjs';
+  const games = intArg(cli.games, 20, { min: 1, name: 'games' });
+  const seedBase = intArg(cli.seed, 1000, { min: 0, name: 'seed' });
+  const maxTurns = intArg(cli.maxTurns, 200, { min: 1, name: 'maxTurns' });
+  const workers = intArg(cli.workers, 4, { min: 1, max: 16, name: 'workers' });
+  const timeMs = intArg(cli.timeMs, 500, { min: 1, name: 'timeMs' });
 
   const jobs = Array.from({ length: games }, (_, i) => ({
     seed: seedBase + i,
@@ -178,23 +178,16 @@ if (!isMainThread) {
   jobs.forEach((j, i) => chunks[i % workers].push(j));
 
   const t0 = Date.now();
-  const res = await Promise.all(
-    chunks.filter((c) => c.length > 0).map((chunk) => new Promise((resolve, reject) => {
-      const w = new Worker(__filename, {
-        workerData: { botA, botB, jobs: chunk, maxTurns, timeMs }
-      });
-      w.on('message', resolve);
-      w.on('error', reject);
-      w.on('exit', (code) => {
-        if (code !== 0) reject(new Error(`Worker exited with code ${code}`));
-      });
-    }))
-  );
+  const res = await runWorkerPool(__filename, chunks, (chunk) => ({ botA, botB, jobs: chunk, maxTurns, timeMs }));
   const rows = res.flat();
   const elapsedMin = Math.max(1e-6, (Date.now() - t0) / 60000);
 
   let aWins = 0, bWins = 0, draws = 0, snowWins = 0, ashWins = 0, totalTurns = 0;
   let totalNotInLegal = 0, totalThrew = 0, totalNoEffect = 0, totalLate = 0, totalStuck = 0;
+  let lkSum = 0, lkCount = 0;
+  const totalAbCasts = { snow: 0, ash: 0 };
+  const totalAsc = { snow: { PathA: 0, PathB: 0 }, ash: { PathA: 0, PathB: 0 } };
+  const ascWins = { snow: { PathA: 0, PathB: 0 }, ash: { PathA: 0, PathB: 0 } };
   for (const r of rows) {
     if (r.winnerBot === 'A') aWins++;
     else if (r.winnerBot === 'B') bWins++;
@@ -202,6 +195,20 @@ if (!isMainThread) {
     if (r.winner === 'snow') snowWins++;
     else if (r.winner === 'ash') ashWins++;
     totalTurns += r.turns;
+    if (r.leaderKillTurn >= 0) { lkSum += r.leaderKillTurn; lkCount++; }
+    if (r.abilityCasts) {
+      totalAbCasts.snow += r.abilityCasts.snow || 0;
+      totalAbCasts.ash += r.abilityCasts.ash || 0;
+    }
+    if (r.ascensions) {
+      for (const team of ['snow', 'ash']) {
+        for (const pathKey of ['PathA', 'PathB']) {
+          const picked = r.ascensions[team]?.[pathKey] || 0;
+          totalAsc[team][pathKey] += picked;
+          if (picked > 0 && r.winner === team) ascWins[team][pathKey] += 1;
+        }
+      }
+    }
     totalNotInLegal += r.notInLegal;
     totalThrew += r.threw;
     totalNoEffect += r.noEffect;
@@ -213,10 +220,14 @@ if (!isMainThread) {
   const bCI = wilson95(bWins, games);
   const sCI = wilson95(snowWins, games);
   const shCI = wilson95(ashWins, games);
+  const abElo = eloDiff(aWins, bWins, draws);
+  const factionElo = eloDiff(snowWins, ashWins, draws);
 
   console.log(`=== SELFPLAY SUMMARY (${games} games, ${((Date.now() - t0) / 1000).toFixed(1)}s, ${(games / elapsedMin).toFixed(1)} games/min) ===`);
-  console.log(`botA (${botA}): ${aWins}/${games} (${((aWins / games) * 100).toFixed(1)}%) 95% CI [${(aCI[0]*100).toFixed(1)}%, ${(aCI[1]*100).toFixed(1)}%]`);
+  console.log(`botA (${botA}): ${aWins}/${games} (${((aWins / games) * 100).toFixed(1)}%) 95% CI [${(aCI[0]*100).toFixed(1)}%, ${(aCI[1]*100).toFixed(1)}%]  Elo(A-B)=${abElo >= 0 ? '+' : ''}${abElo}`);
   console.log(`botB (${botB}): ${bWins}/${games} (${((bWins / games) * 100).toFixed(1)}%) 95% CI [${(bCI[0]*100).toFixed(1)}%, ${(bCI[1]*100).toFixed(1)}%]`);
-  console.log(`draws: ${draws}, snowWins: ${snowWins} [${(sCI[0]*100).toFixed(1)}%, ${(sCI[1]*100).toFixed(1)}%], ashWins: ${ashWins} [${(shCI[0]*100).toFixed(1)}%, ${(shCI[1]*100).toFixed(1)}%]`);
-  console.log(`avgTurns: ${(totalTurns / games).toFixed(1)}, notInLegal: ${totalNotInLegal}, threw: ${totalThrew}, noEffect: ${totalNoEffect}, late: ${totalLate}, stuck: ${totalStuck}`);
+  console.log(`draws: ${draws}, snowWins: ${snowWins} [${(sCI[0]*100).toFixed(1)}%, ${(sCI[1]*100).toFixed(1)}%], ashWins: ${ashWins} [${(shCI[0]*100).toFixed(1)}%, ${(shCI[1]*100).toFixed(1)}%]  Elo(snow-ash)=${factionElo >= 0 ? '+' : ''}${factionElo}`);
+  console.log(`abilityCasts/game: snow=${(totalAbCasts.snow / games).toFixed(2)}, ash=${(totalAbCasts.ash / games).toFixed(2)}`);
+  console.log(`ascensions (picks/wins): snow PathA=${totalAsc.snow.PathA}/${ascWins.snow.PathA} PathB=${totalAsc.snow.PathB}/${ascWins.snow.PathB} | ash PathA=${totalAsc.ash.PathA}/${ascWins.ash.PathA} PathB=${totalAsc.ash.PathB}/${ascWins.ash.PathB}`);
+  console.log(`avgTurns: ${(totalTurns / games).toFixed(1)}, avgLeaderKillTurn: ${lkCount > 0 ? (lkSum / lkCount).toFixed(1) : 'n/a'}, notInLegal: ${totalNotInLegal}, threw: ${totalThrew}, noEffect: ${totalNoEffect}, late: ${totalLate}, stuck: ${totalStuck}`);
 }

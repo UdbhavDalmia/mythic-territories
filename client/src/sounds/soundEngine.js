@@ -236,7 +236,7 @@ class SoundEngine {
       try {
         this.bgmSource.stop();
         this.bgmSource.disconnect();
-      } catch (_) {}
+      } catch {/* empty */}
       this.bgmSource = null;
     }
 
@@ -290,14 +290,14 @@ class SoundEngine {
         try {
           src.stop();
           src.disconnect();
-        } catch (_) {}
+        } catch {/* empty */}
       }, fadeDuration * 1000 + 50);
-    } else {
-      try {
-        src.stop();
-        src.disconnect();
-      } catch (_) {}
-    }
+} else {
+        try {
+          src.stop();
+          src.disconnect();
+        } catch {/* empty */}
+      }
 
     this._notify();
   }
@@ -485,7 +485,7 @@ class SoundEngine {
     }
 
     source.onended = () => {
-      try { source.disconnect(); playGain.disconnect(); } catch (_) {}
+      try { source.disconnect(); playGain.disconnect(); } catch { /* ignore */ }
     };
     source.start(0);
   }

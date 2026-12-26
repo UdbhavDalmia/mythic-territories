@@ -8,15 +8,6 @@ export const GLACIAL_WALL_DESCRIPTIONS = {
   GlacialWall: "Select 3 connected points (each within 1.5 tiles of the caster or previous point) to raise an impassable 6-turn ice wall arc."
 };
 
-// SECTION: LOCAL HELPER
-function getPieceAt(r, c, pieces = []) {
-  for (let i = 0; i < pieces.length; i++) {
-    const p = pieces[i];
-    if (p && Math.hypot(r - p.row, c - p.col) < 0.45) return p;
-  }
-  return null;
-}
-
 // SECTION: IMPORTS
 import { bumpBoardVersion, invalidateStatCache, markVoronoiDirty } from "../../stateCache.js";
 

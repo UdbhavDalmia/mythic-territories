@@ -438,7 +438,7 @@ export function ensureSpatialGrid(gs) {
 
 // SECTION: CACHED STAT ACCESSOR
 export function getCachedStat(gs, statName, piece, opponent, computeFn) {
-  if (!gs || !piece || piece.id == null) return computeFn();
+  if (!gs || !piece || piece.id === null) return computeFn();
   if (gs._rev === undefined) return computeFn();
   const cache = getStateCache(gs);
   if (!cache) return computeFn();

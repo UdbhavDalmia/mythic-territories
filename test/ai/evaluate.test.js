@@ -16,31 +16,6 @@ function seededRng(seed) {
   };
 }
 
-function collectPositions(count = 200) {
-  const positions = [];
-  const rand = seededRng(42);
-  let seed = 0;
-  while (positions.length < count) {
-    seed++;
-    const gs = { testMode: false, quiet: true };
-    Logic.initGame(gs);
-    gs.gameStarted = true;
-    for (let t = 0; t < 40 && positions.length < count; t++) {
-      if (isTerminal(gs).over) break;
-      if (t % 2 === 0) positions.push(gs);
-      const acts = legalActions(gs);
-      if (!acts || acts.length === 0) break;
-      const a = acts[Math.floor(rand() * acts.length)];
-      // Clone only when storing? Store shallow snapshot by advancing a separate game if needed.
-      // Here we verify antisymmetry immediately as positions are generated or keep lightweight clones.
-      Logic.withGameState(gs, () => applyAction(gs, a));
-      break;
-    }
-    if (seed > count * 5) break;
-  }
-  return positions;
-}
-
 describe('I1: shared/ai/evaluate.js', () => {
   it('returns exact +1 / -1 / 0 for terminal states and noise never flips a terminal', () => {
     const winSnow = { gameOver: true, winner: 'snow', pieces: [] };

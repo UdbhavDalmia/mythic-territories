@@ -1,7 +1,7 @@
 /**
  * Rebuild both reference sets, then regenerate the manifest:
  *   node --import ./test/helpers/registerHooks.js sim/build_reference.mjs
- *   node --import ./test/helpers/registerHooks.js sim/build_reference.mjs --seedBase=5000 --out=docs/ref/phase2_reference_test.json
+ *   node --import ./test/helpers/registerHooks.js sim/build_reference.mjs --seedBase=5000 --out=docs/ai/reference/phase2_reference_test.json
  *   node --import ./test/helpers/registerHooks.js sim/build_reference_manifest.mjs
  *
  * Add --stored to recalculate metadata for an existing corpus at its recorded engine commit.
@@ -16,11 +16,11 @@ import { applyAction, legalActions } from '../shared/ai/engine.js';
 import { actionSig } from '../shared/ai/candidates.js';
 
 const root = new URL('../', import.meta.url);
-const manifestUrl = new URL('docs/ref/MANIFEST.json', root);
+const manifestUrl = new URL('docs/ai/reference/MANIFEST.json', root);
 const useStoredCorpus = process.argv.includes('--stored');
 const files = {
-  design: 'docs/ref/phase2_reference.json',
-  test: 'docs/ref/phase2_reference_test.json'
+  design: 'docs/ai/reference/phase2_reference.json',
+  test: 'docs/ai/reference/phase2_reference_test.json'
 };
 
 function describeSet(file) {
@@ -67,4 +67,4 @@ const manifest = {
   sets
 };
 writeFileSync(manifestUrl, `${JSON.stringify(manifest, null, 2)}\n`);
-process.stdout.write(`Rebuilt docs/ref/MANIFEST.json from ${sets.design.count} design and ${sets.test.count} test positions.\n`);
+process.stdout.write(`Rebuilt docs/ai/reference/MANIFEST.json from ${sets.design.count} design and ${sets.test.count} test positions.\n`);

@@ -29,6 +29,17 @@ import PieceTooltip from './game/PieceTooltip.jsx';
 import GameActionDrawer from './game/GameActionDrawer.jsx';
 import AiSetupModal from './game/AiSetupModal.jsx';
 import { triggerHaptic } from '../services/haptics.js';
+import {
+  resolveAiMode,
+  resolveEffectiveAiLevel,
+  createAiFallbackTracker,
+  telemetryNowMs,
+  buildMoveReport,
+  appendAiGameLog,
+  exportAiGameLogJson
+} from '../services/aiTelemetry.js';
+import { stripStateForWorker, downloadJsonFile } from '../services/aiWorkerUtils.js';
+import { playVisualParticleAnimation as dispatchVisualParticleAnimation } from '../services/gameVisualEvents.js';
 import { computePowerDiagram } from '@shared/voronoi.js';
 import * as Logic from '@shared/logic.js';
 import * as C from '@shared/constants.js';
@@ -282,10 +293,17 @@ export default function Game({ navigateTo }) {
   const aiPendingRef = useRef(false);
   const aiGameSeedRef = useRef(freshAiSeed());
   const aiHistoryRef = useRef([]);
+  const aiFallbackTrackerRef = useRef(createAiFallbackTracker());
+  const aiWorkerErrorsRef = useRef(0);
+  const aiRequestStartedAtRef = useRef(0);
+  const aiRequestCapMsRef = useRef(0);
+  const aiActionHistoryRef = useRef([]);
   const myTeamRef = useRef(myTeam);
   const aiSetupRef = useRef(aiSetup);
-  myTeamRef.current = myTeam;
-  aiSetupRef.current = aiSetup;
+  useEffect(() => {
+    myTeamRef.current = myTeam;
+    aiSetupRef.current = aiSetup;
+  });
   const timerIntervalRef = useRef(null);
   const disconnectTimerIntervalRef = useRef(null);
   const heartbeatIntervalRef = useRef(null);
@@ -751,6 +769,8 @@ export default function Game({ navigateTo }) {
   const checkAITurn = () => {
     const currentState = gameStateRef.current;
     if (!isLocal || Boolean(roomId) || !vsAI || !currentState || currentState.gameOver || aiPendingRef.current) return;
+    const aiMode = resolveAiMode();
+    if (aiMode === 'off') return;
 
     const activeMyTeam = myTeamRef.current;
     const activeAiSetup = aiSetupRef.current;
@@ -767,6 +787,8 @@ export default function Game({ navigateTo }) {
       if (responseId !== aiRequestIdRef.current) return;
       aiPendingRef.current = false;
       setAiThinking(false);
+      const elapsedMs = telemetryNowMs() - aiRequestStartedAtRef.current;
+      aiFallbackTrackerRef.current.recordMove(elapsedMs, aiRequestCapMsRef.current);
       const latestState = gameStateRef.current;
       if (!latestState || latestState.gameOver || latestState.currentTurn !== aiTeam) return;
       if (bestAction && bestAction.type !== 'SWITCH_TURN') {
@@ -798,46 +820,23 @@ export default function Game({ navigateTo }) {
     };
     worker.onerror = () => {
       if (requestId === aiRequestIdRef.current) {
+        aiWorkerErrorsRef.current += 1;
         aiPendingRef.current = false;
         setAiThinking(false);
       }
     };
 
-    const stripForWorker = (val, seen = new WeakMap()) => {
-      if (val === null || typeof val !== 'object') return typeof val === 'function' ? undefined : val;
-      if (seen.has(val)) return seen.get(val);
-      if (Array.isArray(val)) {
-        const arr = [];
-        seen.set(val, arr);
-        for (let i = 0; i < val.length; i++) arr[i] = stripForWorker(val[i], seen);
-        return arr;
-      }
-      if (val instanceof Set) {
-        const s = new Set();
-        seen.set(val, s);
-        for (const item of val) s.add(stripForWorker(item, seen));
-        return s;
-      }
-      if (val instanceof Map) {
-        const m = new Map();
-        seen.set(val, m);
-        for (const [k, v] of val) m.set(stripForWorker(k, seen), stripForWorker(v, seen));
-        return m;
-      }
-      const out = {};
-      seen.set(val, out);
-      for (const [k, v] of Object.entries(val)) {
-        if (typeof v === 'function' || k === 'images' || k === 'boardImgs' || k === 'boardMap') continue;
-        out[k] = stripForWorker(v, seen);
-      }
-      return out;
-    };
-    const workerState = stripForWorker(cloneState(currentState));
-    const level = AI_LEVEL_TIME_MS[activeAiSetup.level] ? activeAiSetup.level : 'normal';
+    const workerState = stripStateForWorker(cloneState(currentState));
+    const level = resolveEffectiveAiLevel(activeAiSetup.level, {
+      mode: aiMode,
+      fallenBack: aiFallbackTrackerRef.current.isFallbackActive()
+    }) || 'easy';
     const personality = AI_PERSONALITIES.includes(activeAiSetup.personality) ? activeAiSetup.personality : 'balanced';
     const timeMs = AI_LEVEL_TIME_MS[level];
     const seed = aiGameSeedRef.current;
     const history = aiHistoryRef.current.slice(-12);
+    aiRequestStartedAtRef.current = telemetryNowMs();
+    aiRequestCapMsRef.current = timeMs;
     worker.postMessage({
       requestId,
       gameState: workerState,
@@ -878,6 +877,10 @@ export default function Game({ navigateTo }) {
 
     const nextState = cloneState(prev);
     nextState.events = [];
+    if (vsAI && actionType !== 'TOGGLE_TEST_MODE') {
+      aiActionHistoryRef.current.push({ type: actionType, data: data || {} });
+      if (aiActionHistoryRef.current.length > 400) aiActionHistoryRef.current.shift();
+    }
 
     // Load standard Logic engine with current state
     Logic.initGameState(nextState);
@@ -1067,311 +1070,7 @@ export default function Game({ navigateTo }) {
   };
 
   // Map incoming visual events to effects.js spawning arrays
-  const playVisualParticleAnimation = (anim, gs) => {
-    switch (anim.name) {
-      case 'VentEffect':
-        Effects.spawnVentEffect(anim.r, anim.c, anim.team, gs);
-        break;
-      case 'GuardianSave':
-        const savedPiece = gs.pieces.find(p => p.id === anim.pieceId);
-        Effects.spawnGuardianSaveEffect(savedPiece, gs);
-        soundEngine.playSfx('HelpFromAbove');
-        break;
-      case 'SummonWisp':
-        const wisp = gs.pieces.find(p => p.id === anim.wispId);
-        Effects.spawnSummonWispEffect(anim.r, anim.c, wisp, gs);
-        soundEngine.playSfx('WispSummon');
-        break;
-      case 'GlacialWallAnchor':
-        soundEngine.playSfx('GlacialWallAnchor');
-        break;
-      case 'GlacialWall':
-        Effects.spawnGlacialWallEffect(anim.r, anim.c, gs);
-        {
-          const now = Date.now();
-          if (!gs._lastGlacialWallSfx || now - gs._lastGlacialWallSfx > 250) {
-            gs._lastGlacialWallSfx = now;
-            soundEngine.playSfx('GlacialWall');
-          }
-          const casterGW = gs.pieces.find(p => p.id === anim.pieceId);
-          if (casterGW) spawnCastAnimation(casterGW, 'GlacialWall', gs);
-        }
-        break;
-      case 'IceShardsAttack':
-      case 'FrostArrowAttack':
-      case 'ChiOrbAttack':
-      case 'FireOrbAttack':
-      case 'GlacialBoltAttack':
-      case 'MagmaBoltAttack':
-        {
-          let onImpact = null;
-          if (anim.isFatal && anim.capturedPiece) {
-            gs.dyingPieces = gs.dyingPieces || [];
-            if (!gs.dyingPieces.some(dp => dp.id === anim.capturedPiece.id)) {
-              gs.dyingPieces.push({ ...anim.capturedPiece, isDyingPreview: true });
-            }
-            const deadPiece = anim.capturedPiece;
-            const deadId = deadPiece.id;
-            const shatterColor = deadPiece.team === 'ash' ? '#ff4400' : '#00ccff';
-            const deathCfg = getMotionPreference() !== 'reduced'
-              ? getSpriteSheetConfig(deadPiece.key, 'death')
-              : null;
-            const deathDurationMs = getSpriteSheetDurationMs(deathCfg);
-            onImpact = () => {
-              if (Effects.triggerShatterCapture) {
-                Effects.triggerShatterCapture(
-                  (anim.targetC + 0.5) * C.CELL_SIZE,
-                  (anim.targetR + 0.5) * C.CELL_SIZE,
-                  shatterColor
-                );
-              }
-              setGameState(prev => {
-                if (!prev?.dyingPieces?.length) return prev;
-                return {
-                  ...prev,
-                  dyingPieces: deathCfg
-                    ? prev.dyingPieces.map(dp => (dp.id === deadId ? { ...dp, isDyingActive: true } : dp))
-                    : prev.dyingPieces.filter(dp => dp.id !== deadId)
-                };
-              });
-              if (deathCfg) {
-                setTimeout(() => {
-                  setGameState(prev => {
-                    if (!prev?.dyingPieces?.length) return prev;
-                    return {
-                      ...prev,
-                      dyingPieces: prev.dyingPieces.filter(dp => dp.id !== deadId)
-                    };
-                  });
-                }, deathDurationMs);
-              }
-            };
-          }
-          const casterRanged = gs.pieces.find(p => p.id === anim.pieceId);
-          if (anim.name === 'IceShardsAttack') {
-            Effects.spawnIceShardsAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact);
-          } else if (anim.name === 'FrostArrowAttack') {
-            Effects.spawnFrostArrowAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact);
-          } else if (anim.name === 'ChiOrbAttack') {
-            // Delay projectile launch to release frame (Frames 9–10 of 16 in 560ms ≈ 310ms) inside drawChiOrbAnimations
-            Effects.spawnChiOrbAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact, casterRanged ? 310 : 0);
-          } else if (anim.name === 'FireOrbAttack') {
-            Effects.spawnFireOrbAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact);
-          } else if (anim.name === 'GlacialBoltAttack') {
-            Effects.spawnGlacialBoltAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact);
-          } else {
-            Effects.spawnMagmaBoltAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact);
-          }
-          if (casterRanged) {
-            if (anim.name === 'ChiOrbAttack') {
-              casterRanged.rangedAttackTrigger = `${anim.pieceId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-            }
-            spawnCastAnimation(casterRanged, anim.name, gs);
-          }
-        }
-        break;
-      case 'GroundStomp':
-        soundEngine.playSfx('groundStomp');
-        if (Effects.spawnGroundStompEffect) {
-          Effects.spawnGroundStompEffect(anim.targetR, anim.targetC, gs);
-        }
-        break;
-      case 'ThickHide':
-        soundEngine.playSfx('thickHide');
-        break;
-      case 'ChainOfDeath':
-        soundEngine.playSfx('chainOfDeath');
-        if (Effects.spawnChainOfDeathEffect) {
-          Effects.spawnChainOfDeathEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, anim.targetId);
-        }
-        break;
-      case 'FrostShower':
-        soundEngine.playSfx('frostShower', 0.9, { pitchJitter: 0.04, pan: -0.15 });
-        setTimeout(() => soundEngine.playSfx('frostShower', 0.85, { playbackRate: 1.06, pitchJitter: 0.05, pan: 0.15 }), 260);
-        setTimeout(() => soundEngine.playSfx('frostShower', 0.75, { playbackRate: 0.96, pitchJitter: 0.05, pan: 0 }), 540);
-        if (Effects.spawnFrostShowerEffect) {
-          Effects.spawnFrostShowerEffect(anim.targetR, anim.targetC, gs, anim.radius || 1.5);
-        }
-        break;
-      case 'FireStorm':
-        soundEngine.playSfx('ReignOfFire');
-        if (Effects.spawnFireStormEffect) {
-          Effects.spawnFireStormEffect(anim.targetR, anim.targetC, gs, anim.radius || 1.5);
-        }
-        break;
-      case 'AvalancheCharge':
-        soundEngine.playSfx('avalancheCharge');
-        if (Effects.spawnAvalancheChargeEffect) {
-          Effects.spawnAvalancheChargeEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, anim.knocks || []);
-        }
-        break;
-      case 'Shatterstrike':
-        soundEngine.playSfx('shatterstrike');
-        if (Effects.spawnShatterstrikeEffect) {
-          Effects.spawnShatterstrikeEffect(anim.targetR, anim.targetC, gs, anim.sourceR, anim.sourceC);
-        }
-        { const casterSS = gs.pieces.find(p => p.id === anim.pieceId); if (casterSS) spawnCastAnimation(casterSS, 'Shatterstrike', gs); }
-        break;
-      case 'CounterStance': {
-        soundEngine.playSfx('counterStance');
-        const monkCS = gs.pieces.find(p => p.id === anim.pieceId);
-        const r = anim.r ?? monkCS?.row;
-        const c = anim.c ?? monkCS?.col;
-        if (Effects.spawnCounterStanceEffect && r != null && c != null) {
-          Effects.spawnCounterStanceEffect(r, c, gs, anim.active !== false);
-        }
-        break;
-      }
-      case 'CounterReflect':
-        soundEngine.playSfx('counterStance', 0.85, { playbackRate: 1.18 });
-        if (Effects.spawnCounterReflectEffect) {
-          Effects.spawnCounterReflectEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, anim.damage);
-        }
-        break;
-      case 'MeleeAttack':
-        {
-          if (anim.isFatal && anim.capturedPiece) {
-            gs.dyingPieces = gs.dyingPieces || [];
-            if (!gs.dyingPieces.some(dp => dp.id === anim.capturedPiece.id)) {
-              gs.dyingPieces.push({ ...anim.capturedPiece, isDyingPreview: true });
-            }
-          }
-          const meleeAttacker = gs.pieces.find(p => p.id === anim.pieceId);
-          if (meleeAttacker) {
-            const victimHasDeathSheet = Boolean(
-              anim.isFatal &&
-              anim.capturedPiece &&
-              getMotionPreference() !== 'reduced' &&
-              getSpriteSheetConfig(anim.capturedPiece.key, 'death')
-            );
-            if (
-              victimHasDeathSheet &&
-              meleeAttacker.row === anim.targetR &&
-              meleeAttacker.col === anim.targetC &&
-              (anim.sourceR !== anim.targetR || anim.sourceC !== anim.targetC)
-            ) {
-              meleeAttacker.deferredCaptureTarget = { row: anim.targetR, col: anim.targetC };
-              meleeAttacker.row = anim.sourceR;
-              meleeAttacker.col = anim.sourceC;
-            }
-            meleeAttacker.isAnimating = true;
-            meleeAttacker.meleeLungeTarget = {
-              row: anim.targetR,
-              col: anim.targetC,
-              sourceR: anim.sourceR,
-              sourceC: anim.sourceC,
-              capturedPiece: anim.isFatal ? anim.capturedPiece : null
-            };
-          }
-          const meleeTarget = gs.pieces.find(p => Math.round(p.row) === Math.round(anim.targetR) && Math.round(p.col) === Math.round(anim.targetC))
-            || (anim.isFatal ? anim.capturedPiece : null);
-          if (meleeAttacker && meleeTarget) {
-            Effects.spawnBattleParticles(meleeAttacker, meleeTarget, gs);
-          }
-        }
-        break;
-      case 'WallShatter':
-        Effects.spawnWallShatterEffect(anim.r, anim.c, gs, anim.wallType === 'obsidianPillar', anim.points);
-        if (anim.wallType === 'obsidianPillar') {
-          soundEngine.playSfx('ObsidianShatter');
-        } else {
-          soundEngine.playSfx('GlacialWallFracture');
-        }
-        break;
-      case 'FrostfallBlessing':
-        Effects.spawnFrostfallBlessingEffect(anim.targetR, anim.targetC, gs);
-        soundEngine.playSfx('FrostfallBlessing');
-        { const casterFB = gs.pieces.find(p => p.id === anim.pieceId); if (casterFB) spawnCastAnimation(casterFB, 'FrostfallBlessing', gs); }
-        break;
-      case 'FateLink':
-      case 'FateLinkCast': {
-        const casterFL = anim.casterId ? gs.pieces.find(p => p.id === anim.casterId) : null;
-        const src = gs.pieces.find(p => p.id === anim.sourceId);
-        const dst = gs.pieces.find(p => p.id === anim.targetId);
-        Effects.spawnFateLinkCast(src, dst, gs, casterFL);
-        soundEngine.playSfx('FateLinkCast');
-        if (casterFL || src) spawnCastAnimation(casterFL || src, 'FateLinkCast', gs);
-        break;
-      }
-      case 'FateLinkMirror':
-        soundEngine.playSfx('FateLinkMirror');
-        break;
-      case 'ColdSnap':
-        soundEngine.playSfx('ColdSnap');
-        break;
-      case 'GlacialFracture':
-        Effects.spawnGlacialFractureEffect(anim.targetR, anim.targetC, gs);
-        soundEngine.playSfx('GlacialFracture');
-        { const casterGF = gs.pieces.find(p => p.id === anim.pieceId); if (casterGF) spawnCastAnimation(casterGF, 'GlacialFracture', gs); }
-        if (anim.wispId) {
-          const spawnedWisp = gs.pieces.find(p => p.id === anim.wispId);
-          if (spawnedWisp) {
-            soundEngine.playSfx('WispSummon');
-            const wispId = spawnedWisp.id;
-            Effects.spawnSummonWispEffect(spawnedWisp.row, spawnedWisp.col, spawnedWisp, gs, () => {
-              setGameState(prev => {
-                if (!prev?.pieces) return prev;
-                const w = prev.pieces.find(p => p.id === wispId);
-                if (!w) return prev;
-                return {
-                  ...prev,
-                  pieces: prev.pieces.map(p => (p.id === wispId ? { ...p, isSummoning: false } : p))
-                };
-              });
-            });
-          }
-        }
-        break;
-      case 'AColdFarewell':
-        Effects.spawnAColdFarewellEffect(anim.r, anim.c, gs);
-        soundEngine.playSfx('AColdFarewell');
-        { const casterAC = gs.pieces.find(p => p.id === anim.pieceId); if (casterAC) spawnCastAnimation(casterAC, 'AColdFarewell', gs); }
-        break;
-      case 'ReignOfFire':
-        const tyrant = gs.pieces.find(p => p.id === anim.pieceId);
-        if (tyrant) Effects.spawnReignOfFireEffect(tyrant, anim.targetR, anim.targetC, gs);
-        if (tyrant) spawnCastAnimation(tyrant, 'ReignOfFire', gs);
-        soundEngine.playSfx('ReignOfFire');
-        break;
-      case 'DeathMeteor':
-        const ashTyrant = (gs.pieces || []).find(p => p.id === anim.pieceId) || (gs.pieces || []).find(p => p.key === 'ashAshTyrant');
-        if (ashTyrant) Effects.spawnDeathMeteorEffect(ashTyrant, gs, anim.originR, anim.originC, anim.targetR, anim.targetC);
-        if (ashTyrant) spawnCastAnimation(ashTyrant, 'DeathMeteor', gs);
-        soundEngine.playSfx('DeathMeteor');
-        break;
-      case 'ShieldBreak':
-        if (Effects.spawnShieldBreakEffect) Effects.spawnShieldBreakEffect(anim.r, anim.c, anim.faction, gs);
-        break;
-      case 'ObsidianPillarCast':
-        if (Effects.spawnObsidianPillarCastEffect) Effects.spawnObsidianPillarCastEffect(anim, gs);
-        if (anim.subType === 'shield') {
-          soundEngine.playSfx('ObsidianShield');
-        } else if (anim.subType === 'knockback' || anim.subType === 'slam') {
-          soundEngine.playSfx('ObsidianAttack');
-        } else {
-          soundEngine.playSfx('ObsidianPillarCast');
-        }
-        { const casterOP = gs.pieces.find(p => p.id === anim.pieceId); if (casterOP) spawnCastAnimation(casterOP, 'ObsidianPillar', gs); }
-        break;
-      case 'ObsidianShatter':
-        soundEngine.playSfx('ObsidianShatter');
-        break;
-      case 'TheReapersToll':
-        {
-          const reaper = gs.pieces.find(p => p.id === anim.pieceId);
-          if (Effects.spawnTheReapersTollEffect) Effects.spawnTheReapersTollEffect(reaper, anim.targetR, anim.targetC, gs);
-          soundEngine.playSfx('TheReapersToll');
-          if (reaper) spawnCastAnimation(reaper, 'TheReapersToll', gs);
-        }
-        break;
-      case 'AshesToAshesNormal':
-        soundEngine.playSfx('AshesToAshesNormal');
-        break;
-      case 'AshesToAshesDamage':
-        soundEngine.playSfx('AshesToAshesDamage');
-        break;
-    }
-  };
+  const playVisualParticleAnimation = (anim, gs) => dispatchVisualParticleAnimation(anim, gs, { setGameState });
 
   useEffect(() => {
     return () => {
@@ -1418,6 +1117,45 @@ export default function Game({ navigateTo }) {
     }
   };
 
+  const handleReportAiMove = () => {
+    const gs = gameStateRef.current;
+    const report = buildMoveReport({
+      seed: aiGameSeedRef.current,
+      actions: aiActionHistoryRef.current,
+      gameState: gs,
+      meta: {
+        level: aiSetupRef.current?.level,
+        personality: aiSetupRef.current?.personality,
+        fallbackActive: aiFallbackTrackerRef.current.isFallbackActive()
+      }
+    });
+    const text = JSON.stringify(report, null, 2);
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).catch(() => downloadJsonFile(`ai-move-report-${report.seed}.json`, text));
+    } else {
+      downloadJsonFile(`ai-move-report-${report.seed}.json`, text);
+    }
+    showFlash('Move report saved');
+  };
+
+  const handleExportAiLog = () => {
+    const gs = gameStateRef.current;
+    if (gs?.gameOver) {
+      appendAiGameLog({
+        level: aiSetupRef.current?.level,
+        personality: aiSetupRef.current?.personality,
+        side: myTeamRef.current || 'snow',
+        result: gs.winner === (myTeamRef.current || 'snow') ? 'win' : gs.winner ? 'loss' : 'draw',
+        plies: aiActionHistoryRef.current.length,
+        slowestMs: aiFallbackTrackerRef.current.getSlowestMs(),
+        workerErrors: aiWorkerErrorsRef.current,
+        fallbacks: aiFallbackTrackerRef.current.isFallbackActive() ? 1 : 0
+      });
+    }
+    downloadJsonFile('mythic-ai-log.json', exportAiGameLogJson());
+    showFlash('AI log exported');
+  };
+
   const handleStartReset = () => {
     if (!isLocal) return; // In multiplayer, match start & turns are automated
     if (aiWorkerRef.current) {
@@ -1429,6 +1167,9 @@ export default function Game({ navigateTo }) {
     setAiThinking(false);
     aiGameSeedRef.current = freshAiSeed();
     aiHistoryRef.current = [];
+    aiFallbackTrackerRef.current.reset();
+    aiWorkerErrorsRef.current = 0;
+    aiActionHistoryRef.current = [];
     setTimers({ snow: 600, ash: 600 });
     const prev = gameStateRef.current;
     if (!prev) return;
@@ -2361,6 +2102,9 @@ export default function Game({ navigateTo }) {
               fallenSnow={fallenSnow}
               fallenAsh={fallenAsh}
               pendingHitAndRun={gameState?.pendingHitAndRun}
+              showAiTools={Boolean(isLocal && vsAI)}
+              onReportMove={handleReportAiMove}
+              onExportAiLog={handleExportAiLog}
             />
           </div>
         </div>

@@ -26,7 +26,7 @@ export function formatRoomCodeInput(raw, prev = '') {
       const u = new URL(raw);
       const r = u.searchParams.get('room');
       if (r) raw = r;
-    } catch (_) { }
+    } catch { /* ignore */ }
   }
 
   const val = raw.toUpperCase().replace(/[^A-Z0-9-]/g, '');
@@ -74,7 +74,7 @@ export function getOrCreatePlayerId() {
   let pid = null;
   try {
     pid = sessionStorage.getItem('mythic_pid');
-  } catch (_) {
+  } catch {
     // Storage restricted
   }
 
@@ -84,7 +84,7 @@ export function getOrCreatePlayerId() {
 
   try {
     sessionStorage.setItem('mythic_pid', pid);
-  } catch (_) {
+  } catch {
     // Storage restricted
   }
 
@@ -101,7 +101,7 @@ export function saveActiveSession(session) {
       ...session,
       savedAt: Date.now()
     }));
-  } catch (_) { }
+  } catch { /* ignore */ }
 }
 
 export function getActiveSession() {
@@ -124,7 +124,7 @@ export function getActiveSession() {
       return null;
     }
     return data;
-  } catch (_) {
+  } catch {
     return null;
   }
 }
@@ -133,5 +133,5 @@ export function clearActiveSession() {
   if (typeof window === 'undefined') return;
   try {
     localStorage.removeItem('mythic_active_room_session');
-  } catch (_) { }
+  } catch { /* ignore */ }
 }

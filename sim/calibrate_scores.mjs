@@ -14,60 +14,14 @@ import * as C from '../shared/constants.js';
 import * as Logic from '../shared/logic.js';
 import { legalActions, applyAction } from '../shared/ai/engine.js';
 import { candidates, actionSig } from '../shared/ai/candidates.js';
+import { seededRng } from '../shared/ai/helpers.js';
 import { oracleEhpDelta } from '../test/helpers/oracleScore.js';
-
-function baseState() {
-  const gs = { testMode: false, quiet: true };
-  Logic.initGame(gs);
-  return gs;
-}
+import { baseState } from './lib/positions.mjs';
+import { spearman } from './lib/stats.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const REF_FILE = path.join(ROOT, 'docs', 'ref', 'phase2_reference.json');
-
-function seededRng(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function spearman(xs, ys) {
-  const n = xs.length;
-  if (n < 2) return NaN;
-  const rank = (arr) => {
-    const idx = arr.map((v, i) => ({ v, i })).sort((a, b) => a.v - b.v);
-    const out = new Float64Array(n);
-    for (let i = 0; i < n; ) {
-      let j = i;
-      while (j + 1 < n && idx[j + 1].v === idx[i].v) j++;
-      const r = (i + j) / 2 + 1;
-      for (let k = i; k <= j; k++) out[idx[k].i] = r;
-      i = j + 1;
-    }
-    return out;
-  };
-  const rx = rank(xs);
-  const ry = rank(ys);
-  let mx = 0, my = 0;
-  for (let i = 0; i < n; i++) { mx += rx[i]; my += ry[i]; }
-  mx /= n; my /= n;
-  let num = 0, dx2 = 0, dy2 = 0;
-  for (let i = 0; i < n; i++) {
-    const dx = rx[i] - mx;
-    const dy = ry[i] - my;
-    num += dx * dy;
-    dx2 += dx * dx;
-    dy2 += dy * dy;
-  }
-  if (dx2 === 0 || dy2 === 0) return 0;
-  return num / Math.sqrt(dx2 * dy2);
-}
+const REF_FILE = path.join(ROOT, 'docs', 'ai', 'reference', 'phase2_reference.json');
 
 const data = JSON.parse(fs.readFileSync(REF_FILE, 'utf8'));
 const positions = data.positions || [];
@@ -195,7 +149,7 @@ for (let i = 0; i < positions.length; i++) {
     Logic.withGameState(gs, () => { applyAction(gs, a); });
   }
   const acts = legalActions(gs);
-  const kept = candidates(gs, acts, { maxKeep: 9999, minKeep: 9999 });
+  const kept = candidates(gs, acts, { raw: true });
   const priorBySig = new Map(kept.map((o) => [actionSig(o.action), o.prior]));
 
   const groups = new Map(); // `${pieceId}:${abilityKey}` -> [{ sig, refVal, prior }]
@@ -205,7 +159,7 @@ for (let i = 0; i < positions.length; i++) {
     const abKey = a.data?.abilityKey;
     const sig = actionSig(a);
     const refVal = pos.values[sig];
-    if (refVal == null) continue;
+    if (refVal === null || refVal === undefined) continue;
     const gk = `${pId}:${abKey}`;
     let g = groups.get(gk);
     if (!g) { g = { abKey, items: [] }; groups.set(gk, g); }

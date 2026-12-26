@@ -139,3 +139,138 @@ test('stale-room cleanup removes expired listings and awards a win to the connec
   assert.equal(expired.room.disbandReason, 'WAIT_TIMEOUT');
   assert.equal((await getFirestore().collection('roomSummaries').doc(waiting.roomId).get()).exists, false);
 });
+
+async function patchRoomGameState(patchFn) {
+  const db = getFirestore();
+  const ref = db.collection('rooms').doc(roomId);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const data = snap.data();
+    const gs = parseGameState(data.gameState);
+    patchFn(gs);
+    const serialized = JSON.stringify(gs, (_k, v) => (v instanceof Set ? Array.from(v) : v));
+    tx.update(ref, { gameState: serialized });
+  });
+}
+
+test('rejects illegal moves and computes isHighway server-side instead of trusting client flags', async (t) => {
+  const state = await startMatch();
+  t.mock.timers.tick(7000);
+  const piece = state.pieces.find((p) => p.team === 'snow' && p.key === 'snowIceWeaver');
+  assert.ok(piece);
+
+  // Far out-of-range move must be rejected
+  await assert.rejects(
+    run(host, 'ACTION', {
+      actionType: 'MOVE',
+      data: { pieceId: piece.id, r: 0, c: 0, isHighway: true },
+      expectedMoveIndex: 0
+    }),
+    { code: 'permission-denied' }
+  );
+
+  // Valid legal move with spoofed isHighway=true succeeds and records non-highway server-side
+  const move = legalActions(state).find((a) => a.type === 'MOVE' && a.data.pieceId === piece.id);
+  assert.ok(move);
+  const res = await run(host, 'ACTION', {
+    actionType: 'MOVE',
+    data: { ...move.data, isHighway: true },
+    expectedMoveIndex: 0
+  });
+  assert.equal(res.success, true);
+  assert.equal(res.moveIndex, 1);
+});
+
+test('allows non-moving abilities while Rooted and rejects AvalancheCharge while Rooted', async (t) => {
+  await startMatch();
+  t.mock.timers.tick(7000);
+
+  let ravagerId;
+  await patchRoomGameState((gs) => {
+    const ravager = gs.pieces.find((p) => p.team === 'snow' && p.key === 'snowPermafrostRavager');
+    ravagerId = ravager.id;
+    ravager.isRooted = true;
+    ravager.rootedFor = 2;
+    ravager.ability.cooldown = 0;
+  });
+
+  // Movement ability AvalancheCharge must be blocked while Rooted
+  await assert.rejects(
+    run(host, 'ACTION', {
+      actionType: 'ABILITY',
+      data: { pieceId: ravagerId, abilityKey: 'AvalancheCharge', target: { r: 6, c: 2 } },
+      expectedMoveIndex: 0
+    }),
+    { code: 'failed-precondition' }
+  );
+
+  // Non-moving ability (Glacier Monk CounterStance) must be allowed while Rooted
+  let monkId;
+  await patchRoomGameState((gs) => {
+    const monk = gs.pieces.find((p) => p.team === 'snow' && p.key === 'snowGlacierMonk');
+    monkId = monk.id;
+    monk.isRooted = true;
+    monk.rootedFor = 2;
+    monk.ability.cooldown = 0;
+  });
+  const ok = await run(host, 'ACTION', {
+    actionType: 'ABILITY',
+    data: { pieceId: monkId, abilityKey: 'CounterStance' },
+    expectedMoveIndex: 0
+  });
+  assert.equal(ok.success, true);
+});
+
+test('rejects unowned abilities, out-of-bounds targets, and abilities on cooldown', async (t) => {
+  const state = await startMatch();
+  t.mock.timers.tick(7000);
+  const monk = state.pieces.find((p) => p.team === 'snow' && p.key === 'snowGlacierMonk');
+  assert.ok(monk);
+
+  await assert.rejects(
+    run(host, 'ACTION', {
+      actionType: 'ABILITY',
+      data: { pieceId: monk.id, abilityKey: 'DeathMeteor' },
+      expectedMoveIndex: 0
+    }),
+    { code: 'permission-denied' }
+  );
+
+  await assert.rejects(
+    run(host, 'ACTION', {
+      actionType: 'ABILITY',
+      data: { pieceId: monk.id, abilityKey: 'CounterStance', target: { r: 99, c: 99 } },
+      expectedMoveIndex: 0
+    }),
+    { code: 'invalid-argument' }
+  );
+
+  await patchRoomGameState((gs) => {
+    const m = gs.pieces.find((p) => p.id === monk.id);
+    m.ability.cooldown = 3;
+  });
+  await assert.rejects(
+    run(host, 'ACTION', {
+      actionType: 'ABILITY',
+      data: { pieceId: monk.id, abilityKey: 'CounterStance' },
+      expectedMoveIndex: 0
+    }),
+    { code: 'failed-precondition' }
+  );
+});
+
+test('accepts CANCEL_HIT_AND_RUN action through the server allowlist', async (t) => {
+  await startMatch();
+  t.mock.timers.tick(7000);
+  await patchRoomGameState((gs) => {
+    const duelist = gs.pieces.find((p) => p.team === 'snow' && p.key === 'snowIcebladeDuelist');
+    gs.pendingHitAndRun = { pieceId: duelist.id };
+  });
+  const res = await run(host, 'ACTION', {
+    actionType: 'CANCEL_HIT_AND_RUN',
+    data: {},
+    expectedMoveIndex: 0
+  });
+  assert.equal(res.success, true);
+  assert.equal(parseGameState((await status()).gameState).pendingHitAndRun, null);
+});

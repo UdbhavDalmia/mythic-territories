@@ -18,15 +18,6 @@ export const MOLTEN_TETHER_VALUES = {
   snapRootTurns: 1
 };
 
-// SECTION: LOCAL HELPER
-function getPieceAt(r, c, pieces = []) {
-  for (let i = 0; i < pieces.length; i++) {
-    const p = pieces[i];
-    if (p && Math.round(p.row) === r && Math.round(p.col) === c) return p;
-  }
-  return null;
-}
-
 // SECTION: MOLTEN TETHER ABILITY
 export const MoltenTetherAbility = {
   name: "Molten Tether",

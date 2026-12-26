@@ -2,7 +2,7 @@
 
 **Node Version:** `v26.14.0`  
 **Rules:** Real rules only (`testMode = false`).  
-**Files changed:** `shared/ai/engine.js`, `test/unit/ai_engine_exactness.test.js`, `docs/ai_fractional.md`.
+**Files changed:** `shared/ai/engine.js`, `test/ai/engine-exactness.test.js`, `docs/ai/reports/fractional-moves.md`.
 
 ## 1. Source of Fractional Coordinates
 
@@ -41,4 +41,4 @@ Added `pointToSegDist`, `segsIntersect`, and `isEmptyMoveBlocked` mirroring `sha
 
 ## 5. Residual 1/40,000 Fix
 
-`seed=20174, turn=63`: `ashAshMimic` at `(6.9, 3.64)` moving to `(6.9, 2.64)` matched `snowPermafrostRavager` at `(6.55, 2.61)` via `C.getPieceAt()`, whereas `shared/logic.js` `movePiece()` (lines 837–843) uses `pieces.find(... Math.hypot(...) < 0.7)` and matched `snowIcebladeDuelist` at `(7, 2)` (earlier in `gs.pieces`), whose LOS was blocked by `snowPermafrostRavager`. Updating `shared/ai/engine.js` to use the exact `0.7`-radius `occupyingPiece` lookup + `hasLineOfSight` check eliminated the final no-op (**0 / 159,688** and **0 / 40,000**). Regression test added in `test/unit/ai_engine_exactness.test.js`.
+`seed=20174, turn=63`: `ashAshMimic` at `(6.9, 3.64)` moving to `(6.9, 2.64)` matched `snowPermafrostRavager` at `(6.55, 2.61)` via `C.getPieceAt()`, whereas `shared/logic.js` `movePiece()` (lines 837–843) uses `pieces.find(... Math.hypot(...) < 0.7)` and matched `snowIcebladeDuelist` at `(7, 2)` (earlier in `gs.pieces`), whose LOS was blocked by `snowPermafrostRavager`. Updating `shared/ai/engine.js` to use the exact `0.7`-radius `occupyingPiece` lookup + `hasLineOfSight` check eliminated the final no-op (**0 / 159,688** and **0 / 40,000**). Regression test added in `test/ai/engine-exactness.test.js`.

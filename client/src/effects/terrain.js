@@ -2,28 +2,10 @@
 import * as C from '@shared/constants.js';
 
 // SECTION: GROUND EFFECT PARTICLES
-export function drawGroundEffectParticles(ctx, gameState, dt = 16.67) {
-  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
+export function drawGroundEffectParticles(_ctx, gameState, _dt = 16.67) {
   if (gameState?.groundEffectParticles?.length) {
     gameState.groundEffectParticles.length = 0;
   }
-  return;
-  for (let i = gameState.groundEffectParticles.length - 1; i >= 0; i--) {
-    const p = gameState.groundEffectParticles[i];
-    p.y += p.vy * dtScale;
-    p.alpha -= 0.04 * dtScale;
-    if (p.alpha <= 0) {
-      gameState.groundEffectParticles.splice(i, 1);
-      continue;
-    }
-    ctx.fillStyle = `rgba(${p.color}, ${p.alpha})`;
-    ctx.shadowColor = `rgba(${p.color}, 1)`;
-    ctx.shadowBlur = 6;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.shadowBlur = 0;
 }
 
 // SECTION: BURNING GROUND PARTICLE SPAWN

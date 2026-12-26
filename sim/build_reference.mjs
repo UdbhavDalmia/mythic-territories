@@ -12,40 +12,34 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import * as Logic from '../shared/logic.js';
 import * as C from '../shared/constants.js';
+import { getEffectiveDefense } from '../shared/utils.js';
 import { cloneForSearch, legalActions, applyAction, isTerminal } from '../shared/ai/engine.js';
 import { actionSig } from '../shared/ai/candidates.js';
+import { alive, isLeader, seededRng } from '../shared/ai/helpers.js';
+import { parseCliArgs, intArg } from './lib/args.mjs';
+import { runWorkerPool } from './lib/workers.mjs';
+import { baseState } from './lib/positions.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
-const SEED_BASE_ARG = process.argv.find((a) => a.startsWith('--seedBase='));
-const OUT_ARG = process.argv.find((a) => a.startsWith('--out='));
-const SEED_BASE = SEED_BASE_ARG ? Number(SEED_BASE_ARG.split('=')[1]) : 1000;
-const OUT_FILE = OUT_ARG
-  ? path.resolve(ROOT, OUT_ARG.split('=')[1])
-  : path.join(ROOT, 'docs', 'ref', 'phase2_reference.json');
+const { values: cli } = parseCliArgs({
+  seedBase: { type: 'string' },
+  out: { type: 'string' },
+  positions: { type: 'string' },
+  workers: { type: 'string' }
+});
+const SEED_BASE = intArg(cli.seedBase, 1000, { min: 0, name: 'seedBase' });
+const OUT_FILE = cli.out
+  ? path.resolve(ROOT, cli.out)
+  : path.join(ROOT, 'docs', 'ai', 'reference', 'phase2_reference.json');
 
-const TOTAL_POSITIONS = Number(process.env.REF_POSITIONS || 500);
-const NUM_WORKERS = Math.max(1, Math.min(Number(process.env.REF_WORKERS || os.cpus().length - 1 || 2), 8));
-
-function seededRng(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const alive = (p) => p && (typeof p.currentHp !== 'number' || p.currentHp > 0);
-const isLeader = (p) =>
-  Boolean(p && (p.isLeader === true || (typeof p.key === 'string' && (p.key.includes('Lord') || p.key.includes('Tyrant')))));
+const TOTAL_POSITIONS = intArg(cli.positions ?? process.env.REF_POSITIONS, 500, { min: 1, name: 'positions' });
+const NUM_WORKERS = intArg(cli.workers ?? process.env.REF_WORKERS, Math.max(1, Math.min(os.cpus().length - 1 || 2, 8)), { min: 1, max: 16, name: 'workers' });
 
 export function staticEval(gs, ourTeam) {
   const term = isTerminal(gs);
@@ -63,7 +57,7 @@ export function staticEval(gs, ourTeam) {
     const p = pieces[i];
     if (!alive(p)) continue;
     const hp = typeof p.currentHp === 'number' ? p.currentHp : (p.maxHp ?? 0);
-    const def = typeof p.def === 'number' ? p.def : 0;
+    const def = getEffectiveDefense(p, gs);
     const val = hp * (def + 6) / 6;
     if (p.team === ourTeam) {
       ourSum += val;
@@ -76,15 +70,6 @@ export function staticEval(gs, ourTeam) {
   if (ourLeaderHp <= 0) return -1e9;
   if (enemyLeaderHp <= 0) return 1e9;
   return (ourSum - enemySum) + (ourLeaderHp - enemyLeaderHp);
-}
-
-function baseState() {
-  const gs = { testMode: false };
-  Logic.initGame(gs);
-  gs.gameStarted = true;
-  gs.quiet = true;
-  gs.searchMode = true;
-  return gs;
 }
 
 function policyAction(gs, rand) {
@@ -239,33 +224,16 @@ if (!isMainThread) {
   const chunks = Array.from({ length: NUM_WORKERS }, () => []);
   positions.forEach((p, i) => chunks[i % NUM_WORKERS].push(p));
 
-  const results = await Promise.all(
-    chunks
-      .filter((c) => c.length > 0)
-      .map(
-        (chunk) =>
-          new Promise((resolve, reject) => {
-            const w = new Worker(__filename, {
-              workerData: { positions: chunk },
-              execArgv: ['--import', './test/helpers/registerHooks.js']
-            });
-            w.on('message', resolve);
-            w.on('error', reject);
-            w.on('exit', (code) => {
-              if (code !== 0) reject(new Error(`Worker exited with code ${code}`));
-            });
-          })
-      )
-  );
+  const results = await runWorkerPool(__filename, chunks, (chunk) => ({ positions: chunk }));
 
   const flat = results.flat();
   fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
   fs.writeFileSync(
     OUT_FILE,
     JSON.stringify({
-      version: 1,
+      version: 2,
       createdAt: new Date().toISOString(),
-      evalFormula: 'sum(hp*(def+6)/6) diff + leader hp diff (+/-1e9 dead leader)',
+      evalFormula: 'sum(hp*(getEffectiveDefense+6)/6) diff + leader hp diff (+/-1e9 dead leader)',
       count: flat.length,
       positions: flat
     })

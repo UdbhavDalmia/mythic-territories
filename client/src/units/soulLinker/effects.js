@@ -155,7 +155,8 @@ function drawFateLinkCastBurst(ctx, anim) {
 }
 
 // SECTION: DRAW FATE LINK ANIMATIONS
-export function drawFateLinkAnimations(ctx, gameState) {
+export function drawFateLinkAnimations(ctx, gameState, dt = 16.67) {
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
   if (Array.isArray(gameState?.fateLinks) && Array.isArray(gameState?.pieces)) {
     const now = performance.now() * 0.0025;
     for (const link of gameState.fateLinks) { drawPersistentFateLink(ctx, link, gameState.pieces, now); }
@@ -163,6 +164,6 @@ export function drawFateLinkAnimations(ctx, gameState) {
   if (!gameState.fateLinkAnimations) return;
   for (let i = gameState.fateLinkAnimations.length - 1; i >= 0; i--) {
     const anim = gameState.fateLinkAnimations[i];
-    anim.ticks++; if (!drawFateLinkCastBurst(ctx, anim)) { gameState.fateLinkAnimations.splice(i, 1); }
+    anim.ticks += dtScale; if (!drawFateLinkCastBurst(ctx, anim)) { gameState.fateLinkAnimations.splice(i, 1); }
   }
 }

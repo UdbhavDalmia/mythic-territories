@@ -11,10 +11,9 @@ function LobbyFooter({
   handleNavigate,
   onWarm
 }) {
-  const [unreadNotes, setUnreadNotes] = useState(false);
+  const [unreadNotes, setUnreadNotes] = useState(() => hasUnreadPatchNotes());
 
   useEffect(() => {
-    setUnreadNotes(hasUnreadPatchNotes());
     const onPatchViewed = () => setUnreadNotes(false);
     window.addEventListener('mt_patch_viewed', onPatchViewed);
     return () => window.removeEventListener('mt_patch_viewed', onPatchViewed);

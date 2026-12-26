@@ -1,7 +1,7 @@
 /**
  * sim/measure_candidates.mjs
  *
- * Loads docs/ref/phase2_reference.json and measures candidates() against the
+ * Loads docs/ai/reference/phase2_reference.json and measures candidates() against the
  * full, uncapped 2-ply reference.
  *
  * Independence: does NOT import or reuse any hit logic from bench/ or test/.
@@ -22,33 +22,25 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import * as Logic from '../shared/logic.js';
 import * as C from '../shared/constants.js';
 import { legalActions, applyAction } from '../shared/ai/engine.js';
 import { candidates, actionSig } from '../shared/ai/candidates.js';
+import { seededRng } from '../shared/ai/helpers.js';
+import { baseState } from './lib/positions.mjs';
+import { percentile as pctQuantile } from './lib/stats.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
 const SET_ARG = (process.argv.find((a) => a.startsWith('--set=')) || '--set=design').split('=')[1];
-const REF_FILE = path.join(ROOT, 'docs', 'ref', SET_ARG === 'test' ? 'phase2_reference_test.json' : 'phase2_reference.json');
+const ALLOW_STALE = process.argv.includes('--allow-stale');
+const REF_FILE = path.join(ROOT, 'docs', 'ai', 'reference', SET_ARG === 'test' ? 'phase2_reference_test.json' : 'phase2_reference.json');
 
 const nowMs = () => Number(process.hrtime.bigint()) / 1e6;
 const FLAT_THRESHOLD = 0.2;
 const BOOTSTRAP_RESAMPLES = 2000;
-
-function seededRng(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 function bootstrapCI(hitsArray, resamples = BOOTSTRAP_RESAMPLES, seed = 42) {
   const n = hitsArray.length;
@@ -68,20 +60,9 @@ function bootstrapCI(hitsArray, resamples = BOOTSTRAP_RESAMPLES, seed = 42) {
   return [lo, hi];
 }
 
-function baseState() {
-  const gs = { testMode: false };
-  Logic.initGame(gs);
-  gs.gameStarted = true;
-  gs.quiet = true;
-  gs.searchMode = true;
-  return gs;
-}
-
 function percentile(arr, p) {
   if (arr.length === 0) return 0;
-  const s = arr.slice().sort((a, b) => a - b);
-  const idx = Math.min(s.length - 1, Math.max(0, Math.ceil((p / 100) * s.length) - 1));
-  return s[idx];
+  return pctQuantile(arr.slice().sort((a, b) => a - b), p / 100);
 }
 
 function actionTypeOf(sig) {
@@ -106,7 +87,7 @@ function parseMoveSig(sig) {
 
 const data = JSON.parse(fs.readFileSync(REF_FILE, 'utf8'));
 const positions = data.positions || [];
-const MANIFEST_FILE = path.join(ROOT, 'docs', 'ref', 'MANIFEST.json');
+const MANIFEST_FILE = path.join(ROOT, 'docs', 'ai', 'reference', 'MANIFEST.json');
 const SET_KEY = SET_ARG === 'test' ? 'test' : 'design';
 
 let top1Hits = 0;
@@ -158,7 +139,9 @@ if (fs.existsSync(MANIFEST_FILE)) {
   const expectedHash = manifest?.sets?.[SET_KEY]?.actionSetHash;
   const currentHash = crypto.createHash('sha256').update(hashLines.join('\n')).digest('hex');
   if (expectedHash && expectedHash !== currentHash) {
-    console.warn(`WARNING: MANIFEST actionSetHash mismatch for ${SET_KEY}: manifest=${expectedHash.slice(0, 12)} current=${currentHash.slice(0, 12)}`);
+    const msg = `MANIFEST actionSetHash mismatch for ${SET_KEY}: manifest=${expectedHash.slice(0, 12)} current=${currentHash.slice(0, 12)} (rebuild docs/ai/reference or pass --allow-stale)`;
+    if (ALLOW_STALE) console.warn(`WARNING: ${msg}`);
+    else { console.error(`ERROR: ${msg}`); process.exit(1); }
   }
 }
 
@@ -238,7 +221,7 @@ for (let idx = 0; idx < replayedStates.length; idx++) {
     }
 
     // Rank our scorer gave the missed move among ALL legal actions
-    const allScored = candidates(gs, actions, { maxKeep: actions.length, minKeep: actions.length });
+    const allScored = candidates(gs, actions, { raw: true });
     const allRanked = allScored
       .map((o) => ({ sig: actionSig(o.action), prior: o.prior }))
       .sort((a, b) => b.prior - a.prior);

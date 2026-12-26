@@ -1,28 +1,6 @@
 // SECTION: IMPORTS
 import * as C from '@shared/constants.js';
 
-let cachedFarewellVignetteCanvas = null;
-function getFarewellVignetteCanvas() {
-  if (cachedFarewellVignetteCanvas || typeof document === 'undefined') {
-    return cachedFarewellVignetteCanvas;
-  }
-  const c = document.createElement('canvas');
-  c.width = C.CANVAS_SIZE;
-  c.height = C.CANVAS_SIZE;
-  const gCtx = c.getContext('2d');
-  const w = C.CANVAS_SIZE;
-  const h = C.CANVAS_SIZE;
-  const vGrad = gCtx.createRadialGradient(w / 2, h / 2, w * 0.38, w / 2, h / 2, w * 0.72);
-  vGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  vGrad.addColorStop(0.5, 'rgba(186, 230, 253, 0)');
-  vGrad.addColorStop(0.82, 'rgba(14, 116, 144, 0.32)');
-  vGrad.addColorStop(1, 'rgba(6, 182, 212, 0.45)');
-  gCtx.fillStyle = vGrad;
-  gCtx.fillRect(0, 0, w, h);
-  cachedFarewellVignetteCanvas = c;
-  return c;
-}
-
 // SECTION: SPAWN SUMMON WISP
 export function spawnSummonWispEffect(targetRow, targetCol, wispPiece, gameState, onMaterialize = null) {
   gameState.wispAnimations = gameState.wispAnimations || [];

@@ -1,12 +1,21 @@
 import * as Logic from '../shared/logic.js';
-import * as C from '../shared/constants.js';
+import { getEffectiveDefense } from '../shared/utils.js';
 import { cloneForSearch, legalActions, applyAction, isTerminal } from '../shared/ai/engine.js';
 import { assertApplied } from '../test/helpers/assertApplied.js';
 import { candidates, actionSig } from '../shared/ai/candidates.js';
+import { alive, isLeader, seededRng, nowMs } from '../shared/ai/helpers.js';
 
-const nowMs = () => Number(process.hrtime.bigint()) / 1e6;
-function seededRng(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const alive = (p) => p && (typeof p.currentHp !== 'number' || p.currentHp > 0);
+function staticEval(gs, ourTeam) {
+  let our = 0, opp = 0, ourL = 0, oppL = 0;
+  for (const p of gs.pieces || []) {
+    if (!alive(p)) continue;
+    const hp = typeof p.currentHp === 'number' ? p.currentHp : (p.maxHp ?? 0);
+    const val = hp * (getEffectiveDefense(p, gs) + 6) / 6;
+    if (p.team === ourTeam) { our += val; if (isLeader(p)) ourL += hp; }
+    else { opp += val; if (isLeader(p)) oppL += hp; }
+  }
+  return (our - opp) + (ourL - oppL);
+}
 
 function cloneSnapshot(gs, seen = new WeakMap()) {
   if (gs === null || typeof gs !== 'object') return gs;
@@ -30,16 +39,16 @@ for (let g = 0; g < 1000 && positions.length < 500; g++) {
     const actions = legalActions(gs);
     if (!actions.length) { Logic.switchTurn(gs); continue; }
     const pick = actions[Math.floor(rand() * actions.length)];
-    const res = applyAction(gs, pick);
+    applyAction(gs, pick);
     if (gs.pendingAscension) { Logic.executeAscensionChoice(rand() < 0.5 ? 'PathA' : 'PathB', gs); if (!gs.gameOver) Logic.switchTurn(gs); }
-    else if (!gs.gameOver && res.turnEnded) { }
     if (t < 10) continue;
     if (!gs.gameOver && gs.turnCount >= 10) positions.push({ gs: cloneSnapshot(gs) });
     if (gs.turnCount > 60) break;
   }
 }
 
-let totalMs = 0, msArray = [];
+let totalMs = 0;
+const msArray = [];
 let totalActions = 0;
 let keptSum = 0, mustKeepSum = 0;
 let missCount = 0;
@@ -111,8 +120,7 @@ for (let i = 0; i < positions.length; i++) {
           Logic.withGameState(c2, () => { assertApplied(c2, e); });
         } catch { continue; }
         const t2 = isTerminal(c2);
-        const v2 = t2.over ? (t2.winner === ourTeam ? 1e9 : t2.winner === null ? 0 : -1e9) : 0;
-        for (const p of (c2.pieces || [])) { if (!alive(p)) continue; }
+        const v2 = t2.over ? (t2.winner === ourTeam ? 1e9 : t2.winner === null ? 0 : -1e9) : staticEval(c2, ourTeam);
         if (v2 < worst) worst = v2;
       }
       evalv = worst;

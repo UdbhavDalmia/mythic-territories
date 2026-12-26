@@ -10,7 +10,8 @@ import {
   isPointInTeamTerritory,
   renderTerritoryLayer,
   renderInteractiveReticles,
-  renderEnvironmentalEffects
+  renderEnvironmentalEffects,
+  ensureCanvasDPR
 } from '../rendering/boardRenderer.js';
 
 // SECTION: COMPONENT
@@ -29,7 +30,7 @@ function Board({
   const canvasRef = useRef(null);
   const bgCanvasRef = useRef(null);
   const requestRef = useRef(null);
-  const lastAnimTime = useRef(performance.now());
+  const lastAnimTime = useRef(0);
   const effectsCanvasRef = useRef(null);
   const terrCacheCanvasRef = useRef(null);
   const terrCacheKeyRef = useRef('');
@@ -46,17 +47,21 @@ function Board({
   const ambientEmbersRef = useRef([]);
 
   const gameStateRef = useRef(gameState);
-  gameStateRef.current = gameState;
-
   const hoveredAbilityKeyRef = useRef(hoveredAbilityKey);
-  hoveredAbilityKeyRef.current = hoveredAbilityKey;
+  useEffect(() => {
+    gameStateRef.current = gameState;
+    hoveredAbilityKeyRef.current = hoveredAbilityKey;
+  });
 
   // 1. PARTICLE CANVAS OVERLAY RENDER LOOP
   useEffect(() => {
+    lastAnimTime.current = performance.now();
     const canvas = canvasRef.current;
     if (!canvas) return;
+    ensureCanvasDPR(canvas, C.CANVAS_SIZE, 2);
     const ctx = canvas.getContext('2d');
     const bgCanvas = bgCanvasRef.current;
+    if (bgCanvas) ensureCanvasDPR(bgCanvas, C.CANVAS_SIZE, 2);
     const bgCtx = bgCanvas ? bgCanvas.getContext('2d') : null;
 
     // Create memory buffer canvas for effects.js particles if not created

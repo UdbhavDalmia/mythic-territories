@@ -39,7 +39,9 @@ function Piece({
 }) {
   const pieceRef = useRef(null);
   const onClickRef = useRef(onClick);
-  onClickRef.current = onClick;
+  useEffect(() => {
+    onClickRef.current = onClick;
+  });
   const innerRef = useRef(null);
   const getPieceInitialHp = (p) => typeof p.currentHp === 'number' ? p.currentHp : (p.maxHp || PIECE_TYPES[p.key]?.stats?.hp || 5);
   const prevCoords = useRef({ row: piece.row, col: piece.col });

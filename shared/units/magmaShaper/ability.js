@@ -42,8 +42,6 @@ export const ObsidianPillarAbility = {
     const tp = getPieceAt(t.r, t.c, gs.pieces);
 
     if (!tp) {
-      const dr = t.r - p.row;
-      const dc = t.c - p.col;
       let blocked = false;
 
       const walls = gs.glacialWalls || [];

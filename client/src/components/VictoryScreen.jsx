@@ -102,11 +102,13 @@ function VictoryScreen({
   useDialogFocus(modalVisible, dialogRef);
 
   useEffect(() => {
-    setBarWidth(0);
-    setIsExiting(false);
-    setExitTarget(null);
+    const reset = setTimeout(() => {
+      setBarWidth(0);
+      setIsExiting(false);
+      setExitTarget(null);
+    }, 0);
     const t = setTimeout(() => setBarWidth(normalizedWinnerPct), 480);
-    return () => clearTimeout(t);
+    return () => { clearTimeout(reset); clearTimeout(t); };
   }, [normalizedWinnerPct, key]);
 
   const handleExit = (fn, target) => {

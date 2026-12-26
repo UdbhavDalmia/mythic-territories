@@ -1,7 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import * as Logic from '../../shared/logic.js';
-import * as C from '../../shared/constants.js';
 import {
   dealDamage,
   previewDamage,

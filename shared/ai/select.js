@@ -182,6 +182,12 @@ export function selectCandidates(pool, opts = {}) {
     }
   }
 
+  // Never drop SWITCH_TURN when it is the sole legal action in the pool
+  if (kept.length === 0 && pool.length > 0) {
+    kept.push(pool[0]);
+    keptSet.add(pool[0]);
+  }
+
   // Re-normalize priors to sum to 1
   const out = kept.map((o) => ({ action: o.action, prior: Math.max(0, o.prior) }));
   const sum = out.reduce((s, o) => s + o.prior, 0);

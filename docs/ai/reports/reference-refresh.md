@@ -10,9 +10,9 @@
 
 ## 1. Reference Files & Manifest
 
-- `docs/ref/phase2_reference.json` (DESIGN): 500 positions, seeds 1000–1018, legal actions min=20 avg=78.30 max=144, spread min=0.000 median=2.333 avg=2.732 max=18.292.
-- `docs/ref/phase2_reference_test.json` (TEST): 500 positions, seeds 5000–5017, legal actions min=24 avg=77.58 max=145, spread min=0.000 median=2.333 avg=2.577 max=15.000.
-- `docs/ref/MANIFEST.json`: records engine commit hash, date, position counts, seed ranges, and SHA-256 hash of each set's `legalActions` action-set list.
+- `docs/ai/reference/phase2_reference.json` (DESIGN): 500 positions, seeds 1000–1018, legal actions min=20 avg=78.30 max=144, spread min=0.000 median=2.333 avg=2.732 max=18.292.
+- `docs/ai/reference/phase2_reference_test.json` (TEST): 500 positions, seeds 5000–5017, legal actions min=24 avg=77.58 max=145, spread min=0.000 median=2.333 avg=2.577 max=15.000.
+- `docs/ai/reference/MANIFEST.json`: records engine commit hash, date, position counts, seed ranges, and SHA-256 hash of each set's `legalActions` action-set list.
 - Validity check: **0 mismatched positions** on both DESIGN and TEST across `measure_candidates.mjs`, `measure_extra.mjs`, and `measure_select.mjs`.
 
 ## 2. `measure_candidates.mjs` — Side-by-Side (n=500 each)

@@ -1,6 +1,6 @@
 # AI Candidate Scoring Calibration (S1b)
 
-Measured with `sim/measure_candidates.mjs`, `sim/measure_extra.mjs`, and `sim/calibrate_scores.mjs` against `docs/ref/phase2_reference.json` (`n=500` positions, `MAX_KEEP=20`).
+Measured with `sim/measure_candidates.mjs`, `sim/measure_extra.mjs`, and `sim/calibrate_scores.mjs` against `docs/ai/reference/phase2_reference.json` (`n=500` positions, `MAX_KEEP=20`).
 
 ## Before vs After
 

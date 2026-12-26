@@ -7,8 +7,8 @@ export function spawnShatterstrikeEffect(targetRow, targetCol, gameState, source
   gameState.shatterstrikeAnimations = gameState.shatterstrikeAnimations || [];
   const endX = (targetCol + 0.5) * C.CELL_SIZE;
   const endY = (targetRow + 0.5) * C.CELL_SIZE;
-  const startX = sourceCol != null ? (sourceCol + 0.5) * C.CELL_SIZE : endX;
-  const startY = sourceRow != null ? (sourceRow + 0.5) * C.CELL_SIZE : endY;
+  const startX = sourceCol !== null && sourceCol !== undefined ? (sourceCol + 0.5) * C.CELL_SIZE : endX;
+  const startY = sourceRow !== null && sourceRow !== undefined ? (sourceRow + 0.5) * C.CELL_SIZE : endY;
   const shards = Array.from({ length: 10 }, (_, idx) => {
     const angle = (idx / 10) * Math.PI * 2 + (idx % 2) * 0.25;
     return { angle, dist: C.CELL_SIZE * (0.28 + (idx % 3) * 0.14), size: 2.5 + (idx % 3) };

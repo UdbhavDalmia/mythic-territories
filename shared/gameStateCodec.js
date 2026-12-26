@@ -17,9 +17,9 @@ export function serializeGameStatePayload(gs, { maxEvents = 20 } = {}) {
 
   const trimmedPieces = (gs.pieces || []).map((piece) => {
     if (!piece) return piece;
-    const { name, description, lore, ...rest } = piece;
+    const { name: _name, description: _description, lore: _lore, ...rest } = piece;
     if (piece.ability) {
-      const { description: abilityDescription, ...ability } = piece.ability;
+      const { description: _abilityDescription, ...ability } = piece.ability;
       rest.ability = ability;
     }
     return rest;
@@ -30,7 +30,7 @@ export function serializeGameStatePayload(gs, { maxEvents = 20 } = {}) {
     const { piece, ...restCtx } = gs.abilityContext;
     abilityContext = {
       ...restCtx,
-      piece: piece?.id != null ? { id: piece.id } : (piece || null)
+      piece: piece?.id !== null && piece?.id !== undefined ? { id: piece.id } : (piece || null)
     };
   }
 
@@ -41,7 +41,7 @@ export function serializeGameStatePayload(gs, { maxEvents = 20 } = {}) {
     currentTurn: gs.currentTurn,
     currentState: gs.currentState,
     events: (gs.events || []).slice(-maxEvents),
-    selectedPiece: gs.selectedPiece?.id != null ? { id: gs.selectedPiece.id } : null,
+    selectedPiece: gs.selectedPiece?.id !== null && gs.selectedPiece?.id !== undefined ? { id: gs.selectedPiece.id } : null,
     snowTerritory: Array.from(gs.snowTerritory || []),
     ashTerritory: Array.from(gs.ashTerritory || []),
     territoryTrails: gs.territoryTrails || [],
@@ -127,16 +127,16 @@ export function rehydrateGameStateObject(state) {
     state.pieceIdCounter = maxId + 1;
   }
 
-  if (state.selectedPiece?.id != null) {
+  if (state.selectedPiece?.id !== null && state.selectedPiece?.id !== undefined) {
     state.selectedPiece = pieceMap.get(state.selectedPiece.id) || null;
   }
-  if (state.abilityContext?.piece?.id != null) {
+  if (state.abilityContext?.piece?.id !== null && state.abilityContext?.piece?.id !== undefined) {
     state.abilityContext.piece = pieceMap.get(state.abilityContext.piece.id) || null;
   }
 
   const relink = (items, idField, objectField) => {
     for (const item of items) {
-      if (item?.[idField] != null && pieceMap.has(item[idField])) {
+      if (item?.[idField] !== null && item?.[idField] !== undefined && pieceMap.has(item[idField])) {
         item[objectField] = pieceMap.get(item[idField]);
       }
     }
@@ -151,7 +151,7 @@ export function rehydrateGameStateObject(state) {
     const creatorId = typeof ground.creator === 'object' && ground.creator !== null
       ? ground.creator.id
       : ground.creator;
-    if (creatorId != null && pieceMap.has(creatorId)) {
+    if (creatorId !== null && creatorId !== undefined && pieceMap.has(creatorId)) {
       ground.creator = pieceMap.get(creatorId);
     }
   }

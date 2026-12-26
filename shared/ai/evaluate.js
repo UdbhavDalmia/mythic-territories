@@ -1,7 +1,7 @@
 /**
  * shared/ai/evaluate.js
  *
- * Combines buildCtx(gs) + the 7 pure terms + PROFILES into a bounded [-1, 1]
+ * Combines buildCtx(gs) + the 8 pure terms + PROFILES into a bounded [-1, 1]
  * evaluation from the perspective of `team` (default `gs.currentTurn`).
  *
  * Exports:
@@ -39,14 +39,10 @@ function resolveProfile(profileOrName) {
   return PROFILES[profileOrName] || PROFILES.balanced;
 }
 
+import { seededRng } from './helpers.js';
+
 function seededNoise(seed) {
-  let a = (seed ?? 1) >>> 0;
-  a |= 0;
-  a = (a + 0x6d2b79f5) | 0;
-  let t = Math.imul(a ^ (a >>> 15), 1 | a);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  // Return uniform value in [-1, 1]
-  return (((t ^ (t >>> 14)) >>> 0) / 4294967296) * 2 - 1;
+  return seededRng(seed ?? 1)() * 2 - 1;
 }
 
 export function evaluate(gs, team = gs?.currentTurn || 'snow', profile = 'balanced', opts = null) {

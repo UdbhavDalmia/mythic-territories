@@ -105,7 +105,7 @@ function buildScoringContext(gs, side) {
   const shields = gs.shields || [];
   for (let i = 0; i < shields.length; i++) {
     const s = shields[i];
-    if (!s || s.pieceId == null) continue;
+    if (!s || s.pieceId === null) continue;
     shieldHp.set(s.pieceId, (shieldHp.get(s.pieceId) || 0) + (s.hp ?? 1));
   }
 
@@ -287,7 +287,7 @@ function scoreAbility(gs, side, action, ctx) {
   const tc = data.target ? (data.target.c ?? data.target.col ?? cp.col) : cp.col;
   const isVet = Boolean(cp.isVeteran);
 
-  const wildfireBonus = (side === 'ash' && gs?.factionPassives?.ash?.ascension?.wildfire && (model.flatDamage || model.heatScaled) && (abilityKey === 'FireStorm' || abilityKey === 'FurnaceBeam' || abilityKey === 'CinderSwarm')) ? 0.5 : 0;
+  const wildfireBonus = (side === 'ash' && gs?.factionPassives?.ash?.ascension?.wildfire && (model.flatDamage || model.heatScaled) && (abKey === 'FireStorm' || abKey === 'FurnaceBeam' || abKey === 'CinderSwarm')) ? 0.5 : 0;
 
   let hits = 0;
   let dmgFrac = 0;
@@ -341,7 +341,7 @@ function scoreAbility(gs, side, action, ctx) {
         const base = (ctx.effStr.get(cp.id) || 1) + (isVet ? (model.veteranBonusDamage || 0) : 0);
         applyHit(tp, base + wildfireBonus);
       } else if (model.flatDamage) {
-        const flat = isVet && model.veteranFlatDamage != null ? model.veteranFlatDamage : model.flatDamage;
+        const flat = isVet && model.veteranFlatDamage !== null && model.veteranFlatDamage !== undefined ? model.veteranFlatDamage : model.flatDamage;
         applyHit(tp, flat + wildfireBonus);
       } else if (model.damageMult > 0) {
         const res = ctx.getDmg(cp.id, tp.id);
@@ -442,7 +442,7 @@ function scoreAbility(gs, side, action, ctx) {
         }
       }
     } else {
-      const flat = isVet && model.veteranFlatDamage != null ? model.veteranFlatDamage : (model.flatDamage || 0);
+      const flat = isVet && model.veteranFlatDamage !== null && model.veteranFlatDamage !== undefined ? model.veteranFlatDamage : (model.flatDamage || 0);
       for (let i = 0; i < enemies.length; i++) {
         const e = enemies[i];
         if (pointToSegmentDist(e.row, e.col, cp.row, cp.col, tr, tc) <= rad) {
@@ -535,7 +535,7 @@ function scoreGlacialWall(gs, side, action, ctx) {
   if (leader && Array.isArray(action.steps)) {
     for (let i = 0; i < action.steps.length; i++) {
       const d = action.steps[i]?.data;
-      if (!d || d.r == null || d.c == null) continue;
+      if (!d || d.r === null || d.c === null) continue;
       if (Math.max(Math.abs(d.r - leader.row), Math.abs(d.c - leader.col)) <= 1.5) {
         for (let j = 0; j < ctx.enemies.length; j++) {
           const e = ctx.enemies[j];
@@ -732,7 +732,7 @@ export function candidates(gs, actions, opts = {}) {
     return out;
   }
 
-  if (gs.shrineIsOverloaded && gs.trappedPiece != null) {
+  if (gs.shrineIsOverloaded && gs.trappedPiece !== null && gs.trappedPiece !== undefined) {
     const trapped = (gs.pieces || []).find((p) => alive(p) && p.id === gs.trappedPiece && p.isTrapped);
     const out = [];
     if (trapped && trapped.team === side) {
@@ -806,7 +806,7 @@ export function candidates(gs, actions, opts = {}) {
   // ------------------------------------------------------------------
   if (leader && leaderThreatened) {
     for (const s of scored) {
-      if (s.mustKeep || s.index == null) continue;
+      if (s.mustKeep || s.index === null) continue;
       const a = list[s.index];
       if (a.type !== 'MOVE') continue;
       if (movePreventsThreat(gs, side, a, ctx)) {
@@ -832,12 +832,31 @@ export function candidates(gs, actions, opts = {}) {
   //   hard negative cutoff that could drop e.g. ReignOfFire).
   // ------------------------------------------------------------------
   const byAbilityKey = new Map();
+  // Raw unfiltered scoring mode for sim/ calibration & measurement scripts
+  if (opts.raw) {
+    const out = scored
+      .map((s) => ({
+        action: list[s.index],
+        prior: Math.max(s.score, s.mustKeep ? 1e-3 : 0),
+        score: s.score,
+        mustKeep: Boolean(s.mustKeep)
+      }))
+      .sort((a, b) => b.score - a.score);
+    const stats = { calls: 1, actions: list.length, kept: out.length, mustKeep: out.filter((x) => x.mustKeep).length, preFallbackCount: out.length, ms: nowMs() - t0 };
+    if (log) log.push({ kind: 'CANDIDATES_STATS', ...stats });
+    Object.defineProperty(out, 'stats', { value: stats, enumerable: false, writable: false });
+    return out;
+  }
+
   for (const info of abilityInfos) {
-    const abKey = list[info.index]?.data?.abilityKey || list[info.index]?.abilityKey || info.signature;
-    let group = byAbilityKey.get(abKey);
+    const act = list[info.index];
+    const pId = act?.data?.pieceId ?? act?.pieceId ?? '';
+    const abKey = act?.data?.abilityKey || act?.abilityKey || info.signature;
+    const groupKey = `${pId}:${abKey}`;
+    let group = byAbilityKey.get(groupKey);
     if (!group) {
       group = [];
-      byAbilityKey.set(abKey, group);
+      byAbilityKey.set(groupKey, group);
     }
     group.push(info);
   }
@@ -913,7 +932,7 @@ export function candidates(gs, actions, opts = {}) {
   if (!opts.legacyKeep && maxKeep < 9999) {
     const pool = [...must, ...rest].map((s) => ({
       action: list[s.index],
-      prior: Math.max(s.score, 0),
+      prior: Math.max(s.score, s.mustKeep ? 1e-3 : 0),
       score: s.score,
       mustKeep: Boolean(s.mustKeep)
     }));

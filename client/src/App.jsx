@@ -1,5 +1,5 @@
 // SECTION: IMPORTS
-import React, { lazy, Suspense, useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import { flushSync } from 'react-dom';
 import Lobby from './components/Lobby.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';

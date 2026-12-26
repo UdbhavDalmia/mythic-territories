@@ -2,7 +2,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createMockCanvas, createMockContext2D } from '../helpers/mockCanvas.js';
+import { createMockContext2D } from '../helpers/mockCanvas.js';
 
 const rootDir = process.cwd();
 

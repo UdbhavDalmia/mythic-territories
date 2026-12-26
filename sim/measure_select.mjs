@@ -13,11 +13,13 @@ import * as Logic from '../shared/logic.js';
 import { legalActions, applyAction } from '../shared/ai/engine.js';
 import { candidates, actionSig } from '../shared/ai/candidates.js';
 import { selectCandidates } from '../shared/ai/select.js';
+import { baseState } from './lib/positions.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const DESIGN_FILE = path.join(ROOT, 'docs', 'ref', 'phase2_reference.json');
-const TEST_FILE = path.join(ROOT, 'docs', 'ref', 'phase2_reference_test.json');
+const ALLOW_STALE = process.argv.includes('--allow-stale');
+const DESIGN_FILE = path.join(ROOT, 'docs', 'ai', 'reference', 'phase2_reference.json');
+const TEST_FILE = path.join(ROOT, 'docs', 'ai', 'reference', 'phase2_reference_test.json');
 
 const CONFIGS = [
   { A: 6, B_ab: 6, R: 4 },
@@ -28,14 +30,7 @@ const CONFIGS = [
   { A: 3, B_ab: 3, R: 2 }
 ];
 
-function baseState() {
-  const gs = { testMode: false };
-  Logic.initGame(gs);
-  gs.gameStarted = true;
-  return gs;
-}
-
-const MANIFEST_FILE = path.join(ROOT, 'docs', 'ref', 'MANIFEST.json');
+const MANIFEST_FILE = path.join(ROOT, 'docs', 'ai', 'reference', 'MANIFEST.json');
 
 function loadPositions(file, setKey) {
   const data = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -57,7 +52,7 @@ function loadPositions(file, setKey) {
       mismatchPositions.push(`idx=${idx} seed=${pos.seed} turn=${pos.turn} stored=${storedSigs.length} current=${currentSigs.length}`);
     }
     hashLines.push(`${pos.seed}:${pos.turn}:${currentSigs.join(',')}`);
-    const pool = candidates(gs, acts, { maxKeep: 9999, minKeep: 9999 });
+    const pool = candidates(gs, acts, { raw: true });
     return { pos, gs, pool };
   });
 
@@ -66,7 +61,9 @@ function loadPositions(file, setKey) {
     const expectedHash = manifest?.sets?.[setKey]?.actionSetHash;
     const currentHash = crypto.createHash('sha256').update(hashLines.join('\n')).digest('hex');
     if (expectedHash && expectedHash !== currentHash) {
-      console.warn(`WARNING: MANIFEST actionSetHash mismatch for ${setKey}: manifest=${expectedHash.slice(0, 12)} current=${currentHash.slice(0, 12)}`);
+      const msg = `MANIFEST actionSetHash mismatch for ${setKey}: manifest=${expectedHash.slice(0, 12)} current=${currentHash.slice(0, 12)} (rebuild docs/ai/reference or pass --allow-stale)`;
+      if (ALLOW_STALE) console.warn(`WARNING: ${msg}`);
+      else { console.error(`ERROR: ${msg}`); process.exit(1); }
     }
   }
 
@@ -99,7 +96,7 @@ function evalConfig(items, cfg) {
     let bestKeptVal = -Infinity;
     for (const s of keptSigs) {
       const v = pos.values[s];
-      if (v != null && v > bestKeptVal) bestKeptVal = v;
+      if (v !== null && v !== undefined && v > bestKeptVal) bestKeptVal = v;
     }
     const regret = pos.spread === 0 ? (bestKeptVal >= pos.bestValue ? 0 : 1) : (pos.bestValue - bestKeptVal) / pos.spread;
     const hit = regret <= 0.05;
@@ -157,5 +154,5 @@ if (fs.existsSync(TEST_FILE)) {
   const testItems = loadPositions(TEST_FILE, 'test');
   printTable('SELECT SWEEP ON TEST SET', testItems);
 } else {
-  console.log('\nTest set (docs/ref/phase2_reference_test.json) does not exist yet.');
+  console.log('\nTest set (docs/ai/reference/phase2_reference_test.json) does not exist yet.');
 }

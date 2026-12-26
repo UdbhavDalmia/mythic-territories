@@ -10,13 +10,17 @@
  */
 
 import os from 'node:os';
-import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
-import * as Logic from '../shared/logic.js';
 import * as C from '../shared/constants.js';
+import { getEffectiveDefense } from '../shared/utils.js';
 import { cloneForSearch, legalActions, applyAction, isTerminal } from '../shared/ai/engine.js';
 import { evaluate, explain } from '../shared/ai/evaluate.js';
 import { buildCtx } from '../shared/ai/ctx.js';
+import { alive, isLeader, seededRng } from '../shared/ai/helpers.js';
+import { runWorkerPool } from './lib/workers.mjs';
+import { baseState } from './lib/positions.mjs';
+import { spearman } from './lib/stats.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const NUM_WORKERS = Math.max(1, Math.min(Number(process.env.EVAL_WORKERS || os.cpus().length - 1 || 2), 8));
@@ -33,30 +37,6 @@ const TERMS = [
   'exposure',
   'formation'
 ];
-
-const alive = (p) => p && (typeof p.currentHp !== 'number' || p.currentHp > 0);
-const isLeader = (p) =>
-  Boolean(p && (p.isLeader === true || (typeof p.key === 'string' && (p.key.includes('Lord') || p.key.includes('Tyrant')))));
-
-function seededRng(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function baseState() {
-  const gs = { testMode: false };
-  Logic.initGame(gs);
-  gs.gameStarted = true;
-  gs.quiet = true;
-  gs.searchMode = true;
-  return gs;
-}
 
 function hasContact(gs) {
   const ctx = buildCtx(gs);
@@ -120,7 +100,7 @@ function simpleMaterial(gs, team) {
   for (const p of gs.pieces || []) {
     if (!alive(p)) continue;
     const hp = typeof p.currentHp === 'number' ? p.currentHp : (p.maxHp ?? 0);
-    const def = typeof p.def === 'number' ? p.def : 0;
+    const def = getEffectiveDefense(p, gs);
     const val = hp * (def + 6) / 6;
     if (p.team === team) { our += val; if (isLeader(p)) ourL += hp; }
     else { opp += val; if (isLeader(p)) oppL += hp; }
@@ -247,38 +227,6 @@ function evalWorkerItem(pos) {
   };
 }
 
-function ranks(arr) {
-  const idx = arr.map((v, i) => ({ v, i })).sort((a, b) => a.v - b.v);
-  const r = new Float64Array(arr.length);
-  for (let i = 0; i < idx.length; ) {
-    let j = i;
-    while (j + 1 < idx.length && idx[j + 1].v === idx[i].v) j++;
-    const avg = (i + j) / 2 + 1;
-    for (let k = i; k <= j; k++) r[idx[k].i] = avg;
-    i = j + 1;
-  }
-  return r;
-}
-
-function spearman(xs, ys) {
-  const n = xs.length;
-  if (n < 2) return 0;
-  const rx = ranks(xs);
-  const ry = ranks(ys);
-  let mx = 0, my = 0;
-  for (let i = 0; i < n; i++) { mx += rx[i]; my += ry[i]; }
-  mx /= n; my /= n;
-  let num = 0, dx2 = 0, dy2 = 0;
-  for (let i = 0; i < n; i++) {
-    const dx = rx[i] - mx;
-    const dy = ry[i] - my;
-    num += dx * dy;
-    dx2 += dx * dx;
-    dy2 += dy * dy;
-  }
-  return dx2 > 0 && dy2 > 0 ? num / Math.sqrt(dx2 * dy2) : 0;
-}
-
 function bootstrapCI(hits, resamples = 2000, seed = 42) {
   const n = hits.length;
   if (n === 0) return [0, 0];
@@ -302,17 +250,7 @@ if (!isMainThread) {
   console.log(`Generated ${positions.length} contact positions. Running ${ROLLOUTS_PER_POS} rollouts/pos with ${NUM_WORKERS} workers...`);
   const chunks = Array.from({ length: NUM_WORKERS }, () => []);
   positions.forEach((p, i) => chunks[i % NUM_WORKERS].push(p));
-  const results = (await Promise.all(
-    chunks.filter((c) => c.length > 0).map((chunk) => new Promise((resolve, reject) => {
-      const w = new Worker(__filename, {
-        workerData: { positions: chunk },
-        execArgv: ['--import', './test/helpers/registerHooks.js']
-      });
-      w.on('message', resolve);
-      w.on('error', reject);
-      w.on('exit', (code) => { if (code !== 0) reject(new Error(`Worker exit ${code}`)); });
-    }))
-  )).flat();
+  const results = (await runWorkerPool(__filename, chunks, (chunk) => ({ positions: chunk }))).flat();
 
   const allShares = results.map((r) => r.snowShare);
   const allSharesTb = results.map((r) => r.snowShareTb);

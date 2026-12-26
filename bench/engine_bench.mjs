@@ -76,9 +76,9 @@ const errSamples = new Set();
 const moveMismatchSamples = [];
 
 function resetSelection(gs) {
-    try { U.deselectPiece?.(gs); } catch { }
-    try { L.deselectPiece?.(gs); } catch { }
-    try { L.setCurrentState(L.GameState.AWAITING_PIECE_SELECTION, gs); } catch { }
+    try { U.deselectPiece?.(gs); } catch { /* ignore */ }
+    try { L.deselectPiece?.(gs); } catch { /* ignore */ }
+    try { L.setCurrentState(L.GameState.AWAITING_PIECE_SELECTION, gs); } catch { /* ignore */ }
 }
 
 function tryAbility(gs, piece, rand) {
@@ -95,14 +95,14 @@ function tryAbility(gs, piece, rand) {
             if (r) { ok = true; return; }
             if (!targeting) return;
             const cands = [];
-            try { (piece.ability.getValidTargets?.(piece, gs) || []).forEach((t) => cands.push({ r: t.r ?? t.row, c: t.c ?? t.col })); } catch { }
+            try { (piece.ability.getValidTargets?.(piece, gs) || []).forEach((t) => cands.push({ r: t.r ?? t.row, c: t.c ?? t.col })); } catch { /* ignore */ }
             const units = gs.pieces.filter(alive);
             units.filter((p) => p.team !== piece.team).forEach((p) => cands.push({ r: Math.round(p.row), c: Math.round(p.col) }));
             units.filter((p) => p.team === piece.team).forEach((p) => cands.push({ r: Math.round(p.row), c: Math.round(p.col) }));
             for (let i = 0; i < 8; i++) cands.push({ r: Math.floor(rand() * 10), c: Math.floor(rand() * 10) });
             for (let i = 0; i < 18; i++) {
                 const t = i < 6 ? cands[i] : cands[Math.floor(rand() * cands.length)];
-                if (!t || t.r == null) continue;
+                if (!t || t.r === null || t.r === undefined) continue;
                 L.handleAbilityClick(t.r, t.c, gs);
                 if ((piece.ability.cooldown || 0) > 0) { ok = true; break; }
                 if (gs.currentState === L.GameState.AWAITING_PIECE_SELECTION) break;
@@ -212,7 +212,7 @@ for (let g = 0; g < GAMES; g++) {
         if (!acted && isMeasuring) stats.noAction++;
 
         // Ascension popup: always take Path A so games can proceed
-        if (gs.pendingAscension) { try { L.executeAscensionChoice('PathA', gs); } catch { } }
+        if (gs.pendingAscension) { try { L.executeAscensionChoice('PathA', gs); } catch { /* ignore */ } }
         if (gs.currentState && gs.currentState !== L.GameState.AWAITING_PIECE_SELECTION && !gs.gameOver) resetSelection(gs);
 
         if (!gs.gameOver) timed('switchTurn', () => { try { L.switchTurn(gs); } catch (e) { if (isMeasuring) stats.errors++; errSamples.add(`switchTurn: ${e.message}`.slice(0, 140)); } });
@@ -264,7 +264,7 @@ for (let g = 0; g < GAMES; g++) {
                     const ab = p.ability;
                     if (!ab?.key || (ab.cooldown || 0) > 0) continue;
                     if (typeof ab.getValidTargets === 'function') {
-                        try { ab.getValidTargets(p, gs); } catch { }
+                        try { ab.getValidTargets(p, gs); } catch { /* ignore */ }
                     }
                 }
             });

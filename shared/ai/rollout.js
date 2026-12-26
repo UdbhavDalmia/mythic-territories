@@ -9,25 +9,9 @@
  *   rollout(gs, { team, depth, rng, profile, stats }) -> number in [-1, 1]
  */
 
-import * as C from '../constants.js';
-import { getEffectiveDefense, getEffectiveStrength } from '../utils.js';
 import { cloneForSearch, legalActions, applyAction, isTerminal } from './engine.js';
 import { evaluate } from './evaluate.js';
-
-const alive = (p) => p && (typeof p.currentHp !== 'number' || p.currentHp > 0);
-const isLeader = (p) =>
-  Boolean(p && (p.isLeader === true || (typeof p.key === 'string' && (p.key.includes('Lord') || p.key.includes('Tyrant')))));
-
-function defaultSeededRng(seed) {
-  let a = (seed ?? 1) >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+import { alive, isLeader, seededRng as defaultSeededRng } from './helpers.js';
 
 function terminalScore(term, team) {
   if (!term.winner) return 0;
@@ -44,16 +28,6 @@ function pickWeighted(items, weights, rand) {
     if (r <= 0) return items[i];
   }
   return items[items.length - 1];
-}
-
-function findOccupyingEnemy(gs, r, c, side) {
-  const pieces = gs.pieces || [];
-  for (let i = 0; i < pieces.length; i++) {
-    const p = pieces[i];
-    if (!alive(p) || p.team === side) continue;
-    if (Math.hypot(p.col - c, p.row - r) < 0.7) return p;
-  }
-  return null;
 }
 
 function pickRolloutAction(gs, acts, rand) {
@@ -143,16 +117,16 @@ function pickRolloutAction(gs, acts, rand) {
         const hp = typeof def.currentHp === 'number' ? def.currentHp : (def.maxHp ?? 5);
         const effDef = typeof def.def === 'number' ? def.def : 0;
         const effStr = attacker && typeof attacker.strength === 'number' ? attacker.strength : 2;
-        const estDmg = Math.max(0.5, effStr - effDef * 0.5);
-        const isKill = estDmg >= hp;
+        const isInvuln = Boolean(def.hasHelpFromAboveActive || def.hasDeathMeteorInvincibility);
+        const estDmg = isInvuln ? 0 : Math.max(0.1, effStr * (6 / (effDef + 6)));
+        const isKill = !isInvuln && estDmg >= hp && def.key !== 'ashAshClone' && def.key !== 'snowIceWisp';
         const defIsLeader = isLeader(def);
         if (isKill) {
           const ks = defIsLeader ? 100 : (10 + hp);
           if (ks > bestKillScore) { bestKillScore = ks; bestKill = a; }
         }
         const ehp = Math.max(0.5, hp * (effDef + 6) / 6);
-        // Strongly prefer kills, Leader attacks, and lowest-EHP targets
-        const w = (10 / ehp) + (defIsLeader ? 18 : 0) + (isKill ? 25 : 0);
+        const w = isInvuln ? 0.1 : ((10 / ehp) + (defIsLeader ? 18 : 0) + (isKill ? 25 : 0));
         attacks.push(a);
         atkWeights.push(w);
       } else {
@@ -178,7 +152,18 @@ function pickRolloutAction(gs, acts, rand) {
     return pickWeighted(attacks, atkWeights, rand);
   }
   if (abilities.length > 0 && rand() < 0.35) {
-    return abilities[Math.floor(rand() * abilities.length)];
+    // Group by (pieceId, abilityKey) so high-target-count abilities don't dominate sampling
+    const groups = new Map();
+    for (let i = 0; i < abilities.length; i++) {
+      const a = abilities[i];
+      const key = `${a.data?.pieceId ?? a.pieceId ?? ''}:${a.data?.abilityKey ?? a.abilityKey ?? ''}`;
+      let list = groups.get(key);
+      if (!list) { list = []; groups.set(key, list); }
+      list.push(a);
+    }
+    const keys = [...groups.values()];
+    const chosenGroup = keys[Math.floor(rand() * keys.length)];
+    return chosenGroup[Math.floor(rand() * chosenGroup.length)];
   }
   if (moves.length > 0) {
     return pickWeighted(moves, moveWeights, rand);

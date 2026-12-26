@@ -6,8 +6,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as Logic from '../shared/logic.js';
 import { legalActions, applyAction, isTerminal } from '../shared/ai/engine.js';
 import { actionSig } from '../shared/ai/candidates.js';
+import { seededRng } from '../shared/ai/helpers.js';
+import { eloDiff } from './lib/stats.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REGISTER_HOOKS_PATH = fileURLToPath(new URL('../test/helpers/registerHooks.js', import.meta.url));
 const PAIRS = {
   'normal-vs-greedy1ply': [{ kind: 'ai', level: 'normal', personality: 'balanced' }, { kind: 'module', file: 'bots/greedy1ply.mjs' }],
   'hard-vs-normal': [{ kind: 'ai', level: 'hard', personality: 'balanced' }, { kind: 'ai', level: 'normal', personality: 'balanced' }],
@@ -16,7 +19,7 @@ const PAIRS = {
   'balanced-vs-turtle': [{ kind: 'ai', level: 'normal', personality: 'balanced' }, { kind: 'ai', level: 'normal', personality: 'turtle' }]
 };
 const BUDGET = { normal: 1000, hard: 3000, module: 1000 };
-function rngFor(seed) { let a=seed>>>0; return () => { a|=0; a=(a+0x6d2b79f5)|0; let t=Math.imul(a^(a>>>15),1|a); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; }; }
+const rngFor = seededRng;
 async function play(job) {
   const [a,b] = job.spec;
   const modules = await Promise.all([a,b].map(async s => s.kind === 'module' ? import(pathToFileURL(path.join(HERE,s.file)).href) : null));
@@ -58,12 +61,12 @@ if (!isMainThread) {
   fs.mkdirSync(path.dirname(statePath),{recursive:true});
   const saveState=()=>{const tmp=`${statePath}.tmp`;fs.writeFileSync(tmp,JSON.stringify(rows,null,2)+'\n');fs.renameSync(tmp,statePath);};
   let next=0, active=0;
-  await new Promise((resolve,reject)=>{ const launch=()=>{while(active<workers&&next<pending.length){const j=pending[next++];active++;const w=new Worker(fileURLToPath(import.meta.url),{workerData:j});w.once('message',r=>{rows.push(r);try{saveState();}catch(e){reject(e);return;}active--;launch();if(!active&&next>=pending.length)resolve();});w.once('error',reject);w.once('exit',c=>{if(c!==0)reject(new Error(`worker exited ${c}`));});} if(!active&&next>=pending.length)resolve();};launch(); });
+  await new Promise((resolve,reject)=>{ const launch=()=>{while(active<workers&&next<pending.length){const j=pending[next++];active++;const w=new Worker(fileURLToPath(import.meta.url),{workerData:j,execArgv:['--import',REGISTER_HOOKS_PATH]});w.once('message',r=>{rows.push(r);try{saveState();}catch(e){reject(e);return;}active--;launch();if(!active&&next>=pending.length)resolve();});w.once('error',reject);w.once('exit',c=>{if(c!==0)reject(new Error(`worker exited ${c}`));});} if(!active&&next>=pending.length)resolve();};launch(); });
   const selected=rows.filter(r=>r.pair===pairName&&r.seed>=42000&&r.seed<42000+games).sort((x,y)=>x.seed-y.seed);
   const wins=selected.filter(r=>r.result==='A').length, losses=selected.filter(r=>r.result==='B').length, draws=selected.filter(r=>r.result==='draw').length;
   const wilson=(w,n)=>{if(!n)return [0,0];const z=1.96,p=w/n,d=1+z*z/n,c=(p+z*z/(2*n))/d,h=z*Math.sqrt((p*(1-p)+z*z/(4*n))/n)/d;return [c-h,c+h];};
   console.log('| Metric | Value |'); console.log('|---|---|');
-  console.log(`| ${pairName} W / D / L | ${wins} / ${draws} / ${losses} |`);
+  console.log(`| ${pairName} W / D / L (Elo) | ${wins} / ${draws} / ${losses} (${eloDiff(wins,losses,draws) >= 0 ? '+' : ''}${eloDiff(wins,losses,draws)}) |`);
   console.log(`| Bot A win rate (Wilson 95%) | ${(wins/Math.max(1,selected.length)*100).toFixed(1)}% [${(wilson(wins,selected.length)[0]*100).toFixed(1)}%, ${(wilson(wins,selected.length)[1]*100).toFixed(1)}%] |`);
   for(const faction of ['snow','ash']){const n=selected.length,w=selected.filter(r=>r.winningFaction===faction).length;console.log(`| ${faction} faction win rate | ${(100*w/Math.max(1,n)).toFixed(1)}% (${w}/${n}) |`);}
   const levels={};for(const r of selected)for(const [k,v] of Object.entries(r.ms)){levels[k] ||= {ms:0,moves:0};levels[k].ms+=v.ms;levels[k].moves+=v.moves;} for(const [k,v] of Object.entries(levels)) console.log(`| ${k} ms per move | ${(v.ms/Math.max(1,v.moves)).toFixed(2)} |`);

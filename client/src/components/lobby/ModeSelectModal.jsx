@@ -5,6 +5,7 @@ import { Globe2 } from "lucide-react";
 import { Bot } from "lucide-react";
 import { ArrowLeft } from "lucide-react";
 import useDialogFocus from '../../hooks/useDialogFocus.js';
+import { resolveAiMode } from '../../services/aiTelemetry.js';
 
 // SECTION: COMPONENT
 function ModeSelectModal({
@@ -23,6 +24,7 @@ function ModeSelectModal({
 }) {
   useDialogFocus(showModes && !showMultiplayer, modesOverlayRef);
   if (!showModes) return null;
+  const aiEnabled = resolveAiMode() !== 'off';
 
   return (
     <div
@@ -90,6 +92,7 @@ function ModeSelectModal({
             </button>
 
             {/* Ancient Trials */}
+            {aiEnabled && (
             <button
               ref={el => modeCardsRef.current[2] = el}
               className="card-gold glass-obsidian border border-outline/20 p-4 sm:p-6 md:p-8 rounded-xl flex flex-row md:flex-col items-center text-left md:text-center justify-start md:justify-center gap-4 sm:gap-6 group w-full cursor-pointer"
@@ -109,6 +112,7 @@ function ModeSelectModal({
               </div>
               <div className="h-1 w-12 bg-ember-gold opacity-0 group-hover:opacity-100 transition-opacity duration-300 hidden md:block rounded-full" />
             </button>
+            )}
           </div>
 
           <button

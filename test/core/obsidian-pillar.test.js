@@ -9,7 +9,6 @@ describe('Unit: Obsidian Pillar Integration', () => {
 
   test('Mode 1: Targeting empty ground spawns an Obsidian Pillar wall and claims Ash territory', async () => {
     const Logic = await import(path.resolve(rootDir, 'shared/logic.js'));
-    const C = await import(path.resolve(rootDir, 'shared/constants.js'));
     const gs = createBaseGameState();
     Logic.initGame(gs);
 

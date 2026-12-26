@@ -1,9 +1,8 @@
 // SECTION: IMPORTS
 import * as C from '@shared/constants.js';
 import { computePowerDiagram, isPointInPolygon } from '@shared/voronoi.js';
-import { getValidMoves, getPieceMoveRadius, getPieceAttackRadius } from '@shared/utils.js';
+import { getPieceMoveRadius, getPieceAttackRadius } from '@shared/utils.js';
 import { getPushbackDistance } from '@shared/combatHelpers.js';
-import { drawGlacialWallArcs } from '@iceWeaverClient/glacialWall.js';
 import * as Effects from '@/effects';
 import { drawCastAnimations } from '../services/spriteAnimator.js';
 import { drawAllShrineEffects } from '../effects/shrineEffects.js';
@@ -696,8 +695,6 @@ function renderMoveReticle(ctx, gs, CS, mousePos) {
 
       const f1x = selCx + farDist * Math.cos(theta1);
       const f1y = selCy + farDist * Math.sin(theta1);
-      const f2x = selCx + farDist * Math.cos(theta2);
-      const f2y = selCy + farDist * Math.sin(theta2);
 
       ctx.beginPath();
       ctx.moveTo(seg.x1, seg.y1);
@@ -730,8 +727,6 @@ function renderMoveReticle(ctx, gs, CS, mousePos) {
 
       const f1x = selCx + farDist * Math.cos(theta1);
       const f1y = selCy + farDist * Math.sin(theta1);
-      const f2x = selCx + farDist * Math.cos(theta2);
-      const f2y = selCy + farDist * Math.sin(theta2);
 
       ctx.beginPath();
       ctx.moveTo(t1x, t1y);

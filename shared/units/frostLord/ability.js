@@ -152,7 +152,7 @@ export function isHelpFromAboveInvulnerable(piece) {
 }
 
 // SECTION: DYNAMIC STATS
-export function getFrostLordDynamicStats(piece, gameState) {
+export function getFrostLordDynamicStats(piece, _gameState) {
   if (piece && piece.hasHelpFromAboveActive) {
     return { strengthOverride: 3 };
   }

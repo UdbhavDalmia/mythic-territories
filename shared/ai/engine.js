@@ -15,33 +15,15 @@
  */
 import * as C from '../constants.js';
 import * as Logic from '../logic.js';
-import { getValidMoves, hasTerritory } from '../utils.js';
+import { getValidMoves } from '../utils.js';
 import { applyGameAction } from '../actions.js';
 import { cloneStateForSimulation } from '../stateClone.js';
-import { markVoronoiDirty, bumpBoardVersion, invalidateStatCache } from '../stateCache.js';
+import { markVoronoiDirty, clearVoronoiDirty, bumpBoardVersion, invalidateStatCache, isVoronoiDirty } from '../stateCache.js';
+import { alive, isLeader, isRooted, isStuck, pointToSegDist, segsIntersect, positionalKey } from './helpers.js';
 
-const alive = (p) => p && (typeof p.currentHp !== 'number' || p.currentHp > 0);
 const ASCENSION_CHOICES = ['PathA', 'PathB'];
 
-function cloneArray(arr) {
-  if (!Array.isArray(arr) || arr.length === 0) return [];
-  const out = new Array(arr.length);
-  for (let i = 0; i < arr.length; i++) {
-    const item = arr[i];
-    out[i] = item && typeof item === 'object' ? { ...item } : item;
-  }
-  return out;
-}
-
-function boardSignature(gs) {
-  const pieces = gs.pieces || [];
-  let s = `${gs.currentTurn}|${gs.pendingAscension ? 1 : 0}|${gs.pendingHitAndRun ? 1 : 0}`;
-  for (let i = 0; i < pieces.length; i++) {
-    const p = pieces[i];
-    if (p) s += `;${p.id}:${p.row},${p.col},${p.currentHp}`;
-  }
-  return s;
-}
+const boardSignature = positionalKey;
 
 /**
  * Fast clone for AI search. Copies only rules state (no render keys),
@@ -52,49 +34,13 @@ export function cloneForSearch(gs) {
   if (!gs) return gs;
   const cloned = cloneStateForSimulation(gs, { cloneAll: true });
   cloned.movePulses = [];
-
-  cloned.territoryTrails = cloneArray(gs.territoryTrails);
-  cloned.territoryCaptureTurn = gs.territoryCaptureTurn ? { ...gs.territoryCaptureTurn } : {};
-  cloned.fateLinks = cloneArray(gs.fateLinks);
-  cloned.moltenTethers = cloneArray(gs.moltenTethers);
-  cloned.voidSquares = cloneArray(gs.voidSquares);
-  cloned.elementalCores = cloneArray(gs.elementalCores);
-  cloned.frostfallBlessings = cloneArray(gs.frostfallBlessings);
-  cloned.blizzardStorms = cloneArray(gs.blizzardStorms);
-  cloned.glacialFractureZones = cloneArray(gs.glacialFractureZones);
-  cloned.deathMeteors = cloneArray(gs.deathMeteors);
-  cloned.voidScarSquares = cloneArray(gs.voidScarSquares);
-  cloned.pendingCaptures = cloneArray(gs.pendingCaptures);
-  cloned.wallPoints = cloneArray(gs.wallPoints);
-  cloned.TheReapersTolls = cloneArray(gs.TheReapersTolls);
-  cloned.reignOfFires = cloneArray(gs.reignOfFires);
-  cloned.spikeRains = cloneArray(gs.spikeRains);
-  cloned.shatterstrikeSteals = cloneArray(gs.shatterstrikeSteals);
-  cloned.counterStances = cloneArray(gs.counterStances);
-  cloned.pendingHitAndRun = gs.pendingHitAndRun ? { ...gs.pendingHitAndRun } : null;
-  cloned.pendingAscension = gs.pendingAscension ? { ...gs.pendingAscension } : null;
-  cloned.ascensionHolders = gs.ascensionHolders ? { ...gs.ascensionHolders } : {};
   cloned.abilityContext = null;
   cloned.selectedPiece = null;
   if (Array.isArray(gs._rngQueue)) cloned._rngQueue = gs._rngQueue.slice();
 
-  if (gs.factionPassives) {
-    cloned.factionPassives = {
-      snow: {
-        ascension: { ...(gs.factionPassives.snow?.ascension || {}) },
-        territory: { ...(gs.factionPassives.snow?.territory || {}) }
-      },
-      ash: {
-        ascension: { ...(gs.factionPassives.ash?.ascension || {}) },
-        territory: { ...(gs.factionPassives.ash?.territory || {}) }
-      }
-    };
-  }
-
   for (let i = 0; i < cloned.pieces.length; i++) {
     const p = cloned.pieces[i];
     if (!p) continue;
-    if (p.veteranAbility && typeof p.veteranAbility === 'object') p.veteranAbility = { ...p.veteranAbility };
     if (p.overloadBoost && typeof p.overloadBoost === 'object') p.overloadBoost = { ...p.overloadBoost };
   }
 
@@ -105,7 +51,12 @@ export function cloneForSearch(gs) {
   cloned.events = [];
   bumpBoardVersion(cloned);
   invalidateStatCache(cloned);
-  markVoronoiDirty(cloned);
+  if (gs.voronoiData && Array.isArray(gs.voronoiData.cells) && !isVoronoiDirty(gs)) {
+    cloned.voronoiData = gs.voronoiData;
+    clearVoronoiDirty(cloned);
+  } else {
+    markVoronoiDirty(cloned);
+  }
   return cloned;
 }
 
@@ -121,8 +72,10 @@ export function isTerminal(gs) {
   for (let i = 0; i < pieces.length; i++) {
     const p = pieces[i];
     if (!alive(p)) continue;
-    if (p.team === 'snow' && p.key && p.key.includes('Lord')) hasSnow = true;
-    else if (p.team === 'ash' && p.key && p.key.includes('Tyrant')) hasAsh = true;
+    if (isLeader(p)) {
+      if (p.team === 'snow') hasSnow = true;
+      else if (p.team === 'ash') hasAsh = true;
+    }
     if (hasSnow && hasAsh) return { over: false, winner: null };
   }
   if (!hasSnow && !hasAsh) return { over: true, winner: null };
@@ -155,23 +108,7 @@ function isTileBlocked(r, c, gs) {
   return false;
 }
 
-function pointToSegDist(px, py, x1, y1, x2, y2) {
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const lenSq = dx * dx + dy * dy;
-  if (lenSq === 0) return Math.hypot(px - x1, py - y1);
-  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
-  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
-}
 
-function segsIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
-  const ccw = (p1x, p1y, p2x, p2y, p3x, p3y) =>
-    (p3y - p1y) * (p2x - p1x) > (p2y - p1y) * (p3x - p1x);
-  return (
-    ccw(ax, ay, cx, cy, dx, dy) !== ccw(bx, by, cx, cy, dx, dy) &&
-    ccw(ax, ay, bx, by, cx, cy) !== ccw(ax, ay, bx, by, dx, dy)
-  );
-}
 
 /**
  * Matches `movePiece` blocking checks in `shared/logic.js` for empty-tile moves,
@@ -220,13 +157,22 @@ function isEmptyMoveBlocked(piece, targetRow, targetCol, isHighway, gs) {
 }
 
 function pushAbilityActions(piece, gs, actions) {
-  if (!piece || !piece.ability?.key) return;
-  if ((piece.stuck || 0) > 0) return;
+  if (!piece || isStuck(piece)) return;
+  const rooted = isRooted(piece);
 
-  const isRooted = (piece.rootedFor ?? 0) > 0 || (piece.isRooted && piece.rootedFor === undefined);
-  const abilityKey = piece.ability.key;
-  if ((piece.ability.cooldown || 0) > 0) return;
-  if (isRooted && abilityKey === 'AvalancheCharge') return;
+  if (piece.ability?.key && (piece.ability.cooldown || 0) <= 0) {
+    if (!(rooted && piece.ability.key === 'AvalancheCharge')) {
+      pushSingleAbilityActions(piece, piece.ability.key, gs, actions);
+    }
+  }
+  if (piece.secondaryAbilityKey && piece.secondaryAbilityKey !== piece.ability?.key && (piece.secondaryAbilityCooldown || 0) <= 0) {
+    if (!(rooted && piece.secondaryAbilityKey === 'AvalancheCharge')) {
+      pushSingleAbilityActions(piece, piece.secondaryAbilityKey, gs, actions);
+    }
+  }
+}
+
+function pushSingleAbilityActions(piece, abilityKey, gs, actions) {
   const ability = C.ABILITIES[abilityKey];
   if (!ability) return;
   if (ability.canUse && !ability.canUse(piece, gs)) return;
@@ -311,14 +257,22 @@ function pushAbilityActions(piece, gs, actions) {
     return;
   }
 
-  // Abilities providing getValidTargets (e.g., FurnaceBeam)
+  // Abilities providing getValidTargets (e.g., FurnaceBeam — dedupe to 1 tile per ray direction)
   if (typeof ability.getValidTargets === 'function') {
     const targets = ability.getValidTargets(piece, gs) || [];
+    const seenDirs = abilityKey === 'FurnaceBeam' ? new Set() : null;
     for (const t of targets) {
       const r = t.r ?? t.row;
       const c = t.c ?? t.col;
-      if (r == null || c == null) continue;
-      if (!Logic.isTargetValid(piece, { r, c }, ability, gs)) continue;
+      if (r === null || c === null) continue;
+      if (seenDirs) {
+        const dirKey = `${Math.sign(r - piece.row)},${Math.sign(c - piece.col)}`;
+        if (seenDirs.has(dirKey)) continue;
+        if (!Logic.isTargetValid(piece, { r, c }, ability, gs)) continue;
+        seenDirs.add(dirKey);
+      } else if (!Logic.isTargetValid(piece, { r, c }, ability, gs)) {
+        continue;
+      }
       actions.push({ type: 'ABILITY', data: { pieceId: piece.id, abilityKey, target: { r, c }, isAiTurn: true } });
     }
     return;
@@ -400,7 +354,7 @@ export function legalActions(gs) {
   }
 
   // Trapped piece actions (SACRIFICE / RELEASE)
-  if (gs.shrineIsOverloaded && gs.trappedPiece != null) {
+  if (gs.shrineIsOverloaded && gs.trappedPiece !== null && gs.trappedPiece !== undefined) {
     const trapped = (gs.pieces || []).find((p) => alive(p) && p.id === gs.trappedPiece && p.isTrapped);
     if (trapped && trapped.team === side) {
       if (
@@ -415,7 +369,6 @@ export function legalActions(gs) {
     }
   }
 
-  const isIcyHighways = side === 'snow' && gs.factionPassives?.snow?.territory?.IcyHighways;
   const pieces = gs.pieces || [];
   for (let i = 0; i < pieces.length; i++) {
     const p = pieces[i];

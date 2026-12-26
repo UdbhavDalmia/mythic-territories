@@ -60,7 +60,6 @@ function piece(id, key, team, r, c, hp, overrides = {}) {
     control: overrides.control ?? 0.1,
     ability: overrides.ability ?? { key: undefined, cooldown: 0 },
     isVeteran: overrides.isVeteran ?? false,
-    isVeteran: overrides.isVeteran ?? false,
     ignoreDefAmount: overrides.ignoreDefAmount ?? 0,
     shrineBoost: 0,
     anchorBoost: 0,
@@ -249,7 +248,6 @@ describe('Benchmark: candidates vs 2-ply reference search', () => {
       const gs = baseState();
       let failStreak = 0;
       for (let t = 0; t < 60 && !gs.gameOver && positions.length < n; t++) {
-        const side = gs.currentTurn;
         const a = policyAction(gs, rand);
         if (!a) break;
         try {
@@ -261,7 +259,7 @@ describe('Benchmark: candidates vs 2-ply reference search', () => {
             Logic.executeAscensionChoice(choice, gs);
             if (!gs.gameOver) Logic.switchTurn(gs);
           }
-        } catch (e) {
+        } catch {
           break;
         }
         if (t < 6) continue;

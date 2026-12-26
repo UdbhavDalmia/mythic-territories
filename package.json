@@ -24,7 +24,10 @@
     "test:units": "node --import ./test/helpers/registerHooks.js --test 'shared/units/**/*.test.js'",
     "lint": "eslint .",
     "test:integration": "node --import ./test/helpers/registerHooks.js --test 'test/integration/**/*.test.js'",
-    "test:core": "node --import ./test/helpers/registerHooks.js --test 'test/unit/**/*.test.js'"
+    "test:core": "node --import ./test/helpers/registerHooks.js --test 'test/core/**/*.test.js'",
+    "test:ai": "node --import ./test/helpers/registerHooks.js --test 'test/ai/**/*.test.js'",
+    "test:client": "node --import ./test/helpers/registerHooks.js --test 'test/client/**/*.test.js'",
+    "test:rendering": "node --import ./test/helpers/registerHooks.js --test 'test/rendering/**/*.test.js'"
   },
   "keywords": [
     "turn-based",

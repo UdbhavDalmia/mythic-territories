@@ -9,7 +9,7 @@ export function deepClone(obj) {
   if (typeof structuredClone === 'function') {
     try {
       newState = structuredClone(obj);
-    } catch (e) {
+    } catch {
       newState = JSON.parse(JSON.stringify(obj, (k, v) => (v instanceof Set ? Array.from(v) : v)));
     }
   } else {
@@ -28,7 +28,7 @@ export function deepClone(obj) {
     for (let i = 0; i < arr.length; i++) {
       const item = arr[i];
       const id = item?.[idField];
-      if (id != null && pieceMap.has(id)) {
+      if (id !== null && id !== undefined && pieceMap.has(id)) {
         item[objField] = pieceMap.get(id);
       }
     }
@@ -43,7 +43,7 @@ export function deepClone(obj) {
     for (let i = 0; i < newState.unstableGrounds.length; i++) {
       const g = newState.unstableGrounds[i];
       const creatorId = (typeof g.creator === 'object' && g.creator !== null) ? g.creator.id : g.creator;
-      if (creatorId != null && pieceMap.has(creatorId)) {
+      if (creatorId !== null && creatorId !== undefined && pieceMap.has(creatorId)) {
         g.creator = pieceMap.get(creatorId);
       }
     }
@@ -105,11 +105,11 @@ export function cloneStateForSimulation(gameState, { cloneAll = true } = {}) {
   base.ascensionHolders = gameState.ascensionHolders ? { ...gameState.ascensionHolders } : {};
   base.pendingAscension = gameState.pendingAscension ? { ...gameState.pendingAscension } : null;
   base.pendingHitAndRun = gameState.pendingHitAndRun ? { ...gameState.pendingHitAndRun } : null;
-  base.selectedPiece = gameState.selectedPiece?.id != null ? (pieceMap.get(gameState.selectedPiece.id) || null) : null;
+  base.selectedPiece = gameState.selectedPiece?.id !== null && gameState.selectedPiece?.id !== undefined ? (pieceMap.get(gameState.selectedPiece.id) || null) : null;
   base.abilityContext = gameState.abilityContext
     ? {
         ...gameState.abilityContext,
-        piece: gameState.abilityContext.piece?.id != null
+        piece: gameState.abilityContext.piece?.id !== null && gameState.abilityContext.piece?.id !== undefined
           ? (pieceMap.get(gameState.abilityContext.piece.id) || null)
           : gameState.abilityContext.piece
       }
@@ -130,24 +130,24 @@ export function cloneStateForSimulation(gameState, { cloneAll = true } = {}) {
     const creatorId = (typeof g.creator === 'object' && g.creator !== null) ? g.creator.id : g.creator;
     return {
       ...g,
-      creator: (creatorId != null && pieceMap.has(creatorId)) ? pieceMap.get(creatorId) : g.creator
+      creator: (creatorId !== null && creatorId !== undefined && pieceMap.has(creatorId)) ? pieceMap.get(creatorId) : g.creator
     };
   }) : [];
   base.temporaryBoosts = gameState.temporaryBoosts ? gameState.temporaryBoosts.map(b => ({
     ...b,
-    piece: b.pieceId != null ? pieceMap.get(b.pieceId) : b.piece
+    piece: b.pieceId !== null && b.pieceId !== undefined ? pieceMap.get(b.pieceId) : b.piece
   })) : [];
   base.debuffs = gameState.debuffs ? gameState.debuffs.map(d => ({
     ...d,
-    piece: d.pieceId != null ? pieceMap.get(d.pieceId) : d.piece
+    piece: d.pieceId !== null && d.pieceId !== undefined ? pieceMap.get(d.pieceId) : d.piece
   })) : [];
   base.markedPieces = gameState.markedPieces ? gameState.markedPieces.map(m => ({
     ...m,
-    target: m.targetId != null ? pieceMap.get(m.targetId) : m.target
+    target: m.targetId !== null && m.targetId !== undefined ? pieceMap.get(m.targetId) : m.target
   })) : [];
   base.shields = gameState.shields ? gameState.shields.map(s => ({
     ...s,
-    piece: s.pieceId != null ? pieceMap.get(s.pieceId) : s.piece
+    piece: s.pieceId !== null && s.pieceId !== undefined ? pieceMap.get(s.pieceId) : s.piece
   })) : [];
 
   return base;

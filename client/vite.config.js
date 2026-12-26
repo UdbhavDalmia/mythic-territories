@@ -56,7 +56,7 @@ export default defineConfig({
     reportCompressedSize: false,
     chunkSizeWarningLimit: 600,
     modulePreload: {
-      resolveDependencies(filename, deps, { hostId, hostType }) {
+      resolveDependencies(filename, deps, { hostId: _hostId, hostType: _hostType }) {
         // Only preload critical core runtime dependencies, deferring on-demand multiplayer chunks
         return deps.filter(dep => !dep.includes('multiplayer') && !dep.includes('firebase'));
       }

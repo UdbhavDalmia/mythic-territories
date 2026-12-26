@@ -18,8 +18,7 @@ import {
   getSynergyTier
 } from '../utils.js';
 
-const alive = (p) => p && (typeof p.currentHp !== 'number' || p.currentHp > 0);
-const isLeaderKey = (key) => typeof key === 'string' && (key.includes('Lord') || key.includes('Tyrant'));
+import { alive, isLeaderKey } from './helpers.js';
 
 // Module-level constant: full-health EHP of each team's starting roster
 // from UNIT_REGISTRY (max HP and base DEF).
@@ -106,6 +105,15 @@ function hasActiveAbility(p) {
 
 export function buildCtx(gs) {
   const rawPieces = gs?.pieces || [];
+  const shieldHpByPiece = new Map();
+  const rawShields = gs?.shields;
+  if (Array.isArray(rawShields)) {
+    for (let i = 0; i < rawShields.length; i++) {
+      const sh = rawShields[i];
+      if (!sh || sh.pieceId === null || sh.pieceId === undefined) continue;
+      shieldHpByPiece.set(sh.pieceId, (shieldHpByPiece.get(sh.pieceId) || 0) + (sh.hp ?? 1));
+    }
+  }
   const units = [];
   const byTeam = { snow: [], ash: [] };
   const leaders = { snow: -1, ash: -1 };
@@ -131,6 +139,7 @@ export function buildCtx(gs) {
     const heat = key === 'ashFurnaceGolem' ? (p.heat || 0) : 0;
 
     const idx = units.length;
+    const shieldHp = shieldHpByPiece.get(p.id) || 0;
     units.push({
       id: p.id,
       team,
@@ -139,7 +148,7 @@ export function buildCtx(gs) {
       col: p.col,
       hp,
       maxHp,
-      ehp: hp * (def + 6) / 6,
+      ehp: (hp + shieldHp) * (def + 6) / 6,
       str,
       def,
       agi,
@@ -199,7 +208,7 @@ export function buildCtx(gs) {
   if (SHRINE_CENTER) {
     let trappedTeam = null;
     let trappedKey = null;
-    if (gs?.trappedPiece != null) {
+    if (gs?.trappedPiece !== null && gs?.trappedPiece !== undefined) {
       for (let i = 0; i < n; i++) {
         if (units[i].id === gs.trappedPiece) {
           trappedTeam = units[i].team;
@@ -218,7 +227,39 @@ export function buildCtx(gs) {
     };
   }
 
+  const isTileOpen = (r, c) => {
+    if (r < 0 || r >= C.ROWS || c < 0 || c >= C.COLS) return false;
+    for (let i = 0; i < n; i++) {
+      if (Math.round(units[i].row) === r && Math.round(units[i].col) === c) return false;
+    }
+    const walls = gs?.glacialWalls;
+    if (Array.isArray(walls)) {
+      for (let i = 0; i < walls.length; i++) {
+        const w = walls[i];
+        if (w && (w.duration === undefined || w.duration > 0) && Math.round(w.row) === r && Math.round(w.col) === c) return false;
+      }
+    }
+    const voids = gs?.voidSquares;
+    if (Array.isArray(voids)) {
+      for (let i = 0; i < voids.length; i++) {
+        const v = voids[i];
+        if (v && Math.round(v.row) === r && Math.round(v.col) === c) return false;
+      }
+    }
+    const terrains = gs?.specialTerrains;
+    if (Array.isArray(terrains)) {
+      for (let i = 0; i < terrains.length; i++) {
+        const t = terrains[i];
+        if (t && t.type === 'crater' && Math.round(t.row) === r && Math.round(t.col) === c) return false;
+      }
+    }
+    return true;
+  };
+
   return {
+    rows: C.ROWS,
+    cols: C.COLS,
+    isTileOpen,
     units,
     byTeam,
     leaders,

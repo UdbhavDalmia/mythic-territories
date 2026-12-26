@@ -1,13 +1,13 @@
 // SECTION: IMPORTS
 import * as C from "./constants.js";
-import { isCaptureSuccessful, getValidMoves, dealDamage, previewDamage, getPieceMoveRadius, getEffectiveControl, getEffectiveStrength, applyAbilityDamage } from "./utils.js";
+import { isCaptureSuccessful, getValidMoves, getEffectiveControl, applyAbilityDamage } from "./utils.js";
 import {
   executeAscensionChoice as _executeAscensionLogic,
   applySiphonSurgeShield,
   ensureCrystallineArmorHolder,
   ensureObsidianBulwarkHolder
 } from "./ascension.js";
-import { computePowerDiagram, syncTerritorySetsFromVoronoi, estimateTerritoryScores, MAP_BOUNDS } from "./voronoi.js";
+import { computePowerDiagram, syncTerritorySetsFromVoronoi, MAP_BOUNDS } from "./voronoi.js";
 import {
   RENDER_STATE_KEYS,
   createRenderState,
@@ -18,7 +18,7 @@ import {
   clearVoronoiDirty,
   isVoronoiDirty
 } from "./stateCache.js";
-import { UNIT_REGISTRY, isUnitInvulnerable, handleUnitLethalBlow, handleUnitDeath } from "./units/registry.js";
+import { UNIT_REGISTRY, handleUnitLethalBlow, handleUnitDeath } from "./units/registry.js";
 import { executeGlacialFracture } from "./units/glacialMage/index.js";
 import { executeGlacialWallPlacement } from "./units/iceWeaver/ability.js";
 import { COUNTER_STANCE_VALUES } from "./units/glacierMonk/ability.js";
@@ -738,33 +738,6 @@ export function handleAbilityClick(row, col, gs = gameState) {
   return false;
 }
 
-// SECTION: LINE CELLS
-function getLineCells(r1, c1, r2, c2) {
-  const cells = [];
-  const dr = Math.abs(r2 - r1);
-  const dc = Math.abs(c2 - c1);
-  const sr = r1 < r2 ? 1 : -1;
-  const sc = c1 < c2 ? 1 : -1;
-  let err = dr - dc;
-  let r = r1;
-  let c = c1;
-
-  while (true) {
-    cells.push({ row: r, col: c });
-    if (r === r2 && c === c2) break;
-    const e2 = 2 * err;
-    if (e2 > -dc) {
-      err -= dc;
-      r += sr;
-    }
-    if (e2 < dr) {
-      err += dr;
-      c += sc;
-    }
-  }
-  return cells;
-}
-
 // SECTION: INVALID ABILITY ATTEMPT
 function handleInvalidAbilityAttempt(gs, reasonMsg = "Invalid placement.") {
   gs.invalidAbilityAttempts = (gs.invalidAbilityAttempts || 0) + 1;
@@ -923,8 +896,6 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
   targetRow = finalTargetRow;
   targetCol = finalTargetCol;
 
-  const isActualHighway = isHighwayMove;
-  const addedBoost = false;
   let ashbladeScoredKill = false;
 
   const actionTaken = () => {
@@ -2585,7 +2556,7 @@ export function resetGame(gs = gameState) {
   initGame(gs);
   try {
     resetShrine(gs);
-  } catch (e) { }
+  } catch { /* ignore */ }
   emit(gs, { type: "RESET_GAME" });
 }
 

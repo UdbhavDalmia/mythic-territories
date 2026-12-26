@@ -22,10 +22,13 @@ const DIRS = [
 function hasEscapeTile(leader, enemies, ctx) {
   const lr = leader.row;
   const lc = leader.col;
+  const maxR = (ctx.rows ?? 10) - 1;
+  const maxC = (ctx.cols ?? 10) - 1;
   for (let d = 0; d < DIRS.length; d++) {
     const r = Math.round(lr + DIRS[d][0]);
     const c = Math.round(lc + DIRS[d][1]);
-    if (r < 0 || r > 9 || c < 0 || c > 9) continue;
+    if (r < 0 || r > maxR || c < 0 || c > maxC) continue;
+    if (typeof ctx.isTileOpen === 'function' && !ctx.isTileOpen(r, c)) continue;
     let safe = true;
     for (let k = 0; k < enemies.length; k++) {
       const e = ctx.units[enemies[k]];
@@ -56,9 +59,12 @@ function teamScore(ctx, team, enemyTeam) {
     const e = ctx.units[ei];
     const threatRadius = (e.agi || 0) + (e.reach || 0);
     const d = ctx.dist(ei, leaderIdx);
-    if (d <= threatRadius) {
+    if (d <= e.reach) {
       incomingDmgFrac += ctx.dmgFrac(ei, leaderIdx);
       nearestProx = 1;
+    } else if (d <= threatRadius) {
+      incomingDmgFrac += ctx.dmgFrac(ei, leaderIdx) * 0.7;
+      nearestProx = Math.max(nearestProx, 0.85);
     } else {
       const gap = d - threatRadius;
       const prox = 1 / (1 + gap / 3);
@@ -67,7 +73,8 @@ function teamScore(ctx, team, enemyTeam) {
   }
 
   const trappedPenalty = hasEscapeTile(leader, enemies, ctx) ? 0 : 0.25;
-  const danger = clamp01(incomingDmgFrac * 0.55 + nearestProx * 0.20 + trappedPenalty);
+  const rawDanger = incomingDmgFrac * 0.55 + nearestProx * 0.20 + trappedPenalty;
+  const danger = clamp01(1 - Math.exp(-rawDanger * 1.15));
   return clamp01(1 - danger);
 }
 

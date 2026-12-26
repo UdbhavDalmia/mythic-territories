@@ -13,7 +13,7 @@ export function spawnChainOfDeathEffect(sourceRow, sourceCol, targetRow, targetC
     (p) => p && Math.hypot(p.row - sourceRow, p.col - sourceCol) < 0.7
   );
   let pulledEnemy = null;
-  if (targetId != null) {
+  if (targetId !== null && targetId !== undefined) {
     pulledEnemy = (gameState.pieces || []).find((p) => p && p.id === targetId) || null;
   } else if (caster) {
     const pieces = gameState.pieces || [];

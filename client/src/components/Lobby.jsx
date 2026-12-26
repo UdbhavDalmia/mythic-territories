@@ -8,22 +8,15 @@ import '@/styles/menu.css';
 import { triggerHaptic } from '../services/haptics.js';
 import { loadGsap } from '../services/gsap.js';
 import { getMotionPreference } from '../services/motionPreference.js';
-
-const prefersReducedMotion = () =>
-  getMotionPreference() === 'reduced' ||
-  (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+import {
+  prefersReducedMotion,
+  getDomElements,
+  safeKillTweens,
+  handleLobbyCardMouseMove as handleCardMouseMove,
+  handleLobbyCardMouseLeave as handleCardMouseLeave,
+  animateOverlayClose
+} from '../services/lobbyEffects.js';
 const loadMultiplayer = () => import('../services/multiplayer.js');
-
-const getDomElements = list => (list || []).filter(el => Boolean(el && el.nodeType === 1));
-const safeKillTweens = (gsap, targets) => {
-  if (!gsap || !targets) return;
-  const list = Array.isArray(targets) ? targets : [targets];
-  list.forEach(t => {
-    if (t && t.nodeType === 1) {
-      try { gsap.killTweensOf(t); } catch (_) {}
-    }
-  });
-};
 
 export default function Lobby({ navigateTo, onWarm }) {
   const [showModes, setShowModes] = useState(false);
@@ -140,84 +133,15 @@ export default function Lobby({ navigateTo, onWarm }) {
     };
   }, []);
 
-  // ── Card Hover Tilt & Translate Y Handlers ────────────────────────────────
-  const handleCardMouseMove = (e) => {
-    if (prefersReducedMotion()) return;
-    const card = e.currentTarget;
-    const rect = card.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const centerX = rect.width / 2;
-    const centerY = rect.height / 2;
-    const rotateX = ((centerY - y) / centerY) * 7;
-    const rotateY = ((x - centerX) / centerX) * 7;
-    card.style.setProperty('--card-ty', '-8px');
-    card.style.setProperty('--card-rx', `${rotateX.toFixed(2)}deg`);
-    card.style.setProperty('--card-ry', `${rotateY.toFixed(2)}deg`);
-  };
-
-  const handleCardMouseLeave = (e) => {
-    const card = e.currentTarget;
-    card.style.removeProperty('--card-ty');
-    card.style.removeProperty('--card-rx');
-    card.style.removeProperty('--card-ry');
-  };
-
   // ── 2. Game-mode overlay entrance & exit ──────────────────────────────────
-  const handleCloseModes = () => {
-    if (isClosingModesRef.current || isTransitioningRef.current) return;
-    if (prefersReducedMotion() || !modesOverlayRef.current) {
-      setShowModes(false);
-      return;
-    }
-    isClosingModesRef.current = true;
-    const cards = getDomElements(modeCardsRef.current);
-    const content = modesOverlayRef.current?.querySelector?.('.modal-content');
-    const header = content?.querySelector?.('.text-center');
-
-    loadGsap().then(gsap => {
-      const overlay = modesOverlayRef.current;
-      if (!overlay || overlay.nodeType !== 1) {
-        setShowModes(false);
-        isClosingModesRef.current = false;
-        return;
-      }
-      const tl = gsap.timeline({
-        onComplete: () => {
-          setShowModes(false);
-          isClosingModesRef.current = false;
-        }
-      });
-
-      if (cards.length > 0) {
-        tl.to(cards, {
-          y: 35,
-          opacity: 0,
-          scale: 0.96,
-          duration: 0.28,
-          stagger: 0.05,
-          ease: 'power2.in'
-        });
-      }
-      const headerAndBack = getDomElements([header, modesBackRef.current]);
-      if (headerAndBack.length > 0) {
-        tl.to(headerAndBack, {
-          y: -12,
-          opacity: 0,
-          duration: 0.22,
-          ease: 'power2.in'
-        }, 0);
-      }
-      tl.to(overlay, {
-        opacity: 0,
-        duration: 0.28,
-        ease: 'power2.in'
-      }, '-=0.15');
-    }).catch(() => {
-      setShowModes(false);
-      isClosingModesRef.current = false;
-    });
-  };
+  const handleCloseModes = () => animateOverlayClose({
+    overlayRef: modesOverlayRef,
+    cardsRef: modeCardsRef,
+    backRef: modesBackRef,
+    isClosingRef: isClosingModesRef,
+    isTransitioningRef,
+    onFinish: () => setShowModes(false)
+  });
 
   const handleModesToMultiplayer = () => {
     if (isTransitioningRef.current || isClosingModesRef.current) return;
@@ -449,51 +373,18 @@ export default function Lobby({ navigateTo, onWarm }) {
   }, [showModes]);
 
   // ── 3. Multiplayer overlay entrance & exit ────────────────────────────────
-  const handleCloseMp = (onDone) => {
-    if (isClosingMpRef.current || isTransitioningRef.current) return;
-    if (prefersReducedMotion() || !mpOverlayRef.current) {
+  const handleCloseMp = (onDone) => animateOverlayClose({
+    overlayRef: mpOverlayRef,
+    cardsRef: mpCardsRef,
+    backRef: mpBackRef,
+    isClosingRef: isClosingMpRef,
+    isTransitioningRef,
+    onFinish: () => {
       setShowMultiplayer(false);
       setMpPanel(null);
       onDone?.();
-      return;
     }
-    isClosingMpRef.current = true;
-    const cards = getDomElements(mpCardsRef.current);
-    const content = mpOverlayRef.current?.querySelector?.('.modal-content');
-    const header = content?.querySelector?.('.text-center');
-
-    loadGsap().then(gsap => {
-      const overlay = mpOverlayRef.current;
-      if (!overlay || overlay.nodeType !== 1) {
-        setShowMultiplayer(false);
-        setMpPanel(null);
-        isClosingMpRef.current = false;
-        onDone?.();
-        return;
-      }
-      const tl = gsap.timeline({
-        onComplete: () => {
-          setShowMultiplayer(false);
-          setMpPanel(null);
-          isClosingMpRef.current = false;
-          onDone?.();
-        }
-      });
-      if (cards.length > 0) {
-        tl.to(cards, { y: 35, opacity: 0, scale: 0.96, duration: 0.28, stagger: 0.05, ease: 'power2.in' });
-      }
-      const headerAndBack = getDomElements([header, mpBackRef.current]);
-      if (headerAndBack.length > 0) {
-        tl.to(headerAndBack, { y: -12, opacity: 0, duration: 0.22, ease: 'power2.in' }, 0);
-      }
-      tl.to(overlay, { opacity: 0, duration: 0.28, ease: 'power2.in' }, '-=0.15');
-    }).catch(() => {
-      setShowMultiplayer(false);
-      setMpPanel(null);
-      isClosingMpRef.current = false;
-      onDone?.();
-    });
-  };
+  });
 
   const handleMpToModes = () => {
     if (isTransitioningRef.current || isClosingMpRef.current) return;
@@ -881,6 +772,7 @@ export default function Lobby({ navigateTo, onWarm }) {
         handlePasteCode={handlePasteCode}
         handleJoinSpecificRoom={handleJoinSpecificRoom}
         openRooms={openRooms}
+        factionOverlayRef={factionOverlayRef}
         currentRoomId={currentRoomId}
         copiedLink={copiedLink}
         handleCopyInviteLink={handleCopyInviteLink}

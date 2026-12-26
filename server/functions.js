@@ -57,7 +57,7 @@ const INACTIVITY_TIMEOUT_MS = 90_000;
 const LOBBY_WAIT_TIMEOUT_MS = 180_000;
 
 // SECTION: AUTH & VALIDATION
-function requireAuth(request) {
+export function requireAuth(request) {
   if (!request.auth?.uid) {
     throw new HttpsError('unauthenticated', 'Authentication is required.');
   }
@@ -343,7 +343,7 @@ async function dispatchAction(uid, input) {
     const room = snapshot.data();
     const player = assertParticipant(room, uid);
     if (room.status !== 'PLAYING') throw new HttpsError('failed-precondition', 'Match is not active.');
-    if (input.expectedMoveIndex != null && Number(input.expectedMoveIndex) !== (room.moveIndex || 0)) {
+    if (input.expectedMoveIndex !== null && input.expectedMoveIndex !== undefined && Number(input.expectedMoveIndex) !== (room.moveIndex || 0)) {
       throw new HttpsError('aborted', 'Match state changed; please retry.');
     }
     const state = parseGameState(room.gameState);
@@ -453,7 +453,7 @@ async function dispatchAction(uid, input) {
             const secondary = ownedSecondary && requestedKey === ownedSecondary;
             const cooldown = secondary
               ? (piece.secondaryAbilityCooldown || 0)
-              : (ownedVeteran && requestedKey === ownedVeteran && piece.veteranAbility?.cooldown != null
+              : (ownedVeteran && requestedKey === ownedVeteran && piece.veteranAbility?.cooldown !== null && piece.veteranAbility?.cooldown !== undefined
                 ? piece.veteranAbility.cooldown
                 : (piece.ability?.cooldown || 0));
             if (cooldown > 0) throw new HttpsError('failed-precondition', 'Ability is on cooldown.');

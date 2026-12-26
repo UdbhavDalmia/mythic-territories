@@ -86,7 +86,7 @@ export function useLobbyMatchmaking({
     try {
       const { leaveRoom } = await loadMultiplayer();
       await leaveRoom(targetRoom, getPlayerId());
-    } catch (_) { }
+    } catch { /* ignore */ }
   };
 
   // SECTION: CLEANUP ON UNMOUNT
@@ -365,7 +365,7 @@ export function useLobbyMatchmaking({
       } else {
         alert(res.error || 'Failed to create realm.');
       }
-    } catch (e) {
+    } catch {
       alert('Could not establish realm. Please check connectivity.');
     } finally {
       setIsHosting(false);
@@ -392,7 +392,7 @@ export function useLobbyMatchmaking({
           setRoomCode(formatted);
         }
       }
-    } catch (_) { }
+    } catch { /* ignore */ }
   };
 
   const handleCopyInviteLink = (code) => {
@@ -441,7 +441,7 @@ export function useLobbyMatchmaking({
       try {
         const { leaveRoom, getOrCreatePlayerId } = await loadMultiplayer();
         await leaveRoom(currentRoomId, getOrCreatePlayerId());
-      } catch (e) { }
+      } catch { /* ignore */ }
     }
     setShowFactionSelection(false);
     setMySelectedFaction(null);

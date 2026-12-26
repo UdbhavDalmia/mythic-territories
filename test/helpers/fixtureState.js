@@ -1,5 +1,3 @@
-import * as C from '@shared/constants.js';
-
 export function createBaseGameState() {
   const pieces = [
     // Snow Team (Rows 0-1)

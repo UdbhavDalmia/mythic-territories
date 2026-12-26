@@ -73,7 +73,7 @@ export const getRoomTtl = (status = 'WAITING') => {
 // Serialize GameState to JSON string for Firestore (bypassing Firestore nested-array restrictions)
 export const serializeGameState = (gs) => {
   if (!gs) return null;
-  const { images, boardImgs, ...rest } = gs;
+  const { images: _images, boardImgs: _boardImgs, ...rest } = gs;
   const RENDER_STATE_KEY_SET = new Set(RENDER_STATE_KEYS);
   for (const key of RENDER_STATE_KEY_SET) {
     delete rest[key];
@@ -200,7 +200,7 @@ export function subscribeToRoom(roomId, onUpdate, onError) {
 
 export async function dispatchGameAction(roomId, playerId, actionType, data = {}, expectedMoveIndex = null) {
   const payload = { command: 'ACTION', roomId, playerId, actionType, data };
-  if (expectedMoveIndex != null) payload.expectedMoveIndex = expectedMoveIndex;
+  if (expectedMoveIndex !== null && expectedMoveIndex !== undefined) payload.expectedMoveIndex = expectedMoveIndex;
   return command(payload);
 }
 
@@ -253,7 +253,7 @@ export function validatePeerAction(prevGameState, lastAction, reportedGameState)
     return { valid: true };
   }
 
-  const { type, pieceId, r, c, isHighway, target, abilityKey, senderId } = lastAction;
+  const { type, pieceId, r, c, abilityKey } = lastAction;
 
   // 1. Actions can only happen while match is active
   if (!prevGameState.gameStarted || prevGameState.gameOver) {

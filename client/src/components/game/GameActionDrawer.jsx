@@ -28,7 +28,10 @@ function GameActionDrawer({
   setHoveredAbilityKey,
   fallenSnow = [],
   fallenAsh = [],
-  pendingHitAndRun = null
+  pendingHitAndRun = null,
+  showAiTools = false,
+  onReportMove = null,
+  onExportAiLog = null
 }) {
   const [activeTab, setActiveTab] = useState('abilities');
 
@@ -40,12 +43,35 @@ function GameActionDrawer({
   }, [selectedPiece?.id]);
 
   const fmtStat = (v) => {
-    if (v == null || v === '') return '?';
+    if (v === null || v === undefined || v === '') return '?';
     const n = typeof v === 'number' ? v : parseFloat(v);
     if (isNaN(n)) return v;
     const r = Math.round(n * 10) / 10;
     return Number.isInteger(r) ? Math.round(r) : parseFloat(r.toFixed(1));
   };
+
+  const renderAiTools = () => showAiTools ? (
+    <div className="mt-2 flex items-center justify-end gap-2 px-1" role="group" aria-label="AI diagnostics">
+      {onReportMove && (
+        <button
+          type="button"
+          className="rounded border border-outline/30 bg-surface-container/60 px-2 py-1 text-[10px] font-label-caps tracking-wider text-on-surface-variant hover:border-ember-gold/60 hover:text-ember-gold cursor-pointer"
+          onClick={onReportMove}
+        >
+          Report move
+        </button>
+      )}
+      {onExportAiLog && (
+        <button
+          type="button"
+          className="rounded border border-outline/30 bg-surface-container/60 px-2 py-1 text-[10px] font-label-caps tracking-wider text-on-surface-variant hover:border-ice-light/60 hover:text-ice-light cursor-pointer"
+          onClick={onExportAiLog}
+        >
+          Export AI log
+        </button>
+      )}
+    </div>
+  ) : null;
 
   return (
     <>
@@ -71,7 +97,7 @@ function GameActionDrawer({
                 ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
                 : 'border-ember-gold/40 bg-ember-gold/15 text-amber-300';
 
-              return (
+  return (
                 <li key={i} className="event-log-item">
                   <span className={`event-turn-badge ${badgeColor}`}>
                     T{turnNum}
@@ -84,6 +110,7 @@ function GameActionDrawer({
         </div>
 
         <div id="roomStatusOverlay">
+          {renderAiTools()}
           {!isLocal && (
             <div id="playerCountDisplay">
               <Users className="h-4 w-4" aria-hidden="true" />
@@ -132,12 +159,12 @@ function GameActionDrawer({
                   </div>
                   <div id="peek-desc" className="peek-desc">
                     {(() => {
-                      const hp = fmtStat(selectedPiece.currentHp != null ? selectedPiece.currentHp : selectedPiece.maxHp);
+                      const hp = fmtStat(selectedPiece.currentHp !== null && selectedPiece.currentHp !== undefined ? selectedPiece.currentHp : selectedPiece.maxHp);
                       const maxHp = fmtStat(selectedPiece.maxHp);
                       const effStr = gameState ? E.getEffectiveStrength(selectedPiece, gameState) : selectedPiece.strength;
                       const effDef = gameState ? E.getEffectiveDefense(selectedPiece, gameState) : selectedPiece.def;
                       const effAgi = gameState ? E.getEffectiveAgility(selectedPiece, gameState) : selectedPiece.agility;
-                      return (
+  return (
                         <div className="peek-stats-row">
                           <span className="peek-stat"><span className="stat-val stat-hp">{hp}/{maxHp}</span> HP</span>
                           <span className="peek-separator">✦</span>
@@ -318,7 +345,7 @@ function GameActionDrawer({
                           ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
                           : 'border-ember-gold/40 bg-ember-gold/15 text-amber-300';
 
-                        return (
+  return (
                           <li key={i} className="event-log-item">
                             <span className={`event-turn-badge ${badgeColor}`}>
                               T{turnNum}
@@ -367,7 +394,7 @@ function GameActionDrawer({
                         fallenSnow.map(key => {
                           const info = C.PIECE_TYPES[key] || {};
                           const imgPath = C.IMAGES[key] ? `/${C.IMAGES[key]}` : null;
-                          return (
+  return (
                             <div key={key} className="fallen-unit-card snow" title={info.name || key}>
                               {imgPath && <img src={imgPath} alt={info.name || key} className="fallen-unit-avatar" />}
                               <span className="fallen-unit-name">{info.name || key}</span>
@@ -391,7 +418,7 @@ function GameActionDrawer({
                         fallenAsh.map(key => {
                           const info = C.PIECE_TYPES[key] || {};
                           const imgPath = C.IMAGES[key] ? `/${C.IMAGES[key]}` : null;
-                          return (
+  return (
                             <div key={key} className="fallen-unit-card ash" title={info.name || key}>
                               {imgPath && <img src={imgPath} alt={info.name || key} className="fallen-unit-avatar" />}
                               <span className="fallen-unit-name">{info.name || key}</span>
@@ -404,6 +431,7 @@ function GameActionDrawer({
                 </div>
               </div>
             )}
+            {renderAiTools()}
           </div>
         </div>
       </div>

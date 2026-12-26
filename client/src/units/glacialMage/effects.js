@@ -88,7 +88,6 @@ export function drawGlacialFractureAnimations(ctx, gameState, dt = 16.67) {
     ctx.globalAlpha = anim.fadeAlpha ?? 1;
     ctx.translate(anim.x, anim.y);
     const R = anim.maxRadiusPx;
-    const overallProg = Math.min(anim.ticks / anim.maxTicks, 1);
     const bloomAlpha = anim.ticks < 12 ? (anim.ticks / 12) : 1;
     const grad = ctx.createRadialGradient(0, 0, R * 0.1, 0, 0, R);
     grad.addColorStop(0, `rgba(30, 64, 175, ${bloomAlpha * 0.16})`);

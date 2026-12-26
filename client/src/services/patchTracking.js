@@ -23,7 +23,7 @@ export function hasUnreadPatchNotes() {
     }
     const latest = getLatestReleasedVersion();
     return cachedLastViewed !== latest;
-  } catch (_) {
+  } catch {
     return false;
   }
 }
@@ -36,5 +36,5 @@ export function markPatchNotesAsViewed() {
     cachedLastViewed = latest;
     setSetting(STORAGE_KEY, latest);
     window.dispatchEvent(new CustomEvent('mt_patch_viewed', { detail: { version: latest } }));
-  } catch (_) {}
+  } catch { /* ignore */ }
 }

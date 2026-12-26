@@ -22,6 +22,7 @@ on:
 jobs:
   strength:
     runs-on: ubuntu-latest
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -40,17 +41,23 @@ jobs:
           name: strength-state-${{ inputs.pair }}
           path: strength-artifact
       - name: Run strength matchup
+        continue-on-error: false
         run: |
+          set -euo pipefail
           STATE=strength-state.json
           if [ -f strength-artifact/strength-state.json ]; then cp strength-artifact/strength-state.json "$STATE"; fi
-          node sim/strength_run.mjs --pair='${{ inputs.pair }}' --games='${{ inputs.games }}' --workers="$(nproc)" --state="$STATE"
+          OUT=$(mktemp)
+          trap 'if [ -s "$OUT" ]; then { echo "### AI strength run: ${{ inputs.pair }} (${{ inputs.games }} games)"; echo; cat "$OUT"; } >> "$GITHUB_STEP_SUMMARY"; fi; rm -f "$OUT"' EXIT
+          node sim/strength_run.mjs --pair='${{ inputs.pair }}' --games='${{ inputs.games }}' --workers="$(nproc)" --state="$STATE" | tee "$OUT"
       - name: Upload resumable state
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: strength-state-${{ inputs.pair }}
           path: strength-state.json
           retention-days: 90
       - name: Cache state for the next run
+        if: always()
         uses: actions/cache/save@v4
         with:
           path: strength-state.json

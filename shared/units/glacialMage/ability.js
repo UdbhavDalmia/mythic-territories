@@ -32,7 +32,6 @@ export function executeGlacialFracture(piece, target, gameStateLocal, createPiec
   const inBoundsFn = helpers.inBounds || inBounds;
 
   const rad = GLACIAL_FRACTURE_VALUES.radius;
-  const radSq = rad * rad;
   const radPlusSq = (rad + 0.45) * (rad + 0.45);
 
   // 1. Damage enemies within continuous radius

@@ -127,7 +127,7 @@ export function drawFrostfallBlessingAnimations(ctx, gameState, dt = 16.67) {
     ctx.strokeStyle = `rgba(180, 240, 255, ${alpha * 0.4})`;
     ctx.lineWidth = 25;
     ctx.shadowColor = 'rgba(0, 0, 0, 1.0)';
-    ctx.shadowBlur = 25;
+    ctx.shadowBlur = 14;
     ctx.strokeRect(0, 0, w, h);
     ctx.restore();
   } else if (gameState.frostVignette) {
@@ -161,7 +161,7 @@ export function drawFrostfallBlessingAnimations(ctx, gameState, dt = 16.67) {
     ctx.arc(targetX, targetY, expandRadius, 0, Math.PI * 2);
     ctx.strokeStyle = `rgba(100, 200, 255, ${dying.shatterLife})`;
     ctx.shadowColor = 'rgba(100, 200, 255, 1.0)';
-    ctx.shadowBlur = 20;
+    ctx.shadowBlur = 12;
     ctx.lineWidth = 6 * dying.shatterLife;
     ctx.stroke();
     ctx.translate(targetX, targetY);
@@ -191,7 +191,6 @@ export function drawFrostfallBlessingAnimations(ctx, gameState, dt = 16.67) {
 
   const blessingsLen = (gameState.frostfallBlessings || []).length;
   if (gameState.frostfallBlessings && blessingsLen > 0) {
-    const pieces = gameState.pieces || [];
     const blessings = gameState.frostfallBlessings;
     for (let bi = 0; bi < blessingsLen; bi++) {
       const blessing = blessings[bi];
@@ -369,7 +368,7 @@ export function drawFrostfallBlessingAnimations(ctx, gameState, dt = 16.67) {
 }
 
 // SECTION: DRAW FROST LORD SHIELD
-export function drawFrostLordShield(ctx, piece, gameState) {
+export function drawFrostLordShield(ctx, piece, _gameState) {
   if (!piece || piece.key !== 'snowFrostLord') return;
   if (!piece.hasHelpFromAboveActive) return;
   const life = Math.min(1, ((piece.helpFromAboveActiveTurns || 1) / 3));

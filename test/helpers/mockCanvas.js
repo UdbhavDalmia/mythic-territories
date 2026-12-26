@@ -189,17 +189,17 @@ export function createMockContext2D(canvas = null) {
     drawImage(img, ...args) {
       calls.push({ method: 'drawImage', args: [img, ...args] });
     },
-    createLinearGradient(x0, y0, x1, y1) {
+    createLinearGradient(_x0, _y0, _x1, _y1) {
       return {
-        addColorStop(offset, color) {}
+        addColorStop(_offset, _color) {}
       };
     },
-    createRadialGradient(x0, y0, r0, x1, y1, r1) {
+    createRadialGradient(_x0, _y0, _r0, _x1, _y1, _r1) {
       return {
-        addColorStop(offset, color) {}
+        addColorStop(_offset, _color) {}
       };
     },
-    setLineDash(segments) {},
+    setLineDash(_segments) {},
     getLineDash() { return []; },
     translate(x, y) {
       calls.push({ method: 'translate', args: [x, y] });

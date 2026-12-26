@@ -37,9 +37,8 @@ for (let g = 0; g < 80 && positions.length < 100; g++) {
   const rand = seededRng(1000 + g);
   const gs = baseState();
   for (let t = 0; t < 60 && !gs.gameOver && positions.length < 100; t++) {
-    const res = applyAction(gs, policyAction(gs, rand));
+    applyAction(gs, policyAction(gs, rand));
     if (gs.pendingAscension) { Logic.executeAscensionChoice(rand() < 0.5 ? 'PathA' : 'PathB', gs); if (!gs.gameOver) Logic.switchTurn(gs); }
-    else if (!gs.gameOver && res.turnEnded) { }
     if (t < 6) continue;
     const l = (tm) => (gs.pieces || []).find((p) => alive(p) && p.team === tm && (p.key.includes('Lord') || p.key.includes('Tyrant')));
     if (l('snow') && l('ash') && gs.pieces.filter(alive).length >= 10) positions.push({ seed: 1000 + g, gs: cloneSnapshot(gs) });

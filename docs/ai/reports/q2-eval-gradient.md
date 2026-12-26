@@ -2,7 +2,7 @@
 
 **Node Version:** `v26.14.0`  
 **Rules:** Real rules only (`testMode = false`).  
-**Files changed:** `shared/ai/terms/leaderPressure.js`, `shared/ai/terms/leaderDanger.js` (new), `shared/ai/profiles.js`, `test/unit/terms_leader.test.js` (new), `docs/ai_q2.md`.
+**Files changed:** `shared/ai/terms/leaderPressure.js`, `shared/ai/terms/leaderDanger.js` (new), `shared/ai/profiles.js`, `test/ai/eval-terms-leader.test.js` (new), `docs/ai/reports/q2-eval-gradient.md`.
 
 ## 1. Changes Made
 
