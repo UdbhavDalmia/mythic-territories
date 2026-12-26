@@ -12,9 +12,9 @@
 export const LEVELS = Object.freeze({
   easy: Object.freeze({
     // Maximum wall-clock search budget per move (ms)
-    timeMs: 300,
-    // Hard iteration ceiling for deterministic tests/safety
-    maxIterations: 600,
+    timeMs: 500,
+    // Uncapped by default; search runs until timeMs (tests may still pass opts.maxIterations)
+    maxIterations: Infinity,
     // Higher exploration makes Easy consider suboptimal lines more often
     cPuct: 2.2,
     // Progressive widening: tighter branching pushes tree depth deeper
@@ -32,9 +32,9 @@ export const LEVELS = Object.freeze({
   }),
   normal: Object.freeze({
     // Maximum wall-clock search budget per move (ms)
-    timeMs: 1000,
-    // Hard iteration ceiling (raised for deep static search)
-    maxIterations: 2500,
+    timeMs: 1500,
+    // Uncapped by default; search runs until timeMs (tests may still pass opts.maxIterations)
+    maxIterations: Infinity,
     // Balanced exploration vs exploitation
     cPuct: 1.4,
     // Progressive widening parameters (tuned for >= 4 ply average depth)
@@ -53,8 +53,8 @@ export const LEVELS = Object.freeze({
   hard: Object.freeze({
     // Maximum wall-clock search budget per move (ms)
     timeMs: 3000,
-    // Hard iteration ceiling (raised for deep static search)
-    maxIterations: 8000,
+    // Uncapped by default; search runs until timeMs (tests may still pass opts.maxIterations)
+    maxIterations: Infinity,
     // Tighter exploitation for strongest play
     cPuct: 1.2,
     // Tighter progressive widening pushes Hard cleanly past 4–5+ plies

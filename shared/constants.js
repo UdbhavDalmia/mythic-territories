@@ -188,7 +188,11 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
         if (p) {
           if (ignoredPieceId !== null && p.id === ignoredPieceId) continue;
           if (targetPieceId !== null && p.id === targetPieceId) continue;
-          if (ignoreTargetPiece && Math.hypot(p.row - toR, p.col - toC) < 0.45) continue;
+          if (ignoreTargetPiece) {
+            const pdr = p.row - toR;
+            const pdc = p.col - toC;
+            if (pdr * pdr + pdc * pdc < 0.2025) continue;
+          }
           if (booleanOnly) return { hasLos: false };
           if (t < minHitDist) {
             minHitDist = t;

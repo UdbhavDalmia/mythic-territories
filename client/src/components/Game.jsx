@@ -49,16 +49,11 @@ import { spawnCastAnimation } from '../services/spriteAnimator.js';
 import { getSpriteSheetConfig, getSpriteSheetDurationMs } from '../services/spriteSheets.js';
 import {
   getOrCreatePlayerId,
-  saveActiveSession,
   clearActiveSession
 } from '../services/roomCode.js';
 import {
-  subscribeToRoom,
   dispatchGameAction,
-  validatePeerAction,
-  leaveRoom,
-  disbandRoom,
-  updatePlayerHeartbeat
+  leaveRoom
 } from '../services/multiplayer.js';
 import {
   calculateDynamicTerritoryAreas,
@@ -68,8 +63,9 @@ import {
 import { loadGsap } from '../services/gsap.js';
 import { getMotionPreference } from '../services/motionPreference.js';
 import useDialogFocus from '../hooks/useDialogFocus.js';
+import { useMultiplayerSync } from '../hooks/useMultiplayerSync.js';
 
-const AI_LEVEL_TIME_MS = Object.freeze({ easy: 300, normal: 1000, hard: 3000 });
+const AI_LEVEL_TIME_MS = Object.freeze({ easy: 500, normal: 1500, hard: 3000 });
 const AI_PERSONALITIES = ['balanced', 'aggressor', 'turtle'];
 const AI_CONFIG_STORAGE_KEY = 'mythic_territories_ai_config';
 
@@ -186,10 +182,7 @@ export default function Game({ navigateTo }) {
   useEffect(() => {
     if (gameState?.gameOver) {
       clearActiveSession();
-      if (heartbeatIntervalRef.current) {
-        clearInterval(heartbeatIntervalRef.current);
-        heartbeatIntervalRef.current = null;
-      }
+      stopHeartbeat();
       if (aiWorkerRef.current) {
         aiWorkerRef.current.terminate();
         aiWorkerRef.current = null;
@@ -284,10 +277,6 @@ export default function Game({ navigateTo }) {
 
   const preloadedImagesRef = useRef({});
   const renderStateRef = useRef(Logic.createRenderState());
-  const roomUnsubRef = useRef(null);
-  const lastProcessedEventsRef = useRef(null);
-  const lastVerifiedGsRef = useRef(null);
-  const prevPlayersCountRef = useRef(1);
   const aiWorkerRef = useRef(null);
   const aiRequestIdRef = useRef(0);
   const aiPendingRef = useRef(false);
@@ -305,8 +294,8 @@ export default function Game({ navigateTo }) {
     aiSetupRef.current = aiSetup;
   });
   const timerIntervalRef = useRef(null);
-  const disconnectTimerIntervalRef = useRef(null);
-  const heartbeatIntervalRef = useRef(null);
+  const processAnimationEventsRef = useRef(null);
+  const handleExitToLobbyRef = useRef(null);
 
   const params = new URLSearchParams(window.location.search);
   const roomId = params.get('room');
@@ -315,7 +304,7 @@ export default function Game({ navigateTo }) {
   const vsAI = isLocal && !roomId && params.get('ai') === '1';
 
   // Toast/Flash messages
-  const showFlash = (msg, type = 'neutral') => {
+  const showFlash = useCallback((msg, type = 'neutral') => {
     setFlashMessage({ msg, type, exiting: false });
     if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
     flashTimerRef.current = setTimeout(() => {
@@ -325,7 +314,34 @@ export default function Game({ navigateTo }) {
         setFlashMessage(null);
       }, 450);
     }, 2800);
-  };
+  }, []);
+
+  const forwardProcessAnimationEvents = useCallback((events, gs) => {
+    processAnimationEventsRef.current?.(events, gs);
+  }, []);
+  const forwardExitToLobby = useCallback(() => {
+    handleExitToLobbyRef.current?.();
+  }, []);
+
+  const { stopHeartbeat, stopSync } = useMultiplayerSync({
+    enabled: imagesLoaded && !isLocal,
+    roomId,
+    assignedTeam: params.get('team') || 'snow',
+    gameStateRef,
+    preloadedImagesRef,
+    roomMoveIndexRef,
+    roomTurnStartedAtRef,
+    baseTurnTimersRef,
+    lastTimeoutSentAtRef,
+    setGameState,
+    setMyTeam,
+    setPlayerCount,
+    setIsOpponentDisconnected,
+    setDisconnectTimeout,
+    showFlash,
+    processAnimationEvents: forwardProcessAnimationEvents,
+    onDisbanded: forwardExitToLobby
+  });
 
 
   // 1. Load board textures first, then warm secondary effect assets without blocking play.
@@ -364,226 +380,59 @@ export default function Game({ navigateTo }) {
         if (window.cancelIdleCallback) window.cancelIdleCallback(idleTask);
         else window.clearTimeout(idleTask);
       }
-      if (roomUnsubRef.current) {
-        roomUnsubRef.current();
-        roomUnsubRef.current = null;
-      }
       if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
       if (aiWorkerRef.current) aiWorkerRef.current.terminate();
       aiWorkerRef.current = null;
       aiRequestIdRef.current += 1;
       aiPendingRef.current = false;
       if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
-      if (disconnectTimerIntervalRef.current) clearInterval(disconnectTimerIntervalRef.current);
     };
   }, []);
 
-  // 2. Main Game Setup and Connections
+  // 2. Local Game Setup (online sync is handled by useMultiplayerSync)
   useEffect(() => {
-    if (!imagesLoaded) return;
+    if (!imagesLoaded || !isLocal) return;
 
-    if (isLocal) {
-      // Local Play Setup
-      const initialGs = {};
-      Logic.initGameState(initialGs);
-      Logic.initGame(initialGs);
-      const gs = Logic.getGameState(initialGs);
+    // Local Play Setup
+    const initialGs = {};
+    Logic.initGameState(initialGs);
+    Logic.initGame(initialGs);
+    const gs = Logic.getGameState(initialGs);
 
-      // Client owns UI-only render state separately from rules state
-      renderStateRef.current = Logic.createRenderState();
-      Object.assign(gs, renderStateRef.current);
+    // Client owns UI-only render state separately from rules state
+    renderStateRef.current = Logic.createRenderState();
+    Object.assign(gs, renderStateRef.current);
 
-      // Attach images so effects.js canvas drawing won't crash
-      gs.images = preloadedImagesRef.current;
-      gs.boardImgs = {
-        gameBackgroundSnow: preloadedImagesRef.current.gameBackgroundSnow,
-        gameBackgroundAsh: preloadedImagesRef.current.gameBackgroundAsh
-      };
+    // Attach images so effects.js canvas drawing won't crash
+    gs.images = preloadedImagesRef.current;
+    gs.boardImgs = {
+      gameBackgroundSnow: preloadedImagesRef.current.gameBackgroundSnow,
+      gameBackgroundAsh: preloadedImagesRef.current.gameBackgroundAsh
+    };
 
-      gs.timers = { snow: 600, ash: 600 };
-      if (!vsAI) {
-        setMyTeam('snow');
-        gs.gameStarted = false;
-      } else {
-        const teamParam = params.get('team');
-        const initialSide = teamParam === 'ash' || teamParam === 'snow' ? teamParam : aiSetup.side;
-        setMyTeam(initialSide);
-        if (teamParam === 'ash' || teamParam === 'snow') {
-          setAiSetup((prev) => {
-            const next = { ...prev, side: teamParam };
-            saveAiConfig(next);
-            return next;
-          });
-        }
-        gs.gameStarted = false;
-      }
-
-      gs.playerTeam = params.get('team') || 'snow';
-      E.updateBoardMap(gs);
-      const initialClone = cloneState(gs);
-      gameStateRef.current = initialClone;
-      setGameState(initialClone);
+    gs.timers = { snow: 600, ash: 600 };
+    if (!vsAI) {
+      setMyTeam('snow');
+      gs.gameStarted = false;
     } else {
-      // Cloud Firestore Online Multiplayer Setup
-      const assignedTeam = params.get('team') || 'snow';
-      setMyTeam(assignedTeam);
-
-      const playerId = getOrCreatePlayerId();
-      let isFirstSync = true;
-      updatePlayerHeartbeat(roomId, playerId);
-      if (heartbeatIntervalRef.current) clearInterval(heartbeatIntervalRef.current);
-      heartbeatIntervalRef.current = setInterval(() => {
-        if (!gameStateRef.current?.gameOver) {
-          updatePlayerHeartbeat(roomId, playerId);
-        } else if (heartbeatIntervalRef.current) {
-          clearInterval(heartbeatIntervalRef.current);
-          heartbeatIntervalRef.current = null;
-        }
-      }, 20000);
-
-      roomUnsubRef.current = subscribeToRoom(roomId, (roomData) => {
-        if (!roomData) return;
-
-        if (roomData.status === 'DISBANDED') {
-          if (roomUnsubRef.current) {
-            roomUnsubRef.current();
-            roomUnsubRef.current = null;
-          }
-          alert('This battle realm has been disbanded.');
-          handleExitToLobby();
-          return;
-        }
-
-        const gs = roomData.gameState;
-        if (!gs) return;
-        roomMoveIndexRef.current = roomData.moveIndex ?? 0;
-        roomTurnStartedAtRef.current = roomData.turnStartedAt || null;
-        baseTurnTimersRef.current = {
-          snow: gs.timers?.snow ?? 600,
-          ash: gs.timers?.ash ?? 600
-        };
-        lastTimeoutSentAtRef.current = 0;
-
-        // Anti-Cheat Peer Move Verification
-        if (roomData.lastAction && lastVerifiedGsRef.current) {
-          const action = roomData.lastAction;
-          if (action.senderId !== playerId && ['MOVE', 'ABILITY', 'HANDLE_CLICK', 'SACRIFICE', 'RELEASE', 'DESPAWN'].includes(action.type)) {
-            const verification = validatePeerAction(lastVerifiedGsRef.current, action, gs);
-            if (!verification.valid) {
-              console.warn('[Anti-Cheat] Flagged invalid opponent action:', verification.reason);
-              showFlash(`Anti-Cheat Alert: ${verification.reason}`, 'error');
-            }
-          }
-        }
-        lastVerifiedGsRef.current = cloneState(gs);
-
-        const players = roomData.players || [];
-        setPlayerCount(players.length);
-
-        // Determine player team
-        const me = players.find(p => p.id === playerId);
-        const effectiveTeam = me?.team || assignedTeam;
-        setMyTeam(effectiveTeam);
-
-        // Maintain local asset images
-        gs.images = preloadedImagesRef.current;
-        gs.boardImgs = {
-          gameBackgroundSnow: preloadedImagesRef.current.gameBackgroundSnow,
-          gameBackgroundAsh: preloadedImagesRef.current.gameBackgroundAsh
-        };
-        gs.playerTeam = effectiveTeam;
-
-        // Piece selection is local UI state. Preserve it across heartbeat-only
-        // snapshots while all targeting and turn-changing state stays authoritative.
-        const localState = gameStateRef.current;
-        if (
-          gs.currentState === Logic.GameState.AWAITING_PIECE_SELECTION
-          && localState?.currentState === Logic.GameState.PIECE_SELECTED
-          && localState.currentTurn === gs.currentTurn
-          && effectiveTeam === gs.currentTurn
-          && localState.selectedPiece
-        ) {
-          const selected = gs.pieces.find(piece => piece.id === localState.selectedPiece.id);
-          if (selected) {
-            gs.selectedPiece = selected;
-            gs.currentState = Logic.GameState.PIECE_SELECTED;
-          }
-        }
-
-        E.updateBoardMap(gs);
-
-        // Process any new events from this update (key on moveIndex so heartbeats don't replay SFX/FX)
-        if (gs.events && gs.events.length > 0) {
-          const eventsKey = `${roomData.moveIndex ?? 0}_${JSON.stringify(gs.events)}`;
-          if (lastProcessedEventsRef.current !== eventsKey) {
-            lastProcessedEventsRef.current = eventsKey;
-            processAnimationEvents(gs.events, gs);
-          }
-        }
-
-        setGameState(cloneState(gs));
-
-        if (isFirstSync) {
-          isFirstSync = false;
-          showFlash(`Joined realm ${roomId} as Team ${effectiveTeam.toUpperCase()}`, 'neutral');
-          if (gs.gameStarted && !gs.gameOver) {
-            saveActiveSession({ roomId, team: effectiveTeam, mode: 'online' });
-          }
-        } else {
-          if (gs.gameStarted && !gs.gameOver) {
-            saveActiveSession({ roomId, team: effectiveTeam, mode: 'online' });
-          }
-          // Detect player joins / disconnects
-          if (players.length > prevPlayersCountRef.current) {
-            showFlash('An opponent has entered the realm!', 'neutral');
-            setIsOpponentDisconnected(false);
-            if (disconnectTimerIntervalRef.current) {
-              clearInterval(disconnectTimerIntervalRef.current);
-            }
-          } else if (players.length < prevPlayersCountRef.current) {
-            showFlash('Opponent disconnected from the realm.', 'error');
-            if (gs.gameStarted && !gs.gameOver) {
-              setIsOpponentDisconnected(true);
-              setDisconnectTimeout(60);
-              startDisconnectTimer();
-            }
-          }
-        }
-        prevPlayersCountRef.current = players.length;
-      }, (err) => {
-        console.error('Firestore room error:', err);
-        alert(err.message || 'Unable to connect to realm.');
-      });
-
-      const handleOnline = () => {
-        showFlash('Connection restored. Resyncing realm...', 'neutral');
-        updatePlayerHeartbeat(roomId, playerId);
-      };
-      window.addEventListener('online', handleOnline);
-
-      return () => {
-        window.removeEventListener('online', handleOnline);
-        if (heartbeatIntervalRef.current) {
-          clearInterval(heartbeatIntervalRef.current);
-          heartbeatIntervalRef.current = null;
-        }
-        if (roomUnsubRef.current) {
-          roomUnsubRef.current();
-          roomUnsubRef.current = null;
-        }
-      };
+      const teamParam = params.get('team');
+      const initialSide = teamParam === 'ash' || teamParam === 'snow' ? teamParam : aiSetup.side;
+      setMyTeam(initialSide);
+      if (teamParam === 'ash' || teamParam === 'snow') {
+        setAiSetup((prev) => {
+          const next = { ...prev, side: teamParam };
+          saveAiConfig(next);
+          return next;
+        });
+      }
+      gs.gameStarted = false;
     }
 
-    return () => {
-      if (heartbeatIntervalRef.current) {
-        clearInterval(heartbeatIntervalRef.current);
-        heartbeatIntervalRef.current = null;
-      }
-      if (roomUnsubRef.current) {
-        roomUnsubRef.current();
-        roomUnsubRef.current = null;
-      }
-    };
+    gs.playerTeam = params.get('team') || 'snow';
+    E.updateBoardMap(gs);
+    const initialClone = cloneState(gs);
+    gameStateRef.current = initialClone;
+    setGameState(initialClone);
   }, [imagesLoaded]);
 
   // Local clock ticking interval
@@ -708,14 +557,7 @@ export default function Game({ navigateTo }) {
 
   const handleExitToLobby = () => {
     clearActiveSession();
-    if (heartbeatIntervalRef.current) {
-      clearInterval(heartbeatIntervalRef.current);
-      heartbeatIntervalRef.current = null;
-    }
-    if (roomUnsubRef.current) {
-      roomUnsubRef.current();
-      roomUnsubRef.current = null;
-    }
+    stopSync();
     if (roomId) {
       leaveRoom(roomId, getOrCreatePlayerId());
     }
@@ -738,24 +580,6 @@ export default function Game({ navigateTo }) {
         navigateTo('LOBBY');
       }
     }).catch(() => navigateTo('LOBBY'));
-  };
-
-  // Disconnect countdown timer
-  const startDisconnectTimer = () => {
-    if (disconnectTimerIntervalRef.current) clearInterval(disconnectTimerIntervalRef.current);
-
-    disconnectTimerIntervalRef.current = setInterval(() => {
-      setDisconnectTimeout(prev => {
-        if (prev <= 1) {
-          clearInterval(disconnectTimerIntervalRef.current);
-          if (roomId) disbandRoom(roomId, 'DISCONNECT_TIMEOUT');
-          alert('Match ended due to player disconnection.');
-          handleExitToLobby();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
   };
 
   const getOrCreateAiWorker = () => {
@@ -1071,6 +895,11 @@ export default function Game({ navigateTo }) {
 
   // Map incoming visual events to effects.js spawning arrays
   const playVisualParticleAnimation = (anim, gs) => dispatchVisualParticleAnimation(anim, gs, { setGameState });
+
+  useEffect(() => {
+    processAnimationEventsRef.current = processAnimationEvents;
+    handleExitToLobbyRef.current = handleExitToLobby;
+  });
 
   useEffect(() => {
     return () => {

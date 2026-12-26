@@ -4,12 +4,12 @@ import { LEVELS, resolveBudget } from '../../shared/ai/levels.js';
 
 describe('P4c: levels and budget cap (shared/ai/levels.js)', () => {
   it('defines easy, normal, and hard with required fields and exact timeMs', () => {
-    assert.equal(LEVELS.easy.timeMs, 300);
-    assert.equal(LEVELS.normal.timeMs, 1000);
+    assert.equal(LEVELS.easy.timeMs, 500);
+    assert.equal(LEVELS.normal.timeMs, 1500);
     assert.equal(LEVELS.hard.timeMs, 3000);
     for (const key of ['easy', 'normal', 'hard']) {
       const cfg = LEVELS[key];
-      assert.equal(typeof cfg.maxIterations, 'number');
+      assert.equal(cfg.maxIterations, Infinity);
       assert.equal(typeof cfg.cPuct, 'number');
       assert.ok(cfg.widening && typeof cfg.widening.w0 === 'number');
       assert.ok(cfg.leafMode === 'static' || cfg.leafMode === 'rollout');
@@ -35,13 +35,13 @@ describe('P4c: levels and budget cap (shared/ai/levels.js)', () => {
     );
     assert.equal(
       resolveBudget('easy', { currentTurn: 'snow', timers: { snow: 600, ash: 600 } }),
-      300
+      500
     );
   });
 
   it('falls back to normal for unknown levels', () => {
-    assert.equal(resolveBudget('mythic', { currentTurn: 'snow', timers: { snow: 600 } }), 1000);
-    assert.equal(resolveBudget(undefined, null), 1000);
+    assert.equal(resolveBudget('mythic', { currentTurn: 'snow', timers: { snow: 600 } }), 1500);
+    assert.equal(resolveBudget(undefined, null), 1500);
     assert.equal(resolveBudget('unknown', { currentTurn: 'snow', timers: { snow: 4 } }), 400);
   });
 });

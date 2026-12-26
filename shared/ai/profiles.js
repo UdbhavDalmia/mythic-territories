@@ -5,26 +5,26 @@
  */
 
 const BALANCED_WEIGHTS = Object.freeze({
-  leaderPressure: 0.8,
+  leaderPressure: 1.5,
   leaderDanger: 0.7,
   materialEHP: 2.0,
-  abilityReadiness: 0.1,
+  abilityReadiness: 0.05,
   territory: 0.15,
   shrineAscension: 0.05,
-  exposure: 0.6,
-  formation: 0.5
+  exposure: 0.35,
+  formation: 0.15
 });
 
 export const PROFILES = Object.freeze({
   balanced: Object.freeze({
     name: 'balanced',
-    scale: 2.0,
+    scale: 2.8,
     noise: 0,
     weights: BALANCED_WEIGHTS
   }),
   aggressor: Object.freeze({
     name: 'aggressor',
-    scale: 2.0,
+    scale: 2.8,
     noise: 0,
     weights: Object.freeze({
       ...BALANCED_WEIGHTS,
@@ -34,7 +34,7 @@ export const PROFILES = Object.freeze({
   }),
   turtle: Object.freeze({
     name: 'turtle',
-    scale: 2.0,
+    scale: 2.8,
     noise: 0,
     weights: Object.freeze({
       ...BALANCED_WEIGHTS,

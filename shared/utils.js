@@ -158,11 +158,11 @@ const SYNERGY_TIERS = {
 
 export function getSynergyTier(piece) {
   if (!piece) return "light";
-  if (piece.isLeader || (piece.key && (piece.key.includes("Lord") || piece.key.includes("Tyrant")))) {
+  if (piece.isLeader === true) return "apex";
+  const mapped = SYNERGY_TIERS[piece.key];
+  if (mapped) return mapped;
+  if (piece.key && (piece.key.includes("Lord") || piece.key.includes("Tyrant"))) {
     return "apex";
-  }
-  if (SYNERGY_TIERS[piece.key]) {
-    return SYNERGY_TIERS[piece.key];
   }
   const typeStats = C.PIECE_TYPES[piece.key]?.stats;
   const baseHp = typeStats?.hp ?? piece.stats?.hp ?? piece.maxHp ?? 0;

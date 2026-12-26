@@ -52,6 +52,14 @@ export function deepClone(obj) {
   return newState;
 }
 
+// Helper: clone arrays of shallow objects without allocating closures on empty arrays.
+function cloneObjArr(arr) {
+  if (!arr || arr.length === 0) return [];
+  const out = new Array(arr.length);
+  for (let i = 0; i < arr.length; i++) out[i] = { ...arr[i] };
+  return out;
+}
+
 // SECTION: SIMULATION CLONE (lightweight, no render state, quiet mode)
 export function cloneStateForSimulation(gameState, { cloneAll = true } = {}) {
   if (!gameState) return gameState;
@@ -65,11 +73,17 @@ export function cloneStateForSimulation(gameState, { cloneAll = true } = {}) {
     base[key] = gameState[key];
   }
 
-  const pieces = (gameState.pieces || []).map(p => (p ? {
-    ...p,
-    ability: p.ability ? { ...p.ability } : undefined,
-    veteranAbility: p.veteranAbility ? { ...p.veteranAbility } : undefined
-  } : p));
+  const srcPieces = gameState.pieces;
+  const pLen = srcPieces ? srcPieces.length : 0;
+  const pieces = new Array(pLen);
+  for (let i = 0; i < pLen; i++) {
+    const p = srcPieces[i];
+    pieces[i] = p ? {
+      ...p,
+      ability: p.ability ? { ...p.ability } : undefined,
+      veteranAbility: p.veteranAbility ? { ...p.veteranAbility } : undefined
+    } : p;
+  }
   base.pieces = pieces;
   base.quiet = true;
   base.events = [];
@@ -77,31 +91,37 @@ export function cloneStateForSimulation(gameState, { cloneAll = true } = {}) {
 
   if (!cloneAll) return base;
 
-  const pieceMap = new Map(pieces.filter(Boolean).map(p => [p.id, p]));
+  const pieceMap = new Map();
+  for (let i = 0; i < pLen; i++) {
+    const p = pieces[i];
+    if (p) pieceMap.set(p.id, p);
+  }
 
   base.snowTerritory = gameState.snowTerritory ? new Set(gameState.snowTerritory) : new Set();
   base.ashTerritory = gameState.ashTerritory ? new Set(gameState.ashTerritory) : new Set();
-  base.specialTerrains = gameState.specialTerrains ? gameState.specialTerrains.map(t => ({ ...t })) : [];
-  base.glacialWalls = gameState.glacialWalls ? gameState.glacialWalls.map(w => (
-    w && Array.isArray(w.points) ? { ...w, points: w.points.map(pt => ({ ...pt })) } : { ...w }
-  )) : [];
-  base.fateLinks = gameState.fateLinks ? gameState.fateLinks.map(f => ({ ...f })) : [];
-  base.moltenTethers = gameState.moltenTethers ? gameState.moltenTethers.map(m => ({ ...m })) : [];
-  base.TheReapersTolls = gameState.TheReapersTolls ? gameState.TheReapersTolls.map(r => ({ ...r })) : [];
-  base.reignOfFires = gameState.reignOfFires ? gameState.reignOfFires.map(r => ({ ...r })) : [];
-  base.frostfallBlessings = gameState.frostfallBlessings ? gameState.frostfallBlessings.map(b => ({ ...b })) : [];
-  base.glacialFractureZones = gameState.glacialFractureZones ? gameState.glacialFractureZones.map(z => ({ ...z })) : [];
-  base.blizzardStorms = gameState.blizzardStorms ? gameState.blizzardStorms.map(s => ({ ...s })) : [];
-  base.spikeRains = gameState.spikeRains ? gameState.spikeRains.map(s => ({ ...s })) : [];
-  base.voidSquares = gameState.voidSquares ? gameState.voidSquares.map(v => ({ ...v })) : [];
-  base.voidScarSquares = gameState.voidScarSquares ? gameState.voidScarSquares.map(v => ({ ...v })) : [];
-  base.deathMeteors = gameState.deathMeteors ? gameState.deathMeteors.map(m => ({ ...m })) : [];
-  base.shatterstrikeSteals = gameState.shatterstrikeSteals ? gameState.shatterstrikeSteals.map(s => ({ ...s })) : [];
-  base.counterStances = gameState.counterStances ? gameState.counterStances.map(c => ({ ...c })) : [];
-  base.pendingCaptures = gameState.pendingCaptures ? gameState.pendingCaptures.map(c => ({ ...c })) : [];
-  base.wallPoints = gameState.wallPoints ? gameState.wallPoints.map(pt => ({ ...pt })) : [];
-  base.elementalCores = gameState.elementalCores ? gameState.elementalCores.map(e => ({ ...e })) : [];
-  base.territoryTrails = gameState.territoryTrails ? gameState.territoryTrails.slice() : [];
+  base.specialTerrains = cloneObjArr(gameState.specialTerrains);
+  base.glacialWalls = gameState.glacialWalls && gameState.glacialWalls.length > 0
+    ? gameState.glacialWalls.map(w => (
+      w && Array.isArray(w.points) ? { ...w, points: cloneObjArr(w.points) } : { ...w }
+    ))
+    : [];
+  base.fateLinks = cloneObjArr(gameState.fateLinks);
+  base.moltenTethers = cloneObjArr(gameState.moltenTethers);
+  base.TheReapersTolls = cloneObjArr(gameState.TheReapersTolls);
+  base.reignOfFires = cloneObjArr(gameState.reignOfFires);
+  base.frostfallBlessings = cloneObjArr(gameState.frostfallBlessings);
+  base.glacialFractureZones = cloneObjArr(gameState.glacialFractureZones);
+  base.blizzardStorms = cloneObjArr(gameState.blizzardStorms);
+  base.spikeRains = cloneObjArr(gameState.spikeRains);
+  base.voidSquares = cloneObjArr(gameState.voidSquares);
+  base.voidScarSquares = cloneObjArr(gameState.voidScarSquares);
+  base.deathMeteors = cloneObjArr(gameState.deathMeteors);
+  base.shatterstrikeSteals = cloneObjArr(gameState.shatterstrikeSteals);
+  base.counterStances = cloneObjArr(gameState.counterStances);
+  base.pendingCaptures = cloneObjArr(gameState.pendingCaptures);
+  base.wallPoints = cloneObjArr(gameState.wallPoints);
+  base.elementalCores = cloneObjArr(gameState.elementalCores);
+  base.territoryTrails = gameState.territoryTrails && gameState.territoryTrails.length > 0 ? gameState.territoryTrails.slice() : [];
   base.territoryCaptureTurn = gameState.territoryCaptureTurn ? { ...gameState.territoryCaptureTurn } : {};
   base.ascensionHolders = gameState.ascensionHolders ? { ...gameState.ascensionHolders } : {};
   base.pendingAscension = gameState.pendingAscension ? { ...gameState.pendingAscension } : null;

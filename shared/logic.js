@@ -7,7 +7,7 @@ import {
   ensureCrystallineArmorHolder,
   ensureObsidianBulwarkHolder
 } from "./ascension.js";
-import { computePowerDiagram, syncTerritorySetsFromVoronoi, MAP_BOUNDS } from "./voronoi.js";
+import { computePowerDiagram, syncTerritorySetsFromVoronoi, syncTerritorySetsDirect, MAP_BOUNDS } from "./voronoi.js";
 import {
   RENDER_STATE_KEYS,
   createRenderState,
@@ -43,13 +43,18 @@ let gameState = {};
 export function updateVoronoiState(gs = gameState, force = false) {
   if (!gs || !gs.pieces) return;
   const hasState = gs.voronoiData && Array.isArray(gs.voronoiData.cells) && gs.snowTerritory && gs.ashTerritory;
-  if (!force && hasState && !isVoronoiDirty(gs)) {
+  if (!force && hasState && !isVoronoiDirty(gs) && (gs.searchMode || !gs.voronoiData._directSync)) {
     return;
   }
-  // E2: Always compute exact territory in searchMode so threshold decisions and
-  // territory sets (used by IcyHighways moves) match exact mode with 0% mismatch.
   delete gs._estSnowCount;
   delete gs._estAshCount;
+  if (gs.searchMode && !force) {
+    // Fast exact path: populates identical snowTerritory/ashTerritory Sets without polygon clipping.
+    syncTerritorySetsDirect(gs);
+    gs.voronoiData = { cells: [], _directSync: true };
+    clearVoronoiDirty(gs);
+    return;
+  }
   const voronoi = computePowerDiagram(gs.pieces, MAP_BOUNDS, gs);
   gs.voronoiData = voronoi;
   syncTerritorySetsFromVoronoi(gs, voronoi);

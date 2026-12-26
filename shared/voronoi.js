@@ -148,14 +148,14 @@ export function getPolygonCentroid(poly) {
 
 // SECTION: COMPUTE POWER DIAGRAM
 export function computePowerDiagram(pieces = [], bounds = MAP_BOUNDS, gameState = null) {
-  const activePieces = new Array(pieces.length);
-  let activeLen = 0;
+  const activePieces = [];
   for (let i = 0; i < pieces.length; i++) {
     const p = pieces[i];
     if (p && typeof p.col === 'number' && typeof p.row === 'number' && (p.currentHp === undefined || p.currentHp > 0)) {
-      activePieces[activeLen++] = p;
+      activePieces.push(p);
     }
   }
+  const activeLen = activePieces.length;
 
   const sites = new Array(activeLen);
   for (let i = 0; i < activeLen; i++) {
@@ -605,4 +605,136 @@ export function estimateTerritoryScores(gameState) {
   }
 
   return { snowCount, ashCount, net: snowCount - ashCount };
+}
+
+// SECTION: DIRECT EXACT TERRITORY SYNC (searchMode fast path — zero polygons)
+// Matches computePowerDiagram + syncTerritorySetsFromVoronoi half-plane rules
+// without allocating 16-24-sided Sutherland-Hodgman polygons or ray-casting.
+export function syncTerritorySetsDirect(gameState) {
+  if (!gameState || !Array.isArray(gameState.pieces)) return;
+  const pieces = gameState.pieces;
+
+  const activePieces = [];
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    if (p && typeof p.col === 'number' && typeof p.row === 'number' && (p.currentHp === undefined || p.currentHp > 0)) {
+      activePieces.push(p);
+    }
+  }
+  const activeLen = activePieces.length;
+  const ctxObj = { pieces: activePieces };
+
+  const sx = new Float64Array(activeLen);
+  const sy = new Float64Array(activeLen);
+  const sw = new Float64Array(activeLen);
+  const sr = new Float64Array(activeLen);
+  const srSq = new Float64Array(activeLen);
+  const st = new Uint8Array(activeLen); // 1 = snow, 2 = ash, 0 = other
+
+  for (let i = 0; i < activeLen; i++) {
+    const p = activePieces[i];
+    sx[i] = p.col + 0.5;
+    sy[i] = p.row + 0.5;
+    const synergy = getFormationSynergy(p, ctxObj);
+    sw[i] = getPieceTerritoryWeight(p, synergy, gameState);
+    const rad = getPieceInfluenceRadius(p, synergy, gameState);
+    sr[i] = rad;
+    srSq[i] = rad * rad;
+    st[i] = p.team === 'snow' ? 1 : p.team === 'ash' ? 2 : 0;
+  }
+
+  if (!(gameState.snowTerritory instanceof Set)) {
+    gameState.snowTerritory = new Set(Array.isArray(gameState.snowTerritory) ? gameState.snowTerritory : []);
+  }
+  if (!(gameState.ashTerritory instanceof Set)) {
+    gameState.ashTerritory = new Set(Array.isArray(gameState.ashTerritory) ? gameState.ashTerritory : []);
+  }
+  gameState.snowTerritory.clear();
+  gameState.ashTerritory.clear();
+
+  // Reuse cached tile key strings ('r,c') to avoid 100 string allocations per sync
+  for (let r = 0; r < 10; r++) {
+    const py = r + 0.5;
+    for (let c = 0; c < 10; c++) {
+      const px = c + 0.5;
+      let bestTeam = 0;
+      let minPow = Infinity;
+
+      for (let i = 0; i < activeLen; i++) {
+        const s1x = sx[i];
+        const s1y = sy[i];
+        const dxp = px - s1x;
+        const dyp = py - s1y;
+        const dpSq = dxp * dxp + dyp * dyp;
+        if (dpSq > srSq[i]) continue;
+
+        const s1w = sw[i];
+        const s1r = sr[i];
+        let inside = true;
+        for (let j = 0; j < activeLen; j++) {
+          if (i === j) continue;
+          const dx = sx[j] - s1x;
+          const dy = sy[j] - s1y;
+          const distSq = dx * dx + dy * dy;
+          const maxR = s1r + sr[j] + 1.2;
+          if (distSq > maxR * maxR) continue;
+          if (distSq < 1e-9) {
+            if (s1w < sw[j]) { inside = false; break; }
+            continue;
+          }
+          const maxWeightDiff = distSq * 0.75;
+          let effWeightDiff = s1w - sw[j];
+          if (effWeightDiff < -maxWeightDiff) effWeightDiff = -maxWeightDiff;
+          else if (effWeightDiff > maxWeightDiff) effWeightDiff = maxWeightDiff;
+          const val = 2 * dx * (px - s1x) + 2 * dy * (py - s1y) - distSq - effWeightDiff;
+          if (val > 1e-7) { inside = false; break; }
+        }
+        if (!inside) continue;
+
+        const pow = dpSq - s1w;
+        if (pow < minPow) {
+          minPow = pow;
+          bestTeam = st[i];
+        }
+      }
+
+      if (bestTeam === 1) gameState.snowTerritory.add(`${r},${c}`);
+      else if (bestTeam === 2) gameState.ashTerritory.add(`${r},${c}`);
+    }
+  }
+
+  if (Array.isArray(gameState.territoryTrails) && gameState.territoryTrails.length > 0) {
+    const trails = gameState.territoryTrails;
+    for (let i = 0; i < trails.length; i++) {
+      const tr = trails[i];
+      const rad = tr.radius >= 0.75 ? tr.radius : 1;
+      const minR = tr.row - rad;
+      const maxR = tr.row + rad;
+      const minC = tr.col - rad;
+      const maxC = tr.col + rad;
+      const rStart = minR < 0 ? 0 : minR > 9 ? 9 : Math.floor(minR);
+      const rEnd = maxR < 0 ? 0 : maxR > 9 ? 9 : Math.ceil(maxR);
+      const cStart = minC < 0 ? 0 : minC > 9 ? 9 : Math.floor(minC);
+      const cEnd = maxC < 0 ? 0 : maxC > 9 ? 9 : Math.ceil(maxC);
+      const radSq = rad * rad;
+
+      for (let gr = rStart; gr <= rEnd; gr++) {
+        const dx = gr - tr.row;
+        const dxSq = dx * dx;
+        for (let gc = cStart; gc <= cEnd; gc++) {
+          const dy = gc - tr.col;
+          if (dxSq + dy * dy <= radSq) {
+            const pos = `${gr},${gc}`;
+            if (tr.team === 'snow') {
+              gameState.snowTerritory.add(pos);
+              gameState.ashTerritory.delete(pos);
+            } else {
+              gameState.ashTerritory.add(pos);
+              gameState.snowTerritory.delete(pos);
+            }
+          }
+        }
+      }
+    }
+  }
 }

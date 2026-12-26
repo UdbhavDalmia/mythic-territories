@@ -110,6 +110,7 @@ function buildScoringContext(gs, side) {
   }
 
   let leader = null;
+  let enemyLeader = null;
   for (let i = 0; i < pieces.length; i++) {
     const p = pieces[i];
     if (!alive(p)) continue;
@@ -131,6 +132,7 @@ function buildScoringContext(gs, side) {
       if (isLeader(p)) leader = p;
     } else {
       enemies.push(p);
+      if (isLeader(p)) enemyLeader = p;
     }
   }
 
@@ -217,6 +219,7 @@ function buildScoringContext(gs, side) {
     canReach,
     enemyCanKillAt,
     leader,
+    enemyLeader,
     threatIds,
     leaderThreatened,
     unitThreatened
@@ -489,10 +492,21 @@ function scoreAbility(gs, side, action, ctx) {
   score += allyProtection * W.damageFrac;
   score += enemyDebuffs * 0.15;
   score += (newWalls + newTethers + newGrounds) * 0.2;
-  if (model.effectValue && hits === 0 && enemyDebuffs === 0 && newWalls === 0 && newTethers === 0 && newGrounds === 0) {
-    score += model.effectValue;
+  const hasCombatEffect = hits > 0 || allyProtection > 0 || enemyDebuffs > 0 || newWalls > 0 || newTethers > 0 || newGrounds > 0;
+  let nearbyEnemy = false;
+  if (!hasCombatEffect) {
+    const enemies = ctx.enemies;
+    for (let i = 0; i < enemies.length; i++) {
+      if (dist(cp.row, cp.col, enemies[i].row, enemies[i].col) <= 4.5) {
+        nearbyEnemy = true;
+        break;
+      }
+    }
   }
-  if (isLeader(cp)) score += 0.08;
+  if (model.effectValue && hits === 0 && enemyDebuffs === 0 && newWalls === 0 && newTethers === 0 && newGrounds === 0) {
+    score += nearbyEnemy ? model.effectValue : model.effectValue * 0.15;
+  }
+  if (isLeader(cp) && (hasCombatEffect || nearbyEnemy)) score += 0.08;
 
   if (hits === 0 && allyProtection === 0) {
     let prox = 0;
@@ -501,10 +515,12 @@ function scoreAbility(gs, side, action, ctx) {
       const d = dist(tr, tc, enemies[i].row, enemies[i].col);
       if (d <= 3) prox += 1 - d / 3;
     }
-    const allies = ctx.allies;
-    for (let i = 0; i < allies.length; i++) {
-      const d = dist(cp.row, cp.col, allies[i].row, allies[i].col);
-      if (d <= 2) prox += 0.25;
+    if (nearbyEnemy || hasCombatEffect) {
+      const allies = ctx.allies;
+      for (let i = 0; i < allies.length; i++) {
+        const d = dist(cp.row, cp.col, allies[i].row, allies[i].col);
+        if (d <= 2) prox += 0.25;
+      }
     }
     score += Math.min(prox, 1) * 0.15;
   }
@@ -521,6 +537,7 @@ function scoreAbility(gs, side, action, ctx) {
     score,
     mustKeep: leaderKilled,
     hits,
+    hasTacticalEffect: hasCombatEffect || nearbyEnemy,
     signature,
     targetType,
     kind: 'ABILITY',
@@ -607,16 +624,23 @@ function scoreMove(gs, side, action, ctx) {
   }
 
   // Empty-square move: skip damage lookup entirely.
-  let shrine = false;
-  if (r >= 3.5 && r <= 5.5 && c >= 3.5 && c <= 5.5) {
+  // Only reward stepping onto the shrine if our ascension is NOT chosen yet,
+  // the unit is not already on a shrine tile (stops (4,4)<->(4,5) ping-pong),
+  // and scale down during endgame mop-up.
+  const isOnShrine = (tr, tc) => {
+    if (tr < 3.5 || tr > 5.5 || tc < 3.5 || tc > 5.5) return false;
     const sa = C.SHAPES.shrineArea;
     for (let si = 0; si < sa.length; si++) {
-      const dr = sa[si][0] - r;
-      const dc = sa[si][1] - c;
-      if (dr * dr + dc * dc <= 0.25) { shrine = true; break; }
+      const dr = sa[si][0] - tr;
+      const dc = sa[si][1] - tc;
+      if (dr * dr + dc * dc <= 0.25) return true;
     }
+    return false;
+  };
+  const ascensionDone = Boolean(gs?.factionPassives?.[side]?.ascension?.isChosen);
+  if (!ascensionDone && !isOnShrine(p.row, p.col) && isOnShrine(r, c)) {
+    score += ctx.enemies.length <= 3 ? W.shrine * 0.25 : W.shrine;
   }
-  if (shrine) score += W.shrine;
 
   let attackNext = false;
   let bestDistSq = Infinity;
@@ -645,6 +669,15 @@ function scoreMove(gs, side, action, ctx) {
   if (attackNext) {
     const bestDist = Math.sqrt(bestDistSq);
     score += W.attackNext * (0.5 + 0.5 * Math.max(0, 1 - Math.min(bestDist, 4) / 4));
+  }
+  // Reward non-Leader units for closing distance to the enemy Leader (breaks endgame chasing stalls).
+  if (!isLeaderPiece && ctx.enemyLeader) {
+    const dBefore = dist(p.row, p.col, ctx.enemyLeader.row, ctx.enemyLeader.col);
+    const dAfter = dist(r, c, ctx.enemyLeader.row, ctx.enemyLeader.col);
+    const gain = dBefore - dAfter;
+    if (gain > 0) {
+      score += Math.min(gain, 4) * 0.06;
+    }
   }
   if (kite) score += W.kite;
   score -= W.enemyReachPen * Math.min(reach, 3);
@@ -896,13 +929,15 @@ export function candidates(gs, actions, opts = {}) {
   }
 
   // ------------------------------------------------------------------
-  // Always keep at most one best ready ability for our Leader (e.g.
-  // ReignOfFire / FrostfallBlessing) so high-mobility pieces can't crowd it out.
+  // Always keep at most one best ready ability for our Leader when it has
+  // a real tactical effect or nearby enemy, so idle corner buffs don't
+  // crowd out chase moves.
   // ------------------------------------------------------------------
   let bestLeaderAb = null;
   for (const info of abilityInfos) {
     const entry = scored[info.index];
     if (!entry || entry.score <= -0.5) continue;
+    if (!ctx.leaderThreatened && !info.hasTacticalEffect) continue;
     const a = list[info.index];
     const pId = a?.data?.pieceId ?? a?.pieceId;
     if (leader && pId === leader.id) {

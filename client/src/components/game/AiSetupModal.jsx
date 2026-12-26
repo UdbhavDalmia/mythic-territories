@@ -69,8 +69,8 @@ export default function AiSetupModal({ visible, aiSetup, setAiSetup, setMyTeam, 
                 <div className="text-[10px] text-on-surface-variant tracking-[0.22em] uppercase mb-2">Difficulty</div>
                 <div className="grid grid-cols-3 gap-2.5">
                   {[
-                    { id: 'easy', label: 'Easy', meta: '0.3s think' },
-                    { id: 'normal', label: 'Normal', meta: '1.0s think' },
+                    { id: 'easy', label: 'Easy', meta: '0.5s think' },
+                    { id: 'normal', label: 'Normal', meta: '1.5s think' },
                     { id: 'hard', label: 'Hard', meta: '3.0s think' }
                   ].map(({ id, label, meta }) => {
                     const selected = aiSetup.level === id;

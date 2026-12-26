@@ -179,7 +179,7 @@ function targetChildrenCount(node, w0, k, alpha) {
   return Math.min(ranked.length, limit);
 }
 
-function selectChild(node, cPuct) {
+function selectChild(node, cPuct, penaltyFn = null) {
   const children = node.children;
   let best = children[0];
   let bestScore = -Infinity;
@@ -187,7 +187,7 @@ function selectChild(node, cPuct) {
   for (let i = 0; i < children.length; i++) {
     const ch = children[i];
     const qRaw = ch.visits > 0 ? ch.valueSum / ch.visits : 0;
-    const q = ch.side === node.side ? qRaw : -qRaw;
+    const q = (ch.side === node.side ? qRaw : -qRaw) - (penaltyFn ? penaltyFn(ch) : 0);
     const u = cPuct * ch.prior * sqrtN / (1 + ch.visits);
     const score = q + u;
     if (score > bestScore) {
@@ -338,55 +338,8 @@ export function search(gs, opts = {}) {
     }
   }
 
-  let nodes = reused ? Math.max(1, reused.visits) : 1;
-  let iterations = 0;
-  let depthSum = 0;
-
-  while (iterations < maxIterations) {
-    if (iterations > 0 && (iterations & 3) === 0 && (nowMs() - t0) >= timeMs) {
-      break;
-    }
-
-    let node = root;
-    let depth = 0;
-
-    // Selection
-    while (!node.terminal) {
-      const target = targetChildrenCount(node, w0, widenK, widenAlpha);
-      if (node.children.length < target && node.expandedCount < ensureRanked(node).length) {
-        break;
-      }
-      if (node.children.length === 0) break;
-      node = selectChild(node, cPuct);
-      depth++;
-    }
-
-    // Expansion + Evaluation
-    let leaf = node;
-    if (!node.terminal && node.expandedCount < ensureRanked(node).length) {
-      const child = expandOne(node, profile);
-      if (child) {
-        nodes++;
-        depth++;
-        leaf = child;
-      }
-    }
-
-    let leafVal;
-    if (leaf.terminal) {
-      leafVal = terminalValue(leaf.terminal, leaf.side);
-    } else if (leafMode === 'rollout' && rolloutFn) {
-      leafVal = rolloutFn(leaf.state, leaf.side, opts);
-    } else {
-      leafVal = evaluate(leaf.state, leaf.side, profile);
-    }
-
-    backpropagate(leaf, leaf.side, leafVal);
-    iterations++;
-    depthSum += depth;
-  }
-
-  // Build recent 12-ply repetition count map if opts.history is supplied
+  // Build recent 12-ply repetition count map before search so root selection
+  // gently discourages looping moves without dropping repeated tactics from top results.
   const recentHistory = Array.isArray(opts.history) ? opts.history.slice(-12) : [];
   const historyCounts = new Map();
   for (let i = 0; i < recentHistory.length; i++) {
@@ -418,6 +371,62 @@ export function search(gs, opts = {}) {
     if (isAttackOrKill(child)) return 0;
     return Math.min(0.3, repeats * 0.08);
   };
+  const rootSelectPenalty = hasHistory && !rootLeaderThreatened ? (ch) => childPenalty(ch) * 0.15 : null;
+  const evalCache = leafMode === 'static' ? new Map() : null;
+
+  let nodes = reused ? Math.max(1, reused.visits) : 1;
+  let iterations = 0;
+  let depthSum = 0;
+
+  while (iterations < maxIterations) {
+    if (iterations > 0 && (iterations & 3) === 0 && (nowMs() - t0) >= timeMs) {
+      break;
+    }
+
+    let node = root;
+    let depth = 0;
+
+    // Selection
+    while (!node.terminal) {
+      const target = targetChildrenCount(node, w0, widenK, widenAlpha);
+      if (node.children.length < target && node.expandedCount < ensureRanked(node).length) {
+        break;
+      }
+      if (node.children.length === 0) break;
+      node = selectChild(node, cPuct, node === root ? rootSelectPenalty : null);
+      depth++;
+    }
+
+    // Expansion + Evaluation
+    let leaf = node;
+    if (!node.terminal && node.expandedCount < ensureRanked(node).length) {
+      const child = expandOne(node, profile);
+      if (child) {
+        nodes++;
+        depth++;
+        leaf = child;
+      }
+    }
+
+    let leafVal;
+    if (leaf.terminal) {
+      leafVal = terminalValue(leaf.terminal, leaf.side);
+    } else if (leafMode === 'rollout' && rolloutFn) {
+      leafVal = rolloutFn(leaf.state, leaf.side, opts);
+    } else {
+      const cacheKey = `${leaf.sig}|${leaf.side}`;
+      if (evalCache.has(cacheKey)) {
+        leafVal = evalCache.get(cacheKey);
+      } else {
+        leafVal = evaluate(leaf.state, leaf.side, profile);
+        evalCache.set(cacheKey, leafVal);
+      }
+    }
+
+    backpropagate(leaf, leaf.side, leafVal);
+    iterations++;
+    depthSum += depth;
+  }
 
   const childAdjustedValue = (ch) => {
     const raw = ch.visits > 0 ? (ch.side === root.side ? ch.valueSum / ch.visits : -ch.valueSum / ch.visits) : -1;
