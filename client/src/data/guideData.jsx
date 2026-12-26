@@ -87,7 +87,7 @@ export const UNIT_PROFILES = {
         {
           name: "Chain of Death",
           type: "Active",
-          desc: "Hurls a chained ice hook (Range 3.5), pulling the enemy adjacent to Glacial Brute, dealing 1 damage, and Dazing them for 1 turn."
+          desc: "Hurls a chained ice hook (Range 3.5), pulling the enemy adjacent to Glacial Brute, dealing 1 damage, and Rooting them for 1 turn."
         },
         {
           name: "Predator's Instinct",
@@ -225,7 +225,7 @@ export const UNIT_PROFILES = {
         {
           name: "Counter-Stance",
           type: "Active",
-          desc: "Toggle stance: levitates in place (cannot move; attacks become ranged at 2.5 range), gaining +1.5 Defence and push immunity (Steadfast). Attackers take 1.0 unavoidable damage and are Rooted for 1 turn. Cast again to exit."
+          desc: "Toggle stance (Cooldown 4): levitates in place (cannot move or attack melee; attacks become ranged at 2.5 range), gaining +1 Defence and push immunity (Steadfast). Attackers take 1.0 unavoidable damage and are Rooted for 1 turn. Broken Focus: enemies within melee range suppress stance DEF/reflect. Cast again to exit."
         },
         {
           name: "Inner Chill",
@@ -263,7 +263,7 @@ export const UNIT_PROFILES = {
         {
           name: "Reign of Fire",
           type: "Active",
-          desc: "Directional cone (Range 2.5) — deals 2 damage to enemies; deals 1 damage to allies but grants them +2 Strength for 3 turns."
+          desc: "Directional cone (Range 2.5) — deals 2 damage to enemies; deals 0.5 damage to allies and grants them +2 Strength for 4 half-turns."
         },
         {
           name: "Death Meteor",
@@ -345,7 +345,7 @@ export const UNIT_PROFILES = {
       name: "Furnace Golem",
       title: "Living forge of pressurized ash and slag",
       portrait: "/units/furnaceGolem.webp",
-      stats: { HP: 10, DEF: 2, STR: 1.5, RNG: 1.5, AGI: 1.5 },
+      stats: { HP: 10, DEF: 2, STR: 2, RNG: 1.5, AGI: 1.5 },
       abilities: [
         {
           name: "Furnace Beam",
@@ -391,7 +391,7 @@ export const UNIT_PROFILES = {
         {
           name: "High-Arc Shell",
           type: "Passive",
-          desc: "Attacks arc over walls and pillars but cannot target enemies within 1.5 tiles (1.2 Veteran). After impact, deals 0.8 AoE splash damage (1.2 Veteran) to all enemies within 1.5 tiles of the target, including the primary target if it survived."
+          desc: "Attacks arc over walls and pillars but cannot target enemies within 1.5 tiles (1.2 Veteran). After impact, deals 0.8 AoE splash damage (1.2 Veteran) to other enemies within 1.5 tiles of the target."
         },
         {
           name: "Heavy Payload",
@@ -404,7 +404,7 @@ export const UNIT_PROFILES = {
       name: "Ashblade",
       title: "Swift phantom of the scorched vanguard",
       portrait: "/units/ashblade.webp",
-      stats: { HP: 6.5, DEF: 1, STR: 2, RNG: 1.5, AGI: 2.5 },
+      stats: { HP: 7, DEF: 1, STR: 2.5, RNG: 1.5, AGI: 2.5 },
       abilities: [
         {
           name: "Closing Strike & Fade Into Ash",
@@ -445,7 +445,7 @@ export const UNIT_PROFILES = {
       name: "Blood Wing",
       title: "Night-ember stalker of the ash wastes",
       portrait: "/units/bloodWing.webp",
-      stats: { HP: 6, DEF: 1, STR: 2, RNG: 1.5, AGI: 2.6 },
+      stats: { HP: 6.5, DEF: 1, STR: 2, RNG: 1.5, AGI: 2.6 },
       abilities: [
         {
           name: "Cinder Swarm",
@@ -480,7 +480,7 @@ export const ASCENSION_ROLES = [
     },
     B: {
       name: "Soul Tax",
-      desc: "Faction Passive: Enemies debuffed by Ash immediately take 1 unavoidable damage in all cases."
+      desc: "Faction Passive: Enemies newly debuffed by Ash immediately take 0.5 unavoidable damage (ignores refreshes; bypasses Defence and Shields)."
     }
   },
   {
@@ -504,11 +504,11 @@ export const ASCENSION_ROLES = [
     ash: null,
     A: {
       name: "Wisp Shepherd",
-      desc: "Frost Lord gains the ability to summon Ice Wisps, and all Ice Wisps gain +1 Health and a wider Cold Farewell explosion radius."
+      desc: "Frost Lord gains the ability to summon Ice Wisps, and all Ice Wisps gain +1 Health and +0.5 explosion radius on A Cold Farewell."
     },
     B: {
       name: "Glacial Spread",
-      desc: "Faction Passive: All Snow units permanently gain +0.2 Movement (Agility) and +0.3 Territory Control."
+      desc: "Faction Passive: All Snow units permanently gain +0.1 Agility and +0.1 Territory Control."
     }
   },
   {
@@ -522,7 +522,7 @@ export const ASCENSION_ROLES = [
     },
     B: {
       name: "Permafrost Anchor",
-      desc: "Faction Passive: All Snow units gain a 10% chance to resist Ash team debuffs."
+      desc: "Faction Passive: All Snow units gain a 25% chance to resist Ash team debuffs."
     }
   },
   {
@@ -560,7 +560,7 @@ export const ASCENSION_ROLES = [
     ash: null,
     A: {
       name: "Tailwind of Winter",
-      desc: "All ranged Snow allies (Range >= 2.5, excluding Frost Lord) permanently gain +0.3 Agility and +0.5 Range."
+      desc: "All ranged Snow allies (Range >= 2.5, excluding Frost Lord) permanently gain +0.5 Agility and +0.5 Range."
     },
     B: {
       name: "Biting Crosswind",
@@ -578,7 +578,7 @@ export const ASCENSION_ROLES = [
     },
     B: {
       name: "Cold Harvest",
-      desc: "Faction Passive: Whenever an enemy unit dies, 1 random non-Leader, non-Wisp Snow teammate gains a 3-Health absorb shield."
+      desc: "Faction Passive: Whenever an enemy unit dies, 1 random non-Leader, non-Wisp Snow teammate gains a 1.5-HP absorb shield."
     }
   },
   {
@@ -588,7 +588,7 @@ export const ASCENSION_ROLES = [
     ash: null,
     A: {
       name: "Avalanche Vanguard",
-      desc: "Frost Lord and all melee Snow allies (Range <= 1.5) permanently gain +1 HP and +0.5 Strength."
+      desc: "Frost Lord and all melee Snow allies (Range <= 1.5) permanently gain +0.5 Strength."
     },
     B: {
       name: "Brittle Impact",
@@ -607,6 +607,90 @@ export const ASCENSION_ROLES = [
     B: {
       name: "Crippling Edge",
       desc: "Faction Passive: Enemies hit by Snow melee attacks (Range <= 1.5) lose 0.3 Strength for 1 turn (non-stacking)."
+    }
+  },
+  {
+    unit: "Furnace Golem",
+    faction: "ash",
+    snow: null,
+    ash: "Furnace Golem",
+    A: {
+      name: "Afterburn",
+      desc: "Ash Tyrant and Melee Ash allies gain +0.5 Strength on their next attack after taking damage."
+    },
+    B: {
+      name: "Volatile Ash",
+      desc: "Faction Passive: Whenever an Ash unit is killed by a melee attack, it deals 1.0 unavoidable damage to the attacker."
+    }
+  },
+  {
+    unit: "Ashblade",
+    faction: "ash",
+    snow: null,
+    ash: "Ashblade",
+    A: {
+      name: "Ruthless Pursuit",
+      desc: "All Tier-1 Ash allies gain +0.5 Strength when attacking enemies at ≤50% HP."
+    },
+    B: {
+      name: "Cinder Reflex",
+      desc: "Faction Passive: Whenever an Ash unit scores a kill, it gains +1.0 Defence until the end of the opponent's next turn."
+    }
+  },
+  {
+    unit: "Obsidian Binder",
+    faction: "ash",
+    snow: null,
+    ash: "Obsidian Binder",
+    A: {
+      name: "Shared Agony",
+      desc: "Whenever an Ash ability damages a debuffed enemy, deal 0.5 splash damage to 1 adjacent enemy."
+    },
+    B: {
+      name: "Iron Shackles",
+      desc: "Faction Passive: Enemies Rooted or Tethered by Ash take +0.5 bonus damage from all Ash attacks."
+    }
+  },
+  {
+    unit: "Slag Mortar",
+    faction: "ash",
+    snow: null,
+    ash: "Slag Mortar",
+    A: {
+      name: "Shrapnel Shells",
+      desc: "All ranged Ash units (Range ≥ 2.5) deal 0.5 splash damage to 1 adjacent enemy on hit."
+    },
+    B: {
+      name: "Siegebreaker",
+      desc: "Faction Passive: Ash attacks and abilities deal +1.0 bonus damage against Glacial Walls and shielded enemies."
+    }
+  },
+  {
+    unit: "Ash Mimic",
+    faction: "ash",
+    snow: null,
+    ash: "Ash Mimic",
+    A: {
+      name: "Phantom Vanguard",
+      desc: "All Tier-1 Ash units permanently gain +0.3 Agility."
+    },
+    B: {
+      name: "Smokescreen",
+      desc: "Faction Passive: Ash units take 0.5 less damage from ranged attacks (Range ≥ 2.5)."
+    }
+  },
+  {
+    unit: "Blood Wing",
+    faction: "ash",
+    snow: null,
+    ash: "Blood Wing",
+    A: {
+      name: "Night Lunge",
+      desc: "Ash Tyrant and Tier-1 Ash allies permanently gain +0.1 Agility."
+    },
+    B: {
+      name: "Siphoning Embers",
+      desc: "Faction Passive: Ash units heal 0.5 HP whenever they score a kill."
     }
   },
   {

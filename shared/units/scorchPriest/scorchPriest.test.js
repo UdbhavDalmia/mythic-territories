@@ -40,8 +40,9 @@ describe('Scorch Priest Unit (ashScorchPriest)', () => {
     assert.equal(outerEnemy.currentHp, 4);
     assert.equal(getEffectiveDefense(closeEnemy, gs), 0);
     assert.equal(gs.unstableGrounds.length, 1);
-    assert.equal(gs.unstableGrounds[0].r, 5);
-    assert.equal(gs.unstableGrounds[0].c, 7);
+    assert.equal(gs.unstableGrounds[0].row, 5);
+    assert.equal(gs.unstableGrounds[0].col, 7);
+    assert.equal(gs.unstableGrounds[0].creatorTeam, 'ash');
     assert.equal(gs.unstableGrounds[0].duration, FIRE_STORM_VALUES.hazardDuration);
   });
 

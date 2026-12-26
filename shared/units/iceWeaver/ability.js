@@ -17,6 +17,9 @@ function getPieceAt(r, c, pieces = []) {
   return null;
 }
 
+// SECTION: IMPORTS
+import { bumpBoardVersion, invalidateStatCache, markVoronoiDirty } from "../../stateCache.js";
+
 // SECTION: WALL VALIDATION
 export function isValidWallPoint(row, col, gs, rows, cols) {
   if (row < 0 || row >= rows || col < 0 || col >= cols) return false;
@@ -35,6 +38,11 @@ export function isValidWallPoint(row, col, gs, rows, cols) {
   for (let i = 0; i < voids.length; i++) {
     const v = voids[i];
     if (v && v.row === gridR && v.col === gridC) return false;
+  }
+  const terrains = gs.specialTerrains || [];
+  for (let i = 0; i < terrains.length; i++) {
+    const st = terrains[i];
+    if (st && st.type === "crater" && Math.round(st.row) === gridR && Math.round(st.col) === gridC) return false;
   }
   return true;
 }
@@ -102,6 +110,7 @@ export function executeGlacialWallPlacement(rawRow, rawCol, gs, deps) {
     gs.wallPoints.push({ row, col });
     const [pt1, pt2, pt3] = gs.wallPoints;
     const wallDuration = piece?.ability?.duration ?? C.ABILITY_VALUES.GlacialWall.duration;
+    gs.glacialWalls = gs.glacialWalls || [];
     gs.glacialWalls.push({
       type: "glacialArc",
       team: piece.team,
@@ -111,6 +120,9 @@ export function executeGlacialWallPlacement(rawRow, rawCol, gs, deps) {
       col: pt2.col,
       duration: wallDuration
     });
+    bumpBoardVersion(gs);
+    invalidateStatCache(gs);
+    markVoronoiDirty(gs);
     for (let i = 0; i < 3; i++) {
       const pt = gs.wallPoints[i];
       emit(gs, {

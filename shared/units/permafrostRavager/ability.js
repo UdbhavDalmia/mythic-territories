@@ -1,5 +1,6 @@
 // SECTION: IMPORTS
 import { applyAbilityDamage, getPushbackDistance } from "../../combatHelpers.js";
+import { bumpBoardVersion, invalidateStatCache, markVoronoiDirty } from "../../stateCache.js";
 
 // SECTION: AVALANCHE CHARGE VALUES
 export const AVALANCHE_CHARGE_VALUES = {
@@ -100,18 +101,6 @@ export const AvalancheChargeAbility = {
       gs.glacialWalls = survivingWalls;
     }
 
-    const obsidianPillars = gs.obsidianPillars;
-    if (Array.isArray(obsidianPillars)) {
-      const survivingPillars = [];
-      for (let i = 0; i < obsidianPillars.length; i++) {
-        const op = obsidianPillars[i];
-        if (pointToSegmentDist(op.row, op.col, startR, startC, endR, endC) > 0.85) {
-          survivingPillars.push(op);
-        }
-      }
-      gs.obsidianPillars = survivingPillars;
-    }
-
     const dx = endC - startC;
     const dy = endR - startR;
     const len = Math.sqrt(dy * dy + dx * dx) || 1;
@@ -182,19 +171,28 @@ export const AvalancheChargeAbility = {
       });
     }
 
-    if (!getPieceAt(endR, endC, gs.pieces)) {
+    const isEndBlocked = endR < 0 || endR > 9 || endC < 0 || endC > 9 ||
+      (gs.voidSquares || []).some((v) => v && Math.hypot(v.row - endR, v.col - endC) < 0.6) ||
+      (gs.specialTerrains || []).some((st) => st && st.type === "crater" && Math.round(st.row) === Math.round(endR) && Math.round(st.col) === Math.round(endC));
+    if (!isEndBlocked && !getPieceAt(endR, endC, gs.pieces)) {
       p.row = endR;
       p.col = endC;
     } else if (len > 1) {
       for (let step = 0.85; step > 0.2; step -= 0.15) {
         const candR = Math.round((startR + dy * step) * 100) / 100;
         const candC = Math.round((startC + dx * step) * 100) / 100;
-        if (!getPieceAt(candR, candC, gs.pieces)) {
+        const candBlocked = candR < 0 || candR > 9 || candC < 0 || candC > 9 ||
+          (gs.voidSquares || []).some((v) => v && Math.hypot(v.row - candR, v.col - candC) < 0.6) ||
+          (gs.specialTerrains || []).some((st) => st && st.type === "crater" && Math.round(st.row) === Math.round(candR) && Math.round(st.col) === Math.round(candC));
+        if (!candBlocked && !getPieceAt(candR, candC, gs.pieces)) {
           p.row = candR;
           p.col = candC;
           break;
         }
       }
     }
+    bumpBoardVersion(gs);
+    invalidateStatCache(gs);
+    markVoronoiDirty(gs);
   }
 };

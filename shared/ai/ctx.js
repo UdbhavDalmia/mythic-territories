@@ -100,7 +100,8 @@ function hasActiveAbility(p) {
   if (!p) return false;
   if (p.ability && p.ability.key && p.ability.key !== 'None') return true;
   const reg = UNIT_REGISTRY[p.key];
-  return Boolean(reg && reg.ability && reg.ability.key && reg.ability.key !== 'None');
+  const regAb = reg?.stats?.ability || reg?.ability;
+  return Boolean(regAb && regAb.key && regAb.key !== 'None');
 }
 
 export function buildCtx(gs) {
@@ -126,7 +127,7 @@ export function buildCtx(gs) {
     const isRanged = rng >= 2.5;
     const isLeader = Boolean(p.isLeader === true || isLeaderKey(key));
     const hasActive = hasActiveAbility(p);
-    const activeReady = hasActive && ((p.ability?.cooldown ?? p.cooldown ?? 0) <= 0) && !((p.rootedFor ?? 0) > 0 || p.isRooted) && !(p.stuck > 0);
+    const activeReady = hasActive && ((p.ability?.cooldown ?? p.cooldown ?? 0) <= 0) && !(p.stuck > 0);
     const heat = key === 'ashFurnaceGolem' ? (p.heat || 0) : 0;
 
     const idx = units.length;
@@ -183,8 +184,8 @@ export function buildCtx(gs) {
 
   const useEst = Boolean(gs?.searchMode && gs._estSnowCount !== undefined && gs._estAshCount !== undefined);
   const territory = {
-    snow: useEst ? gs._estSnowCount : (gs?.snowTerritory?.size ?? 0),
-    ash: useEst ? gs._estAshCount : (gs?.ashTerritory?.size ?? 0),
+    snow: useEst ? gs._estSnowCount : (gs?.snowTerritory?.size ?? gs?.snowTerritory?.length ?? 0),
+    ash: useEst ? gs._estAshCount : (gs?.ashTerritory?.size ?? gs?.ashTerritory?.length ?? 0),
     threshold: C.TERRITORY_UNLOCK_THRESHOLD,
     exact: !useEst
   };
@@ -197,20 +198,23 @@ export function buildCtx(gs) {
   let shrine = null;
   if (SHRINE_CENTER) {
     let trappedTeam = null;
+    let trappedKey = null;
     if (gs?.trappedPiece != null) {
       for (let i = 0; i < n; i++) {
         if (units[i].id === gs.trappedPiece) {
           trappedTeam = units[i].team;
+          trappedKey = units[i].key;
           break;
         }
       }
     }
+    const isSacrificeEligible = trappedKey && trappedKey !== 'snowFrostLord' && trappedKey !== 'ashAshTyrant' && trappedKey !== 'snowIceWisp';
     shrine = {
       row: SHRINE_CENTER.row,
       col: SHRINE_CENTER.col,
       overloaded: Boolean(gs?.shrineIsOverloaded),
       trappedTeam,
-      trappedCanSacrifice: Boolean(trappedTeam && !ascensionChosen[trappedTeam])
+      trappedCanSacrifice: Boolean(trappedTeam && isSacrificeEligible && !ascensionChosen[trappedTeam])
     };
   }
 

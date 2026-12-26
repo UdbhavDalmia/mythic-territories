@@ -132,15 +132,18 @@ function GameActionDrawer({
                     {(() => {
                       const hp = fmtStat(selectedPiece.currentHp != null ? selectedPiece.currentHp : selectedPiece.maxHp);
                       const maxHp = fmtStat(selectedPiece.maxHp);
+                      const effStr = gameState ? E.getEffectiveStrength(selectedPiece, gameState) : selectedPiece.strength;
+                      const effDef = gameState ? E.getEffectiveDefense(selectedPiece, gameState) : selectedPiece.def;
+                      const effAgi = gameState ? E.getEffectiveAgility(selectedPiece, gameState) : selectedPiece.agility;
                       return (
                         <div className="peek-stats-row">
                           <span className="peek-stat"><span className="stat-val stat-hp">{hp}/{maxHp}</span> HP</span>
                           <span className="peek-separator">✦</span>
-                          <span className="peek-stat"><span className="stat-val">{fmtStat(selectedPiece.strength)}</span> STR</span>
+                          <span className="peek-stat"><span className="stat-val">{fmtStat(effStr)}</span> STR</span>
                           <span className="peek-separator">✦</span>
-                          <span className="peek-stat"><span className="stat-val">{fmtStat(selectedPiece.def)}</span> DEF</span>
+                          <span className="peek-stat"><span className="stat-val">{fmtStat(effDef)}</span> DEF</span>
                           <span className="peek-separator">✦</span>
-                          <span className="peek-stat"><span className="stat-val">{fmtStat(selectedPiece.agility)}</span> AGI</span>
+                          <span className="peek-stat"><span className="stat-val">{fmtStat(effAgi)}</span> AGI</span>
                         </div>
                       );
                     })()}

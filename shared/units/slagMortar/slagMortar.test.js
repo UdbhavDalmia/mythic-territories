@@ -27,7 +27,7 @@ describe('Slag Mortar Unit (ashSlagMortar)', () => {
   });
 
   // SECTION: BLIND SPOT + SPLASH TESTS
-  it('enforces close-range blind spot (<=1.5 tiles) and deals post-impact AoE splash including surviving target', () => {
+  it('enforces close-range blind spot (<=1.5 tiles) and deals post-impact AoE splash to side units only', () => {
     const gs = {};
     initGame(gs);
     gs.gameStarted = true;
@@ -65,7 +65,7 @@ describe('Slag Mortar Unit (ashSlagMortar)', () => {
     gs.board[4][6] = e2;
 
     movePiece(mortar, 3, 6, false, gs);
-    assert.equal(e1.currentHp, 4.2);
+    assert.equal(e1.currentHp, 5);
     assert.equal(e2.currentHp, 6.2);
   });
 

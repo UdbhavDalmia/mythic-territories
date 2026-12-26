@@ -35,21 +35,24 @@ export const ShatterstrikeAbility = {
     const vetBonus = isVeteran ? SHATTERSTRIKE_VALUES.veteranBonusDamage : 0;
     const baseStr = getEffectiveStrengthSafe(p, gs, enemy);
     const dmg = Math.round((baseStr + vetBonus) * 10) / 10;
-    applyAbilityDamage(enemy, dmg, gs, { sourcePiece: p });
+    const { actualDmg } = applyAbilityDamage(enemy, dmg, gs);
+    if (actualDmg <= 0 && enemy.currentHp > 0 && (enemy.hasHelpFromAboveActive || enemy.hasDeathMeteorInvincibility)) return;
+    if (typeof enemy.currentHp === "number" && enemy.currentHp <= 0) return;
 
     const steal = SHATTERSTRIKE_VALUES.strSteal;
     const enemyStr = enemy.strength ?? 1;
     const nextEnemyStr = Math.max(0.5, Math.round((enemyStr - steal) * 10) / 10);
     const targetLoss = Math.round((enemyStr - nextEnemyStr) * 10) / 10;
+    if (targetLoss <= 0) return;
     enemy.strength = nextEnemyStr;
-    p.strength = Math.round(((p.strength ?? 2.5) + steal) * 10) / 10;
+    p.strength = Math.round(((p.strength ?? 2.5) + targetLoss) * 10) / 10;
 
     gs.shatterstrikeSteals = gs.shatterstrikeSteals || [];
     gs.shatterstrikeSteals.push({
       casterId: p.id,
       targetId: enemy.id,
-      amount: steal,
-      casterGain: steal,
+      amount: targetLoss,
+      casterGain: targetLoss,
       targetLoss,
       ownerTeam: p.team,
       duration: SHATTERSTRIKE_VALUES.duration

@@ -91,6 +91,8 @@ function VictoryScreen({
   const [exitTarget, setExitTarget] = useState(null); // 'playAgain' | 'mainMenu'
   const dialogRef = useRef(null);
   const key = team === "ash" ? "ash" : "frost";
+  const normalizedMyTeam = myTeam === 'ash' ? 'ash' : myTeam === 'snow' ? 'frost' : myTeam;
+  const isVictory = isLocal ? true : key === normalizedMyTeam;
   const theme = themes[key];
   const loser = themes[theme.loser];
   const safeWinnerShare = Number((Number(winnerShare) || 0).toFixed(1));
@@ -125,6 +127,7 @@ function VictoryScreen({
       aria-labelledby="v-title"
       tabIndex={-1}
       className={`v-root v-theme-${key} ${modalVisible ? 'opacity-100' : 'opacity-0 pointer-events-none'} ${isExiting ? 'v-exiting' : ''}`}
+      inert={!modalVisible ? true : undefined}
       style={theme.vars}
     >
       {/* Radiant Exit Transition Veil */}
@@ -152,7 +155,7 @@ function VictoryScreen({
 
           <h1 id="v-title" className="v-title">
             <span className="v-title-reveal">
-              {isLocal ? `${theme.name} ${theme.titleLine}` : (key === myTeam ? 'Victory!' : 'Defeat')}
+              {isLocal ? `${theme.name} ${theme.titleLine}` : (isVictory ? 'Victory!' : 'Defeat')}
             </span>
           </h1>
 

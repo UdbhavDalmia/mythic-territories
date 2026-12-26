@@ -3,17 +3,17 @@ import { timingSafeEqual } from 'node:crypto';
 import { runCleanupStaleRooms } from '../server/functions.js';
 
 // SECTION: AUTH STATE
+let expectedAuthValue = null;
 let expectedAuthBuffer = null;
-let expectedAuthLength = 0;
 
 // SECTION: AUTH HELPER
 function isAuthorizedCron(req) {
   const secret = process.env.CRON_SECRET;
   if (!secret) return false;
   const expected = `Bearer ${secret}`;
-  if (expectedAuthBuffer === null || expectedAuthLength !== expected.length) {
+  if (expectedAuthBuffer === null || expectedAuthValue !== expected) {
+    expectedAuthValue = expected;
     expectedAuthBuffer = Buffer.from(expected);
-    expectedAuthLength = expected.length;
   }
   const provided = typeof req.headers?.authorization === 'string' ? req.headers.authorization : '';
   const b = Buffer.from(provided);
@@ -31,7 +31,7 @@ export default async function handler(req, res) {
   try {
     await runCleanupStaleRooms();
     return res.status(200).json({ ok: true });
-  } catch (err) {
-    return res.status(500).json({ error: err?.message || 'Cleanup failed' });
+  } catch {
+    return res.status(500).json({ error: 'Cleanup failed' });
   }
 }

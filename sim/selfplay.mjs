@@ -185,6 +185,9 @@ if (!isMainThread) {
       });
       w.on('message', resolve);
       w.on('error', reject);
+      w.on('exit', (code) => {
+        if (code !== 0) reject(new Error(`Worker exited with code ${code}`));
+      });
     }))
   );
   const rows = res.flat();

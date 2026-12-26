@@ -181,8 +181,9 @@ describe('Unit: shared/actions.js applyGameAction', () => {
         return fn(gs, 'RELEASE', { pieceId: p.id });
       },
       (gs, fn) => {
-        const p = gs.pieces.find((x) => x.team === 'snow' && !x.key.includes('Lord'));
-        return fn(gs, 'DESPAWN', { pieceId: p.id });
+        const wisp = Logic.createPiece(4, 4, 'snowIceWisp', 'snow', gs);
+        gs.pieces.push(wisp);
+        return fn(gs, 'DESPAWN', { pieceId: wisp.id });
       },
       (gs, fn) => fn(gs, 'TIMEOUT', { team: 'snow' }),
       (gs, fn) => {

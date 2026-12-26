@@ -10,7 +10,7 @@ export function updateBoardMap(gs) {
   if (!gs || !gs.pieces) return;
   const board = {};
   for (const piece of gs.pieces) {
-    if (!piece || !piece.row || !piece.col) continue;
+    if (!piece || typeof piece.row !== 'number' || typeof piece.col !== 'number') continue;
     const key = `${piece.row},${piece.col}`;
     board[key] = piece;
   }
@@ -19,7 +19,8 @@ export function updateBoardMap(gs) {
 
 registerStatHelpers({
   getEffectiveDefense: (piece, gs) => getEffectiveDefense(piece, gs),
-  getEffectiveStrength: (piece, gs, opponent) => getEffectiveStrength(piece, gs, opponent)
+  getEffectiveStrength: (piece, gs, opponent) => getEffectiveStrength(piece, gs, opponent),
+  getEffectiveControl: (piece, gs) => getEffectiveControl(piece, gs)
 });
 
 const safe = (v, d = 0) => (typeof v === "number" ? v : d);
@@ -87,9 +88,9 @@ export function getEffectivePower(
   if (
     (gameState.unstableGrounds || []).some(
       (g) =>
-        g.row === piece.row &&
-        g.col === piece.col &&
-        g.creator?.team !== piece.team
+        (g.row ?? g.r) === piece.row &&
+        (g.col ?? g.c) === piece.col &&
+        (g.creatorTeam ?? g.creator?.team ?? g.team) !== piece.team
     )
   )
     base -= C.ABILITY_VALUES.UnstableGround?.damage || 0;
@@ -365,8 +366,11 @@ export function getEffectiveStrength(piece, gameState, opponent = null) {
       name === "FreezingGaleChill" ||
       name === "FreezingGaleAura" ||
       name === "BitingCrosswindAgi" ||
+      name === "MoltenTetherAgi" ||
       name === "ShatterfangDef" ||
-      name === "ArmorShredDef"
+      name === "ArmorShredDef" ||
+      name === "HeatWaveScorch" ||
+      name === "FireStormScorch"
     ) {
       continue;
     }
@@ -451,7 +455,7 @@ export function getEffectiveDefense(piece, gameState) {
     }
   }
 
-  if (piece.team === "snow" && Array.isArray(gameState?.glacialWalls) && typeof piece.row === "number" && typeof piece.col === "number") {
+  if (piece.team === "snow" && Array.isArray(gameState?.glacialWalls) && Array.isArray(gameState?.pieces) && typeof piece.row === "number" && typeof piece.col === "number") {
     const hasAliveIceWeaver = gameState.pieces.some(
       (u) => u && u.key === "snowIceWeaver" && u.team === piece.team && (u.currentHp === undefined || u.currentHp > 0)
     );
@@ -498,9 +502,9 @@ export function getEffectiveDefense(piece, gameState) {
   if (
     (gameState?.unstableGrounds || []).some(
       (g) =>
-        g.row === Math.round(piece.row) &&
-        g.col === Math.round(piece.col) &&
-        g.creator?.team !== piece.team
+        (g.row ?? g.r) === Math.round(piece.row) &&
+        (g.col ?? g.c) === Math.round(piece.col) &&
+        (g.creatorTeam ?? g.creator?.team ?? g.team) !== piece.team
     )
   )
     def -= C.ABILITY_VALUES.UnstableGround?.damage || 0;
@@ -657,7 +661,7 @@ export function computeCombatDamage(attacker, defender, gameState) {
   }
 
   const defenderAsc = gameState?.factionPassives?.[defender?.team]?.ascension;
-  if (defender?.team === "ash" && defenderAsc?.smokescreen && attackerRange >= 2.5) {
+  if (defender?.team === "ash" && defenderAsc?.smokescreen && (isRanged || attackerRange >= 2.5)) {
     dmg = Math.max(0.1, dmg - 0.5);
   }
 
@@ -689,6 +693,16 @@ export function computeCombatDamage(attacker, defender, gameState) {
     )
   ) {
     dmg += 0.5;
+  }
+
+  // Ash Ascension: Siegebreaker (+1.0 bonus damage against shielded enemies)
+  if (
+    attacker?.team === "ash" &&
+    attackerAsc?.siegebreaker &&
+    Array.isArray(gameState?.shields) &&
+    gameState.shields.some((s) => s && s.pieceId === defender?.id && (s.hp ?? 1) > 0)
+  ) {
+    dmg += 1.0;
   }
 
   return Math.max(0.1, Math.round(dmg * 10) / 10);
@@ -730,10 +744,15 @@ export function dealDamage(attacker, defender, gameState) {
     gameState.fateLinks.forEach(fl => {
       if (fl.sourceId === defender.id) {
         const boundEnemy = gameState.pieces.find(p => p.id === fl.targetId);
-        if (boundEnemy && !isUnitInvulnerable(boundEnemy, gameState)) {
+        if (boundEnemy && (typeof boundEnemy.currentHp !== "number" || boundEnemy.currentHp > 0) && !isUnitInvulnerable(boundEnemy, gameState)) {
+          boundEnemy.turnsOutOfCombat = 0;
           boundEnemy.currentHp = Math.max(0, Math.round((boundEnemy.currentHp - actualDmg) * 10) / 10);
           if (Math.abs(boundEnemy.currentHp - Math.round(boundEnemy.currentHp)) < 1e-4) {
             boundEnemy.currentHp = Math.round(boundEnemy.currentHp);
+          }
+          if (boundEnemy.currentHp <= 0) {
+            gameState.pendingCaptures = gameState.pendingCaptures || [];
+            gameState.pendingCaptures.push({ capturedId: boundEnemy.id, attackerId: attacker.id });
           }
           if (!gameState.quiet) {
             gameState.events = gameState.events || [];
@@ -747,6 +766,30 @@ export function dealDamage(attacker, defender, gameState) {
         }
       }
     });
+  }
+
+  // Obsidian Binder: Molten Tether echo damage (50% / 65% Veteran)
+  if (actualDmg > 0 && Array.isArray(gameState.moltenTethers) && gameState.moltenTethers.length > 0) {
+    for (const mt of gameState.moltenTethers) {
+      if (!mt || (mt.duration !== undefined && mt.duration <= 0)) continue;
+      if (mt.unitAId !== defender.id && mt.unitBId !== defender.id) continue;
+      const partnerId = mt.unitAId === defender.id ? mt.unitBId : mt.unitAId;
+      const partner = (gameState.pieces || []).find((p) => p && p.id === partnerId);
+      if (!partner || partner.team === mt.team) continue;
+      if (typeof partner.currentHp === "number" && partner.currentHp <= 0) continue;
+      if (isUnitInvulnerable(partner, gameState)) continue;
+      const echoRatio = mt.echoRatio ?? 0.5;
+      const echoDmg = Math.max(0.1, Math.round(actualDmg * echoRatio * 10) / 10);
+      partner.turnsOutOfCombat = 0;
+      partner.currentHp = Math.max(0, Math.round((partner.currentHp - echoDmg) * 10) / 10);
+      if (Math.abs(partner.currentHp - Math.round(partner.currentHp)) < 1e-4) {
+        partner.currentHp = Math.round(partner.currentHp);
+      }
+      if (partner.currentHp <= 0) {
+        gameState.pendingCaptures = gameState.pendingCaptures || [];
+        gameState.pendingCaptures.push({ capturedId: partner.id, attackerId: attacker.id });
+      }
+    }
   }
 
   attacker.damageDealt = (attacker.damageDealt || 0) + actualDmg;
@@ -803,7 +846,11 @@ export function getPieceMoveRadius(piece, gameState) {
 
 export function getPieceAttackRadius(piece, gameState) {
   if (!piece) return 0;
-  if (!C.isRangedAttacker(piece)) return getPieceMoveRadius(piece, gameState);
+  if (!C.isRangedAttacker(piece)) {
+    const base = getPieceMoveRadius(piece, gameState);
+    const dynamicStats = getUnitDynamicStats(piece, gameState);
+    return base + (dynamicStats?.rangeBonus || 0);
+  }
   if (piece.key === "snowGlacierMonk" && piece.isCounterStance) {
     return Math.max(2.5, typeof piece.range === "number" ? piece.range : 2.5);
   }
@@ -885,7 +932,14 @@ export function getValidMoves(piece, gameState, options = {}) {
     (gameState?.testMode ? 1 : 0) |
     (gameState?.factionPassives?.ash?.territory?.ScorchedEarth ? 2 : 0) |
     (gameState?.factionPassives?.snow?.ascension?.TargetedWeakness ? 4 : 0) |
-    (gameState?.factionPassives?.ash?.ascension?.TargetedWeakness ? 8 : 0);
+    (gameState?.factionPassives?.ash?.ascension?.TargetedWeakness ? 8 : 0) |
+    (gameState?.factionPassives?.ash?.ascension?.smokescreen ? 16 : 0) |
+    (gameState?.factionPassives?.ash?.ascension?.siegebreaker ? 32 : 0) |
+    (gameState?.factionPassives?.ash?.ascension?.ironShackles ? 64 : 0) |
+    (gameState?.factionPassives?.ash?.ascension?.ruthlessPursuit ? 128 : 0) |
+    (gameState?.factionPassives?.ash?.ascension?.ExecutionersEdge ? 256 : 0) |
+    ((gameState?.factionPassives?.snow?.ascension?.brittleImpact || gameState?.factionPassives?.snow?.ascension?.BrittleImpact) ? 512 : 0) |
+    ((gameState?.factionPassives?.snow?.ascension?.shatteredGuard || gameState?.factionPassives?.snow?.ascension?.ShatteredGuard) ? 1024 : 0);
   let localSig = 0;
   let posKey = '';
   let flagsKey = '';
@@ -924,7 +978,10 @@ export function getValidMoves(piece, gameState, options = {}) {
           const idx = ro + c;
           const op = occ[idx];
           const b = blk[idx];
-          if (op) h = (h * 31 + idx * 17 + (op.id | 0) + (op.team === 'ash' ? 1024 : 2048) + Math.round((op.currentHp ?? 0) * 10) * 7 + (op.def ?? 0) * 13) | 0;
+          if (op) {
+            const opInv = (op.hasHelpFromAboveActive ? 1 : 0) | (op.hasDeathMeteorInvincibility ? 2 : 0) | (op.isCounterStance ? 4 : 0) | (op.isVeteran ? 8 : 0);
+            h = (h * 31 + idx * 17 + (op.id | 0) + (op.team === 'ash' ? 1024 : 2048) + Math.round((op.currentHp ?? 0) * 10) * 7 + (op.def ?? 0) * 13 + opInv * 29) | 0;
+          }
           if (b) h = (h * 31 + b + (idx << 3)) | 0;
         }
       }
@@ -1039,8 +1096,8 @@ export function getValidMoves(piece, gameState, options = {}) {
   hostileTrapGrid.fill(0);
   for (let i = 0; i < hazards.length; i++) {
     const g = hazards[i];
-    if (g && g.creator?.team !== piece.team) {
-      const gr = Math.round(g.row), gc = Math.round(g.col);
+    if (g && (g.creatorTeam ?? g.creator?.team ?? g.team) !== piece.team) {
+      const gr = Math.round(g.row ?? g.r), gc = Math.round(g.col ?? g.c);
       if (gr >= 0 && gr < C.ROWS && gc >= 0 && gc < C.COLS) hostileTrapGrid[gr * 10 + gc] = 1;
     }
   }
@@ -1205,9 +1262,12 @@ export function getValidMoves(piece, gameState, options = {}) {
               qR[qLen] = nr; qC[qLen] = nc; qD[qLen] = nextD; qLen++;
             }
           } else if (target.team !== piece.team) {
-            const hasLos = useFastLos
-              ? fastHasLos(target.row, target.col, target.id)
-              : C.hasLineOfSight(startR, startC, target.row, target.col, gameState, { ignoredPieceId: piece.id, targetPieceId: target.id, spatial, booleanOnly: true }).hasLos;
+            const isSlagMortar = piece.key === "ashSlagMortar";
+            const hasLos = isSlagMortar
+              ? true
+              : (useFastLos
+                ? fastHasLos(target.row, target.col, target.id)
+                : C.hasLineOfSight(startR, startC, target.row, target.col, gameState, { ignoredPieceId: piece.id, targetPieceId: target.id, spatial, booleanOnly: true }).hasLos);
             if (hasLos && previewDamage(piece, target, gameState).dmg > 0) {
               moveGrid[nIdx] = 1;
             }
@@ -1220,6 +1280,7 @@ export function getValidMoves(piece, gameState, options = {}) {
 
     if (C.isRangedAttacker(piece)) {
       const attackRadius = getPieceAttackRadius(piece, gameState);
+      const isSlagMortar = piece.key === "ashSlagMortar";
       const pcs = gameState.pieces || [];
       for (let i = 0; i < pcs.length; i++) {
         const target = pcs[i];
@@ -1233,9 +1294,11 @@ export function getValidMoves(piece, gameState, options = {}) {
         const maxR = attackRadius + 0.15;
         const dSqTarget = drt * drt + dct * dct;
         if (dSqTarget > maxR * maxR || (mortarMinR > 0 && dSqTarget <= mortarMinR * mortarMinR)) continue;
-        const hasLos = useFastLos
-          ? fastHasLos(target.row, target.col, target.id)
-          : C.hasLineOfSight(startR, startC, target.row, target.col, gameState, { ignoredPieceId: piece.id, targetPieceId: target.id, spatial, booleanOnly: true }).hasLos;
+        const hasLos = isSlagMortar
+          ? true
+          : (useFastLos
+            ? fastHasLos(target.row, target.col, target.id)
+            : C.hasLineOfSight(startR, startC, target.row, target.col, gameState, { ignoredPieceId: piece.id, targetPieceId: target.id, spatial, booleanOnly: true }).hasLos);
         if (hasLos && previewDamage(piece, target, gameState).dmg > 0) {
           if (tr >= 0 && tr < C.ROWS && tc >= 0 && tc < C.COLS) moveGrid[tr * 10 + tc] = 1;
         }

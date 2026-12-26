@@ -15,7 +15,7 @@ export function spawnVentEffect(row, col, team, gameState) {
 }
 
 export function drawVentAnimations(ctx, gameState) {
-  if (!gameState.ventAnimations) return;
+  if (!ctx || !gameState?.ventAnimations) return;
   for (let i = gameState.ventAnimations.length - 1; i >= 0; i--) {
     const anim = gameState.ventAnimations[i];
     anim.ticks++;
@@ -35,13 +35,14 @@ export function drawVentAnimations(ctx, gameState) {
       });
     }
 
-    anim.particles.forEach((p, idx) => {
+    for (let idx = anim.particles.length - 1; idx >= 0; idx--) {
+      const p = anim.particles[idx];
       p.y += p.vy; p.life -= 0.04;
       if (p.life > 0) {
         ctx.fillStyle = `rgba(${anim.color}, ${p.life})`;
         ctx.beginPath(); ctx.arc(p.x, p.y, 2, 0, Math.PI * 2); ctx.fill();
       } else { anim.particles.splice(idx, 1); }
-    });
+    }
 
     if (anim.ticks > 30 && anim.particles.length === 0) gameState.ventAnimations.splice(i, 1);
   }

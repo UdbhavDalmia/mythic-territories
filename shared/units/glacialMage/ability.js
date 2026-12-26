@@ -118,7 +118,7 @@ export function executeGlacialFracture(piece, target, gameStateLocal, createPiec
         const w = walls[i];
         if (!w || (w.duration !== undefined && w.duration <= 0)) continue;
         if (w.type === "glacialArc" && Array.isArray(w.points)) {
-          for (let s = 0; s < w.points.length - 1; s++) {
+          for (let s = 0; s < w.points.length; s++) {
             const pt = w.points[s];
             if (pt && Math.hypot(pt.row - gridR, pt.col - gridC) < 0.65) { blocked = true; break; }
           }
@@ -133,6 +133,13 @@ export function executeGlacialFracture(piece, target, gameStateLocal, createPiec
       for (let i = 0; i < voids.length; i++) {
         const v = voids[i];
         if (v && Math.hypot(v.row - gridR, v.col - gridC) < 0.6) { blocked = true; break; }
+      }
+      if (blocked) continue;
+
+      const terrains = gameStateLocal.specialTerrains || [];
+      for (let i = 0; i < terrains.length; i++) {
+        const st = terrains[i];
+        if (st && st.type === "crater" && Math.round(st.row) === Math.round(gridR) && Math.round(st.col) === Math.round(gridC)) { blocked = true; break; }
       }
       if (blocked) continue;
 
@@ -159,11 +166,10 @@ export function executeGlacialFracture(piece, target, gameStateLocal, createPiec
   }
 
   if (bestTile && createPiece) {
-    const isPower1 = piece.isVeteran && piece.veteranAbility?.key === "WispEnhancement"
-      || Boolean(gameStateLocal.factionPassives?.[piece.team]?.ascension?.PrimalPower);
+    const hasWispEnhancement = Boolean(piece.isVeteran || piece.isVeteranWispEnhancement);
     const newWisp = createPiece(bestTile.r, bestTile.c, "snowIceWisp", piece.team, gameStateLocal);
-    if (isPower1) newWisp.strength = 1;
-    if (piece.isVeteran || piece.isVeteranWispEnhancement) {
+    if (hasWispEnhancement) {
+      newWisp.strength = 1;
       newWisp.maxHp = (newWisp.maxHp || 2) + 1;
       newWisp.currentHp = newWisp.maxHp;
       newWisp.def = (newWisp.def ?? 1) + 1;

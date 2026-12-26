@@ -52,8 +52,5 @@ export const FrostShowerAbility = {
     if (gs.territoryCaptureTurn) {
       gs.territoryCaptureTurn[pos] = gs.turnCount;
     }
-    if (gs.territory && Array.isArray(gs.territory[tr])) {
-      gs.territory[tr][tc] = p.team;
-    }
   }
 };

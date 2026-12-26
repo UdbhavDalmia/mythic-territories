@@ -23,6 +23,7 @@ const STATUS_MAP = {
   'not-found': 404,
   'invalid-argument': 400,
   'failed-precondition': 412,
+  'already-exists': 409,
   aborted: 409,
   'resource-exhausted': 429
 };
@@ -66,10 +67,15 @@ export default async function handler(req, res) {
     if (!match) {
       return res.status(401).json({ error: { message: 'Authentication required.' } });
     }
-    const { payload } = await jwtVerify(match[1], jwksCache, {
-      issuer: `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`,
-      audience: FIREBASE_PROJECT_ID
-    });
+    let payload;
+    try {
+      ({ payload } = await jwtVerify(match[1], jwksCache, {
+        issuer: `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`,
+        audience: FIREBASE_PROJECT_ID
+      }));
+    } catch {
+      return res.status(401).json({ error: { code: 'unauthenticated', message: 'Invalid or expired auth token.' } });
+    }
     const uid = payload.user_id || payload.sub;
     if (!uid) {
       return res.status(401).json({ error: { message: 'Invalid auth token.' } });
@@ -78,10 +84,11 @@ export default async function handler(req, res) {
     return res.status(200).json({ result });
   } catch (err) {
     const status = STATUS_MAP[err?.code] || 500;
+    const isClientError = status < 500;
     return res.status(status).json({
       error: {
-        code: err?.code || 'internal',
-        message: err?.message || 'Internal server error'
+        code: isClientError ? err.code : 'internal',
+        message: isClientError ? (err?.message || 'Request failed') : 'Internal server error'
       }
     });
   }

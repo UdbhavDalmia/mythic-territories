@@ -29,9 +29,8 @@ function makeBaseMidgame(seed) {
     const acts = legalActions(gs);
     if (!acts.length) break;
     const pick = acts[Math.floor(rng() * acts.length)];
-    const next = applyAction(gs, pick);
-    if (!next || next.gameOver) break;
-    Object.assign(gs, next);
+    const res = applyAction(gs, pick);
+    if (!res || res.gameOver || gs.gameOver) break;
   }
   return gs;
 }

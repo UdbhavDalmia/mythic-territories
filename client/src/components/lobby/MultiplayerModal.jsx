@@ -24,7 +24,9 @@ import useDialogFocus from '../../hooks/useDialogFocus.js';
 // SECTION: UTILITY FUNCTIONS
 const formatTimeAgo = (ts) => {
   if (!ts) return 'Just now';
-  const diff = Math.floor((Date.now() - ts) / 1000);
+  const ms = typeof ts === 'number' ? ts : (typeof ts?.toMillis === 'function' ? ts.toMillis() : Number(ts));
+  if (!Number.isFinite(ms)) return 'Just now';
+  const diff = Math.max(0, Math.floor((Date.now() - ms) / 1000));
   if (diff < 60) return `${diff}s ago`;
   const mins = Math.floor(diff / 60);
   return `${mins}m ago`;
@@ -178,9 +180,10 @@ function MultiplayerModal({
             RETURN TO MODES
           </button>
         </div>
+      </div>
 
-        {/* Modal Overlay for Host Realm / Join Realm */}
-        {mpPanel && (
+      {/* Modal Overlay for Host Realm / Join Realm (outside inert ancestor) */}
+      {mpPanel && (
           <div
             ref={panelRef}
             role="dialog"
@@ -420,7 +423,6 @@ function MultiplayerModal({
             )}
           </div>
         )}
-      </div>
     </div>
   );
 }

@@ -196,15 +196,14 @@ export function renderTerritoryLayer(bgCtx, currentGs, isAshLocal, arg4, arg5, a
         tCtx.fillStyle = grad;
         tCtx.fill();
       }
-      drawDeathMeteors(bgCtx, currentGs, CS);
-      drawSpecialTerrains(bgCtx, currentGs, CS, craterCache);
-      bgCtx.restore();
     }
   }
 
   if (terrCacheRef.current) {
     bgCtx.drawImage(terrCacheRef.current, 0, 0);
   }
+  drawDeathMeteors(bgCtx, currentGs, CS);
+  drawSpecialTerrains(bgCtx, currentGs, CS, craterCache);
   bgCtx.restore();
 }
 
@@ -1202,11 +1201,11 @@ function renderAbilityReticle(ctx, gs, CS, mousePos, hoveredAbilityKey) {
         ctx.beginPath();
         ctx.arc(mCx, mCy, radiusPx, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.restore();
       }
+      ctx.restore();
     } else if (abilityKey === 'ObsidianPillar') {
       if (isValidTarget) {
-        const targetPiece = C.getPieceAt(mR, mC, gs.pieces);
+        const targetPiece = C.getPieceAt(mR - 0.5, mC - 0.5, gs.pieces);
         const tileR = Math.max(0, Math.min(9, Math.floor(mR)));
         const tileC = Math.max(0, Math.min(9, Math.floor(mC)));
         const walls = gs.glacialWalls || [];
@@ -1531,7 +1530,7 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
   drawCastAnimations(ctx, currentGs, CS, dt);
 
   const isReducedMotion = typeof window !== 'undefined' && (
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+    (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ||
     document.documentElement.classList.contains('reduced-motion') ||
     document.body.classList.contains('reduced-motion')
   );

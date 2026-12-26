@@ -22,7 +22,7 @@ function RecoverableSessionBanner({
             <span className="font-mono text-[10px] text-pure-snow bg-ember-gold/20 px-1.5 py-0.5 rounded border border-ember-gold/30">{recoverableSession.roomId}</span>
           </div>
           <p className="text-[11px] text-on-surface-variant mt-0.5">
-            You have an ongoing battle as <strong className="text-pure-snow capitalize">{recoverableSession.team}</strong>. Reconnect to resume command.
+            You have an ongoing battle as <strong className="text-pure-snow capitalize">{recoverableSession.team === 'snow' ? 'Frost' : 'Ash'}</strong>. Reconnect to resume command.
           </p>
         </div>
       </div>

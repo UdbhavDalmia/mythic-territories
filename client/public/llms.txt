@@ -22,7 +22,7 @@ Mythic Territories is a competitive, grid-based tactical strategy game built for
 
 ### Ash Faction (Fire / Aggression)
 - **Playstyle:** High offensive burst, aggressive zone control, burn effects, high mobility, and explosive frontline pressure.
-- **Key Units:** Ash Reaper, Ash Strider, Ash Tyrant, Blazebound Beast, Cinder Scout, Magma Prowler, Magma Shaper, Magma Spitter, Rift Forger, Scorch Priest.
+- **Key Units:** Ash Tyrant, Ash Reaper, Obsidian Binder, Scorch Priest, Furnace Golem, Slag Mortar, Magma Shaper, Ashblade, Ash Mimic, Blood Wing.
 
 ## Core Mechanics
 

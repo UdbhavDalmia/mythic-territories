@@ -8,8 +8,11 @@ export function nextRandom(gs) {
   }
   if (!gs) return Math.random();
   gs.rngCounter = (gs.rngCounter || 0) + 1;
-  const seed = ((gs.turnCount || 1) * 2654435761 + gs.rngCounter * 1597334677) >>> 0;
-  return (seed % 100000) / 100000;
+  const seed = Math.imul(gs.turnCount || 1, 2654435761) + Math.imul(gs.rngCounter, 1597334677);
+  let t = (seed + 0x6D2B79F5) | 0;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
 // SECTION: SHIELD ABSORPTION
@@ -26,11 +29,12 @@ export function applyShieldAbsorption(defender, incomingDmg, gameState, { mutate
   for (let i = 0; i < gameState.shields.length && remaining > 0; i++) {
     const shield = gameState.shields[i];
     if (shield?.pieceId !== defender.id || shield.permanent) continue;
-    const absorbed = Math.min(remaining, shield.hp ?? 1);
+    const currentHp = shield.hp ?? 1;
+    const absorbed = Math.min(remaining, currentHp);
     remaining = Math.max(0, Math.round((remaining - absorbed) * 10) / 10);
     totalAbsorbed = Math.round((totalAbsorbed + absorbed) * 10) / 10;
     if (mutate) {
-      shield.hp = Math.max(0, Math.round((shield.hp - absorbed) * 10) / 10);
+      shield.hp = Math.max(0, Math.round((currentHp - absorbed) * 10) / 10);
       if (shield.hp <= 0) depletedIndices.push(i);
     }
   }
@@ -39,11 +43,12 @@ export function applyShieldAbsorption(defender, incomingDmg, gameState, { mutate
   for (let i = 0; i < gameState.shields.length && remaining > 0; i++) {
     const shield = gameState.shields[i];
     if (shield?.pieceId !== defender.id || !shield.permanent) continue;
-    const absorbed = Math.min(remaining, shield.hp ?? 1);
+    const currentHp = shield.hp ?? 1;
+    const absorbed = Math.min(remaining, currentHp);
     remaining = Math.max(0, Math.round((remaining - absorbed) * 10) / 10);
     totalAbsorbed = Math.round((totalAbsorbed + absorbed) * 10) / 10;
     if (mutate) {
-      shield.hp = Math.max(0, Math.round((shield.hp - absorbed) * 10) / 10);
+      shield.hp = Math.max(0, Math.round((currentHp - absorbed) * 10) / 10);
       if (shield.hp <= 0) depletedIndices.push(i);
     }
   }
@@ -80,8 +85,10 @@ export function applyShieldAbsorption(defender, incomingDmg, gameState, { mutate
 export function getPushbackDistance(target, baseDistance, gs) {
   if (!target || baseDistance <= 0) return 0;
   if (target.key === "snowYeti" || target.isSteadfast || target.hasPermanentSteadfast) return 0;
-  let ctrl = typeof target.control === "number" ? target.control : 0.1;
-  if (gs?.factionPassives?.[target.team]?.ascension?.GlacialSpread) {
+  let ctrl = _statHelpers.getEffectiveControl
+    ? _statHelpers.getEffectiveControl(target, gs)
+    : (typeof target.control === "number" ? target.control : 0.1);
+  if (!_statHelpers.getEffectiveControl && gs?.factionPassives?.[target.team]?.ascension?.GlacialSpread) {
     ctrl += 0.1;
   }
   return ctrl >= 1.0 ? Math.max(0, baseDistance - 1) : baseDistance;
@@ -121,8 +128,12 @@ export function applyAbilityDamage(target, amount, gameState, { bypassShields = 
     for (const fl of gameState.fateLinks) {
       if (fl.sourceId !== target.id) continue;
       const boundEnemy = gameState.pieces.find((p) => p.id === fl.targetId);
-      if (!boundEnemy) continue;
+      if (!boundEnemy || (typeof boundEnemy.currentHp === "number" && boundEnemy.currentHp <= 0)) continue;
       applyAbilityDamage(boundEnemy, actualDmg, gameState, { bypassShields: true, mirrorFateLink: false });
+      if (boundEnemy.currentHp <= 0) {
+        gameState.pendingCaptures = gameState.pendingCaptures || [];
+        gameState.pendingCaptures.push({ capturedId: boundEnemy.id, attackerId: null });
+      }
       gameState.events = gameState.events || [];
       gameState.events.push({
         type: "ANIMATION",
@@ -160,18 +171,23 @@ export function applyDebuffToPiece(target, sourceTeam, debuffSpec = {}, gs) {
   const kind = debuffSpec.type || "debuff";
   let isRefresh = false;
   if (kind === "root") {
-    if (target.isSteadfast) return false;
+    if (target.isSteadfast || target.hasPermanentSteadfast || target.key === "snowYeti") return false;
     isRefresh = Boolean(target.isRooted && (target.rootedFor || 0) > 0);
     target.isRooted = true;
     target.rootedFor = Math.max(target.rootedFor || 0, debuffSpec.duration || 1);
   } else if (kind === "stuck") {
-    if (target.isSteadfast) return false;
+    if (target.isSteadfast || target.hasPermanentSteadfast || target.key === "snowYeti") return false;
     isRefresh = (target.stuck || 0) > 0;
     target.stuck = Math.max(target.stuck || 0, debuffSpec.duration || 1);
   } else if (kind === "marked") {
     gs.markedPieces = gs.markedPieces || [];
-    isRefresh = gs.markedPieces.some((m) => m.targetId === target.id && (m.duration || 0) > 0);
-    gs.markedPieces.push({ targetId: target.id, duration: debuffSpec.duration || 2 });
+    const existingMark = gs.markedPieces.find((m) => m && m.targetId === target.id);
+    isRefresh = Boolean(existingMark && (existingMark.duration || 0) > 0);
+    if (existingMark) {
+      existingMark.duration = Math.max(existingMark.duration || 0, debuffSpec.duration || 2);
+    } else {
+      gs.markedPieces.push({ targetId: target.id, duration: debuffSpec.duration || 2 });
+    }
   } else if (kind === "frostbite") {
     gs.debuffs = gs.debuffs || [];
     isRefresh = gs.debuffs.some((d) => d.pieceId === target.id && d.type === "frostbite" && (d.duration || 0) > 0);
@@ -187,13 +203,19 @@ export function applyDebuffToPiece(target, sourceTeam, debuffSpec = {}, gs) {
   } else if (kind === "debuffEntry") {
     gs.debuffs = gs.debuffs || [];
     const entryName = debuffSpec.name || "Debuff";
-    isRefresh = gs.debuffs.some((d) => d.pieceId === target.id && d.name === entryName && (d.duration || 0) > 0);
-    gs.debuffs.push({
-      pieceId: target.id,
-      name: entryName,
-      amount: debuffSpec.amount || 0,
-      duration: debuffSpec.duration || 1
-    });
+    const existingEntry = gs.debuffs.find((d) => d && d.pieceId === target.id && d.name === entryName);
+    isRefresh = Boolean(existingEntry && (existingEntry.duration || 0) > 0);
+    if (existingEntry && debuffSpec.refresh !== false && !debuffSpec.stackable) {
+      existingEntry.duration = Math.max(existingEntry.duration || 0, debuffSpec.duration || 1);
+      if (debuffSpec.amount !== undefined) existingEntry.amount = debuffSpec.amount;
+    } else {
+      gs.debuffs.push({
+        pieceId: target.id,
+        name: entryName,
+        amount: debuffSpec.amount || 0,
+        duration: debuffSpec.duration || 1
+      });
+    }
   }
 
   if (
@@ -217,7 +239,8 @@ export function applyDebuffToPiece(target, sourceTeam, debuffSpec = {}, gs) {
 // SECTION: SAFE STAT ACCESSORS (late-bound to avoid circular imports)
 let _statHelpers = {
   getEffectiveDefense: null,
-  getEffectiveStrength: null
+  getEffectiveStrength: null,
+  getEffectiveControl: null
 };
 
 export function registerStatHelpers(helpers = {}) {
@@ -226,6 +249,9 @@ export function registerStatHelpers(helpers = {}) {
   }
   if (typeof helpers.getEffectiveStrength === "function") {
     _statHelpers.getEffectiveStrength = helpers.getEffectiveStrength;
+  }
+  if (typeof helpers.getEffectiveControl === "function") {
+    _statHelpers.getEffectiveControl = helpers.getEffectiveControl;
   }
 }
 

@@ -69,10 +69,14 @@ export const FrostfallBlessingAbility = {
           }
         }
         if (existing) {
-          existing.duration = 2;
+          existing.duration = Math.max(existing.duration || 0, 2);
+          existing.hp = existing.hp ?? 1;
+          existing.maxHp = existing.maxHp ?? 1;
         } else {
           gs.shields.push({
             pieceId: sid,
+            hp: 1,
+            maxHp: 1,
             duration: 2,
             name: 'FrostShield'
           });

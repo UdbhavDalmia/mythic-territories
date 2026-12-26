@@ -141,9 +141,8 @@ export function getPolygonCentroid(poly) {
     cx += (x0 + x1) * a;
     cy += (y0 + y1) * a;
   }
-  if (signedArea < 0) signedArea = -signedArea;
-  if (signedArea < 1e-7) return poly[0];
-  const inv = 1 / (6 * signedArea);
+  if (Math.abs(signedArea) < 1e-7) return poly[0];
+  const inv = 1 / (3 * signedArea);
   return { x: cx * inv, y: cy * inv };
 }
 

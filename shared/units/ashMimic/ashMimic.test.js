@@ -67,7 +67,7 @@ describe('Ash Mimic Unit (ashAshMimic)', () => {
       maxHp: 2,
       backfireDamage: 1.0
     };
-    const attacker = { id: 's1', key: 'snowYeti', team: 'snow', row: 5, col: 4, currentHp: 11, maxHp: 11 };
+    const attacker = { id: 's1', key: 'snowIcebladeDuelist', team: 'snow', row: 5, col: 4, currentHp: 7, maxHp: 7 };
     const gs = {
       pieces: [clone, attacker],
       factionPassives: { snow: { ascension: {} }, ash: { ascension: {} } },
@@ -77,7 +77,7 @@ describe('Ash Mimic Unit (ashAshMimic)', () => {
     };
 
     handlePieceCapture(clone, attacker, gs);
-    assert.equal(attacker.currentHp, 10);
+    assert.equal(attacker.currentHp, 6);
     assert.equal(attacker.isRooted, true);
     assert.equal(attacker.rootedFor, 1);
   });

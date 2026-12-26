@@ -122,8 +122,12 @@ export default function App() {
 
   useEffect(() => {
     if (!showAudioGate) return;
-    const onKeyDown = () => dismissAudioGate(false);
-    window.addEventListener('keydown', onKeyDown, { once: true });
+    const onKeyDown = (e) => {
+      const target = e.target;
+      if (target && typeof target.closest === 'function' && target.closest('button')) return;
+      dismissAudioGate(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [showAudioGate, gateFading]);
 

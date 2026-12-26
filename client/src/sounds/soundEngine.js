@@ -41,8 +41,8 @@ const SFX_TRACKS = {
     fallback: '/sounds/sfx/victory.mp3',
   },
   defeat: {
-    src: '/sounds/sfx/defeat.mp3',
-    fallback: '/sounds/sfx/defeat.ogg',
+    src: '/sounds/sfx/defeat.ogg',
+    fallback: '/sounds/sfx/defeat.mp3',
   },
 };
 
@@ -306,7 +306,9 @@ class SoundEngine {
    * Adjust BGM Volume (0.0 to 1.0)
    */
   setBgmVolume(volume) {
-    const clamped = Math.max(0, Math.min(1, volume));
+    const num = Number(volume);
+    if (!Number.isFinite(num)) return;
+    const clamped = Math.max(0, Math.min(1, num));
     this.bgmVolume = clamped;
     setSetting(STORAGE_KEYS.BGM_VOLUME, clamped.toString());
 
@@ -482,11 +484,16 @@ class SoundEngine {
       playGain.connect(gainNode);
     }
 
+    source.onended = () => {
+      try { source.disconnect(); playGain.disconnect(); } catch (_) {}
+    };
     source.start(0);
   }
 
   setSfxVolume(volume) {
-    const clamped = Math.max(0, Math.min(1, volume));
+    const num = Number(volume);
+    if (!Number.isFinite(num)) return;
+    const clamped = Math.max(0, Math.min(1, num));
     this.sfxVolume = clamped;
     setSetting(STORAGE_KEYS.SFX_VOLUME, clamped.toString());
     if (this.ctx && this.sfxGain) {

@@ -1,5 +1,5 @@
 // SECTION: IMPORTS
-import { applyAbilityDamage, getEffectiveDefenseSafe } from "../../combatHelpers.js";
+import { applyAbilityDamage, applyDebuffToPiece, getEffectiveDefenseSafe } from "../../combatHelpers.js";
 
 // SECTION: FIRE STORM VALUES
 export const FIRE_STORM_VALUES = {
@@ -49,22 +49,12 @@ export const FireStormAbility = {
       applyAbilityDamage(u, dmg, gs);
 
       if (typeof u.currentHp === "number" && u.currentHp > 0) {
-        let existing = null;
-        for (let j = 0; j < gs.debuffs.length; j++) {
-          const d = gs.debuffs[j];
-          if (d && d.pieceId === u.id && d.name === "FireStormScorch") { existing = d; break; }
-        }
-        if (existing) {
-          existing.duration = Math.max(existing.duration || 0, FIRE_STORM_VALUES.defShredDuration);
-        } else {
-          gs.debuffs.push({
-            pieceId: u.id,
-            name: "FireStormScorch",
-            amount: FIRE_STORM_VALUES.defShredAmount,
-            duration: FIRE_STORM_VALUES.defShredDuration,
-            casterTeam: p.team
-          });
-        }
+        applyDebuffToPiece(u, p.team, {
+          type: "debuffEntry",
+          name: "FireStormScorch",
+          amount: FIRE_STORM_VALUES.defShredAmount,
+          duration: FIRE_STORM_VALUES.defShredDuration
+        }, gs);
       }
     }
 
@@ -75,16 +65,17 @@ export const FireStormAbility = {
       let existingHazard = null;
       for (let i = 0; i < gs.unstableGrounds.length; i++) {
         const ug = gs.unstableGrounds[i];
-        if (ug && ug.r === gridR && ug.c === gridC) { existingHazard = ug; break; }
+        if (ug && (ug.row ?? ug.r) === gridR && (ug.col ?? ug.c) === gridC) { existingHazard = ug; break; }
       }
       if (existingHazard) {
         existingHazard.duration = Math.max(existingHazard.duration || 0, FIRE_STORM_VALUES.hazardDuration);
       } else {
         gs.unstableGrounds.push({
-          r: gridR,
-          c: gridC,
+          row: gridR,
+          col: gridC,
           duration: FIRE_STORM_VALUES.hazardDuration,
-          team: p.team
+          creator: p,
+          creatorTeam: p.team
         });
       }
     }

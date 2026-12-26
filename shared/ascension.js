@@ -169,10 +169,7 @@ function applyUpgrade(gameState, team, upgradeKey, sacrificedPieceId = null) {
   gameState.factionPassives[team].ascension = gameState.factionPassives[team].ascension || {};
   gameState.factionPassives[team].ascension[upgradeKey] = true;
 
-  const isSnow = team === "snow";
   const pieces = gameState.pieces || [];
-  const findKey = (unitKey) =>
-    pieces.find((p) => p.team === team && p.key === unitKey);
 
   const upgradeHandlers = {
     SiphonSurge: () => {
@@ -324,7 +321,7 @@ function applyUpgrade(gameState, team, upgradeKey, sacrificedPieceId = null) {
     FrozenFangs: () => {
       const candidates = [];
       for (const p of pieces) {
-        if (!p || p.team !== "snow" || p.id === sacrificedPieceId || p.key === "snowFrostLord") continue;
+        if (!p || p.team !== "snow" || p.id === sacrificedPieceId || isWispPiece(p) || p.key === "snowFrostLord") continue;
         if (typeof p.currentHp === "number" && p.currentHp <= 0) continue;
         const baseRange = p.range ?? C.PIECE_TYPES[p.key]?.stats?.range ?? 1;
         if (baseRange <= 1.5) candidates.push(p);
@@ -398,6 +395,7 @@ export function executeAscensionChoice(gameState, choice) {
 
   const pair = sacrificedPieceKey && unitKeyMap[sacrificedPieceKey];
   if (!pair) return false;
+  if (choice !== "PathA" && choice !== "PathB") return false;
   const upgradeKey = pair[choice === "PathA" ? 0 : 1];
   if (!upgradeKey) return false;
 

@@ -207,11 +207,10 @@ describe('Snow Team Deep Polish & Balance Regression Suite', () => {
     assert.equal(enemy.strength, 1.5);
     assert.equal(gs.shatterstrikeSteals.length, 1);
 
-    // 2 Snow turn endings expire Shatterstrike steal cleanly
+    // 2 half-turns expire Shatterstrike steal cleanly
     Logic.switchTurn(gs); // snow end -> dur 2->1
-    Logic.switchTurn(gs); // ash end -> dur 1
     assert.equal(duelist.strength, 3);
-    Logic.switchTurn(gs); // snow end -> dur 1->0 & revert
+    Logic.switchTurn(gs); // ash end -> dur 1->0 & revert
     assert.equal(duelist.strength, 2.5);
     assert.equal(enemy.strength, 2);
     assert.equal(gs.shatterstrikeSteals.length, 0);

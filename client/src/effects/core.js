@@ -85,18 +85,17 @@ export function updateEffects(dt = 16.67) {
 export function renderEffects(ctxParam) {
   const c = ctxParam || ctx;
   if (!c || legacyParticles.length === 0) return;
-  c.save();
   for (let i = 0; i < legacyParticles.length; i++) {
     const p = legacyParticles[i];
-    c.globalAlpha = p.life;
-    const cos = Math.cos(p.rotation);
-    const sin = Math.sin(p.rotation);
-    c.setTransform(cos, sin, -sin, cos, p.x, p.y);
+    c.save();
+    c.globalAlpha = Math.max(0, p.life);
+    c.translate(p.x, p.y);
+    c.rotate(p.rotation);
     c.fillStyle = p.color;
     const half = p.size * 0.5;
     c.fillRect(-half, -half, p.size, p.size);
+    c.restore();
   }
-  c.restore();
 }
 
 // SECTION: TERRAIN BLOCK DRAWING

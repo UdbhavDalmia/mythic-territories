@@ -97,6 +97,10 @@ export function drawShrineEffects(ctx, gameState, dt = 16.67) {
       }
       p.angle += p.speed * 8 * dtScale;
       p.radius -= 5 * dtScale;
+      if (p.radius <= 0) {
+        gameState.shrineParticles.splice(i, 1);
+        continue;
+      }
       ctx.beginPath();
       ctx.arc(currentX, currentY, p.size, 0, Math.PI * 2);
       ctx.fill();

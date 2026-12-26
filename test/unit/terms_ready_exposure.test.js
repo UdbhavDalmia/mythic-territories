@@ -43,7 +43,7 @@ describe('terms: abilityReadiness & exposure', () => {
 
   it('abilityReadiness distinguishes ready vs not-ready and adds Furnace Golem heat bonus', () => {
     const r1 = abilityReadiness(makeCtx([mk({ activeReady: true }), mk({ id: 2, activeReady: false })]));
-    assert.equal(r1.snow, 0.5);
+    assert.equal(r1.snow, 0.45);
     assert.equal(r1.ash, 0);
 
     const rHeat = abilityReadiness(makeCtx([mk({ team: 'ash', key: 'ashFurnaceGolem', heat: 3, activeReady: false })]));

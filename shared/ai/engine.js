@@ -51,6 +51,7 @@ function boardSignature(gs) {
 export function cloneForSearch(gs) {
   if (!gs) return gs;
   const cloned = cloneStateForSimulation(gs, { cloneAll: true });
+  cloned.movePulses = [];
 
   cloned.territoryTrails = cloneArray(gs.territoryTrails);
   cloned.territoryCaptureTurn = gs.territoryCaptureTurn ? { ...gs.territoryCaptureTurn } : {};
@@ -220,18 +221,14 @@ function isEmptyMoveBlocked(piece, targetRow, targetCol, isHighway, gs) {
 
 function pushAbilityActions(piece, gs, actions) {
   if (!piece || !piece.ability?.key) return;
-  if ((piece.stuck || 0) > 0 || (piece.rootedFor ?? 0) > 0 || (piece.isRooted && piece.rootedFor === undefined)) return;
+  if ((piece.stuck || 0) > 0) return;
 
+  const isRooted = (piece.rootedFor ?? 0) > 0 || (piece.isRooted && piece.rootedFor === undefined);
   const abilityKey = piece.ability.key;
   if ((piece.ability.cooldown || 0) > 0) return;
+  if (isRooted && abilityKey === 'AvalancheCharge') return;
   const ability = C.ABILITIES[abilityKey];
   if (!ability) return;
-  if (
-    (abilityKey === 'GlacialFracture' || abilityKey === 'FrostfallBlessing' || abilityKey === 'ReignOfFire') &&
-    (gs.turnCount || 0) < C.ULTIMATE_MIN_TURN
-  ) {
-    return;
-  }
   if (ability.canUse && !ability.canUse(piece, gs)) return;
 
   if (abilityKey === 'SummonIceWisp') {
@@ -288,6 +285,7 @@ function pushAbilityActions(piece, gs, actions) {
         const dc = c - piece.col;
         if (dr * dr + dc * dc > range * range) continue;
         if (isTileBlocked(r, c, gs) || C.getPieceAt(r, c, gs.pieces)) continue;
+        if (!C.hasLineOfSight(piece.row, piece.col, r, c, gs, { ignoredPieceId: piece.id }).hasLos) continue;
         for (const [ddr, ddc] of dirs) {
           const p2 = { r: r + ddr, c: c + ddc };
           const p3 = { r: r + 2 * ddr, c: c + 2 * ddc };
@@ -390,6 +388,7 @@ export function legalActions(gs) {
     const hrPiece = (gs.pieces || []).find((p) => alive(p) && p.id === gs.pendingHitAndRun.pieceId);
     if (hrPiece) {
       for (const m of getValidMoves(hrPiece, gs)) {
+        if (isEmptyMoveBlocked(hrPiece, m.row, m.col, Boolean(m.isIcyHighway), gs)) continue;
         actions.push({
           type: 'MOVE',
           data: { pieceId: hrPiece.id, r: m.row, c: m.col, isHighway: Boolean(m.isIcyHighway) }
@@ -425,10 +424,7 @@ export function legalActions(gs) {
     const moves = getValidMoves(p, gs);
     for (let j = 0; j < moves.length; j++) {
       const m = moves[j];
-      const isHighway = Boolean(
-        m.isIcyHighway ||
-        (isIcyHighways && hasTerritory(gs.snowTerritory, `${p.row},${p.col}`) && hasTerritory(gs.snowTerritory, `${m.row},${m.col}`))
-      );
+      const isHighway = Boolean(m.isIcyHighway);
       const targetPiece = pieces.find(
         (other) => other && other.id !== p.id && alive(other) && Math.hypot(other.col - m.col, other.row - m.row) < 0.7
       );
@@ -438,7 +434,7 @@ export function legalActions(gs) {
           const minR = (p.isVeteran || p.isVeteranHeavyPayload) ? 1.2 : 1.5;
           if (Math.hypot(targetPiece.row - p.row, targetPiece.col - p.col) <= minR) continue;
         }
-        if (!isHighway) {
+        if (!isHighway && p.key !== 'ashSlagMortar') {
           const los = C.hasLineOfSight(p.row, p.col, targetPiece.row, targetPiece.col, gs, {
             ignoredPieceId: p.id,
             targetPieceId: targetPiece.id

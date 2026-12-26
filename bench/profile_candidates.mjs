@@ -173,11 +173,13 @@ console.log(`Misses: ${missCount} (${(missCount / n * 100).toFixed(1)}%)`);
 
 console.log(`\nMisses by action type:`);
 for (const [type, count] of Object.entries(missActionTypes)) {
-  console.log(`  ${type}: ${count} (${((count / missCount) * 100).toFixed(1)}% of misses)`);
+  const pct = missCount > 0 ? ((count / missCount) * 100).toFixed(1) : '0.0';
+  console.log(`  ${type}: ${count} (${pct}% of misses)`);
 }
 console.log(`\nMisses by game phase:`);
 for (const [phase, count] of Object.entries(missPhases)) {
-  console.log(`  ${phase}: ${count} (${((count / missCount) * 100).toFixed(1)}% of misses)`);
+  const pct = missCount > 0 ? ((count / missCount) * 100).toFixed(1) : '0.0';
+  console.log(`  ${phase}: ${count} (${pct}% of misses)`);
 }
 
 console.log(`\n3 Miss examples:`);

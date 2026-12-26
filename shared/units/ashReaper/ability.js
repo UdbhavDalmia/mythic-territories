@@ -28,9 +28,13 @@ export const TheReapersTollAbility = {
   effect: (p, t, gs) => {
     const tp = getPieceAt(t.r, t.c, gs.pieces);
     if (!tp) return;
-    applyDebuffToPiece(tp, p.team, { type: "statSteal" }, gs);
-    const defSteal = 1;
-    const agiSteal = (p.isVeteran || p.isVeteranRelentlessHarvest) ? 0.6 : 0.4;
+    if (!applyDebuffToPiece(tp, p.team, { type: "debuffEntry", name: "ReapersTollMark", amount: 0, duration: THE_REAPERS_TOLL_VALUES.duration }, gs)) {
+      return;
+    }
+    const baseDefSteal = 1;
+    const baseAgiSteal = (p.isVeteran || p.isVeteranRelentlessHarvest) ? 0.6 : 0.4;
+    const defSteal = Math.min(Math.max(0, tp.def ?? 0), baseDefSteal);
+    const agiSteal = Math.round(Math.min(Math.max(0, (tp.agility ?? 1) - 0.1), baseAgiSteal) * 10) / 10;
     gs.TheReapersTolls = gs.TheReapersTolls || [];
     gs.TheReapersTolls.push({
       harvesterId: p.id,
@@ -39,9 +43,9 @@ export const TheReapersTollAbility = {
       defStolen: defSteal,
       agiStolen: agiSteal
     });
-    tp.def = Math.max(0, tp.def - defSteal);
-    tp.agility = Math.max(0.1, tp.agility - agiSteal);
-    p.def = (p.def || 0) + defSteal;
-    p.agility = (p.agility || 1) + agiSteal;
+    tp.def = Math.max(0, Math.round(((tp.def ?? 0) - defSteal) * 10) / 10);
+    tp.agility = Math.max(0.1, Math.round(((tp.agility ?? 1) - agiSteal) * 10) / 10);
+    p.def = Math.round(((p.def || 0) + defSteal) * 10) / 10;
+    p.agility = Math.round(((p.agility || 1) + agiSteal) * 10) / 10;
   }
 };

@@ -65,30 +65,25 @@ export function isValidRoomCode(code) {
 // SECTION: PLAYER ID & SESSION
 export function getOrCreatePlayerId() {
   if (typeof window === 'undefined') return 'p_node';
-  let tabId = '';
-  try {
-    tabId = window.name;
-    if (!tabId || !tabId.startsWith('mt_tab_')) {
-      tabId = 'mt_tab_' + Math.random().toString(36).substring(2, 9) + Date.now().toString(36);
-      window.name = tabId;
+  const genId = (prefix) => {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return `${prefix}_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
     }
-  } catch (_) {
-    tabId = 'mt_tab_fallback';
-  }
-
+    return `${prefix}_${Math.random().toString(36).substring(2, 9)}${Date.now().toString(36)}`;
+  };
   let pid = null;
   try {
-    pid = sessionStorage.getItem('mythic_pid_' + tabId);
+    pid = sessionStorage.getItem('mythic_pid');
   } catch (_) {
     // Storage restricted
   }
 
   if (!pid) {
-    pid = 'p_' + Math.random().toString(36).substring(2, 9) + Date.now().toString(36);
+    pid = genId('p');
   }
 
   try {
-    sessionStorage.setItem('mythic_pid_' + tabId, pid);
+    sessionStorage.setItem('mythic_pid', pid);
   } catch (_) {
     // Storage restricted
   }
@@ -115,8 +110,16 @@ export function getActiveSession() {
     const raw = localStorage.getItem('mythic_active_room_session');
     if (!raw) return null;
     const data = JSON.parse(raw);
-    // Discard sessions older than 2 hours
+    // Discard sessions older than 2 hours or with invalid roomId/team
     if (!data.savedAt || (Date.now() - data.savedAt) > 2 * 60 * 60 * 1000) {
+      localStorage.removeItem('mythic_active_room_session');
+      return null;
+    }
+    if (data.roomId && !isValidRoomCode(data.roomId)) {
+      localStorage.removeItem('mythic_active_room_session');
+      return null;
+    }
+    if (data.team && data.team !== 'snow' && data.team !== 'ash') {
       localStorage.removeItem('mythic_active_room_session');
       return null;
     }

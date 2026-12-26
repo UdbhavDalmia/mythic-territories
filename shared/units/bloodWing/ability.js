@@ -55,10 +55,13 @@ export const CinderSwarmAbility = {
         const uc = Math.round(u.col);
         if (ur === r && uc === c && (u.currentHp === undefined || u.currentHp > 0)) {
           hits += 1;
-          const hpBefore = u.currentHp ?? u.maxHp ?? 5;
-          u.currentHp = Math.max(0, Math.round((hpBefore - dmg) * 10) / 10);
+          const wildfireBonus = (p.team === "ash" && gs?.factionPassives?.ash?.ascension?.wildfire) ? 0.5 : 0;
+          const totalDmg = dmg + wildfireBonus;
           if (helpers.applyDamage) {
-            helpers.applyDamage(u, dmg, { attacker: p });
+            helpers.applyDamage(u, totalDmg, { attacker: p });
+          } else {
+            const hpBefore = u.currentHp ?? u.maxHp ?? 5;
+            u.currentHp = Math.max(0, Math.round((hpBefore - totalDmg) * 10) / 10);
           }
           break;
         }
@@ -68,7 +71,7 @@ export const CinderSwarmAbility = {
     }
 
     if (hits > 0) {
-      const maxHp = p.maxHp ?? 6;
+      const maxHp = p.maxHp ?? 6.5;
       const totalHeal = hits * healPerHit;
       p.currentHp = Math.min(maxHp, Math.round(((p.currentHp ?? maxHp) + totalHeal) * 10) / 10);
     }

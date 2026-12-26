@@ -76,10 +76,14 @@ export function applyGameAction(state, type, data = {}, hooks = {}) {
       turnEnded = Logic.executeRelease(find(data.pieceId), state);
       break;
 
-    case 'DESPAWN':
-      Logic.despawnPiece(find(data.pieceId), state);
-      turnEnded = true;
+    case 'DESPAWN': {
+      const target = find(data.pieceId);
+      if (target && target.key === 'snowIceWisp') {
+        Logic.despawnPiece(target, state);
+        turnEnded = true;
+      }
       break;
+    }
 
     case 'TIMEOUT':
       Logic.endGame(data.team === 'snow' ? 'ash' : 'snow', state);

@@ -19,7 +19,7 @@ function teamScore(ctx, team) {
     }
   }
   const base = totalActive > 0 ? readyActive / totalActive : 0;
-  return clamp01(base + furnaceBonus);
+  return clamp01(base * 0.9 + furnaceBonus);
 }
 
 export function term(ctx) {

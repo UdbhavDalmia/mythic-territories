@@ -22,9 +22,10 @@ function getPieceAt(r, c, pieces = []) {
   return null;
 }
 
-function isDestinationBlocked(r, c, gs) {
+function isDestinationBlocked(r, c, gs, excludeId = null) {
   if (!inBounds(r, c)) return true;
-  if (getPieceAt(r, c, gs.pieces)) return true;
+  const occ = getPieceAt(r, c, gs.pieces);
+  if (occ && occ.id !== excludeId) return true;
   const voids = gs.voidSquares || [];
   for (let i = 0; i < voids.length; i++) {
     const v = voids[i];
@@ -40,7 +41,7 @@ function isDestinationBlocked(r, c, gs) {
     const w = walls[i];
     if (!w || (w.duration !== undefined && w.duration <= 0)) continue;
     if (w.type === "glacialArc" && Array.isArray(w.points)) {
-      for (let s = 0; s < w.points.length - 1; s++) {
+      for (let s = 0; s < w.points.length; s++) {
         const pt = w.points[s];
         if (pt && Math.hypot(pt.row - r, pt.col - c) < 0.65) return true;
       }

@@ -25,6 +25,7 @@ const MAX_ROLLOUT_PLIES = 240;
 const PROFILES = ['balanced', 'aggressor', 'turtle'];
 const TERMS = [
   'leaderPressure',
+  'leaderDanger',
   'materialEHP',
   'abilityReadiness',
   'territory',

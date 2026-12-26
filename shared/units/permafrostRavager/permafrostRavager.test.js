@@ -26,8 +26,7 @@ describe('Permafrost Ravager Unit (snowPermafrostRavager)', () => {
     const enemy = { id: 'e1', key: 'ashAshTyrant', team: 'ash', row: 4, col: 4, def: 3, currentHp: 12, maxHp: 12 };
     const gs = {
       pieces: [ravager, enemy],
-      glacialWalls: [{ row: 4, col: 3 }],
-      obsidianPillars: [{ row: 4, col: 3.5 }]
+      glacialWalls: [{ row: 4, col: 3 }, { row: 4, col: 3.5, type: 'obsidianPillar' }]
     };
 
     PermafrostRavagerUnit.abilities.AvalancheCharge.effect(ravager, { r: 4, c: 5 }, gs);
@@ -35,7 +34,6 @@ describe('Permafrost Ravager Unit (snowPermafrostRavager)', () => {
     assert.equal(ravager.row, 4);
     assert.equal(ravager.col, 5);
     assert.equal(gs.glacialWalls.length, 0);
-    assert.equal(gs.obsidianPillars.length, 0);
     assert.equal(enemy.currentHp, 10);
     assert.notEqual(enemy.row, 4);
   });

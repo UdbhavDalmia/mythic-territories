@@ -64,7 +64,7 @@ export const ABILITY_MODELS = Object.freeze({
     damageMult: 0,
     flatDamage: REIGN_OF_FIRE_VALUES.damage, // 2
     hitsAllies: true,
-    allyDamage: 1,
+    allyDamage: REIGN_OF_FIRE_VALUES.allyDamage, // 0.5
     effectValue: 0.2,
     groundValue: 0.2
   },
@@ -236,7 +236,7 @@ export const ABILITY_MODELS = Object.freeze({
     summonWisp: true,
     wispCap: 2,
     wispEhp: 2 * (1 + 6) / 6, // 2.3333...
-    effectValue: 2 * (1 + 6) / 6
+    effectValue: 0
   },
   ShadowProjection: {
     shape: 'self',
@@ -250,7 +250,7 @@ export const ABILITY_MODELS = Object.freeze({
     radius: 0,
     damageMult: 0,
     hitsAllies: false,
-    effectValue: 1.5 // +1.5 def boost EHP value
+    effectValue: 1.0 // +1 def boost EHP value
   }
 });
 

@@ -107,7 +107,7 @@ export const ObsidianPillarAbility = {
       let existingIdx = -1;
       const shields = gs.shields;
       for (let i = 0; i < shields.length; i++) {
-        if (shields[i] && shields[i].pieceId === tp.id) { existingIdx = i; break; }
+        if (shields[i] && shields[i].pieceId === tp.id && shields[i].name === "ObsidianPillarShield") { existingIdx = i; break; }
       }
       if (existingIdx !== -1) {
         shields[existingIdx] = shieldData;

@@ -3,7 +3,7 @@ import * as C from './constants.js';
 
 // SECTION: SERIALIZABLE ARRAY FIELDS
 const ARRAY_FIELDS = [
-  'territoryTrails', 'voidSquares', 'elementalCores', 'fateLinks',
+  'territoryTrails', 'voidSquares', 'elementalCores', 'fateLinks', 'moltenTethers',
   'TheReapersTolls', 'reignOfFires', 'frostfallBlessings',
   'glacialFractureZones', 'blizzardStorms', 'spikeRains', 'wallPoints',
   'pendingCaptures', 'glacialWalls', 'markedPieces', 'unstableGrounds',
@@ -49,6 +49,7 @@ export function serializeGameStatePayload(gs, { maxEvents = 20 } = {}) {
     voidSquares: gs.voidSquares || [],
     elementalCores: gs.elementalCores || [],
     fateLinks: gs.fateLinks || [],
+    moltenTethers: gs.moltenTethers || [],
     TheReapersTolls: gs.TheReapersTolls || [],
     reignOfFires: gs.reignOfFires || [],
     frostfallBlessings: gs.frostfallBlessings || [],
@@ -159,6 +160,8 @@ export function rehydrateGameStateObject(state) {
     if (!piece?.key) continue;
     const definition = C.PIECE_TYPES[piece.key] || {};
     if (!piece.name) piece.name = definition.name || piece.key;
+    if (!piece.description && definition.description) piece.description = definition.description;
+    if (!piece.lore && definition.lore) piece.lore = definition.lore;
     if (piece.ability && definition.ability) {
       const abilityKey = piece.ability.key || definition.ability.key || definition.ability.name;
       piece.ability = {

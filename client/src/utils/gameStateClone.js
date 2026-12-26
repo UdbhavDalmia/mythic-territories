@@ -3,9 +3,10 @@ import { isRenderStateKey } from '@shared/stateCache.js';
 
 // SECTION: TIMER FORMATTING
 export function formatTime(seconds) {
-  if (seconds === undefined || seconds === null) return '10:00';
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
+  if (seconds === undefined || seconds === null || !Number.isFinite(seconds)) return '10:00';
+  const clamped = Math.max(0, Math.floor(seconds));
+  const mins = Math.floor(clamped / 60);
+  const secs = clamped % 60;
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
@@ -48,7 +49,7 @@ export function cloneGameState(gs) {
     const keysLen = keys.length;
     for (let i = 0; i < keysLen; i++) {
       const key = keys[i];
-      if (value === gs && typeof key === 'string' && isRenderStateKey(key)) continue;
+      if (value === gs && typeof key === 'string' && (isRenderStateKey(key) || key === 'images' || key === 'boardImgs')) continue;
       const descriptor = Object.getOwnPropertyDescriptor(value, key);
       if (!descriptor) continue;
       if ('value' in descriptor) descriptor.value = clone(descriptor.value);

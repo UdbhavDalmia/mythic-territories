@@ -20,7 +20,6 @@ export const drawBurningGroundBlock = Core.drawBurningGroundBlock;
 export const drawSnareTrapBlock = Core.drawSnareTrapBlock;
 export const drawMagmaShardsBlock = Core.drawMagmaShardsBlock;
 export const spawnCastAnimation = Core.spawnCastAnimation;
-export const clearCraterCache = Core.clearCraterCache;
 
 // SECTION: LAZY LOADER
 let unitEffectsModule = null;

@@ -36,7 +36,11 @@ function getDb() {
 }
 
 if (process.env.FIREBASE_SERVICE_ACCOUNT && !getApps().length) {
-  getDb();
+  try {
+    getDb();
+  } catch {
+    // Defer initialization error to request handler so module import never crashes
+  }
 }
 
 // SECTION: ROOM CONFIG
@@ -45,7 +49,7 @@ const INVITE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const VALID_CODE = /^(FROST|EMBER)-(?:\d{3}|[A-HJ-KM-NP-Z2-9]{4}-[A-HJ-KM-NP-Z2-9]{4})$/;
 const VALID_FACTIONS = new Set(['snow', 'ash']);
 const ALLOWED_ACTIONS = new Set([
-  'MOVE', 'ABILITY', 'HANDLE_CLICK', 'CANCEL_TARGETING',
+  'MOVE', 'ABILITY', 'HANDLE_CLICK', 'CANCEL_TARGETING', 'CANCEL_HIT_AND_RUN',
   'ASCENSION_CHOICE', 'CANCEL_ASCENSION', 'SACRIFICE', 'RELEASE',
   'DESPAWN', 'TIMEOUT'
 ]);
@@ -250,6 +254,7 @@ async function quickMatch(uid, input) {
   for (const candidate of candidates) {
     try {
       const joined = await joinRoom(uid, { ...input, roomId: candidate.id });
+      if (joined.room?.hostUid === uid && joined.isNew === false) continue;
       return { ...joined, matched: true, roomId: candidate.id };
     } catch (error) {
       if (!['resource-exhausted', 'failed-precondition', 'not-found'].includes(error.code)) throw error;
@@ -395,11 +400,16 @@ async function dispatchAction(uid, input) {
             break;
           }
           case 'MOVE': {
+            const matchedMove = E.getValidMoves(piece, state).find((move) => {
+              const row = move.row ?? move.r;
+              const col = move.col ?? move.c;
+              return Math.hypot(row - Number(data.r), col - Number(data.c)) < 0.75;
+            });
             const res = applyGameAction(state, 'MOVE', {
               pieceId: data.pieceId,
               r: Number(data.r),
               c: Number(data.c),
-              isHighway: !!data.isHighway
+              isHighway: Boolean(matchedMove?.isIcyHighway)
             });
             turnEnded = res.turnEnded;
             handledByShared = true;
@@ -421,8 +431,8 @@ async function dispatchAction(uid, input) {
             if (!isPieceAlive(piece) || piece.team !== player.team) {
               throw new HttpsError('permission-denied', 'Invalid caster.');
             }
-            if ((piece.stuck || 0) > 0 || piece.isRooted) {
-              throw new HttpsError('failed-precondition', 'This unit cannot use abilities while stuck or rooted.');
+            if ((piece.stuck || 0) > 0) {
+              throw new HttpsError('failed-precondition', 'This unit cannot use abilities while stuck.');
             }
             const ownedPrimary = piece.ability?.key || piece.ability?.name;
             const ownedSecondary = piece.secondaryAbilityKey || null;
@@ -437,8 +447,15 @@ async function dispatchAction(uid, input) {
             if (!isOwned || !C.ABILITIES[requestedKey]) {
               throw new HttpsError('permission-denied', 'Unit does not own this ability.');
             }
+            if ((piece.isRooted || (piece.rootedFor || 0) > 0) && requestedKey === 'AvalancheCharge') {
+              throw new HttpsError('failed-precondition', 'Cannot use movement abilities while Rooted.');
+            }
             const secondary = ownedSecondary && requestedKey === ownedSecondary;
-            const cooldown = secondary ? piece.secondaryAbilityCooldown || 0 : piece.ability?.cooldown || 0;
+            const cooldown = secondary
+              ? (piece.secondaryAbilityCooldown || 0)
+              : (ownedVeteran && requestedKey === ownedVeteran && piece.veteranAbility?.cooldown != null
+                ? piece.veteranAbility.cooldown
+                : (piece.ability?.cooldown || 0));
             if (cooldown > 0) throw new HttpsError('failed-precondition', 'Ability is on cooldown.');
 
             if (data.target) {
@@ -533,10 +550,10 @@ async function dispatchAction(uid, input) {
       pieceId: data.pieceId ?? null,
       r: data.r ?? null,
       c: data.c ?? null,
-      isHighway: !!data.isHighway,
+      isHighway: false,
       target: data.target || null,
-      abilityKey: data.abilityKey ?? null,
-      choice: data.choice ?? null,
+      abilityKey: typeof data.abilityKey === 'string' ? data.abilityKey.slice(0, 64) : null,
+      choice: typeof data.choice === 'string' ? data.choice.slice(0, 32) : null,
       senderUid: uid,
       senderId: player.id,
       moveIndex,

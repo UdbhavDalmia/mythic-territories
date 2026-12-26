@@ -259,10 +259,12 @@ export default function Notes({ navigateTo }) {
                   {upcomingPatch.title}
                 </h2>
               </div>
-              <button
-                className="text-xs font-semibold text-amber-400 hover:text-amber-300 transition-colors cursor-pointer shrink-0"
-                onClick={() => openVersion(upcomingPatch.version)}
-              >
+                <button
+                  type="button"
+                  className="text-xs font-semibold text-amber-400 hover:text-amber-300 transition-colors cursor-pointer shrink-0"
+                  onClick={() => openVersion(upcomingPatch.version)}
+                  aria-expanded={expandedVersions.has(upcomingPatch.version)}
+                >
                 {expandedVersions.has(upcomingPatch.version) ? 'Hide details' : 'View details'}
               </button>
             </div>
@@ -279,7 +281,7 @@ export default function Notes({ navigateTo }) {
         )}
 
         {/* Released Updates List: Minimal Line-Separated Entries */}
-        <section aria-labelledby="released-heading">
+        <section aria-label="Released updates">
           <div className="divide-y divide-slate-800">
             {releasedPatches.map((patch, index) => (
               <ReleaseCard
@@ -296,7 +298,7 @@ export default function Notes({ navigateTo }) {
         </section>
 
         {/* Historical Archive */}
-        <section className="mt-10 pt-8 border-t border-slate-800" aria-labelledby="archive-heading">
+        <section className="mt-10 pt-8 border-t border-slate-800" aria-label="Historical release archive">
           <div className="flex items-center justify-between">
             <span className="text-sm text-slate-300">Earlier releases</span>
             <button

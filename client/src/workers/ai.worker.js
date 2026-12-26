@@ -7,21 +7,34 @@
  *   out: { requestId, bestAction, info }
  */
 
-import { chooseAction } from '../../../shared/ai/bot.js';
+import { chooseAction, resetBotCache } from '../../../shared/ai/bot.js';
 import { legalActions } from '../../../shared/ai/engine.js';
 
 if (typeof self !== 'undefined') {
   self.onmessage = (event) => {
-    const { requestId, gameState, aiConfig } = event.data || {};
+    const { type, requestId, gameState, aiConfig } = event.data || {};
+    if (type === 'RESET') {
+      if (typeof resetBotCache === 'function') resetBotCache();
+      self.postMessage({ requestId, ok: true });
+      return;
+    }
+    if (!gameState || !Array.isArray(gameState.pieces)) {
+      self.postMessage({
+        requestId,
+        bestAction: null,
+        info: { ms: 0, iterations: 0, note: 'invalid-state' }
+      });
+      return;
+    }
     const cfg = aiConfig || {};
     try {
       const { action, info } = chooseAction(gameState, {
         level: cfg.level || 'normal',
         personality: cfg.personality || 'balanced',
-        timeMs: typeof cfg.timeMs === 'number' ? cfg.timeMs : 1500,
+        timeMs: typeof cfg.timeMs === 'number' ? cfg.timeMs : undefined,
         seed: typeof cfg.seed === 'number' ? cfg.seed : (requestId || 1),
         history: Array.isArray(cfg.history) ? cfg.history : undefined,
-        reuseTree: true
+        reuseTree: Boolean(cfg.reuseTree)
       });
       self.postMessage({ requestId, bestAction: action, info });
     } catch (err) {
@@ -33,11 +46,19 @@ if (typeof self !== 'undefined') {
       } catch {
         fallback = null;
       }
-      self.postMessage({
-        requestId,
-        bestAction: fallback,
-        info: { ms: 0, iterations: 0, note: `error-fallback: ${err?.message || 'unknown'}` }
-      });
+      try {
+        self.postMessage({
+          requestId,
+          bestAction: fallback,
+          info: { ms: 0, iterations: 0, note: `error-fallback: ${err?.message || 'unknown'}` }
+        });
+      } catch {
+        self.postMessage({
+          requestId,
+          bestAction: null,
+          info: { ms: 0, iterations: 0, note: 'error-fallback-uncloneable' }
+        });
+      }
     }
   };
 }

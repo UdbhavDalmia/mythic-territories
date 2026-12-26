@@ -38,29 +38,14 @@ function collectRealPositions(count, seed = 42) {
       const acts = legalActions(gs);
       if (!acts || acts.length === 0) break;
       const pick = acts[Math.floor(rng() * acts.length)];
-      const next = applyAction(gs, pick);
-      if (!next) break;
-      // Clone only what we need by continuing with next.
+      const before = JSON.stringify(snapBoard(gs));
+      const res = applyAction(gs, pick);
+      if (!res) break;
       if (ply < 39 && positions.length < count) {
-        const s1 = JSON.stringify(snapBoard(gs));
-        const s2 = JSON.stringify(snapBoard(next));
-        if (s1 === s2 && gs.currentTurn === next.currentTurn) break;
-        positions.push(next);
+        const after = JSON.stringify(snapBoard(gs));
+        if (before === after && !res.turnEnded) break;
       }
-      if (next.gameOver) break;
-      // Replace reference for next ply
-      if (positions.length >= count) break;
-      gs.pieces = next.pieces;
-      gs.currentTurn = next.currentTurn;
-      gs.turnCount = next.turnCount;
-      gs.snowTerritory = next.snowTerritory;
-      gs.ashTerritory = next.ashTerritory;
-      gs.shrineIsOverloaded = next.shrineIsOverloaded;
-      gs.trappedPiece = next.trappedPiece;
-      gs.factionPassives = next.factionPassives;
-      gs.debuffs = next.debuffs;
-      gs.temporaryBoosts = next.temporaryBoosts;
-      gs.shields = next.shields;
+      if (res.gameOver || gs.gameOver) break;
     }
     if (gameIdx > 200) break;
   }

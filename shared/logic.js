@@ -21,6 +21,7 @@ import {
 import { UNIT_REGISTRY, isUnitInvulnerable, handleUnitLethalBlow, handleUnitDeath } from "./units/registry.js";
 import { executeGlacialFracture } from "./units/glacialMage/index.js";
 import { executeGlacialWallPlacement } from "./units/iceWeaver/ability.js";
+import { COUNTER_STANCE_VALUES } from "./units/glacierMonk/ability.js";
 import { nextRandom, applyDebuffToPiece } from "./combatHelpers.js";
 
 // SECTION: EXPORTS
@@ -210,33 +211,35 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
   }
 
   if (gs.fateLinks) {
-    const link = gs.fateLinks.find(fl => fl.targetId === capturedPiece.id);
-    if (link) {
+    const matchingLinks = gs.fateLinks.filter(fl => fl.targetId === capturedPiece.id);
+    if (matchingLinks.length > 0) {
       const pieceMap = new Map((gs.pieces || []).filter(Boolean).map(p => [p.id, p]));
-      const casterId = link.casterId ?? link.sourceId;
-      const soulLinker = pieceMap.get(casterId);
-      if (soulLinker && (soulLinker.currentHp === undefined || soulLinker.currentHp > 0)) {
-        const maxHp = soulLinker.maxHp || C.PIECE_TYPES[soulLinker.key]?.stats?.hp || 9;
-        const healAmt = (soulLinker.isVeteran || soulLinker.isVeteranSoulAnchor) ? 3 : 2;
-        const missingHp = maxHp - soulLinker.currentHp;
-        if (missingHp >= healAmt) {
-          soulLinker.currentHp = Math.min(maxHp, soulLinker.currentHp + healAmt);
-          flash(`Cold Snap! Soul Linker healed for ${healAmt} HP.`, soulLinker.team, gs);
-        } else {
-          if (missingHp > 0) {
-            soulLinker.currentHp = maxHp;
+      for (const link of matchingLinks) {
+        const casterId = link.casterId ?? link.sourceId;
+        const soulLinker = pieceMap.get(casterId);
+        if (soulLinker && (soulLinker.currentHp === undefined || soulLinker.currentHp > 0)) {
+          const maxHp = soulLinker.maxHp || C.PIECE_TYPES[soulLinker.key]?.stats?.hp || 9;
+          const healAmt = (soulLinker.isVeteran || soulLinker.isVeteranSoulAnchor) ? 3 : 2;
+          const missingHp = maxHp - soulLinker.currentHp;
+          if (missingHp >= healAmt) {
+            soulLinker.currentHp = Math.min(maxHp, soulLinker.currentHp + healAmt);
+            flash(`Cold Snap! Soul Linker healed for ${healAmt} HP.`, soulLinker.team, gs);
+          } else {
+            if (missingHp > 0) {
+              soulLinker.currentHp = maxHp;
+            }
+            gs.shields = gs.shields || [];
+            gs.shields.push({ pieceId: soulLinker.id, hp: 1, maxHp: 1, duration: 999, permanent: true, name: 'FrostShield' });
+            flash(`Cold Snap! Frost Shield formed on Soul Linker.`, soulLinker.team, gs);
           }
-          gs.shields = gs.shields || [];
-          gs.shields.push({ pieceId: soulLinker.id, duration: 999, name: 'FrostShield' });
-          flash(`Cold Snap! Frost Shield formed on Soul Linker.`, soulLinker.team, gs);
+          emit(gs, {
+            type: "ANIMATION",
+            name: "ColdSnap",
+            pieceId: soulLinker.id,
+            r: soulLinker.row,
+            c: soulLinker.col
+          });
         }
-        emit(gs, {
-          type: "ANIMATION",
-          name: "ColdSnap",
-          pieceId: soulLinker.id,
-          r: soulLinker.row,
-          c: soulLinker.col
-        });
       }
     }
     gs.fateLinks = gs.fateLinks.filter(
@@ -256,12 +259,40 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
       const partnerId = mt.unitAId === capturedPiece.id ? mt.unitBId : mt.unitAId;
       const partner = pieceMap.get(partnerId);
       if (partner && (partner.currentHp === undefined || partner.currentHp > 0) && partner.team !== mt.team) {
-        applyAbilityDamage(partner, 2.0, gs, { bypassShields: false, noTetherEcho: true });
-        partner.rootedFor = Math.max(partner.rootedFor || 0, 1);
-        partner.isRooted = true;
+        applyAbilityDamage(partner, 2.0, gs, { bypassShields: true, noTetherEcho: true });
+        applyDebuffToPiece(partner, mt.team, { type: "root", duration: 1 }, gs);
         flash(`Chain Snap! ${C.PIECE_TYPES[partner.key]?.name || 'Unit'} takes 2.0 damage and is Rooted!`, mt.team, gs);
       }
     }
+  }
+
+  // Clean up Glacier Monk Counter-Stance tracking if killed while stanced
+  if (Array.isArray(gs.counterStances) && gs.counterStances.length > 0) {
+    gs.counterStances = gs.counterStances.filter((cs) => cs && cs.pieceId !== capturedPiece.id);
+  }
+
+  // Ash Ascension: Volatile Ash (melee attacker takes 1.0 unavoidable damage on Ash death)
+  if (
+    capturedPiece.team === "ash" &&
+    attacker &&
+    attacker.team !== "ash" &&
+    !C.isRangedAttacker(attacker) &&
+    gs.factionPassives?.ash?.ascension?.volatileAsh &&
+    (attacker.currentHp === undefined || attacker.currentHp > 0)
+  ) {
+    applyAbilityDamage(attacker, 1.0, gs, { bypassShields: true });
+    flash(`Volatile Ash! ${C.PIECE_TYPES[attacker.key]?.name || 'Attacker'} takes 1.0 unavoidable damage!`, "ash", gs);
+  }
+
+  // Ash Ascension: Siphoning Embers (heal 0.5 HP on kill)
+  if (
+    attacker &&
+    attacker.team === "ash" &&
+    gs.factionPassives?.ash?.ascension?.siphoningEmbers &&
+    (attacker.currentHp === undefined || attacker.currentHp > 0)
+  ) {
+    const maxHp = attacker.maxHp ?? C.PIECE_TYPES[attacker.key]?.stats?.hp ?? 6;
+    attacker.currentHp = Math.min(maxHp, Math.round(((attacker.currentHp ?? maxHp) + 0.5) * 10) / 10);
   }
 
   handleUnitDeath(capturedPiece, attacker, gs, {
@@ -274,13 +305,12 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
   if (capturedPiece.key === "ashAshClone") {
     const owner = (gs.pieces || []).find((p) => p && p.id === capturedPiece.cloneOwnerId);
     if (owner?.ability?.key === "ShadowProjection") {
-      owner.ability.cooldown = 4;
+      owner.ability.cooldown = Math.max(owner.ability.cooldown || 0, 4);
     }
     if (attacker && attacker.team !== capturedPiece.team && (attacker.currentHp === undefined || attacker.currentHp > 0)) {
       const burnDmg = capturedPiece.backfireDamage ?? 1.0;
-      applyAbilityDamage(attacker, burnDmg, gs, { bypassShields: false });
-      attacker.rootedFor = Math.max(attacker.rootedFor || 0, 1);
-      attacker.isRooted = true;
+      applyAbilityDamage(attacker, burnDmg, gs, { bypassShields: true });
+      applyDebuffToPiece(attacker, capturedPiece.team, { type: "root", duration: 1 }, gs);
       flash(`Backfire! ${C.PIECE_TYPES[attacker.key]?.name || 'Enemy'} is Rooted and takes ${burnDmg} burn damage!`, capturedPiece.team, gs);
     }
   }
@@ -362,14 +392,16 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
 // SECTION: ABILITY ACTIVATION
 export function activateAbility(piece, unleashCostOrKey = 0, gs = gameState) {
   if (!piece) return false;
-  if ((piece.stuck || 0) > 0 || (piece.rootedFor ?? 0) > 0 || (piece.isRooted && piece.rootedFor === undefined)) {
+  if ((piece.stuck || 0) > 0) {
     flash(
-      "This unit cannot use abilities while stuck or rooted.",
+      "This unit cannot use abilities while stuck.",
       piece.team,
       gs
     );
     return false;
   }
+  const MOVEMENT_ABILITIES = new Set(["AvalancheCharge"]);
+  const isPieceRooted = (piece.rootedFor ?? 0) > 0 || (piece.isRooted && piece.rootedFor === undefined);
   let abilityKeyToUse;
 
   if (typeof unleashCostOrKey === "string" && C.ABILITIES[unleashCostOrKey]) {
@@ -408,6 +440,11 @@ export function activateAbility(piece, unleashCostOrKey = 0, gs = gameState) {
 
   const ability = C.ABILITIES[abilityKeyToUse];
   if (!ability) return false;
+
+  if (isPieceRooted && MOVEMENT_ABILITIES.has(abilityKeyToUse)) {
+    flash("Cannot use movement abilities while Rooted.", piece.team, gs);
+    return false;
+  }
 
   emit(gs, { type: "HIDE_ABILITY_PANEL" });
 
@@ -481,6 +518,9 @@ export function executeAbility(
     r: p.row,
     c: p.col
   }));
+  const hpBeforeAbility = gameStateLocal.factionPassives?.ash?.ascension?.sharedAgony && piece.team === 'ash'
+    ? new Map(gameStateLocal.pieces.filter(Boolean).map((p) => [p.id, p.currentHp]))
+    : null;
 
   const targetPiece = target ? C.getPieceAt(target.r, target.c, gameStateLocal.pieces) : null;
   let blocked = false;
@@ -559,13 +599,11 @@ export function executeAbility(
       emit(gameStateLocal, { type: "ANIMATION", name: "CounterStance", pieceId: piece.id, active: Boolean(piece.isCounterStance), r: piece.row, c: piece.col });
     }
     {
-      if (abilityKey === "FrostfallBlessing") {
+      if (abilityKey === "FrostfallBlessing" && target) {
         emit(gameStateLocal, { type: "ANIMATION", name: "FrostfallBlessing", pieceId: piece.id, targetR: target.r, targetC: target.c });
-      } else if (abilityKey === "ReignOfFire") {
+      } else if (abilityKey === "ReignOfFire" && target) {
         emit(gameStateLocal, { type: "ANIMATION", name: "ReignOfFire", pieceId: piece.id, targetR: target.r, targetC: target.c });
-      } else if (abilityKey === "DeathMeteor") {
-        emit(gameStateLocal, { type: "ANIMATION", name: "DeathMeteor", targetR: target.r, targetC: target.c });
-      } else if (abilityKey === "TheReapersToll") {
+      } else if (abilityKey === "TheReapersToll" && target) {
         emit(gameStateLocal, { type: "ANIMATION", name: "TheReapersToll", pieceId: piece.id, targetR: target.r, targetC: target.c });
       }
     }
@@ -603,6 +641,23 @@ export function executeAbility(
     consumeCore(piece, piece.row, piece.col, gameStateLocal);
   }
 
+  if (hpBeforeAbility) {
+    const debuffs = gameStateLocal.debuffs || [];
+    const pieces = gameStateLocal.pieces || [];
+    for (const enemy of pieces) {
+      if (!enemy || enemy.team === piece.team) continue;
+      const before = hpBeforeAbility.get(enemy.id);
+      if (typeof before !== 'number' || typeof enemy.currentHp !== 'number' || enemy.currentHp >= before) continue;
+      const isDebuffed = debuffs.some((d) => d && d.pieceId === enemy.id && (d.duration === undefined || d.duration > 0));
+      if (!isDebuffed) continue;
+      const adj = pieces.find((other) => other && other.id !== enemy.id && other.team !== piece.team && (other.currentHp === undefined || other.currentHp > 0) && Math.hypot(other.row - enemy.row, other.col - enemy.col) <= 1.55);
+      if (adj) {
+        applyAbilityDamage(adj, 0.5, gameStateLocal, { bypassShields: false });
+        break;
+      }
+    }
+  }
+
   resolveDeaths(gameStateLocal, piece);
   if (!isAiTurn) deselectPiece(gameStateLocal);
   checkTerritoryThresholds(gameStateLocal);
@@ -622,6 +677,7 @@ export function handleAbilityClick(row, col, gs = gameState) {
     return handleGlacialWall(row, col, gs);
 
   if (isState(GameState.ABILITY_TARGETING, gs)) {
+    if (!gs.abilityContext) return false;
     const { piece, abilityKey, step, target1 } = gs.abilityContext;
 
     const findClickedPiece = (r, c) =>
@@ -747,6 +803,7 @@ function handleGlacialWall(rawRow, rawCol, gs = gameState) {
 export function isTargetValid(piece, target, ability, gameStateLocal = gameState) {
   if (!target) return !ability?.requiresTargeting;
   const { r, c } = target;
+  if (!Number.isFinite(r) || !Number.isFinite(c) || r < 0 || r >= C.ROWS || c < 0 || c >= C.COLS) return false;
   const targetPiece = C.getPieceAt(r, c, gameStateLocal.pieces);
   let distance;
   if (ability.circularRange) {
@@ -901,32 +958,13 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
       updatePiecePosition(piece, targetRow, targetCol, gs);
       piece.isTrapped = true;
       gs.trappedPiece = piece.id;
-      if (
-        ashbladeScoredKill &&
-        !gs.gameOver &&
-        (piece.currentHp === undefined || piece.currentHp > 0)
-      ) {
-        const maxDist = (piece.isVeteran || piece.isVeteranExecutionersMomentum) ? 3.0 : 2.0;
-        const prevPending = gs.pendingHitAndRun;
-        gs.pendingHitAndRun = { pieceId: piece.id, team: piece.team, maxDist };
-        const disengageMoves = getValidMoves(piece, gs);
-        if (disengageMoves.length > 0) {
-          gs.selectedPiece = piece;
-          setCurrentState(GameState.PIECE_SELECTED, gs);
-          emit(gs, { type: "SHOW_ABILITY_PANEL", pieceId: piece.id });
-          flash("Fade Into Ash: Select a highlighted empty square to disengage (or click Ashblade to stay).", "ash", gs);
-          return false;
-        }
-        gs.pendingHitAndRun = prevPending || null;
-      }
-
       actionTaken();
       return true;
     }
   }
 
   if (defender && defender.team !== piece.team) {
-    if (!isHighwayMove) {
+    if (!isHighwayMove && piece.key !== "ashSlagMortar") {
       const los = C.hasLineOfSight(piece.row, piece.col, defender.row, defender.col, gs, {
         ignoredPieceId: piece.id,
         targetPieceId: defender.id
@@ -1087,7 +1125,7 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
         if (piece.key === "ashAshblade") {
           ashbladeScoredKill = true;
           if (piece.isVeteran || piece.isVeteranExecutionersMomentum) {
-            const maxHp = piece.maxHp ?? 6;
+            const maxHp = piece.maxHp ?? 7;
             piece.currentHp = Math.min(maxHp, Math.round(((piece.currentHp ?? maxHp) + 1.5) * 10) / 10);
           }
         }
@@ -1142,6 +1180,7 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
       (gs.pieces || []).forEach((enemy) => {
         if (
           enemy &&
+          enemy.id !== defender.id &&
           enemy.team !== piece.team &&
           (enemy.currentHp === undefined || enemy.currentHp > 0) &&
           Math.hypot(enemy.row - targetRow, enemy.col - targetCol) <= 1.55
@@ -1152,7 +1191,53 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
       resolveDeaths(gs, piece);
     }
 
+    // Ash Ascension: Shrapnel Shells (ranged Ash units deal 0.5 splash to 1 adjacent enemy)
+    if (
+      piece.team === "ash" &&
+      C.isRangedAttacker(piece) &&
+      (piece.range ?? C.PIECE_TYPES[piece.key]?.stats?.range ?? 1) >= 2.5 &&
+      gs.factionPassives?.ash?.ascension?.shrapnelShells
+    ) {
+      const adj = (gs.pieces || []).find(
+        (e) =>
+          e &&
+          e.id !== defender.id &&
+          e.team !== piece.team &&
+          (e.currentHp === undefined || e.currentHp > 0) &&
+          Math.hypot(e.row - targetRow, e.col - targetCol) <= 1.55
+      );
+      if (adj) {
+        applyAbilityDamage(adj, 0.5, gs, { bypassShields: false });
+        resolveDeaths(gs, piece);
+      }
+    }
+
+    // Ash Ascension: Afterburn (Ash Tyrant & melee Ash allies gain +0.5 STR next attack after taking damage)
     const tookDamage = attackWasFatal || (typeof defender.currentHp === "number" && typeof defenderHpBefore === "number" && defender.currentHp < defenderHpBefore);
+    if (
+      tookDamage &&
+      defender.team === "ash" &&
+      gs.factionPassives?.ash?.ascension?.afterburn &&
+      (defender.currentHp === undefined || defender.currentHp > 0) &&
+      (defender.key === "ashAshTyrant" || !C.isRangedAttacker(defender))
+    ) {
+      gs.temporaryBoosts = gs.temporaryBoosts || [];
+      const hasAfterburn = gs.temporaryBoosts.some((b) => b && b.pieceId === defender.id && b.name === "AfterburnBoost");
+      if (!hasAfterburn) {
+        gs.temporaryBoosts.push({
+          pieceId: defender.id,
+          amount: 0.5,
+          duration: 2,
+          name: "AfterburnBoost"
+        });
+      }
+    }
+
+    // Consume AfterburnBoost after attacker swings
+    if (Array.isArray(gs.temporaryBoosts)) {
+      gs.temporaryBoosts = gs.temporaryBoosts.filter((b) => !(b && b.pieceId === piece.id && b.name === "AfterburnBoost"));
+    }
+
     const monkDistracted = defender.key === "snowGlacierMonk" && defender.isCounterStance &&
       typeof defender.row === "number" && typeof defender.col === "number" &&
       Array.isArray(gs?.pieces) &&
@@ -1162,11 +1247,12 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
     if (monkDistracted) {
       flash("Counter-Stance disrupted! An enemy within melee range broke Glacier Monk's focus.", "ash", gs);
     } else if (defender.key === "snowGlacierMonk" && defender.isCounterStance && (piece.currentHp === undefined || piece.currentHp > 0)) {
-      const reflectAmt = (defender.isVeteran || defender.isVeteranEnlightenedFocus) ? 2 : 1.5;
-      applyAbilityDamage(piece, reflectAmt, gs, { sourcePiece: defender });
+      const reflectAmt = (defender.isVeteran || defender.isVeteranEnlightenedFocus)
+        ? COUNTER_STANCE_VALUES.veteranReflectDamage
+        : COUNTER_STANCE_VALUES.reflectDamage;
+      applyAbilityDamage(piece, reflectAmt, gs);
       const rootTurns = piece.team === gs.currentTurn ? 2 : 1;
-      piece.isRooted = true;
-      piece.rootedFor = Math.max(piece.rootedFor || 0, rootTurns);
+      applyDebuffToPiece(piece, defender.team, { type: "root", duration: rootTurns }, gs);
       flash(`Counter-Stance! ${C.PIECE_TYPES[piece.key]?.name || "Attacker"} took ${reflectAmt} reflected damage & is Rooted!`, "snow", gs);
       emit(gs, {
         type: "ANIMATION",
@@ -1798,11 +1884,13 @@ export function executeRelease(piece, gs = gameState) {
     piece.team,
     gs
   );
-  piece.hp = Math.max(1, (piece.hp ?? 1) - 2);
+  piece.currentHp = Math.max(1, Math.round(((piece.currentHp ?? piece.maxHp ?? 5) - 2) * 10) / 10);
   piece.strength = Math.max(0.5, (piece.strength ?? 0.5) - 1);
   piece.isRooted = true;
   piece.rootedFor = 3;
   piece.isTrapped = false;
+  invalidateStatCache(gs);
+  markVoronoiDirty(gs);
   resetShrine(gs);
   deselectPiece(gs);
   return true;
@@ -1997,18 +2085,22 @@ function startOfTurnUpkeep(team, gs = gameState) {
     }
     const stepR = p.row + Math.sign(nearest.row - p.row);
     const stepC = p.col + Math.sign(nearest.col - p.col);
-    const rows = gs.boardRows || 10;
-    const cols = gs.boardCols || 10;
+    const rows = C.ROWS;
+    const cols = C.COLS;
     const occupied = gs.pieces.some(
       (u) => u && u.id !== p.id && Math.round(u.row) === stepR && Math.round(u.col) === stepC && (u.currentHp === undefined || u.currentHp > 0)
     );
-    if (stepR >= 0 && stepR < rows && stepC >= 0 && stepC < cols && !occupied) {
+    const blockedByVoid = (gs.voidSquares || []).some((v) => Math.round(v.row) === stepR && Math.round(v.col) === stepC);
+    const blockedByCrater = (gs.specialTerrains || []).some((t) => t && t.type === 'crater' && Math.round(t.row) === stepR && Math.round(t.col) === stepC);
+    const blockedByWall = (gs.glacialWalls || []).some((w) => w && (w.duration === undefined || w.duration > 0) && w.type !== 'glacialArc' && Math.round(w.row) === stepR && Math.round(w.col) === stepC);
+    if (stepR >= 0 && stepR < rows && stepC >= 0 && stepC < cols && !occupied && !blockedByVoid && !blockedByCrater && !blockedByWall) {
       updatePiecePosition(p, stepR, stepC, gs);
     }
     if (Math.hypot(nearest.row - p.row, nearest.col - p.col) <= 1.55) {
       const tagDmg = p.tagBurnDamage ?? 0.5;
       applyAbilityDamage(nearest, tagDmg, gs, { bypassShields: false });
       flash(`Ash Clone tags ${C.PIECE_TYPES[nearest.key]?.name || 'Enemy'} for ${tagDmg} burn damage!`, p.team, gs);
+      resolveDeaths(gs, p);
     }
   });
   if (expiredCloneIds.size > 0) {
@@ -2182,11 +2274,8 @@ function endOfTurnUpkeep(gs = gameState) {
       if (nearbyPriests.length > 0) {
         const hasVetPriest = nearbyPriests.some((sp) => sp.isVeteran || sp.isVeteranHeartOfTheInferno);
         const burnDmg = hasVetPriest ? 1.0 : 0.5;
-        if (typeof p.currentHp === "number") {
-          p.currentHp = Math.max(0, Math.round((p.currentHp - burnDmg) * 10) / 10);
-          markVoronoiDirty(gs);
-          if (p.currentHp <= 0) anyKilled = true;
-        }
+        const { actualDmg } = applyAbilityDamage(p, burnDmg, gs, { bypassShields: true });
+        if (actualDmg > 0 && typeof p.currentHp === "number" && p.currentHp <= 0) anyKilled = true;
         emit(gs, { type: "ANIMATION", name: "HeatWaveBurn", targetR: p.row, targetC: p.col, damage: burnDmg });
       }
     }
@@ -2255,6 +2344,8 @@ function endOfTurnUpkeep(gs = gameState) {
             age: 0
           });
         }
+        bumpBoardVersion(gs);
+        invalidateStatCache(gs);
         return false;
       }
       return true;
@@ -2309,25 +2400,24 @@ function endOfTurnUpkeep(gs = gameState) {
 
   if (gs.spikeRains) {
     gs.spikeRains = gs.spikeRains.filter((s) => {
-      if (gs.currentTurn === s.team) {
-        s.duration -= 1;
-        if (s.duration > 0) {
-          const creator = gs.pieces.find(c => c.id === s.creatorId) || { id: 'spike', team: s.team };
-          gs.pieces.forEach(p => {
-            if (C.cellIntersectsCircle(p.row, p.col, s.r, s.c, s.radius)) {
-              if (p.team !== s.team) {
-                const { actualDmg } = applyAbilityDamage(p, s.damage, gs);
-                if (creator.id !== 'spike' && actualDmg > 0) {
-                  creator.damageDealt = (creator.damageDealt || 0) + actualDmg;
-                  if (!creator.isVeteran && creator.damageDealt >= (creator.maxHp || 5)) creator.readyForVeteranPromotion = true;
-                }
-              } else {
-                p.currentHp = Math.min(p.maxHp || 5, Math.round((p.currentHp + s.heal) * 10) / 10);
+      s.duration -= 1;
+      if (s.duration > 0) {
+        const creator = gs.pieces.find(c => c.id === s.creatorId) || { id: 'spike', team: s.team };
+        gs.pieces.forEach(p => {
+          if (typeof p.currentHp === "number" && p.currentHp <= 0) return;
+          if (C.cellIntersectsCircle(p.row, p.col, s.r, s.c, s.radius)) {
+            if (p.team !== s.team) {
+              const { actualDmg } = applyAbilityDamage(p, s.damage, gs);
+              if (creator.id !== 'spike' && actualDmg > 0) {
+                creator.damageDealt = (creator.damageDealt || 0) + actualDmg;
+                if (!creator.isVeteran && creator.damageDealt >= (creator.maxHp || 5)) creator.readyForVeteranPromotion = true;
               }
+            } else {
+              p.currentHp = Math.min(p.maxHp || 5, Math.round((p.currentHp + s.heal) * 10) / 10);
             }
-          });
-          resolveDeaths(gs, creator);
-        }
+          }
+        });
+        resolveDeaths(gs, creator);
       }
       return s.duration > 0;
     });
@@ -2335,17 +2425,15 @@ function endOfTurnUpkeep(gs = gameState) {
 
   if (gs.glacialFractureZones) {
     gs.glacialFractureZones = gs.glacialFractureZones.filter((z) => {
-      if (gs.currentTurn === z.team) {
-        z.duration -= 1;
-        if (z.duration > 0) {
-          const creator = gs.pieces.find(c => c.id === z.creatorId) || { id: 'fracture', team: z.team, name: 'Glacial Fracture' };
-          gs.pieces.forEach((p) => {
-            if (p.team !== z.team && p.currentHp > 0 && Math.hypot(p.row - z.r, p.col - z.c) <= z.radius + 0.45) {
-              applyAbilityDamage(p, z.damage, gs);
-            }
-          });
-          resolveDeaths(gs, creator);
-        }
+      z.duration -= 1;
+      if (z.duration > 0) {
+        const creator = gs.pieces.find(c => c.id === z.creatorId) || { id: 'fracture', team: z.team, name: 'Glacial Fracture' };
+        gs.pieces.forEach((p) => {
+          if (p.team !== z.team && p.currentHp > 0 && Math.hypot(p.row - z.r, p.col - z.c) <= z.radius + 0.45) {
+            applyAbilityDamage(p, z.damage, gs);
+          }
+        });
+        resolveDeaths(gs, creator);
       }
       return z.duration > 0;
     });
@@ -2360,27 +2448,26 @@ function endOfTurnUpkeep(gs = gameState) {
 
   if (gs.frostfallBlessings) {
     gs.frostfallBlessings = gs.frostfallBlessings.filter((s) => {
-      if (gs.currentTurn === s.team) {
-        s.duration -= 1;
-        if (s.duration > 0) {
-          const creator = gs.pieces.find(c => c.id === s.creatorId) || { id: 'frost', team: s.team };
-          gs.pieces.forEach(p => {
-            if (C.cellIntersectsCircle(p.row, p.col, s.r, s.c, s.radius)) {
-              if (p.team !== s.team) {
-                const { actualDmg } = applyAbilityDamage(p, s.damage, gs);
-                if (creator.id !== 'frost' && actualDmg > 0) {
-                  creator.damageDealt = (creator.damageDealt || 0) + actualDmg;
-                  if (!creator.isVeteran && creator.damageDealt >= (creator.maxHp || 5)) creator.readyForVeteranPromotion = true;
-                }
-              } else {
-                if (!isLeader(p)) {
-                  p.currentHp = Math.min(p.maxHp || 5, Math.round((p.currentHp + s.heal) * 10) / 10);
-                }
+      s.duration -= 1;
+      if (s.duration > 0) {
+        const creator = gs.pieces.find(c => c.id === s.creatorId) || { id: 'frost', team: s.team };
+        gs.pieces.forEach(p => {
+          if (typeof p.currentHp === "number" && p.currentHp <= 0) return;
+          if (C.cellIntersectsCircle(p.row, p.col, s.r, s.c, s.radius)) {
+            if (p.team !== s.team) {
+              const { actualDmg } = applyAbilityDamage(p, s.damage, gs);
+              if (creator.id !== 'frost' && actualDmg > 0) {
+                creator.damageDealt = (creator.damageDealt || 0) + actualDmg;
+                if (!creator.isVeteran && creator.damageDealt >= (creator.maxHp || 5)) creator.readyForVeteranPromotion = true;
+              }
+            } else {
+              if (!isLeader(p)) {
+                p.currentHp = Math.min(p.maxHp || 5, Math.round((p.currentHp + s.heal) * 10) / 10);
               }
             }
-          });
-          resolveDeaths(gs, creator);
-        }
+          }
+        });
+        resolveDeaths(gs, creator);
       }
       return s.duration > 0;
     });
@@ -2388,20 +2475,22 @@ function endOfTurnUpkeep(gs = gameState) {
 
   if (gs.fateLinks) {
     gs.fateLinks = gs.fateLinks.filter((fl) => {
-      const sourcePiece = gs.pieces.find(p => p.id === fl.sourceId);
-      if (!sourcePiece?.team || gs.currentTurn === sourcePiece.team) {
-        fl.duration -= 1;
-      }
+      fl.duration -= 1;
       return fl.duration > 0;
+    });
+  }
+
+  if (Array.isArray(gs.moltenTethers) && gs.moltenTethers.length > 0) {
+    gs.moltenTethers = gs.moltenTethers.filter((mt) => {
+      if (!mt) return false;
+      mt.duration -= 1;
+      return mt.duration > 0;
     });
   }
 
   if (gs.TheReapersTolls) {
     gs.TheReapersTolls = gs.TheReapersTolls.filter((mg) => {
-      const harvester = gs.pieces.find(p => p.id === mg.harvesterId);
-      if (!harvester?.team || gs.currentTurn === harvester.team) {
-        mg.duration -= 1;
-      }
+      mg.duration -= 1;
       if (mg.duration <= 0) {
         const target = gs.pieces.find(p => p.id === mg.targetId);
         const harvester2 = gs.pieces.find(p => p.id === mg.harvesterId);
@@ -2413,8 +2502,10 @@ function endOfTurnUpkeep(gs = gameState) {
           harvester2.def = Math.max(0, (harvester2.def || 0) - (mg.defStolen || 0));
           harvester2.agility = Math.max(0.1, (harvester2.agility || 1) - (mg.agiStolen || 0));
         }
+        invalidateStatCache(gs);
+        markVoronoiDirty(gs);
         const shatterChance = (harvester2?.isVeteran || harvester2?.isVeteranRelentlessHarvest) ? 0.4 : 0.3;
-        if (target && nextRandom(gs) < shatterChance) {
+        if (target && (typeof target.currentHp !== "number" || target.currentHp > 0) && nextRandom(gs) < shatterChance) {
           applyAbilityDamage(target, 1, gs, { bypassShields: true });
           flash(`AshesToAshes! ${C.PIECE_TYPES[target.key]?.name || 'Unit'} shatters for 1 damage!`, 'ash', gs);
           emit(gs, { type: "ANIMATION", name: "AshesToAshesDamage", pieceId: target.id, r: target.row, c: target.col });
@@ -2433,10 +2524,7 @@ function endOfTurnUpkeep(gs = gameState) {
       if (!st) return false;
       const caster = gs.pieces.find((p) => p.id === st.casterId);
       const target = gs.pieces.find((p) => p.id === st.targetId);
-      const ownerTeam = st.ownerTeam || caster?.team || "snow";
-      if (gs.currentTurn === ownerTeam) {
-        st.duration = (st.duration || 0) - 1;
-      }
+      st.duration = (st.duration || 0) - 1;
       if (!caster || caster.currentHp <= 0 || st.duration <= 0) {
         if (target && (target.currentHp === undefined || target.currentHp > 0)) {
           const restoreAmt = st.targetLoss ?? st.amount ?? 0.5;
@@ -2446,6 +2534,8 @@ function endOfTurnUpkeep(gs = gameState) {
           const loseAmt = st.casterGain ?? st.amount ?? 0.5;
           caster.strength = Math.max(0.5, Math.round(((caster.strength ?? 2.5) - loseAmt) * 10) / 10);
         }
+        invalidateStatCache(gs);
+        markVoronoiDirty(gs);
         return false;
       }
       return true;
@@ -2549,6 +2639,17 @@ export function initGame(gs = gameState) {
   gs.glacialWalls = [];
   gs.fateLinks = [];
   gs.moltenTethers = [];
+  gs.TheReapersTolls = [];
+  gs.reignOfFires = [];
+  gs.spikeRains = [];
+  gs.wallPoints = [];
+  gs.pendingCaptures = [];
+  gs.shatterstrikeSteals = [];
+  gs.counterStances = [];
+  gs.pendingHitAndRun = null;
+  gs.invalidAbilityAttempts = 0;
+  gs.lastMoveIndicator = null;
+  gs.movePulses = [];
   gs.markedPieces = [];
   gs.unstableGrounds = [];
   gs.specialTerrains = [];

@@ -65,22 +65,67 @@ export function cloneStateForSimulation(gameState, { cloneAll = true } = {}) {
     base[key] = gameState[key];
   }
 
-  const pieces = (gameState.pieces || []).map(p => ({
+  const pieces = (gameState.pieces || []).map(p => (p ? {
     ...p,
-    ability: p.ability ? { ...p.ability } : undefined
-  }));
+    ability: p.ability ? { ...p.ability } : undefined,
+    veteranAbility: p.veteranAbility ? { ...p.veteranAbility } : undefined
+  } : p));
   base.pieces = pieces;
   base.quiet = true;
   base.events = [];
 
   if (!cloneAll) return base;
 
-  const pieceMap = new Map(pieces.map(p => [p.id, p]));
+  const pieceMap = new Map(pieces.filter(Boolean).map(p => [p.id, p]));
 
   base.snowTerritory = gameState.snowTerritory ? new Set(gameState.snowTerritory) : new Set();
   base.ashTerritory = gameState.ashTerritory ? new Set(gameState.ashTerritory) : new Set();
   base.specialTerrains = gameState.specialTerrains ? gameState.specialTerrains.map(t => ({ ...t })) : [];
-  base.glacialWalls = gameState.glacialWalls ? gameState.glacialWalls.map(w => ({ ...w })) : [];
+  base.glacialWalls = gameState.glacialWalls ? gameState.glacialWalls.map(w => (
+    w && Array.isArray(w.points) ? { ...w, points: w.points.map(pt => ({ ...pt })) } : { ...w }
+  )) : [];
+  base.fateLinks = gameState.fateLinks ? gameState.fateLinks.map(f => ({ ...f })) : [];
+  base.moltenTethers = gameState.moltenTethers ? gameState.moltenTethers.map(m => ({ ...m })) : [];
+  base.TheReapersTolls = gameState.TheReapersTolls ? gameState.TheReapersTolls.map(r => ({ ...r })) : [];
+  base.reignOfFires = gameState.reignOfFires ? gameState.reignOfFires.map(r => ({ ...r })) : [];
+  base.frostfallBlessings = gameState.frostfallBlessings ? gameState.frostfallBlessings.map(b => ({ ...b })) : [];
+  base.glacialFractureZones = gameState.glacialFractureZones ? gameState.glacialFractureZones.map(z => ({ ...z })) : [];
+  base.blizzardStorms = gameState.blizzardStorms ? gameState.blizzardStorms.map(s => ({ ...s })) : [];
+  base.spikeRains = gameState.spikeRains ? gameState.spikeRains.map(s => ({ ...s })) : [];
+  base.voidSquares = gameState.voidSquares ? gameState.voidSquares.map(v => ({ ...v })) : [];
+  base.voidScarSquares = gameState.voidScarSquares ? gameState.voidScarSquares.map(v => ({ ...v })) : [];
+  base.deathMeteors = gameState.deathMeteors ? gameState.deathMeteors.map(m => ({ ...m })) : [];
+  base.shatterstrikeSteals = gameState.shatterstrikeSteals ? gameState.shatterstrikeSteals.map(s => ({ ...s })) : [];
+  base.counterStances = gameState.counterStances ? gameState.counterStances.map(c => ({ ...c })) : [];
+  base.pendingCaptures = gameState.pendingCaptures ? gameState.pendingCaptures.map(c => ({ ...c })) : [];
+  base.wallPoints = gameState.wallPoints ? gameState.wallPoints.map(pt => ({ ...pt })) : [];
+  base.elementalCores = gameState.elementalCores ? gameState.elementalCores.map(e => ({ ...e })) : [];
+  base.territoryTrails = gameState.territoryTrails ? gameState.territoryTrails.slice() : [];
+  base.territoryCaptureTurn = gameState.territoryCaptureTurn ? { ...gameState.territoryCaptureTurn } : {};
+  base.ascensionHolders = gameState.ascensionHolders ? { ...gameState.ascensionHolders } : {};
+  base.pendingAscension = gameState.pendingAscension ? { ...gameState.pendingAscension } : null;
+  base.pendingHitAndRun = gameState.pendingHitAndRun ? { ...gameState.pendingHitAndRun } : null;
+  base.selectedPiece = gameState.selectedPiece?.id != null ? (pieceMap.get(gameState.selectedPiece.id) || null) : null;
+  base.abilityContext = gameState.abilityContext
+    ? {
+        ...gameState.abilityContext,
+        piece: gameState.abilityContext.piece?.id != null
+          ? (pieceMap.get(gameState.abilityContext.piece.id) || null)
+          : gameState.abilityContext.piece
+      }
+    : null;
+  if (gameState.factionPassives) {
+    base.factionPassives = {
+      snow: {
+        ascension: { ...(gameState.factionPassives.snow?.ascension || {}) },
+        territory: { ...(gameState.factionPassives.snow?.territory || {}) }
+      },
+      ash: {
+        ascension: { ...(gameState.factionPassives.ash?.ascension || {}) },
+        territory: { ...(gameState.factionPassives.ash?.territory || {}) }
+      }
+    };
+  }
   base.unstableGrounds = gameState.unstableGrounds ? gameState.unstableGrounds.map(g => {
     const creatorId = (typeof g.creator === 'object' && g.creator !== null) ? g.creator.id : g.creator;
     return {

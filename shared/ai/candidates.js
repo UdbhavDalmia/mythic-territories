@@ -287,7 +287,7 @@ function scoreAbility(gs, side, action, ctx) {
   const tc = data.target ? (data.target.c ?? data.target.col ?? cp.col) : cp.col;
   const isVet = Boolean(cp.isVeteran);
 
-  const wildfireBonus = (side === 'ash' && gs?.factionPassives?.ash?.ascension?.wildfire && (model.flatDamage || model.heatScaled)) ? 0.5 : 0;
+  const wildfireBonus = (side === 'ash' && gs?.factionPassives?.ash?.ascension?.wildfire && (model.flatDamage || model.heatScaled) && (abilityKey === 'FireStorm' || abilityKey === 'FurnaceBeam' || abilityKey === 'CinderSwarm')) ? 0.5 : 0;
 
   let hits = 0;
   let dmgFrac = 0;
@@ -473,7 +473,7 @@ function scoreAbility(gs, side, action, ctx) {
 
   // Protection value: injured allies within reach of target for blessings/shields.
   let allyProtection = 0;
-  if (hits === 0 && model.allyProtection) {
+  if (model.allyProtection) {
     const ourAlive = ctx.allies.length;
     for (let i = 0; i < ourAlive; i++) {
       const fr = ctx.allies[i];
@@ -498,7 +498,7 @@ function scoreAbility(gs, side, action, ctx) {
     let prox = 0;
     const enemies = ctx.enemies;
     for (let i = 0; i < enemies.length; i++) {
-      const d = dist(data.r ?? 0, data.c ?? 0, enemies[i].row, enemies[i].col);
+      const d = dist(tr, tc, enemies[i].row, enemies[i].col);
       if (d <= 3) prox += 1 - d / 3;
     }
     const allies = ctx.allies;
@@ -592,10 +592,12 @@ function scoreMove(gs, side, action, ctx) {
     let bestReply = 0;
     const pDef = ctx.effDef.get(p.id) || 0;
     const pHp = ctx.hpMap.get(p.id) || 1;
+    const replyR = C.isRangedAttacker(p) ? p.row : r;
+    const replyC = C.isRangedAttacker(p) ? p.col : c;
     for (let i = 0; i < ctx.enemies.length; i++) {
       const e = ctx.enemies[i];
       if (isFatal && e.id === defender.id) continue;
-      if (!ctx.canReach(e, r, c)) continue;
+      if (!ctx.canReach(e, replyR, replyC)) continue;
       const rDmg = Math.min(ctx.getDmg(e.id, p.id).dmg, pHp);
       const rEhp = rDmg * (pDef + 6) / 6 + (isLeaderPiece ? rDmg : 0);
       if (rEhp > bestReply) bestReply = rEhp;
@@ -734,8 +736,8 @@ export function candidates(gs, actions, opts = {}) {
     const trapped = (gs.pieces || []).find((p) => alive(p) && p.id === gs.trappedPiece && p.isTrapped);
     const out = [];
     if (trapped && trapped.team === side) {
-      const value = C.PIECE_VALUES[trapped.key] ?? 5;
-      const sacPrior = Math.min(0.9, Math.max(0.1, 0.5 + (10 - value) / 40));
+      const value = C.PIECE_VALUES[trapped.key] ?? 250;
+      const sacPrior = Math.min(0.9, Math.max(0.1, 1 - value / 750));
       const sac = list.find((a) => a.type === 'SACRIFICE');
       const rel = list.find((a) => a.type === 'RELEASE');
       if (sac) out.push({ action: sac, prior: sacPrior });

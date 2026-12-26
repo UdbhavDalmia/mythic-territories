@@ -44,6 +44,10 @@ const PERSONALITY_CPUCT_MULT = Object.freeze({
 // Single-slot per-worker subtree cache (used only when opts.reuseTree === true)
 let cachedTree = null;
 
+export function resetBotCache() {
+  cachedTree = null;
+}
+
 export function chooseAction(gs, opts = {}) {
   const t0 = nowMs();
   let rawActs;
@@ -96,17 +100,19 @@ export function chooseAction(gs, opts = {}) {
       prevTree: opts.reuseTree ? cachedTree : null,
       history: Array.isArray(opts.history) ? opts.history : undefined
     });
-    if (opts.reuseTree && res.tree) {
-      cachedTree = res.tree;
+    if (opts.reuseTree) {
+      cachedTree = res.tree || null;
     }
 
     let chosen = res.action;
-    // Optional seeded noise on Easy/Normal among top searched root children
+    // Optional seeded noise on Easy/Normal among well-visited top root children
     if (levelCfg.noise > 0 && Array.isArray(res.stats?.top) && res.stats.top.length > 1) {
+      const maxVisits = Math.max(1, ...res.stats.top.map((t) => t.visits || 0));
       let bestScore = -Infinity;
       for (let i = 0; i < res.stats.top.length; i++) {
         const entry = res.stats.top[i];
         if (!entry?.action || (entry.action.type === 'SWITCH_TURN' && nonSwitch.length > 0)) continue;
+        if ((entry.visits || 0) < maxVisits * 0.25) continue;
         const pen = entry.repetitionPenalty || 0;
         const noisy = (entry.value - pen) + (rng() * 2 - 1) * levelCfg.noise;
         if (noisy > bestScore) {

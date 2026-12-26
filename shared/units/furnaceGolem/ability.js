@@ -1,5 +1,5 @@
 // SECTION: IMPORTS
-import { getEffectiveDefenseSafe } from "../../combatHelpers.js";
+import { applyAbilityDamage, getEffectiveDefenseSafe } from "../../combatHelpers.js";
 
 // SECTION: FURNACE BEAM VALUES
 export const FURNACE_BEAM_VALUES = {
@@ -88,7 +88,8 @@ export const FurnaceBeamAbility = {
 
     const rows = gs?.boardRows || 10;
     const cols = gs?.boardCols || 10;
-    const rawDamage = FURNACE_BEAM_VALUES.baseDamage + FURNACE_BEAM_VALUES.heatScale * heat;
+    const wildfireBonus = (p.team === "ash" && gs?.factionPassives?.ash?.ascension?.wildfire) ? 0.5 : 0;
+    const rawDamage = FURNACE_BEAM_VALUES.baseDamage + FURNACE_BEAM_VALUES.heatScale * heat + wildfireBonus;
 
     const hitTargets = [];
     let r = p.row + dr;
@@ -104,8 +105,7 @@ export const FurnaceBeamAbility = {
         if (helpers.applyDamage) {
           helpers.applyDamage(enemy, dmg, { attacker: p });
         } else {
-          const hpBefore = enemy.currentHp ?? enemy.maxHp ?? 5;
-          enemy.currentHp = Math.max(0, Math.round((hpBefore - dmg) * 10) / 10);
+          applyAbilityDamage(enemy, dmg, gs);
         }
         hitTargets.push({ r, c, pieceId: enemy.id, damage: dmg });
       }
@@ -115,7 +115,7 @@ export const FurnaceBeamAbility = {
 
     const isVet = Boolean(p.isVeteran || p.isVeteranPressurizedCore);
     if (isVet) {
-      const maxHp = p.maxHp ?? 9;
+      const maxHp = p.maxHp ?? 10;
       const heal = FURNACE_BEAM_VALUES.veteranHealPerHeat * heat;
       p.currentHp = Math.min(maxHp, Math.round(((p.currentHp ?? maxHp) + heal) * 10) / 10);
     }

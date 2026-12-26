@@ -9,7 +9,7 @@ export default [
     ignores: ['node_modules/', 'dist/', 'client/dist/', 'coverage/'],
   },
   {
-    files: ['**/*.js', '**.jsx'],
+    files: ['**/*.js', '**/*.jsx', '**/*.mjs'],
     languageOptions: {
       ecmaVersion: 2024,
       sourceType: 'module',

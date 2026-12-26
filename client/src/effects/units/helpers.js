@@ -7,6 +7,8 @@ export function getPieceVisualState(p) {
   return {
     x: targetX,
     y: targetY,
+    offsetX: 0,
+    offsetY: 0,
     scale: 1.0,
     opacity: 1.0,
     id: p.id,

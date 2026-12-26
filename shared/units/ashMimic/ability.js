@@ -1,3 +1,6 @@
+// SECTION: IMPORTS
+import { bumpBoardVersion, invalidateStatCache, markVoronoiDirty } from "../../stateCache.js";
+
 // SECTION: SHADOW PROJECTION VALUES
 export const SHADOW_PROJECTION_VALUES = {
   cooldown: 4,
@@ -53,10 +56,11 @@ export const ShadowProjectionAbility = {
     clone.backfireDamage = backfireDamage;
     clone.tagBurnDamage = isVet ? SHADOW_PROJECTION_VALUES.veteranTagBurnDamage : SHADOW_PROJECTION_VALUES.tagBurnDamage;
 
-    if (!createPieceFn) {
-      gs.pieces = gs.pieces || [];
-      gs.pieces.push(clone);
-    }
+    gs.pieces = gs.pieces || [];
+    gs.pieces.push(clone);
+    bumpBoardVersion(gs);
+    invalidateStatCache(gs);
+    markVoronoiDirty(gs);
     return clone;
   }
 };

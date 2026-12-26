@@ -176,7 +176,7 @@ for (const [k, b] of [...pairsByKey.entries()].sort((a, b) => b[1].prod.length -
 console.log('\n=== LEGAL vs KEPT TARGETS PER ABILITY ===');
 console.log('Ability'.padEnd(22), 'Pos'.padStart(4), 'AvgLegal'.padStart(10), 'AvgKept'.padStart(10), 'Kept%'.padStart(8));
 for (const [k, v] of [...legalVsKept.entries()].sort((a, b) => b[1].legalSum - a[1].legalSum)) {
-  const keptPct = v.positions > 0 ? (v.keptSum > 0 ? Math.min(100, (v.keptSum / v.positions) * 100) : 0) : 0;
+  const keptPct = v.legalSum > 0 ? Math.min(100, (v.keptSum / v.legalSum) * 100) : 0;
   console.log(
     k.padEnd(22),
     String(v.positions).padStart(4),

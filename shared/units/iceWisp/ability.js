@@ -57,7 +57,7 @@ export function handleColdFarewellDeath(capturedPiece, attacker, gs, helpers = {
         });
         gs.debuffs.push({
           pieceId: p.id,
-          duration: 2,
+          duration: A_COLD_FAREWELL_VALUES.duration,
           amount: 0,
           name: "ColdFarewellControlLock"
         });
@@ -144,7 +144,7 @@ export const SummonIceWispAbility = {
     }
     if (wispCount >= 2) return;
 
-    const wisp = createPiece(t.r, t.c, "snowIceWisp", "snow");
+    const wisp = createPiece(t.r, t.c, "snowIceWisp", "snow", gs);
 
     let hasVeteranMage = false;
     for (let i = 0; i < pieces.length; i++) {
@@ -155,11 +155,7 @@ export const SummonIceWispAbility = {
       }
     }
     const hasWispEnhancement = Boolean(p.isVeteranWispEnhancement || hasVeteranMage);
-    const wispPower = Math.max(
-      gs.factionPassives?.snow?.ascension?.wispPower || 0,
-      hasWispEnhancement ? 1 : 0
-    );
-    wisp.strength = wispPower;
+    wisp.strength = hasWispEnhancement ? 1 : 0;
     if (hasWispEnhancement) {
       wisp.maxHp = (wisp.maxHp || 2) + 1;
       wisp.currentHp = wisp.maxHp;

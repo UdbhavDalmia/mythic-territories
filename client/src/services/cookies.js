@@ -33,7 +33,8 @@ export function setCookie(name, value, maxAgeSeconds = ONE_YEAR_SECONDS) {
 export function deleteCookie(name) {
   if (typeof document === 'undefined') return;
   try {
-    document.cookie = `${encodeURIComponent(name)}=; Max-Age=0; Path=/; SameSite=Lax`;
+    const secure = (typeof location !== 'undefined' && location.protocol === 'https:') ? '; Secure' : '';
+    document.cookie = `${encodeURIComponent(name)}=; Max-Age=0; Path=/; SameSite=Lax${secure}`;
   } catch {
     // Graceful no-op on restricted cookie contexts
   }

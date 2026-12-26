@@ -74,7 +74,6 @@ describe('Client services: realm identity and session persistence', () => {
     const second = roomCode.getOrCreatePlayerId();
     assert.equal(first, second);
     assert.match(first, /^p_[a-z0-9]+$/);
-    assert.match(window.name, /^mt_tab_/);
   });
 });
 

@@ -1,3 +1,6 @@
+// SECTION: IMPORTS
+import { invalidateStatCache } from "../../stateCache.js";
+
 // SECTION: COUNTER-STANCE VALUES
 export const COUNTER_STANCE_VALUES = {
   cooldown: 4,
@@ -23,7 +26,9 @@ export const CounterStanceAbility = {
       p.counterStanceTurns = 0;
       p.isSteadfast = Boolean(p.hasPermanentSteadfast);
       p.def = Math.max(0, Math.round(((p.def ?? 1.5) - COUNTER_STANCE_VALUES.defBoost) * 10) / 10);
-      p.range = 1.5;
+      p.range = p.preStanceRange ?? 1.5;
+      delete p.preStanceRange;
+      invalidateStatCache(gs);
       const counterStances = gs.counterStances;
       if (Array.isArray(counterStances)) {
         for (let i = counterStances.length - 1; i >= 0; i--) {
@@ -42,7 +47,9 @@ export const CounterStanceAbility = {
     p.counterStanceHit = false;
     p.isSteadfast = true;
     p.def = Math.round(((p.def ?? 1.5) + COUNTER_STANCE_VALUES.defBoost) * 10) / 10;
+    p.preStanceRange = p.range ?? 1.5;
     p.range = COUNTER_STANCE_VALUES.rangedAttackRange;
+    invalidateStatCache(gs);
 
     if (isVet) {
       const maxHp = p.maxHp ?? 6.5;

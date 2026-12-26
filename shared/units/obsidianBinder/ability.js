@@ -1,3 +1,7 @@
+// SECTION: IMPORTS
+import { applyDebuffToPiece } from "../../combatHelpers.js";
+import { bumpBoardVersion, invalidateStatCache, markVoronoiDirty } from "../../stateCache.js";
+
 // SECTION: MOLTEN TETHER VALUES
 export const MOLTEN_TETHER_VALUES = {
   cooldown: 5,
@@ -94,24 +98,24 @@ export const MoltenTetherAbility = {
       maxApart: MOLTEN_TETHER_VALUES.maxApart
     });
 
-    gs.debuffs = gs.debuffs || [];
-    gs.debuffs.push({
-      pieceId: target1.id,
+    applyDebuffToPiece(target1, p.team, {
+      type: "debuffEntry",
       name: "MoltenTetherAgi",
       amount: agiDebuff,
-      duration,
-      team: p.team
-    });
+      duration
+    }, gs);
     if (target2.id !== p.id) {
-      gs.debuffs.push({
-        pieceId: target2.id,
+      applyDebuffToPiece(target2, p.team, {
+        type: "debuffEntry",
         name: "MoltenTetherAgi",
         amount: agiDebuff,
-        duration,
-        team: p.team
-      });
+        duration
+      }, gs);
     }
 
+    bumpBoardVersion(gs);
+    invalidateStatCache(gs);
+    markVoronoiDirty(gs);
     return { unitAId: target1.id, unitBId: target2.id, duration, echoRatio, agiDebuff };
   }
 };

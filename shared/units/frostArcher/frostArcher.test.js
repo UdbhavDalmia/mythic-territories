@@ -25,8 +25,7 @@ describe('Frost Archer Unit (snowFrostArcher)', () => {
     const sf = { id: 'sf1', key: 'snowFrostArcher', team: 'snow', row: 4, col: 2, currentHp: 7, maxHp: 7 };
     const e1 = { id: 'e1', key: 'ashAshblade', team: 'ash', row: 4, col: 5, def: 1, currentHp: 6, maxHp: 6 };
     const e2 = { id: 'e2', key: 'ashMagmaShaper', team: 'ash', row: 5, col: 5, def: 2, currentHp: 7, maxHp: 7 };
-    const territory = Array.from({ length: 10 }, () => Array(10).fill(null));
-    const gs = { pieces: [sf, e1, e2], territory };
+    const gs = { pieces: [sf, e1, e2], snowTerritory: new Set(), ashTerritory: new Set() };
 
     FrostArcherUnit.abilities.FrostShower.effect(sf, { r: 4, c: 5 }, gs);
 
@@ -35,7 +34,7 @@ describe('Frost Archer Unit (snowFrostArcher)', () => {
     assert.equal(e2.currentHp, 5);
     assert.equal(e2.row, 5);
     assert.equal(e2.col, 5);
-    assert.equal(territory[4][5], 'snow');
+    assert.equal(gs.snowTerritory.has('4,5'), true);
   });
 
   // SECTION: ASCENSION TESTS

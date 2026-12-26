@@ -15,12 +15,18 @@ import { evaluate } from './evaluate.js';
 const nowMs = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
 
 export function boardSig(gs) {
-  let s = `${gs.currentTurn}|${gs.pendingAscension ? 1 : 0}|${gs.pendingHitAndRun ? 1 : 0}|${gs.gameOver ? 1 : 0}`;
+  let s = `${gs.currentTurn}|${gs.turnCount || 0}|${gs.pendingAscension ? `${gs.pendingAscension.team}:${gs.pendingAscension.sacrificedPieceId}` : 0}|${gs.pendingHitAndRun ? `${gs.pendingHitAndRun.pieceId}:${gs.pendingHitAndRun.maxDist}` : 0}|${gs.gameOver ? 1 : 0}|${gs.shrineIsOverloaded ? 1 : 0}:${gs.shrineChargeLevel || 0}:${gs.trappedPiece ?? ''}`;
   const pieces = gs.pieces || [];
   for (let i = 0; i < pieces.length; i++) {
     const p = pieces[i];
-    if (p) s += `;${p.id}:${p.row},${p.col},${p.currentHp}`;
+    if (p) s += `;${p.id}:${p.row},${p.col},${p.currentHp},${p.ability?.cooldown || 0},${p.secondaryAbilityCooldown || 0},${p.rootedFor || 0},${p.stuck || 0},${p.isVeteran ? 1 : 0},${p.isCounterStance ? 1 : 0},${p.heat || 0}`;
   }
+  if (gs.glacialWalls?.length) s += `|w:${gs.glacialWalls.length}`;
+  if (gs.shields?.length) s += `|s:${gs.shields.map((sh) => `${sh.pieceId}:${sh.hp ?? 1}`).join(',')}`;
+  if (gs.debuffs?.length) s += `|d:${gs.debuffs.length}`;
+  if (gs.temporaryBoosts?.length) s += `|b:${gs.temporaryBoosts.length}`;
+  if (gs.moltenTethers?.length) s += `|mt:${gs.moltenTethers.length}`;
+  if (gs.fateLinks?.length) s += `|fl:${gs.fateLinks.length}`;
   return s;
 }
 
@@ -97,10 +103,7 @@ function canThreatenWinInOne(gs, attackerTeam) {
     const reach = Math.max(range, agi) + 1.5;
     if (Math.hypot(p.row - defLeader.row, p.col - defLeader.col) <= reach) return true;
   }
-  // Check near-threshold territory win (within 6 cells)
-  const terr = attackerTeam === 'snow' ? gs.snowTerritory : gs.ashTerritory;
-  const tSize = terr && typeof terr.size === 'number' ? terr.size : 0;
-  if (tSize >= 39) return true;
+  // Fast reach pre-check (territory does not win the game)
   return false;
 }
 
@@ -113,8 +116,8 @@ function enemyHasWinInOne(gs, rootSide) {
   const oppActs = filterNonSwitch(legalActions(probe));
   for (let i = 0; i < oppActs.length; i++) {
     const a = oppActs[i];
-    // For MOVE actions, only simulate moves near the target Leader (unless territory is near win)
-    if (a.type === 'MOVE' && oppLeaderTarget && (opp === 'snow' ? (probe.snowTerritory?.size || 0) : (probe.ashTerritory?.size || 0)) < 39) {
+    // For MOVE actions, only simulate moves near the target Leader
+    if (a.type === 'MOVE' && oppLeaderTarget) {
       if (Math.hypot(a.data.r - oppLeaderTarget.row, a.data.c - oppLeaderTarget.col) > 1.2) continue;
     }
     const c = cloneForSearch(probe);
@@ -218,7 +221,10 @@ function expandOne(node, profile) {
   const item = ranked[node.expandedCount++];
   const nextState = cloneForSearch(node.state);
   try {
-    applyAction(nextState, item.action);
+    const res = applyAction(nextState, item.action);
+    if (!res || res.corrupt || (!res.applied && !res.turnEnded && !res.ascensionPending && !res.gameOver)) {
+      return null;
+    }
   } catch {
     return null;
   }
@@ -272,11 +278,10 @@ export function search(gs, opts = {}) {
   // Shortcut 1: win-in-one (guarded by fast reach/territory pre-check)
   const oppSide = rootSide === 'snow' ? 'ash' : 'snow';
   const oppLeader = findLeader(rootState, oppSide);
-  const nearTerrWin = (rootSide === 'snow' ? (rootState.snowTerritory?.size || 0) : (rootState.ashTerritory?.size || 0)) >= 39;
   if (canThreatenWinInOne(rootState, rootSide)) {
     for (let i = 0; i < legalNonSwitch.length; i++) {
       const a = legalNonSwitch[i];
-      if (a.type === 'MOVE' && oppLeader && !nearTerrWin) {
+      if (a.type === 'MOVE' && oppLeader) {
         if (Math.hypot(a.data.r - oppLeader.row, a.data.c - oppLeader.col) > 1.2) continue;
       }
       const c = cloneForSearch(rootState);
@@ -432,20 +437,15 @@ export function search(gs, opts = {}) {
   };
 
   const childAdjustedValue = (ch) => {
-    const raw = ch.visits > 0 ? (ch.side === root.side ? ch.valueSum / ch.visits : -ch.valueSum / ch.visits) : -Infinity;
+    const raw = ch.visits > 0 ? (ch.side === root.side ? ch.valueSum / ch.visits : -ch.valueSum / ch.visits) : -1;
     return raw - childPenalty(ch);
   };
 
-  // Strict weak order: when repetition history is active (and Leader not under
-  // threat), sort consistently by penalized value; otherwise by visits then value.
-  const usePenaltyOrder = hasHistory && !rootLeaderThreatened;
+  // Always sort primarily by visit count (avoiding 1-visit Q-value flukes),
+  // using repetition-penalized value as the tie-breaker.
   const rankedChildren = root.children
     .slice()
     .sort((a, b) => {
-      if (usePenaltyOrder) {
-        const diff = childAdjustedValue(b) - childAdjustedValue(a);
-        if (diff !== 0) return diff;
-      }
       if (b.visits !== a.visits) return b.visits - a.visits;
       return childAdjustedValue(b) - childAdjustedValue(a);
     });

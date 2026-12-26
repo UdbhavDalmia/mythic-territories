@@ -493,9 +493,9 @@ export default function Game({ navigateTo }) {
 
         E.updateBoardMap(gs);
 
-        // Process any new events from this update
+        // Process any new events from this update (key on moveIndex so heartbeats don't replay SFX/FX)
         if (gs.events && gs.events.length > 0) {
-          const eventsKey = JSON.stringify(gs.events) + '_' + (roomData.updatedAt || '');
+          const eventsKey = `${roomData.moveIndex ?? 0}_${JSON.stringify(gs.events)}`;
           if (lastProcessedEventsRef.current !== eventsKey) {
             lastProcessedEventsRef.current = eventsKey;
             processAnimationEvents(gs.events, gs);
@@ -1193,7 +1193,7 @@ export default function Game({ navigateTo }) {
         }
         break;
       case 'FireStorm':
-        soundEngine.playSfx('reignOfFire');
+        soundEngine.playSfx('ReignOfFire');
         if (Effects.spawnFireStormEffect) {
           Effects.spawnFireStormEffect(anim.targetR, anim.targetC, gs, anim.radius || 1.5);
         }
@@ -1412,6 +1412,7 @@ export default function Game({ navigateTo }) {
       const playerId = getOrCreatePlayerId();
       dispatchGameAction(roomId, playerId, actionType, data, roomMoveIndexRef.current).catch(err => {
         console.warn('Action dispatch failed:', err);
+        showFlash(err?.message || 'Action rejected by server.', 'neutral');
       });
     }
   };
@@ -1434,6 +1435,7 @@ export default function Game({ navigateTo }) {
     const startingNow = !gs.gameStarted;
     if (startingNow) {
       gs.gameStarted = true;
+      gs.playerTeam = myTeamRef.current || 'snow';
       gs.timers = { snow: 600, ash: 600 };
       const committed = cloneState(gs);
       gameStateRef.current = committed;

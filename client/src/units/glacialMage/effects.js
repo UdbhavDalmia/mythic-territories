@@ -220,7 +220,7 @@ export function drawGlacialFractureAnimations(ctx, gameState) {
     const shardsLen = anim.shards.length;
     for (let si2 = 0; si2 < shardsLen; si2++) {
       const sh = anim.shards[si2];
-      if (anim.ticks < sh.delay) return;
+      if (anim.ticks < sh.delay) continue;
       sh.x += sh.vx; sh.y += sh.vy; sh.vx *= 0.90; sh.vy *= 0.90; sh.rot += sh.vrot; sh.vrot *= 0.94;
       const r = sh.size;
       ctx.save();

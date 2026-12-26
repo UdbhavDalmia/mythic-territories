@@ -16,6 +16,35 @@ export const RENDER_STATE_KEYS = Object.freeze([
   'glacialFractureAnimations',
   'aColdFarewellAnimations',
   'deathMeteorAnimations',
+  'reapersTollAnimations',
+  'reignOfFireAnimations',
+  'frostArrowAnimations',
+  'frostShowerAnimations',
+  'guardianAnimations',
+  'chainOfDeathAnimations',
+  'glacialBoltAnimations',
+  'chiOrbAnimations',
+  'counterStanceAnimations',
+  'counterReflectAnimations',
+  'wallAnimations',
+  'iceShardsAnimations',
+  'wispAnimations',
+  'shatterstrikeAnimations',
+  'obsidianPillarAnimations',
+  'magmaBoltAnimations',
+  'avalancheChargeAnimations',
+  'fireOrbAnimations',
+  'fireStormAnimations',
+  'groundStompAnimations',
+  'ventAnimations',
+  'shieldBreakAnimations',
+  'shrineArcs',
+  'knownBlizzardStorms',
+  'dyingBlizzardStorms',
+  'screenshake',
+  'dyingPieces',
+  'movePulses',
+  'lastMoveIndicator',
   'flashEffects',
   'groundEffectParticles',
   'siphonParticles',
@@ -48,6 +77,35 @@ export function createRenderState() {
     glacialFractureAnimations: [],
     aColdFarewellAnimations: [],
     deathMeteorAnimations: [],
+    reapersTollAnimations: [],
+    reignOfFireAnimations: [],
+    frostArrowAnimations: [],
+    frostShowerAnimations: [],
+    guardianAnimations: [],
+    chainOfDeathAnimations: [],
+    glacialBoltAnimations: [],
+    chiOrbAnimations: [],
+    counterStanceAnimations: [],
+    counterReflectAnimations: [],
+    wallAnimations: [],
+    iceShardsAnimations: [],
+    wispAnimations: [],
+    shatterstrikeAnimations: [],
+    obsidianPillarAnimations: [],
+    magmaBoltAnimations: [],
+    avalancheChargeAnimations: [],
+    fireOrbAnimations: [],
+    fireStormAnimations: [],
+    groundStompAnimations: [],
+    ventAnimations: [],
+    shieldBreakAnimations: [],
+    shrineArcs: [],
+    knownBlizzardStorms: [],
+    dyingBlizzardStorms: [],
+    screenshake: null,
+    dyingPieces: [],
+    movePulses: [],
+    lastMoveIndicator: null,
     flashEffects: [],
     groundEffectParticles: [],
     siphonParticles: [],
@@ -174,7 +232,7 @@ export function computeStatSignature(gs) {
     h = (h * 31 + Math.round((p.def ?? 0) * 10)) | 0;
     h = (h * 31 + Math.round((p.agility ?? 0) * 100)) | 0;
     h = (h * 31 + Math.round((p.control ?? 0) * 100)) | 0;
-    h = (h * 31 + (p.stuck || 0) + (p.isTrapped ? 16 : 0) + (p.isRooted ? 32 : 0) + (p.isVeteran ? 64 : 0) + (p.innerChillActive ? 128 : 0) + (p.isCounterStance ? 256 : 0)) | 0;
+    h = (h * 31 + (p.stuck || 0) + (p.isTrapped ? 16 : 0) + (p.isRooted ? 32 : 0) + (p.isVeteran ? 64 : 0) + (p.innerChillActive ? 128 : 0) + (p.isCounterStance ? 256 : 0) + ((p.heat || 0) << 9) + ((p.coiledCharges || 0) << 12)) | 0;
     h = (h * 31 + Math.round(((p.shrineBoost || 0) + (p.anchorBoost || 0)) * 10)) | 0;
     h = (h * 31 + (p.charges || 0)) | 0;
   }
@@ -224,8 +282,12 @@ export function computeStatSignature(gs) {
   if (fp) {
     const snowA = fp.snow?.ascension;
     const ashA = fp.ash?.ascension;
-    if (snowA) h = (h * 31 + (snowA.GlacialSpread ? 1 : 0) + (snowA.HomeFieldAdvantage ? 2 : 0) + (snowA.TargetedWeakness ? 4 : 0)) | 0;
-    if (ashA) h = (h * 31 + (ashA.ruthlessPursuit ? 1 : 0) + (ashA.phantomVanguard ? 2 : 0) + (ashA.nightLunge ? 4 : 0) + (ashA.HomeFieldAdvantage ? 8 : 0) + (ashA.TargetedWeakness ? 16 : 0)) | 0;
+    if (snowA) {
+      h = (h * 31 + (snowA.GlacialSpread ? 1 : 0) + (snowA.HomeFieldAdvantage ? 2 : 0) + (snowA.TargetedWeakness ? 4 : 0) + ((snowA.BrittleImpact || snowA.brittleImpact) ? 8 : 0) + ((snowA.ShatteredGuard || snowA.shatteredGuard) ? 16 : 0)) | 0;
+    }
+    if (ashA) {
+      h = (h * 31 + (ashA.ruthlessPursuit ? 1 : 0) + (ashA.phantomVanguard ? 2 : 0) + (ashA.nightLunge ? 4 : 0) + (ashA.HomeFieldAdvantage ? 8 : 0) + (ashA.TargetedWeakness ? 16 : 0) + (ashA.wildfire ? 32 : 0) + (ashA.ironShackles ? 64 : 0) + (ashA.smokescreen ? 128 : 0) + (ashA.siegebreaker ? 256 : 0)) | 0;
+    }
     if (fp.snow?.territory?.IcyHighways) h = (h * 31 + 101) | 0;
     if (fp.ash?.territory?.ScorchedEarth) h = (h * 31 + 103) | 0;
   }
