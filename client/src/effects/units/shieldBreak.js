@@ -34,14 +34,15 @@ export function spawnShieldBreakEffect(r, c, faction, gameState) {
   });
 }
 
-export function drawShieldBreakAnimations(ctx, gameState) {
+export function drawShieldBreakAnimations(ctx, gameState, dt = 16.67) {
   if (!gameState || !gameState.shieldBreakAnimations) return;
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
 
   for (let i = gameState.shieldBreakAnimations.length - 1; i >= 0; i--) {
     const anim = gameState.shieldBreakAnimations[i];
-    anim.ticks++;
-    anim.ringRadius += 2.8;
-    anim.ringAlpha -= 0.045;
+    anim.ticks += dtScale;
+    anim.ringRadius += 2.8 * dtScale;
+    anim.ringAlpha -= 0.045 * dtScale;
 
     const isSnow = anim.faction === 'snow';
     const mainColor = isSnow ? '56, 189, 248' : '250, 204, 21';
@@ -64,12 +65,13 @@ export function drawShieldBreakAnimations(ctx, gameState) {
     let activeShards = 0;
     for (let s = 0; s < anim.shards.length; s++) {
       const sh = anim.shards[s];
-      sh.x += sh.vx;
-      sh.y += sh.vy;
-      sh.vx *= 0.94;
-      sh.vy *= 0.94;
-      sh.rotation += sh.rotSpeed;
-      sh.alpha -= 0.038;
+      sh.x += sh.vx * dtScale;
+      sh.y += sh.vy * dtScale;
+      const drag = Math.pow(0.94, dtScale);
+      sh.vx *= drag;
+      sh.vy *= drag;
+      sh.rotation += sh.rotSpeed * dtScale;
+      sh.alpha -= 0.038 * dtScale;
 
       if (sh.alpha > 0) {
         activeShards++;

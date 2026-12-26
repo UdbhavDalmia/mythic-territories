@@ -15,11 +15,12 @@ export function spawnAvalancheChargeEffect(sourceRow, sourceCol, targetRow, targ
 }
 
 // SECTION: DRAW AVALANCHE CHARGE ANIMATIONS
-export function drawAvalancheChargeAnimations(ctx, gameState) {
+export function drawAvalancheChargeAnimations(ctx, gameState, dt = 16.67) {
   if (!gameState?.avalancheChargeAnimations?.length) return;
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
   for (let i = gameState.avalancheChargeAnimations.length - 1; i >= 0; i--) {
     const anim = gameState.avalancheChargeAnimations[i];
-    anim.progress = Math.min(1, anim.progress + anim.speed);
+    anim.progress = Math.min(1, anim.progress + anim.speed * dtScale);
     const t = anim.progress;
     const chargeT = Math.min(1, t / 0.65);
     const easeT = chargeT < 0.5 ? 2 * chargeT * chargeT : 1 - Math.pow(-2 * chargeT + 2, 2) / 2;

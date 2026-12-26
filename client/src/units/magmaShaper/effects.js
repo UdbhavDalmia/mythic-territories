@@ -28,7 +28,8 @@ export function spawnObsidianPillarCastEffect(anim, gameState) {
 }
 
 // SECTION: DRAW OBSIDIAN PILLAR ANIMATIONS
-export function drawObsidianPillarAnimations(ctx, gameState) {
+export function drawObsidianPillarAnimations(ctx, gameState, dt = 16.67) {
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
   if (!gameState.obsidianPillarAnimations || gameState.obsidianPillarAnimations.length === 0) return;
   for (let i = gameState.obsidianPillarAnimations.length - 1; i >= 0; i--) {
     const anim = gameState.obsidianPillarAnimations[i];
@@ -60,7 +61,7 @@ export function drawObsidianPillarAnimations(ctx, gameState) {
     }
     for (let k = anim.shards.length - 1; k >= 0; k--) {
       const s = anim.shards[k];
-      s.x += s.vx; s.y += s.vy; s.vy += 0.22; s.rot += s.vrot; s.alpha -= 0.015;
+      s.x += s.vx * dtScale; s.y += s.vy * dtScale; s.vy += 0.22 * dtScale; s.rot += s.vrot * dtScale; s.alpha -= 0.015 * dtScale;
       if (s.alpha <= 0) { anim.shards.splice(k, 1); continue; }
       ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot);
       ctx.fillStyle = `rgba(45, 15, 75, ${s.alpha})`;
@@ -70,7 +71,7 @@ export function drawObsidianPillarAnimations(ctx, gameState) {
     }
     for (let k = anim.embers.length - 1; k >= 0; k--) {
       const em = anim.embers[k];
-      em.x += em.vx; em.y += em.vy; em.alpha -= 0.016;
+      em.x += em.vx * dtScale; em.y += em.vy * dtScale; em.alpha -= 0.016 * dtScale;
       if (em.alpha <= 0) { anim.embers.splice(k, 1); continue; }
       ctx.fillStyle = `rgba(249, 115, 22, ${em.alpha})`;
       ctx.shadowColor = 'rgba(239, 68, 68, 0.9)';
@@ -92,7 +93,8 @@ export function spawnMagmaBoltAttackEffect(sourceRow, sourceCol, targetRow, targ
 }
 
 // SECTION: DRAW MAGMA BOLT ANIMATIONS
-export function drawMagmaBoltAnimations(ctx, gameState) {
+export function drawMagmaBoltAnimations(ctx, gameState, dt = 16.67) {
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
   if (!gameState?.magmaBoltAnimations?.length) return;
   for (let i = gameState.magmaBoltAnimations.length - 1; i >= 0; i--) {
     const anim = gameState.magmaBoltAnimations[i];
@@ -106,7 +108,7 @@ export function drawMagmaBoltAnimations(ctx, gameState) {
         anim.trail.push({ x: anim.x + (Math.random() - 0.5) * 8, y: anim.y + (Math.random() - 0.5) * 8, size: Math.random() * 3.5 + 2, alpha: 0.9 });
         for (let tIdx = anim.trail.length - 1; tIdx >= 0; tIdx--) {
           const t = anim.trail[tIdx];
-          t.alpha -= 0.08;
+          t.alpha -= 0.08 * dtScale;
           if (t.alpha <= 0) { anim.trail.splice(tIdx, 1); continue; }
           ctx.fillStyle = `rgba(251, 146, 60, ${t.alpha})`;
           ctx.beginPath(); ctx.arc(t.x, t.y, t.size, 0, Math.PI * 2); ctx.fill();

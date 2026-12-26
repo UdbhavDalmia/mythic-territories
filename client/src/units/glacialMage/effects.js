@@ -67,7 +67,8 @@ export function spawnGlacialFractureEffect(row, col, gameState) {
 }
 
 // SECTION: DRAW GLACIAL FRACTURE ANIMATIONS
-export function drawGlacialFractureAnimations(ctx, gameState) {
+export function drawGlacialFractureAnimations(ctx, gameState, dt = 16.67) {
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
   if (!gameState.glacialFractureAnimations) return;
   for (let i = gameState.glacialFractureAnimations.length - 1; i >= 0; i--) {
     const anim = gameState.glacialFractureAnimations[i];
@@ -250,7 +251,7 @@ export function drawGlacialFractureAnimations(ctx, gameState) {
     const mistLen = anim.mist.length;
     for (let mi = 0; mi < mistLen; mi++) {
       const m = anim.mist[mi];
-      m.alpha = Math.max(0, m.alpha - 0.012);
+      m.alpha = Math.max(0, m.alpha - 0.012 * dtScale);
       if (m.alpha <= 0) continue;
       const mGrad = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.radius);
       mGrad.addColorStop(0, `rgba(186, 230, 253, ${m.alpha * 0.35})`);
@@ -275,7 +276,8 @@ export function spawnGlacialBoltAttackEffect(sourceRow, sourceCol, targetRow, ta
 }
 
 // SECTION: DRAW GLACIAL BOLT ANIMATIONS
-export function drawGlacialBoltAnimations(ctx, gameState) {
+export function drawGlacialBoltAnimations(ctx, gameState, dt = 16.67) {
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
   if (!gameState?.glacialBoltAnimations?.length) return;
   for (let i = gameState.glacialBoltAnimations.length - 1; i >= 0; i--) {
     const anim = gameState.glacialBoltAnimations[i];
@@ -289,7 +291,7 @@ export function drawGlacialBoltAnimations(ctx, gameState) {
         anim.trail.push({ x: anim.x + (Math.random() - 0.5) * 8, y: anim.y + (Math.random() - 0.5) * 8, size: Math.random() * 3.5 + 2, alpha: 0.9 });
         for (let tIdx = anim.trail.length - 1; tIdx >= 0; tIdx--) {
           const t = anim.trail[tIdx];
-          t.alpha -= 0.08;
+          t.alpha -= 0.08 * dtScale;
           if (t.alpha <= 0) { anim.trail.splice(tIdx, 1); continue; }
           ctx.fillStyle = `rgba(103, 232, 249, ${t.alpha})`;
           ctx.beginPath();
@@ -329,7 +331,7 @@ export function drawGlacialBoltAnimations(ctx, gameState) {
     } else {
       for (let k = anim.shards.length - 1; k >= 0; k--) {
         const s = anim.shards[k];
-        s.x += s.vx; s.y += s.vy; s.vx *= 0.9; s.vy *= 0.9; s.rot += s.vrot; s.alpha -= 0.06;
+        s.x += s.vx * dtScale; s.y += s.vy * dtScale; const drag = Math.pow(0.9, dtScale); s.vx *= drag; s.vy *= drag; s.rot += s.vrot * dtScale; s.alpha -= 0.06 * dtScale;
         if (s.alpha <= 0) { anim.shards.splice(k, 1); continue; }
         ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot);
         ctx.fillStyle = `rgba(186, 230, 253, ${s.alpha})`;

@@ -14,11 +14,12 @@ export function spawnVentEffect(row, col, team, gameState) {
   });
 }
 
-export function drawVentAnimations(ctx, gameState) {
+export function drawVentAnimations(ctx, gameState, dt = 16.67) {
   if (!ctx || !gameState?.ventAnimations) return;
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
   for (let i = gameState.ventAnimations.length - 1; i >= 0; i--) {
     const anim = gameState.ventAnimations[i];
-    anim.ticks++;
+    anim.ticks += dtScale;
 
     // Energy Pillar
     const alpha = Math.max(0, 1 - anim.ticks / 30);
@@ -37,7 +38,7 @@ export function drawVentAnimations(ctx, gameState) {
 
     for (let idx = anim.particles.length - 1; idx >= 0; idx--) {
       const p = anim.particles[idx];
-      p.y += p.vy; p.life -= 0.04;
+      p.y += p.vy * dtScale; p.life -= 0.04 * dtScale;
       if (p.life > 0) {
         ctx.fillStyle = `rgba(${anim.color}, ${p.life})`;
         ctx.beginPath(); ctx.arc(p.x, p.y, 2, 0, Math.PI * 2); ctx.fill();

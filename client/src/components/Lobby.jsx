@@ -2,9 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { soundEngine } from '@sounds';
 import LobbyHero from './lobby/LobbyHero.jsx';
 import LobbyFooter from './lobby/LobbyFooter.jsx';
-import ModeSelectModal from './lobby/ModeSelectModal.jsx';
-import MultiplayerModal from './lobby/MultiplayerModal.jsx';
-import FactionSelectionOverlay from './lobby/FactionSelectionOverlay.jsx';
+import LobbyModals from './lobby/LobbyModals.jsx';
 import { useLobbyMatchmaking } from '../hooks/useLobbyMatchmaking.js';
 import '@/styles/menu.css';
 import { triggerHaptic } from '../services/haptics.js';
@@ -849,79 +847,56 @@ export default function Lobby({ navigateTo, onWarm }) {
       />
       </div>
 
-      {/* ── MODALS ── */}
-      {(showModes || showMultiplayer) && (
-        <ModeSelectModal
-          showModes={showModes}
-          showMultiplayer={showMultiplayer}
-          modesOverlayRef={modesOverlayRef}
-          modeCardsRef={modeCardsRef}
-          modesBackRef={modesBackRef}
-          isTransitioningRef={isTransitioningRef}
-          handleCloseModes={handleCloseModes}
-          handleModesToMultiplayer={handleModesToMultiplayer}
-          loadMultiplayer={loadMultiplayer}
-          handleCardMouseMove={handleCardMouseMove}
-          handleCardMouseLeave={handleCardMouseLeave}
-          navigateTo={navigateTo}
-        />
-      )}
-
-      {(showMultiplayer || showModes) && (
-        <MultiplayerModal
-          showMultiplayer={showMultiplayer}
-          showModes={showModes}
-          mpOverlayRef={mpOverlayRef}
-          isTransitioningRef={isTransitioningRef}
-          handleCloseMp={handleCloseMp}
-          handleMpToModes={handleMpToModes}
-          handleQuickMatch={(...args) => {
-            soundEngine.playSfx('matchmaking');
-            return handleQuickMatch(...args);
-          }}
-          isMatching={isMatching}
-          handleCardMouseMove={handleCardMouseMove}
-          handleCardMouseLeave={handleCardMouseLeave}
-          mpCardsRef={mpCardsRef}
-          mpBackRef={mpBackRef}
-          mpPanel={mpPanel}
-          setMpPanel={setMpPanel}
-          hostIsPublic={hostIsPublic}
-          setHostIsPublic={setHostIsPublic}
-          hostAutoCode={hostAutoCode}
-          handleRerollCode={handleRerollCode}
-          handleHostRealm={handleHostRealm}
-          isHosting={isHosting}
-          roomCode={roomCode}
-          handleRoomCodeChange={handleRoomCodeChange}
-          handlePasteCode={handlePasteCode}
-          handleJoinSpecificRoom={handleJoinSpecificRoom}
-          openRooms={openRooms}
-        />
-      )}
-
-      {showFactionSelection && (
-        <FactionSelectionOverlay
-          showFactionSelection={showFactionSelection}
-          factionOverlayRef={factionOverlayRef}
-          currentRoomId={currentRoomId}
-          copiedLink={copiedLink}
-          handleCopyInviteLink={handleCopyInviteLink}
-          disbandCountdown={disbandCountdown}
-          playersList={playersList}
-          snowCardRef={snowCardRef}
-          ashCardRef={ashCardRef}
-          hoveredFaction={hoveredFaction}
-          setHoveredFaction={setHoveredFaction}
-          handleSelectFaction={handleSelectFaction}
-          factionBackRef={factionBackRef}
-          handleCancelFaction={handleCancelFaction}
-          currentMode={currentMode}
-          snowBtnState={snowBtnState}
-          ashBtnState={ashBtnState}
-        />
-      )}
-
+      <LobbyModals
+        showModes={showModes}
+        showMultiplayer={showMultiplayer}
+        showFactionSelection={showFactionSelection}
+        modesOverlayRef={modesOverlayRef}
+        modeCardsRef={modeCardsRef}
+        modesBackRef={modesBackRef}
+        isTransitioningRef={isTransitioningRef}
+        handleCloseModes={handleCloseModes}
+        handleModesToMultiplayer={handleModesToMultiplayer}
+        loadMultiplayer={loadMultiplayer}
+        handleCardMouseMove={handleCardMouseMove}
+        handleCardMouseLeave={handleCardMouseLeave}
+        navigateTo={navigateTo}
+        mpOverlayRef={mpOverlayRef}
+        handleCloseMp={handleCloseMp}
+        handleMpToModes={handleMpToModes}
+        handleQuickMatch={handleQuickMatch}
+        isMatching={isMatching}
+        mpCardsRef={mpCardsRef}
+        mpBackRef={mpBackRef}
+        mpPanel={mpPanel}
+        setMpPanel={setMpPanel}
+        hostIsPublic={hostIsPublic}
+        setHostIsPublic={setHostIsPublic}
+        hostAutoCode={hostAutoCode}
+        handleRerollCode={handleRerollCode}
+        handleHostRealm={handleHostRealm}
+        isHosting={isHosting}
+        roomCode={roomCode}
+        handleRoomCodeChange={handleRoomCodeChange}
+        handlePasteCode={handlePasteCode}
+        handleJoinSpecificRoom={handleJoinSpecificRoom}
+        openRooms={openRooms}
+        currentRoomId={currentRoomId}
+        copiedLink={copiedLink}
+        handleCopyInviteLink={handleCopyInviteLink}
+        disbandCountdown={disbandCountdown}
+        playersList={playersList}
+        snowCardRef={snowCardRef}
+        ashCardRef={ashCardRef}
+        hoveredFaction={hoveredFaction}
+        setHoveredFaction={setHoveredFaction}
+        handleSelectFaction={handleSelectFaction}
+        factionBackRef={factionBackRef}
+        handleCancelFaction={handleCancelFaction}
+        currentMode={currentMode}
+        snowBtnState={snowBtnState}
+        ashBtnState={ashBtnState}
+      />
     </div>
   );
 }

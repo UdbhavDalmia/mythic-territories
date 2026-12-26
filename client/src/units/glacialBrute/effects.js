@@ -33,11 +33,12 @@ export function spawnChainOfDeathEffect(sourceRow, sourceCol, targetRow, targetC
 }
 
 // SECTION: DRAW CHAIN OF DEATH ANIMATIONS
-export function drawChainOfDeathAnimations(ctx, gameState) {
+export function drawChainOfDeathAnimations(ctx, gameState, dt = 16.67) {
   if (!gameState?.chainOfDeathAnimations?.length) return;
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
   for (let i = gameState.chainOfDeathAnimations.length - 1; i >= 0; i--) {
     const anim = gameState.chainOfDeathAnimations[i];
-    anim.progress = Math.min(1, anim.progress + anim.speed);
+    anim.progress = Math.min(1, anim.progress + anim.speed * dtScale);
     const t = anim.progress;
     const alpha = t > 0.85 ? Math.max(0, (1 - t) / 0.15) : 1;
     const hookT = t < 0.4 ? t / 0.4 : 1 - (t - 0.4) / 0.6;

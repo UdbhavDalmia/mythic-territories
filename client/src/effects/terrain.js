@@ -2,15 +2,16 @@
 import * as C from '@shared/constants.js';
 
 // SECTION: GROUND EFFECT PARTICLES
-export function drawGroundEffectParticles(ctx, gameState) {
+export function drawGroundEffectParticles(ctx, gameState, dt = 16.67) {
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
   if (gameState?.groundEffectParticles?.length) {
     gameState.groundEffectParticles.length = 0;
   }
   return;
   for (let i = gameState.groundEffectParticles.length - 1; i >= 0; i--) {
     const p = gameState.groundEffectParticles[i];
-    p.y += p.vy;
-    p.alpha -= 0.04;
+    p.y += p.vy * dtScale;
+    p.alpha -= 0.04 * dtScale;
     if (p.alpha <= 0) {
       gameState.groundEffectParticles.splice(i, 1);
       continue;

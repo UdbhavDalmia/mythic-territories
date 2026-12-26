@@ -21,8 +21,9 @@ export function spawnTheReapersTollEffect(reaper, targetR, targetC, gameState) {
 }
 
 // SECTION: DRAW THE REAPER'S TOLL ANIMATIONS
-export function drawTheReapersTollAnimations(ctx, gameState) {
+export function drawTheReapersTollAnimations(ctx, gameState, dt = 16.67) {
   if (!ctx || !gameState) return;
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
   const CS = C.CELL_SIZE;
   const now = performance.now() * 0.003;
   if (Array.isArray(gameState.TheReapersTolls) && Array.isArray(gameState.pieces)) {
@@ -48,7 +49,7 @@ export function drawTheReapersTollAnimations(ctx, gameState) {
   if (!Array.isArray(gameState.reapersTollAnimations) || gameState.reapersTollAnimations.length === 0) return;
   for (let i = gameState.reapersTollAnimations.length - 1; i >= 0; i--) {
     const anim = gameState.reapersTollAnimations[i];
-    anim.ticks++; if (anim.ticks >= anim.maxTicks) { gameState.reapersTollAnimations.splice(i, 1); continue; }
+    anim.ticks += dtScale; if (anim.ticks >= anim.maxTicks) { gameState.reapersTollAnimations.splice(i, 1); continue; }
     const tNorm = anim.ticks / anim.maxTicks; const fade = tNorm > 0.72 ? Math.max(0, (1 - tNorm) / 0.28) : 1;
     if (anim.ticks <= 22) {
       const slashProgress = Math.min(1, anim.ticks / 12); const slashFade = anim.ticks > 12 ? Math.max(0, (22 - anim.ticks) / 10) : 1;

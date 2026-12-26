@@ -28,6 +28,10 @@ jobs:
       - name: Install client dependencies
         run: npm ci --prefix client
 
+      - name: Lint
+        continue-on-error: true # Flip to false once existing lint errors are cleared
+        run: npm run lint
+
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 

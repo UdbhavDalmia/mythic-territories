@@ -92,6 +92,22 @@ export function clearCraterCache() {
   craterCache.clear();
 }
 
+// SECTION: DPR CANVAS SCALING
+export function ensureCanvasDPR(canvas, logicalSize = C.CANVAS_SIZE, maxDpr = 2) {
+  if (!canvas || typeof window === 'undefined') return 1;
+  const dpr = Math.min(maxDpr, Math.max(1, window.devicePixelRatio || 1));
+  const target = Math.round(logicalSize * dpr);
+  if (canvas.width !== target || canvas.height !== target) {
+    canvas.width = target;
+    canvas.height = target;
+  }
+  const ctx = canvas.getContext('2d');
+  if (ctx && typeof ctx.setTransform === 'function') {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  return dpr;
+}
+
 // SECTION: TERRITORY LAYER RENDERER
 export function renderTerritoryLayer(bgCtx, currentGs, isAshLocal, arg4, arg5, arg6, arg7) {
   let CS, terrCacheRef, terrKeyRef, gradCache;
@@ -402,17 +418,17 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
     ctx.strokeStyle = `rgba(255, 30, 30, ${0.7 + 0.3 * Math.sin(performance.now() * 0.01)})`;
     ctx.lineWidth = 4;
     ctx.shadowColor = 'red';
-    ctx.shadowBlur = 15;
+    ctx.shadowBlur = 8;
   } else if (currentGs.shrineChargeLevel > 0) {
     ctx.strokeStyle = `rgba(186, 85, 211, ${0.7 + 0.3 * Math.sin(performance.now() * 0.005)})`;
     ctx.lineWidth = 4;
     ctx.shadowColor = 'mediumpurple';
-    ctx.shadowBlur = 12;
+    ctx.shadowBlur = 6;
   } else {
     ctx.strokeStyle = 'rgba(192, 132, 252, 0.22)';
     ctx.lineWidth = 1.5;
     ctx.shadowColor = 'rgba(192, 132, 252, 0.4)';
-    ctx.shadowBlur = 6;
+    ctx.shadowBlur = 3;
   }
   ctx.beginPath();
   ctx.arc(shrineCx, shrineCy, shrineRadius, 0, Math.PI * 2);
@@ -631,7 +647,7 @@ function renderMoveReticle(ctx, gs, CS, mousePos) {
   ctx.strokeStyle = `${primaryColor}0.65)`;
   ctx.lineWidth = 1.5;
   ctx.shadowColor = glowColor;
-  ctx.shadowBlur = 7;
+  ctx.shadowBlur = 4;
   ctx.beginPath();
   ctx.arc(selCx, selCy, moveRadiusPx, 0, Math.PI * 2);
   ctx.stroke();
@@ -649,7 +665,7 @@ function renderMoveReticle(ctx, gs, CS, mousePos) {
     ctx.strokeStyle = 'rgba(248, 113, 113, 0.78)';
     ctx.lineWidth = 1.75;
     ctx.shadowColor = 'rgba(239, 68, 68, 0.5)';
-    ctx.shadowBlur = 6;
+    ctx.shadowBlur = 3;
     ctx.beginPath();
     ctx.arc(selCx, selCy, attackRadiusPx, 0, Math.PI * 2);
     ctx.stroke();
@@ -761,7 +777,7 @@ function renderMoveReticle(ctx, gs, CS, mousePos) {
         ctx.strokeStyle = 'rgba(239, 68, 68, 0.85)';
         ctx.lineWidth = 1.6;
         ctx.shadowColor = 'rgba(239, 68, 68, 0.5)';
-        ctx.shadowBlur = 6;
+        ctx.shadowBlur = 3;
 
         ctx.beginPath();
         ctx.moveTo(enCx - effR, enCy - effR + bracketLen);
@@ -807,13 +823,13 @@ function renderMoveReticle(ctx, gs, CS, mousePos) {
         ctx.strokeStyle = isSnow ? 'rgba(186, 230, 253, 0.65)' : 'rgba(254, 215, 170, 0.65)';
         ctx.lineWidth = 1.3;
         ctx.shadowColor = isSnow ? 'rgba(56, 189, 248, 0.45)' : 'rgba(239, 68, 68, 0.45)';
-        ctx.shadowBlur = 5;
+        ctx.shadowBlur = 2;
         ctx.beginPath();
         ctx.arc(mCx, mCy, spotRadius, 0, Math.PI * 2);
         ctx.stroke();
 
         ctx.fillStyle = isSnow ? 'rgba(224, 242, 254, 0.85)' : 'rgba(254, 240, 138, 0.85)';
-        ctx.shadowBlur = 3;
+        ctx.shadowBlur = 2;
         ctx.beginPath();
         ctx.arc(mCx, mCy, 2.0, 0, Math.PI * 2);
         ctx.fill();
@@ -872,7 +888,7 @@ function renderAbilityReticle(ctx, gs, CS, mousePos, hoveredAbilityKey) {
   ctx.strokeStyle = isSnow ? 'rgba(186, 230, 253, 0.95)' : 'rgba(254, 240, 138, 0.95)';
   ctx.lineWidth = 2.4;
   ctx.shadowColor = isSnow ? '#38bdf8' : '#f59e0b';
-  ctx.shadowBlur = 12;
+  ctx.shadowBlur = 6;
   ctx.beginPath();
   ctx.arc(cCx, cCy, rangePx, 0, Math.PI * 2);
   ctx.stroke();
@@ -1013,7 +1029,7 @@ function renderAbilityReticle(ctx, gs, CS, mousePos, hoveredAbilityKey) {
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#fca5a5';
       ctx.shadowColor = 'rgba(0,0,0,0.9)';
-      ctx.shadowBlur = 4;
+      ctx.shadowBlur = 2;
       ctx.fillText('BLOCKED', 0, 22);
       ctx.restore();
     } else if (['FrostfallBlessing', 'ReignOfFire', 'GlacialFracture'].includes(abilityKey)) {
@@ -1032,7 +1048,7 @@ function renderAbilityReticle(ctx, gs, CS, mousePos, hoveredAbilityKey) {
           ctx.strokeStyle = 'rgba(186, 230, 253, 0.9)';
           ctx.lineWidth = 2.0;
           ctx.shadowColor = 'rgba(56, 189, 248, 0.65)';
-          ctx.shadowBlur = 6;
+          ctx.shadowBlur = 3;
           ctx.beginPath();
           ctx.arc(mCx, mCy, radiusPx, 0, Math.PI * 2);
           ctx.stroke();
@@ -1064,7 +1080,7 @@ function renderAbilityReticle(ctx, gs, CS, mousePos, hoveredAbilityKey) {
           ctx.strokeStyle = 'rgba(251, 146, 60, 0.9)';
           ctx.lineWidth = 2.0;
           ctx.shadowColor = 'rgba(239, 68, 68, 0.65)';
-          ctx.shadowBlur = 6;
+          ctx.shadowBlur = 3;
           ctx.beginPath();
           ctx.arc(cCx, cCy, rangePx, angle - arcSpread, angle + arcSpread);
           ctx.closePath();
@@ -1092,7 +1108,7 @@ function renderAbilityReticle(ctx, gs, CS, mousePos, hoveredAbilityKey) {
           ctx.strokeStyle = 'rgba(165, 243, 252, 0.95)';
           ctx.lineWidth = 2.2;
           ctx.shadowColor = 'rgba(6, 182, 212, 0.85)';
-          ctx.shadowBlur = 12;
+          ctx.shadowBlur = 6;
           ctx.beginPath();
           ctx.arc(mCx, mCy, radiusPx, 0, Math.PI * 2);
           ctx.stroke();
@@ -1237,7 +1253,7 @@ function renderAbilityReticle(ctx, gs, CS, mousePos, hoveredAbilityKey) {
             ctx.strokeStyle = 'rgba(192, 132, 252, 0.95)';
             ctx.lineWidth = 2.4;
             ctx.shadowColor = 'rgba(168, 85, 247, 0.9)';
-            ctx.shadowBlur = 12;
+            ctx.shadowBlur = 6;
             ctx.fillStyle = 'rgba(147, 51, 234, 0.22)';
             ctx.beginPath();
             for (let h = 0; h < 6; h++) {
@@ -1255,7 +1271,7 @@ function renderAbilityReticle(ctx, gs, CS, mousePos, hoveredAbilityKey) {
             ctx.font = 'bold 10px monospace';
             ctx.textAlign = 'center';
             ctx.shadowColor = 'rgba(0,0,0,0.85)';
-            ctx.shadowBlur = 4;
+            ctx.shadowBlur = 2;
             ctx.fillText('+2 SHIELD', mCx, mCy - shieldR - 4);
             ctx.restore();
           } else {
@@ -1264,7 +1280,7 @@ function renderAbilityReticle(ctx, gs, CS, mousePos, hoveredAbilityKey) {
             ctx.strokeStyle = 'rgba(239, 68, 68, 0.95)';
             ctx.lineWidth = 2.2;
             ctx.shadowColor = 'rgba(239, 68, 68, 0.85)';
-            ctx.shadowBlur = 12;
+            ctx.shadowBlur = 6;
 
             const bLen = CS * 0.14;
             ctx.beginPath();
@@ -1296,7 +1312,7 @@ function renderAbilityReticle(ctx, gs, CS, mousePos, hoveredAbilityKey) {
               ctx.font = 'bold 9px monospace';
               ctx.textAlign = 'center';
               ctx.shadowColor = 'rgba(0,0,0,0.85)';
-              ctx.shadowBlur = 4;
+              ctx.shadowBlur = 2;
               ctx.fillText('STEADFAST (SLAM)', mCx, mCy + tgtR + 12);
             } else {
               const canMove = destR >= 0 && destR < 10 && destC >= 0 && destC < 10 &&
@@ -1318,7 +1334,7 @@ function renderAbilityReticle(ctx, gs, CS, mousePos, hoveredAbilityKey) {
               ctx.font = 'bold 9px monospace';
               ctx.textAlign = 'center';
               ctx.shadowColor = 'rgba(0,0,0,0.85)';
-              ctx.shadowBlur = 4;
+              ctx.shadowBlur = 2;
               ctx.fillText(canMove ? 'KNOCKBACK' : 'COLLISION (ROOT)', mCx, mCy + tgtR + 12);
             }
             ctx.restore();
@@ -1397,7 +1413,7 @@ function renderAbilityReticle(ctx, gs, CS, mousePos, hoveredAbilityKey) {
       ctx.save();
       ctx.strokeStyle = lockColor;
       ctx.shadowColor = lockColor;
-      ctx.shadowBlur = 6;
+      ctx.shadowBlur = 3;
 
       if (hoveredPiece) {
         const effR = CS * 0.44;
@@ -1428,7 +1444,7 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
   const now = performance.now();
 
   if (Effects.drawParticles) Effects.drawParticles(currentGs, dt);
-  if (Effects.drawGroundEffectParticles) Effects.drawGroundEffectParticles(currentGs);
+  if (Effects.drawGroundEffectParticles) Effects.drawGroundEffectParticles(currentGs, dt);
   if (Effects.drawProjectiles) Effects.drawProjectiles(currentGs, dt);
   if (Effects.drawSummonWispAnimations) Effects.drawSummonWispAnimations(currentGs, dt);
   if (Effects.drawGlacialWallAnimations) Effects.drawGlacialWallAnimations(currentGs, dt);
@@ -1586,7 +1602,7 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
               ? (i % 3 === 0 ? `rgba(255, 240, 150, ${alpha})` : i % 2 === 0 ? `rgba(255, 90, 20, ${alpha})` : `rgba(255, 175, 45, ${alpha})`)
               : (i % 3 === 0 ? `rgba(255, 255, 255, ${alpha})` : i % 2 === 0 ? `rgba(186, 230, 253, ${alpha})` : `rgba(56, 189, 248, ${alpha})`);
             ctx.shadowColor = isFire ? '#ff5a14' : '#38bdf8';
-            ctx.shadowBlur = isFire ? 9 : 8;
+            ctx.shadowBlur = isFire ? 5 : 4;
             ctx.beginPath();
             ctx.arc(fx, fy, size, 0, Math.PI * 2);
             ctx.fill();

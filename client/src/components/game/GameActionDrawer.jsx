@@ -7,9 +7,11 @@ import { ChevronUp } from "lucide-react";
 import { Skull } from "lucide-react";
 import { Zap } from "lucide-react";
 import * as C from '@shared/constants.js';
+import * as E from '@shared/utils.js';
 
 // SECTION: COMPONENT
 function GameActionDrawer({
+  gameState,
   eventLog = [],
   isLocal,
   playerCount,

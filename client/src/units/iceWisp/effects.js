@@ -37,7 +37,8 @@ export function spawnSummonWispEffect(targetRow, targetCol, wispPiece, gameState
 }
 
 // SECTION: DRAW SUMMON WISP ANIMATIONS
-export function drawSummonWispAnimations(ctx, gameState) {
+export function drawSummonWispAnimations(ctx, gameState, dt = 16.67) {
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
   if (!gameState.wispAnimations) return;
   for (let i = gameState.wispAnimations.length - 1; i >= 0; i--) {
     const anim = gameState.wispAnimations[i];
@@ -96,7 +97,7 @@ export function drawSummonWispAnimations(ctx, gameState) {
       const vpLen = (anim.vortexParticles || []).length;
       for (let pi = 0; pi < vpLen; pi++) {
         const p = anim.vortexParticles[pi];
-        p.angle += (p.speed + 0.14 + progress * 0.2);
+        p.angle += (p.speed + 0.14 + progress * 0.2) * dtScale;
         const heightNorm = (pi % 12) / 11;
         const funnelR = Math.max(4, p.radius * (0.3 + heightNorm * 0.82) * (1 - progress * 0.4));
         const px = anim.x + Math.cos(p.angle) * funnelR;
@@ -126,7 +127,7 @@ export function drawSummonWispAnimations(ctx, gameState) {
     } else {
       for (let k = anim.shards.length - 1; k >= 0; k--) {
         const shard = anim.shards[k];
-        shard.x += shard.vx; shard.y += shard.vy; shard.vy += 0.3; shard.rot += shard.vrot; shard.alpha -= 0.04;
+        shard.x += shard.vx * dtScale; shard.y += shard.vy * dtScale; shard.vy += 0.3 * dtScale; shard.rot += shard.vrot * dtScale; shard.alpha -= 0.04 * dtScale;
         if (shard.alpha <= 0) { anim.shards.splice(k, 1); continue; }
         ctx.save(); ctx.translate(shard.x, shard.y); ctx.rotate(shard.rot);
         ctx.fillStyle = `rgba(150, 230, 255, ${shard.alpha})`;
@@ -165,7 +166,8 @@ export function spawnAColdFarewellEffect(row, col, gameState) {
 }
 
 // SECTION: DRAW A COLD FAREWELL ANIMATIONS
-export function drawAColdFarewellAnimations(ctx, gameState) {
+export function drawAColdFarewellAnimations(ctx, gameState, dt = 16.67) {
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
   gameState.farewellVignette = null;
   if (!gameState.aColdFarewellAnimations) return;
   for (let i = gameState.aColdFarewellAnimations.length - 1; i >= 0; i--) {
@@ -231,7 +233,7 @@ export function drawAColdFarewellAnimations(ctx, gameState) {
       const bpLen = anim.blastParticles.length;
       for (let bi = 0; bi < bpLen; bi++) {
         const p = anim.blastParticles[bi];
-        p.x += p.vx; p.y += p.vy; p.vy += 0.012; p.vx *= 0.965; p.vy *= 0.965; p.rot += p.vrot; p.alpha = Math.max(0, p.alpha - 0.0085);
+        p.x += p.vx * dtScale; p.y += p.vy * dtScale; p.vy += 0.012 * dtScale; const d = Math.pow(0.965, dtScale); p.vx *= d; p.vy *= d; p.rot += p.vrot * dtScale; p.alpha = Math.max(0, p.alpha - 0.0085 * dtScale);
         if (p.alpha <= 0) continue;
         ctx.save();
         ctx.translate(p.x, p.y);

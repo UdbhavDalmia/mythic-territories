@@ -25,7 +25,8 @@ export function spawnFrostfallBlessingEffect(r, c, gameState) {
 }
 
 // SECTION: DRAW FROSTFALL BLESSING ANIMATIONS
-export function drawFrostfallBlessingAnimations(ctx, gameState) {
+export function drawFrostfallBlessingAnimations(ctx, gameState, dt = 16.67) {
+  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
   if (!gameState.gameStarted) {
     gameState.frostfallShards = [];
     gameState.dyingFrostfallBlessings = [];
@@ -59,9 +60,9 @@ export function drawFrostfallBlessingAnimations(ctx, gameState) {
   if (gameState.frostVignette && gameState.frostVignette.life < gameState.frostVignette.maxLife) {
     const currentProgress = gameState.frostVignette.life / gameState.frostVignette.maxLife;
     if (currentProgress >= 0.75) {
-      gameState.frostVignette.life += 3;
+      gameState.frostVignette.life += 3 * dtScale;
     } else {
-      gameState.frostVignette.life += 1;
+      gameState.frostVignette.life += dtScale;
     }
     const progress = Math.min(1.0, gameState.frostVignette.life / gameState.frostVignette.maxLife);
     let alpha = 1.0;
