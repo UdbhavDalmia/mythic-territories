@@ -143,10 +143,11 @@ describe('UI contract: controls, keyboard access, and touch sizing', () => {
     assert.doesNotMatch(ancient.slice(0, 900), /disabled=\{true\}/);
   });
 
-  test('tooltip markup is sanitized before injection', () => {
+  test('tooltip renders dynamic content as React text without HTML injection', () => {
     const source = read('client/src/components/game/PieceTooltip.jsx');
-    assert.match(source, /DOMPurify/);
-    assert.match(source, /sanitize\(/);
-    assert.match(source, /dangerouslySetInnerHTML/);
+    assert.doesNotMatch(source, /dangerouslySetInnerHTML|\.innerHTML\s*=/);
+    assert.match(source, /\{type\.name \|\| 'Unit'\}/);
+    assert.match(source, /\{piece\.ability\.name\}/);
+    assert.match(source, /\{item\}/);
   });
 });

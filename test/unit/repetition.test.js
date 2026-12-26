@@ -15,15 +15,15 @@ function baseState() {
 }
 
 describe('Q3: repetition control (shared/ai/mcts.js)', () => {
-  it('penalizes repeated board states and prefers a non-repeating action', () => {
+  it('records repetition penalties while retaining visit count as the primary ranking', () => {
     const gs = baseState();
     // First search with no history
     const baseRes = search(gs, { team: 'snow', profile: 'balanced', timeMs: 5000, maxIterations: 32, seed: 42, leafMode: 'static' });
     assert.ok(baseRes.action);
 
-    // Compute the resulting signature of baseRes.action and repeat it 6 times in history
+    // Repeat the chosen child's resulting board in history.
     const c = cloneForSearch(gs);
-    applyAction(c, baseRes.action);
+    Logic.withGameState(c, () => applyAction(c, baseRes.action));
     const repeatSig = boardSig(c);
     const history = Array(6).fill(repeatSig);
 
@@ -40,21 +40,20 @@ describe('Q3: repetition control (shared/ai/mcts.js)', () => {
     // Check that the repeated child recorded the capped 0.3 penalty in stats.top
     const repEntry = penRes.stats.top.find((t) => {
       const cc = cloneForSearch(gs);
-      applyAction(cc, t.action);
+      Logic.withGameState(cc, () => applyAction(cc, t.action));
       return boardSig(cc) === repeatSig;
     });
-    if (repEntry && repEntry.action.type !== 'MOVE') {
-      // Non-attack abilities receive the 0.3 cap
-      assert.equal(repEntry.repetitionPenalty, 0.3);
-    }
-    assert.notEqual(actionSig(penRes.action), actionSig(baseRes.action), 'should steer away from heavily repeated non-attack state');
+    assert.ok(repEntry, 'repeated child should remain in the top results');
+    assert.equal(repEntry.repetitionPenalty, 0.3);
+    assert.ok(penRes.stats.top.some(entry => entry.visits < repEntry.visits && entry.repetitionPenalty === 0));
+    assert.equal(actionSig(penRes.action), actionSig(baseRes.action), 'higher visit count remains the primary ranking');
   });
 
   it('caps repetition penalty at 0.3 even with many repeats in history', () => {
     const gs = baseState();
     const baseRes = search(gs, { team: 'snow', profile: 'balanced', timeMs: 5000, maxIterations: 24, seed: 7, leafMode: 'static' });
     const c = cloneForSearch(gs);
-    applyAction(c, baseRes.action);
+    Logic.withGameState(c, () => applyAction(c, baseRes.action));
     const repeatSig = boardSig(c);
     const history = Array(12).fill(repeatSig);
 

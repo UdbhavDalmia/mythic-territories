@@ -99,6 +99,9 @@ function PieceTooltip({ hoveredPiece, gameState, initialMousePos }) {
     piece.isTrapped && 'Trapped by Shrine',
     piece.hasDeathMeteorInvincibility && 'Meteor Shield',
     piece.hasHelpFromAboveActive && 'Divine Shield',
+    piece.key === 'snowGlacierMonk' && piece.innerChillActive && 'Inner Chill (+0.5 DEF)',
+    piece.key === 'snowGlacierMonk' && piece.isCounterStance && 'Counter-Stance (Steadfast)',
+    (gameState?.debuffs || []).some(item => item.pieceId === piece.id && item.name === 'ShatterfangDef') && 'Shatterfang (-DEF)',
     piece.key === 'ashFurnaceGolem' && `Heat: ${piece.heat || 0}/${piece.isVeteran ? 4 : 3}`
   ].filter(Boolean);
   const selected = gameState?.selectedPiece;
