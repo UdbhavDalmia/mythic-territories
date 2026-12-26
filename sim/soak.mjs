@@ -14,6 +14,8 @@
  *   node --import ./test/helpers/registerHooks.js sim/soak.mjs --games=1000 --workers=4
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
 import os from 'node:os';
 import { isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
@@ -153,7 +155,9 @@ if (!isMainThread) {
     maxPlies: { type: 'string' },
     maxIterations: { type: 'string' },
     timeMs: { type: 'string' },
-    capTolerance: { type: 'string' }
+    capTolerance: { type: 'string' },
+    saveEvery: { type: 'string' },
+    state: { type: 'string' }
   });
 
   const games = intArg(cli.games, 1000, { min: 1, name: 'games' });
@@ -163,52 +167,96 @@ if (!isMainThread) {
   const maxIterations = intArg(cli.maxIterations, 16, { min: 1, name: 'maxIterations' });
   const timeMs = intArg(cli.timeMs, 300, { min: 10, name: 'timeMs' });
   const capTolerance = floatArg(cli.capTolerance, 1.25, { min: 1.0, name: 'capTolerance' });
+  const saveEvery = intArg(cli.saveEvery, 50, { min: 1, name: 'saveEvery' });
+  const statePath = cli.state ? path.resolve(cli.state) : null;
 
   const jobs = Array.from({ length: games }, (_, i) => ({
     seed: seedBase + i,
     level: i % 2 === 0 ? 'easy' : 'normal',
     personality: PROFILES[i % PROFILES.length]
   }));
-  const chunks = Array.from({ length: workers }, () => []);
-  jobs.forEach((j, i) => chunks[i % workers].push(j));
+
+  const existingRows = statePath && fs.existsSync(statePath)
+    ? JSON.parse(fs.readFileSync(statePath, 'utf8'))
+    : [];
+  if (!Array.isArray(existingRows)) throw new Error('State file must contain a JSON array');
+  const jobKey = (j) => `${j.seed}:${j.level}`;
+  const doneKeys = new Set(existingRows.map(jobKey));
+  const pending = jobs.filter((j) => !doneKeys.has(jobKey(j)));
+
+  const saveState = () => {
+    if (!statePath) return;
+    fs.mkdirSync(path.dirname(statePath), { recursive: true });
+    const tmp = `${statePath}.tmp`;
+    fs.writeFileSync(tmp, `${JSON.stringify(existingRows, null, 2)}\n`);
+    fs.renameSync(tmp, statePath);
+  };
 
   const t0 = Date.now();
-  const rows = (await runWorkerPool(__filename, chunks, (chunk) => ({
-    jobs: chunk,
-    maxPlies,
-    maxIterations,
-    timeMs,
-    capTolerance
-  }))).flat();
+  let newlyCompleted = 0;
+  for (let offset = 0; offset < pending.length; offset += saveEvery) {
+    const wave = pending.slice(offset, offset + saveEvery);
+    const chunks = Array.from({ length: Math.min(workers, wave.length) }, () => []);
+    wave.forEach((j, i) => chunks[i % chunks.length].push(j));
+    const waveRows = (await runWorkerPool(__filename, chunks, (chunk) => ({
+      jobs: chunk,
+      maxPlies,
+      maxIterations,
+      timeMs,
+      capTolerance
+    }))).flat();
+    existingRows.push(...waveRows);
+    newlyCompleted += waveRows.length;
+    saveState();
+  }
   const elapsedSec = (Date.now() - t0) / 1000;
+  const elapsedMin = Math.max(1e-6, elapsedSec / 60);
+  const gamesPerMin = newlyCompleted > 0 ? newlyCompleted / elapsedMin : 0;
+
+  const requestedKeys = new Set(jobs.map(jobKey));
+  const rows = existingRows.filter((r) => requestedKeys.has(jobKey(r)));
 
   let stuck = 0, illegal = 0, exceptions = 0, emptyPools = 0, overCap = 0;
   let totalPlies = 0, maxMoveMs = 0, snowWins = 0, ashWins = 0, draws = 0;
   const sampleFailures = [];
   for (const r of rows) {
-    stuck += r.stuck;
-    illegal += r.illegal;
-    exceptions += r.exceptions;
-    emptyPools += r.emptyPools;
-    overCap += r.overCap;
-    totalPlies += r.plies;
-    if (r.maxMoveMs > maxMoveMs) maxMoveMs = r.maxMoveMs;
+    stuck += r.stuck || 0;
+    illegal += r.illegal || 0;
+    exceptions += r.exceptions || 0;
+    emptyPools += r.emptyPools || 0;
+    overCap += r.overCap || 0;
+    totalPlies += r.plies || 0;
+    if ((r.maxMoveMs || 0) > maxMoveMs) maxMoveMs = r.maxMoveMs;
     if (r.winner === 'snow') snowWins++;
     else if (r.winner === 'ash') ashWins++;
     else draws++;
-    for (const f of r.failures) {
+    for (const f of r.failures || []) {
       if (sampleFailures.length < 10) sampleFailures.push(`seed=${r.seed} (${r.level}): ${f}`);
     }
   }
 
-  console.log(`=== SOAK SUMMARY (${games} games, ${elapsedSec.toFixed(1)}s, workers=${workers}, maxIters=${maxIterations}, timeMs=${timeMs}) ===`);
-  console.log(`results: snow=${snowWins} ash=${ashWins} draws=${draws} avgPlies=${(totalPlies / games).toFixed(1)} maxMoveMs=${maxMoveMs.toFixed(1)}`);
-  console.log(`gates: stuck=${stuck} illegal=${illegal} exceptions=${exceptions} emptyPools=${emptyPools} overCap=${overCap}`);
+  const complete = rows.length === games;
+  const allZero = stuck === 0 && illegal === 0 && exceptions === 0 && emptyPools === 0 && overCap === 0;
+  const verdict = complete && allZero ? 'PASS' : 'FAIL';
+
+  console.log(`=== SOAK SUMMARY (${rows.length}/${games} games, ${newlyCompleted} new in ${elapsedSec.toFixed(1)}s, ${gamesPerMin.toFixed(1)} games/min, workers=${workers}, maxIters=${maxIterations}, timeMs=${timeMs}) ===`);
+  console.log('| Metric | Value |');
+  console.log('|---|---|');
+  console.log(`| Completed games | ${rows.length}/${games} (${newlyCompleted} new) |`);
+  console.log(`| Games per minute | ${gamesPerMin.toFixed(1)} |`);
+  console.log(`| Results (snow / ash / draws) | ${snowWins} / ${ashWins} / ${draws} |`);
+  console.log(`| Avg plies / Max move ms | ${(totalPlies / Math.max(1, rows.length)).toFixed(1)} / ${maxMoveMs.toFixed(1)} ms |`);
+  console.log(`| stuck | ${stuck} |`);
+  console.log(`| illegal | ${illegal} |`);
+  console.log(`| exceptions | ${exceptions} |`);
+  console.log(`| emptyPools | ${emptyPools} |`);
+  console.log(`| overCap (> ${capTolerance}x cap) | ${overCap} |`);
+  console.log(`SOAK GATE: ${verdict}`);
   if (sampleFailures.length > 0) {
     console.log('sample failures:');
     for (const s of sampleFailures) console.log(`  - ${s}`);
   }
-  if (stuck > 0 || illegal > 0 || exceptions > 0 || emptyPools > 0 || overCap > 0) {
+  if (verdict !== 'PASS') {
     process.exit(1);
   }
 }

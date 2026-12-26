@@ -51,7 +51,7 @@ function GameActionDrawer({
   };
 
   const renderAiTools = () => showAiTools ? (
-    <div className="mt-2 flex items-center justify-end gap-2 px-1" role="group" aria-label="AI diagnostics">
+    <div className="relative z-20 shrink-0 mt-2 flex items-center justify-end gap-2 px-2 pb-1" role="group" aria-label="AI diagnostics">
       {onReportMove && (
         <button
           type="button"
@@ -431,8 +431,8 @@ function GameActionDrawer({
                 </div>
               </div>
             )}
-            {renderAiTools()}
           </div>
+          {renderAiTools()}
         </div>
       </div>
     </>

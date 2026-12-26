@@ -13,6 +13,11 @@ test('Ancient Trials opens, exposes AI diagnostics tools, and reports a move wit
   const board = page.getByRole('grid', { name: /Battlefield/i });
   await expect(board).toBeVisible({ timeout: 20_000 });
 
+  const expandDrawer = page.getByRole('button', { name: /Expand drawer/i });
+  if (await expandDrawer.isVisible().catch(() => false)) {
+    await expandDrawer.click();
+  }
+
   const reportBtn = page.getByRole('button', { name: /Report move/i });
   const exportBtn = page.getByRole('button', { name: /Export AI log/i });
   await expect(reportBtn).toBeVisible();

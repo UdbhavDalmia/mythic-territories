@@ -1,0 +1,74 @@
+name: AI soak run
+
+on:
+  workflow_dispatch:
+    inputs:
+      games:
+        description: Total bot games (easy and normal, low iteration budgets)
+        required: true
+        default: '1000'
+        type: number
+      seed:
+        description: Base seed
+        required: true
+        default: '90000'
+        type: number
+      maxIterations:
+        description: Max MCTS iterations per move
+        required: true
+        default: '16'
+        type: number
+      timeMs:
+        description: Time cap per move in ms
+        required: true
+        default: '300'
+        type: number
+      maxPlies:
+        description: Max plies per game
+        required: true
+        default: '120'
+        type: number
+
+jobs:
+  soak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Restore cached soak state
+        uses: actions/cache/restore@v4
+        with:
+          path: soak-state.json
+          key: soak-g${{ inputs.games }}-s${{ inputs.seed }}-i${{ inputs.maxIterations }}-t${{ inputs.timeMs }}-p${{ inputs.maxPlies }}-${{ github.run_id }}
+          restore-keys: soak-g${{ inputs.games }}-s${{ inputs.seed }}-i${{ inputs.maxIterations }}-t${{ inputs.timeMs }}-p${{ inputs.maxPlies }}-
+      - name: Restore prior soak artifact
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: soak-state-g${{ inputs.games }}-s${{ inputs.seed }}-i${{ inputs.maxIterations }}-t${{ inputs.timeMs }}-p${{ inputs.maxPlies }}
+          path: soak-artifact
+      - name: Run soak test
+        continue-on-error: false
+        run: |
+          set -euo pipefail
+          STATE=soak-state.json
+          if [ -f soak-artifact/soak-state.json ]; then cp soak-artifact/soak-state.json "$STATE"; fi
+          OUT=$(mktemp)
+          trap 'if [ -s "$OUT" ]; then { echo "### AI soak run (${{ inputs.games }} games)"; echo; cat "$OUT"; } >> "$GITHUB_STEP_SUMMARY"; fi; rm -f "$OUT"' EXIT
+          node sim/soak.mjs --games='${{ inputs.games }}' --workers="$(nproc)" --seed='${{ inputs.seed }}' --maxIterations='${{ inputs.maxIterations }}' --timeMs='${{ inputs.timeMs }}' --maxPlies='${{ inputs.maxPlies }}' --saveEvery=50 --state="$STATE" | tee "$OUT"
+      - name: Upload partial/final soak state
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: soak-state-g${{ inputs.games }}-s${{ inputs.seed }}-i${{ inputs.maxIterations }}-t${{ inputs.timeMs }}-p${{ inputs.maxPlies }}
+          path: soak-state.json
+          retention-days: 90
+      - name: Cache soak state for resume
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: soak-state.json
+          key: soak-g${{ inputs.games }}-s${{ inputs.seed }}-i${{ inputs.maxIterations }}-t${{ inputs.timeMs }}-p${{ inputs.maxPlies }}-${{ github.run_id }}

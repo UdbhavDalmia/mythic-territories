@@ -1,0 +1,13 @@
+name: "Mythic Territories CodeQL Config"
+
+paths-ignore:
+  - "test/**"
+  - "bench/**"
+  - "sim/**"
+  - "docs/**"
+  - "client/dist/**"
+  - "coverage/**"
+  - "playwright-report/**"
+  - "test-results/**"
+  - "**/*.test.js"
+  - "**/*.spec.js"

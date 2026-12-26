@@ -25,7 +25,7 @@ export default defineConfig({
     serviceWorkers: 'block',
     launchOptions: executablePath ? { executablePath } : undefined
   },
-  webServer: {
+  webServer: process.env.PLAYWRIGHT_BASE_URL ? undefined : {
     command: 'npx vite --host localhost --port 5173',
     cwd: './client',
     url: 'http://localhost:5173',

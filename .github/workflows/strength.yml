@@ -18,6 +18,11 @@ on:
         required: true
         default: '20'
         type: number
+      maxPlies:
+        description: Ply cap before declaring a draw (default 200)
+        required: true
+        default: '200'
+        type: number
 
 jobs:
   strength:
@@ -32,13 +37,13 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: strength-state.json
-          key: strength-${{ inputs.pair }}-${{ github.run_id }}
-          restore-keys: strength-${{ inputs.pair }}-
+          key: strength-${{ inputs.pair }}-p${{ inputs.maxPlies }}-${{ github.run_id }}
+          restore-keys: strength-${{ inputs.pair }}-p${{ inputs.maxPlies }}-
       - name: Restore prior state
         uses: actions/download-artifact@v4
         continue-on-error: true
         with:
-          name: strength-state-${{ inputs.pair }}
+          name: strength-state-${{ inputs.pair }}-p${{ inputs.maxPlies }}
           path: strength-artifact
       - name: Run strength matchup
         continue-on-error: false
@@ -47,13 +52,13 @@ jobs:
           STATE=strength-state.json
           if [ -f strength-artifact/strength-state.json ]; then cp strength-artifact/strength-state.json "$STATE"; fi
           OUT=$(mktemp)
-          trap 'if [ -s "$OUT" ]; then { echo "### AI strength run: ${{ inputs.pair }} (${{ inputs.games }} games)"; echo; cat "$OUT"; } >> "$GITHUB_STEP_SUMMARY"; fi; rm -f "$OUT"' EXIT
-          node sim/strength_run.mjs --pair='${{ inputs.pair }}' --games='${{ inputs.games }}' --workers="$(nproc)" --state="$STATE" | tee "$OUT"
+          trap 'if [ -s "$OUT" ]; then { echo "### AI strength run: ${{ inputs.pair }} (${{ inputs.games }} games, maxPlies=${{ inputs.maxPlies }})"; echo; cat "$OUT"; } >> "$GITHUB_STEP_SUMMARY"; fi; rm -f "$OUT"' EXIT
+          node sim/strength_run.mjs --pair='${{ inputs.pair }}' --games='${{ inputs.games }}' --maxPlies='${{ inputs.maxPlies }}' --workers="$(nproc)" --state="$STATE" | tee "$OUT"
       - name: Upload resumable state
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: strength-state-${{ inputs.pair }}
+          name: strength-state-${{ inputs.pair }}-p${{ inputs.maxPlies }}
           path: strength-state.json
           retention-days: 90
       - name: Cache state for the next run
@@ -61,4 +66,4 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: strength-state.json
-          key: strength-${{ inputs.pair }}-${{ github.run_id }}
+          key: strength-${{ inputs.pair }}-p${{ inputs.maxPlies }}-${{ github.run_id }}
