@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { loadGsap } from '../services/gsap.js';
 import { getMotionPreference } from '../services/motionPreference.js';
 import {
@@ -58,22 +58,23 @@ function Piece({
   const lastMoveRef = useRef({ movedAt: 0, durationMs: 0 });
   const prevDyingActiveRef = useRef(false);
 
-  const preloadActions = (actions) => {
+  const preloadActions = useCallback((actions) => {
     for (const action of actions) {
       const cfg = getSpriteSheetConfig(piece.key, action);
       if (cfg?.src) preloadSpriteSheet(cfg.src);
     }
-  };
+  }, [piece.key]);
 
   /* Initial Preload & Cleanup */
   useEffect(() => {
     preloadActions(['idle', 'move', 'meleeAttack']);
-  }, [piece.key]);
+  }, [preloadActions]);
 
   useEffect(() => {
+    const damageTimers = damageTimersRef.current;
     return () => {
-      damageTimersRef.current.forEach(t => clearTimeout(t));
-      damageTimersRef.current.clear();
+      damageTimers.forEach(t => clearTimeout(t));
+      damageTimers.clear();
       if (spriteDelayTimerRef.current) clearTimeout(spriteDelayTimerRef.current);
       if (meleeDelayTimerRef.current) clearTimeout(meleeDelayTimerRef.current);
       if (spriteCancelRef.current) spriteCancelRef.current();
@@ -133,13 +134,13 @@ function Piece({
     if (isSelected || isEnemyNearby) {
       preloadActions(['alert', 'toAlert', 'counterStance', 'toCounterStance']);
     }
-  }, [isSelected, isEnemyNearby, piece.key]);
+  }, [isSelected, isEnemyNearby, preloadActions]);
 
   useEffect(() => {
     if (isCounterStance) {
       preloadActions(['counterStanceAlert', 'rangedAttack', 'projectile']);
     }
-  }, [isCounterStance, piece.key]);
+  }, [isCounterStance, preloadActions]);
 
 /* Action Sheet Player */
   const startActionSheet = (config, { durationMs, stepCount, reverse = false, flipX = false, onComplete } = {}) => {
@@ -180,7 +181,7 @@ function Piece({
     if (isEnemyNearby || piece.isDyingPreview) {
       preloadActions(['death']);
     }
-  }, [isEnemyNearby, piece.isDyingPreview, piece.key]);
+  }, [isEnemyNearby, piece.isDyingPreview, preloadActions]);
 
   useEffect(() => {
     if (!piece.isDyingActive || prevDyingActiveRef.current) return;
@@ -399,7 +400,7 @@ function Piece({
       damageTimersRef.current.add(dmgTimer);
     }
     prevHp.current = currentHp;
-  }, [piece.currentHp]);
+  }, [piece.currentHp, piece.maxHp, piece.key]);
 
   /* Lunge Attack */
   useEffect(() => {

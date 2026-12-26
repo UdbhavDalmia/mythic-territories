@@ -143,7 +143,8 @@ function createEmptyCache() {
     hasFractionalPiece: false,
     fractionalPieces: [],
     arcWalls: [],
-    globalMoveSig: '',
+    // getValidMoves compares this numeric feature bitmask before using entries.
+    globalMoveSig: -1,
     losCache: new Map(),
     moveCache: new Map(),
     moveSig: '',
@@ -160,6 +161,16 @@ export function getStateCache(gs) {
     STATE_CACHE_MAP.set(gs, cache);
   }
   return cache;
+}
+
+// Give simulation children a private Map seeded with immutable parent entries.
+// getValidMoves always returns a copy of cached.moves, so entries can be shared.
+export function inheritMoveCache(source, target) {
+  const sourceCache = getStateCache(source);
+  if (!sourceCache?.moveCache.size) return;
+  const targetCache = getStateCache(target);
+  targetCache.globalMoveSig = sourceCache.globalMoveSig;
+  targetCache.moveCache = new Map(sourceCache.moveCache);
 }
 
 export function bumpRev(gs) {

@@ -1,5 +1,5 @@
 // SECTION: IMPORTS
-import React, { useEffect, useRef, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useMemo, useState } from 'react';
 import Piece from './Piece.jsx';
 import * as C from '@shared/constants.js';
 import * as Effects from '@/effects';
@@ -190,10 +190,10 @@ function Board({
         cancelAnimationFrame(requestRef.current);
       }
     };
-  }, []);
+  }, [myTeam]);
 
   // 2. GRID CELL COORDINATE HELPER
-  const getCellCoords = (index) => {
+  const getCellCoords = useCallback((index) => {
     const visualRow = Math.floor(index / 10);
     const visualCol = index % 10;
 
@@ -201,7 +201,7 @@ function Board({
       return { r: 9 - visualRow, c: 9 - visualCol };
     }
     return { r: visualRow, c: visualCol };
-  };
+  }, [isAsh]);
 
   // 3. FOCUSED CELL DESCRIPTION (accessibility)
   const focusedCellDescription = useMemo(() => {
@@ -220,7 +220,7 @@ function Board({
       `Strength ${piece.strength ?? info.stats?.strength ?? 0}.`,
       ability ? `Ability: ${ability}.` : ''
     ].filter(Boolean).join(' ');
-  }, [gameState, isAsh, keyboardIndex]);
+  }, [gameState, getCellCoords, keyboardIndex]);
 
   // 4. MEMOIZED GRID CELLS (eliminate redundant 100-cell VDOM allocations)
   const memoizedCells = useMemo(() => {
@@ -308,19 +308,7 @@ function Board({
       );
     }
     return cells;
-  }, [
-    gameState?.pieces,
-    gameState?.currentState,
-    gameState?.selectedPiece?.id,
-    gameState?.specialTerrains,
-    gameState?.voidSquares,
-    gameState?.glacialWalls,
-    gameState?.snowTerritory,
-    gameState?.ashTerritory,
-    gameState?.abilityContext,
-    isAsh,
-    keyboardIndex
-  ]);
+  }, [gameState, getCellCoords, keyboardIndex]);
 
   // 5. SVG PATHS RENDERING (Active Fate Links / tethers)
   const renderSVGOverlays = () => {

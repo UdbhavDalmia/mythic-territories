@@ -216,7 +216,7 @@ export default function Game({ navigateTo }) {
       setShowGameOverModal(false);
       setModalVisible(false);
     }
-  }, [gameState?.gameOver, myTeam]);
+  }, [gameState?.gameOver, gameState?.winner, myTeam]);
 
   useEffect(() => {
     battleCountdownRef.current = battleCountdown;

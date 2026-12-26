@@ -1,5 +1,5 @@
 // SECTION: IMPORTS
-import { isRenderStateKey } from './stateCache.js';
+import { inheritMoveCache, isRenderStateKey } from './stateCache.js';
 
 // SECTION: DEEP CLONE (structuredClone with JSON fallback)
 export function deepClone(obj) {
@@ -73,6 +73,7 @@ export function cloneStateForSimulation(gameState, { cloneAll = true } = {}) {
   base.pieces = pieces;
   base.quiet = true;
   base.events = [];
+  inheritMoveCache(gameState, base);
 
   if (!cloneAll) return base;
 

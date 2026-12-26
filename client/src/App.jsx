@@ -1,5 +1,5 @@
 // SECTION: IMPORTS
-import { lazy, Suspense, useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect, useCallback } from 'react';
 import { flushSync } from 'react-dom';
 import Lobby from './components/Lobby.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
@@ -107,7 +107,7 @@ export default function App() {
   });
   const [gateFading, setGateFading] = useState(false);
 
-  const dismissAudioGate = (muteAudio = false) => {
+  const dismissAudioGate = useCallback((muteAudio = false) => {
     if (gateFading || !showAudioGate) return;
     if (muteAudio) {
       soundEngine.setBgmMuted(true);
@@ -118,7 +118,7 @@ export default function App() {
     setTimeout(() => {
       setShowAudioGate(false);
     }, 450);
-  };
+  }, [gateFading, showAudioGate]);
 
   useEffect(() => {
     if (!showAudioGate) return;
@@ -129,7 +129,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showAudioGate, gateFading]);
+  }, [showAudioGate, dismissAudioGate]);
 
   useEffect(() => {
     if (typeof document === 'undefined' || view === 'GAME' || showAudioGate) return;
@@ -170,7 +170,7 @@ export default function App() {
     }
 
     return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
+  }, [view]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
