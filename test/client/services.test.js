@@ -38,6 +38,10 @@ describe('Client services: realm identity and session persistence', () => {
     assert.equal(roomCode.formatRoomCodeInput('123'), '123');
   });
 
+  test('input formatting lets backspace cross the auto-inserted word separator', () => {
+    assert.equal(roomCode.formatRoomCodeInput('FROST', 'FROST-'), 'FROS');
+  });
+
   test('input formatting extracts room codes from invite URLs', () => {
     assert.equal(
       roomCode.formatRoomCodeInput('https://example.test/play?room=ember-ABCD-2345'),
