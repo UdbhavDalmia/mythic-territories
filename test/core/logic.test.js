@@ -98,7 +98,7 @@ describe('Unit: State Logic & Transitions', () => {
       assert.strictEqual(stateWithoutEvents.events[0].type, 'TEST_EVENT');
     });
 
-    test('GlacialFracture creates snowIceWisp directly in passed gameStateLocal without leaking to global state', async () => {
+    test('GlacialFracture creates snowIceWisp only on enemy hit in passed gameStateLocal without leaking to global state', async () => {
       const Logic = await import(path.resolve(rootDir, 'shared/logic.js'));
       const gsIsolated = createBaseGameState();
       Logic.initGame(gsIsolated);
@@ -107,18 +107,35 @@ describe('Unit: State Logic & Transitions', () => {
       assert.ok(mage, 'snowGlacialMage must exist in initialized state');
 
       const target = { r: mage.row - 1, c: mage.col };
+      const enemy = gsIsolated.pieces.find(p => p.team !== mage.team);
+      assert.ok(enemy, 'an enemy piece must exist in initialized state');
+      enemy.row = target.r;
+      enemy.col = target.c;
+
       const initialPieceCount = gsIsolated.pieces.length;
 
       Logic.executeAbility(mage, target, 'GlacialFracture', gsIsolated);
 
       const wisps = gsIsolated.pieces.filter(p => p.key === 'snowIceWisp');
-      assert.ok(wisps.length > 0, 'A snowIceWisp should have been created in gsIsolated');
+      assert.ok(wisps.length > 0, 'A snowIceWisp should have been created in gsIsolated when an enemy is hit');
       assert.strictEqual(gsIsolated.pieces.length, initialPieceCount + 1);
 
       const defaultState = Logic.getGameState();
       if (defaultState && defaultState.pieces) {
         assert.ok(!defaultState.pieces.includes(wisps[0]), 'New wisp must not leak into default gameState');
       }
+
+      const gsMiss = createBaseGameState();
+      Logic.initGame(gsMiss);
+      const mageMiss = gsMiss.pieces.find(p => p.key === 'snowGlacialMage');
+      const missCount = gsMiss.pieces.length;
+      Logic.executeAbility(mageMiss, { r: mageMiss.row - 1, c: mageMiss.col }, 'GlacialFracture', gsMiss);
+      assert.strictEqual(
+        gsMiss.pieces.filter(p => p.key === 'snowIceWisp').length,
+        0,
+        'No snowIceWisp should be created when GlacialFracture hits no enemy'
+      );
+      assert.strictEqual(gsMiss.pieces.length, missCount);
     });
 
     test('initGame initializes clean game state with 20 pieces and snow starting turn', async () => {

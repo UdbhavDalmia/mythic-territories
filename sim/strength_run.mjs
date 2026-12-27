@@ -54,6 +54,60 @@ export function computeTeamHp(gs) {
   };
 }
 
+function snapshotUnits(gs) {
+  const units = new Map();
+  const shields = new Map();
+  const pieces = gs?.pieces || [];
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    if (!p || !alive(p)) continue;
+    const team = p.team === 'ash' ? 'ash' : (p.team === 'snow' ? 'snow' : null);
+    if (!team) continue;
+    const hp = typeof p.currentHp === 'number' ? Math.max(0, p.currentHp) : (p.maxHp ?? 0);
+    units.set(p.id, { team, hp });
+  }
+  const gsShields = gs?.shields || [];
+  for (let i = 0; i < gsShields.length; i++) {
+    const sh = gsShields[i];
+    if (!sh || !sh.pieceId) continue;
+    const shHp = typeof sh.hp === 'number' ? Math.max(0, sh.hp) : 0;
+    if (shHp <= 0) continue;
+    shields.set(sh.pieceId, (shields.get(sh.pieceId) || 0) + shHp);
+  }
+  return { units, shields };
+}
+
+function emptyTeamTelemetry() {
+  return { dmgDealt: 0, selfDmg: 0, healDone: 0, shieldGained: 0, shieldLost: 0, kills: 0, abilities: {} };
+}
+
+function roundTelemetry(telemetry) {
+  const out = {};
+  for (const team of ['snow', 'ash']) {
+    const t = telemetry[team];
+    const abilities = {};
+    for (const [k, v] of Object.entries(t.abilities)) {
+      abilities[k] = {
+        uses: v.uses,
+        dmgDealt: round2(v.dmgDealt),
+        healDone: round2(v.healDone),
+        shieldGained: round2(v.shieldGained),
+        kills: v.kills
+      };
+    }
+    out[team] = {
+      dmgDealt: round2(t.dmgDealt),
+      selfDmg: round2(t.selfDmg),
+      healDone: round2(t.healDone),
+      shieldGained: round2(t.shieldGained),
+      shieldLost: round2(t.shieldLost),
+      kills: t.kills,
+      abilities
+    };
+  }
+  return out;
+}
+
 export function wilson95(proportion, n) {
   if (!n || n <= 0) return [0, 0];
   const z = 1.96;
@@ -152,6 +206,42 @@ export function summarizeRows(selected, { pairName, requestedGames, maxPlies }) 
   lines.push(`| Avg repeated positions | ${fmtAvg(avgRepeats)} |`);
   lines.push(`| Avg final total HP (snow / ash) | ${fmtAvg(avgFinalSnowHp)} / ${fmtAvg(avgFinalAshHp)} |`);
   lines.push(`| Avg final leader HP (snow / ash) | ${fmtAvg(avgFinalSnowLeader)} / ${fmtAvg(avgFinalAshLeader)} |`);
+  const avgDmgSnow = avgField((r) => r.telemetry?.snow?.dmgDealt);
+  const avgDmgAsh = avgField((r) => r.telemetry?.ash?.dmgDealt);
+  const avgHealSnow = avgField((r) => r.telemetry?.snow?.healDone);
+  const avgHealAsh = avgField((r) => r.telemetry?.ash?.healDone);
+  const avgShGainSnow = avgField((r) => r.telemetry?.snow?.shieldGained);
+  const avgShGainAsh = avgField((r) => r.telemetry?.ash?.shieldGained);
+  const avgShLostSnow = avgField((r) => r.telemetry?.snow?.shieldLost);
+  const avgShLostAsh = avgField((r) => r.telemetry?.ash?.shieldLost);
+  if (avgDmgSnow !== null || avgDmgAsh !== null) {
+    lines.push(`| Avg damage dealt (snow / ash) | ${fmtAvg(avgDmgSnow)} / ${fmtAvg(avgDmgAsh)} |`);
+    lines.push(`| Avg heal done (snow / ash) | ${fmtAvg(avgHealSnow)} / ${fmtAvg(avgHealAsh)} |`);
+    lines.push(`| Avg shield gained (snow / ash) | ${fmtAvg(avgShGainSnow)} / ${fmtAvg(avgShGainAsh)} |`);
+    lines.push(`| Avg shield lost (snow / ash) | ${fmtAvg(avgShLostSnow)} / ${fmtAvg(avgShLostAsh)} |`);
+    for (const faction of ['snow', 'ash']) {
+      const agg = {};
+      for (const r of selected) {
+        const ab = r.telemetry?.[faction]?.abilities;
+        if (!ab) continue;
+        for (const [name, v] of Object.entries(ab)) {
+          agg[name] ||= { uses: 0, dmg: 0, heal: 0, shield: 0, kills: 0 };
+          agg[name].uses += v.uses || 0;
+          agg[name].dmg += v.dmgDealt || 0;
+          agg[name].heal += v.healDone || 0;
+          agg[name].shield += v.shieldGained || 0;
+          agg[name].kills += v.kills || 0;
+        }
+      }
+      const top = Object.entries(agg)
+        .sort((a, b) => (b[1].dmg + b[1].heal + b[1].shield) - (a[1].dmg + a[1].heal + a[1].shield))
+        .slice(0, 5)
+        .map(([n, v]) => `${n}(u=${v.uses},d=${v.dmg.toFixed(1)},h=${v.heal.toFixed(1)},s=${v.shield.toFixed(1)},k=${v.kills})`);
+      if (top.length > 0) {
+        lines.push(`| Top ${faction} abilities | ${top.join('; ')} |`);
+      }
+    }
+  }
 
   const illegal = selected.reduce((s, r) => s + (r.illegal || 0), 0);
   const over = selected.reduce((s, r) => s + (r.overCap || 0), 0);
@@ -207,6 +297,7 @@ export async function play(job) {
   let repeatedPositions = 0;
   const seenPositions = new Set([positionalKey(gs)]);
   const overCapMoves = [];
+  const telemetry = { snow: emptyTeamTelemetry(), ash: emptyTeamTelemetry() };
 
   let illegal = 0;
   let overCap = 0;
@@ -252,16 +343,64 @@ export async function play(job) {
       illegal++;
       picked = actions[Math.floor(rand() * actions.length)];
     }
+    const actorTeam = gs.currentTurn === 'ash' ? 'ash' : 'snow';
+    const beforeSnap = snapshotUnits(gs);
+    let executedAction = picked;
     try {
       Logic.withGameState(gs, () => applyAction(gs, picked));
     } catch {
       illegal++;
       const fallback = actions[0];
+      executedAction = fallback;
       try {
         Logic.withGameState(gs, () => applyAction(gs, fallback));
       } catch {
         emptyPool++;
         return result('draw', plyNum);
+      }
+    }
+    const afterSnap = snapshotUnits(gs);
+    const abilityKey = executedAction?.type === 'ABILITY' ? executedAction?.data?.abilityKey : null;
+    const teamTel = telemetry[actorTeam];
+    let abTel = null;
+    if (abilityKey) {
+      abTel = (teamTel.abilities[abilityKey] ||= { uses: 0, dmgDealt: 0, healDone: 0, shieldGained: 0, kills: 0 });
+      abTel.uses++;
+    }
+    for (const [id, pre] of beforeSnap.units.entries()) {
+      const post = afterSnap.units.get(id);
+      const afterHp = post ? post.hp : 0;
+      const delta = afterHp - pre.hp;
+      if (delta < 0) {
+        const amt = -delta;
+        if (pre.team !== actorTeam) {
+          teamTel.dmgDealt += amt;
+          if (abTel) abTel.dmgDealt += amt;
+        } else {
+          teamTel.selfDmg += amt;
+        }
+      } else if (delta > 0) {
+        telemetry[pre.team].healDone += delta;
+        if (abTel && pre.team === actorTeam) abTel.healDone += delta;
+      }
+      if (pre.hp > 0 && !post && pre.team !== actorTeam) {
+        teamTel.kills++;
+        if (abTel) abTel.kills++;
+      }
+    }
+    const shieldIds = new Set([...beforeSnap.shields.keys(), ...afterSnap.shields.keys()]);
+    for (const id of shieldIds) {
+      const preSh = beforeSnap.shields.get(id) || 0;
+      const postSh = afterSnap.shields.get(id) || 0;
+      const shDelta = postSh - preSh;
+      if (shDelta === 0) continue;
+      const ownerTeam = afterSnap.units.get(id)?.team || beforeSnap.units.get(id)?.team;
+      if (!ownerTeam) continue;
+      if (shDelta > 0) {
+        telemetry[ownerTeam].shieldGained += shDelta;
+        if (abTel && ownerTeam === actorTeam) abTel.shieldGained += shDelta;
+      } else {
+        telemetry[ownerTeam].shieldLost += -shDelta;
       }
     }
 
@@ -309,6 +448,7 @@ export async function play(job) {
       hpThresholds,
       stagnationPly,
       repeatedPositions,
+      telemetry: roundTelemetry(telemetry),
       ms: totals,
       illegal,
       overCap,

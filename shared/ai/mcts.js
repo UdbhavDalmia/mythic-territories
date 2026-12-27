@@ -303,9 +303,9 @@ function ensureRanked(node, contextPriors, depth = 0, selective = false, tt = nu
       if (extras.length > 0) {
         const minPrior = ranked.length > 0 ? ranked[ranked.length - 1].prior : 0.02;
         const replyPrior = Math.max(0.015, Math.min(minPrior * 0.6, 0.04));
-        for (let i = 0; i < extras.length; i++) {
-          ranked.push({ action: extras[i], prior: replyPrior });
-        }
+        const insertAt = Math.min(4, ranked.length);
+        const extraEntries = extras.map((action) => ({ action, prior: replyPrior }));
+        ranked.splice(insertAt, 0, ...extraEntries);
         ranked = normalizePriors(ranked);
       }
     }
@@ -677,59 +677,117 @@ export function search(gs, opts = {}) {
     ? tryReuseSubtree(opts.prevTree, rootSig, rootSide, profile)
     : null;
   const root = reused || createNode(rootState, null, 1, null, profile);
-  if (!reused) {
-    const rootTactical = rootLeaderThreatened || isTacticalNode(root);
-    const rootMaxKeep = rootTactical ? 26 : 18;
-    const rootMinKeep = rootTactical ? 14 : 10;
-    root.ranked = normalizePriors(
-      candidates(rootState, rootCandidatesInput, {
-        maxKeep: rootMaxKeep,
-        minKeep: Math.min(rootMinKeep, rootCandidatesInput.length),
-        contextPriors
-      })
-    );
-    if (root.ranked.length === 0 && rootCandidatesInput.length > 0) {
-      const msg = `MCTS root candidate pool unexpectedly empty (legal=${rootCandidatesInput.length})`;
-      if (typeof process !== 'undefined' && process.env?.NODE_ENV === 'test') {
-        throw new Error(msg);
-      }
-      if (typeof console !== 'undefined' && console.warn) console.warn(msg);
-      root.ranked = normalizePriors(rootCandidatesInput.map((a) => ({ action: a, prior: 1 })));
-    } else if (opts.keepRootTail !== false && root.ranked.length < rootCandidatesInput.length) {
-      const keptSigs = new Set(root.ranked.map((item) => actionSig(item.action)));
-      const minPrior = root.ranked.length > 0 ? root.ranked[root.ranked.length - 1].prior : 0.01;
-      const tailPrior = Math.max(1e-4, Math.min(minPrior * 0.15, 0.002));
-      for (let i = 0; i < rootCandidatesInput.length; i++) {
-        const a = rootCandidatesInput[i];
-        const sig = actionSig(a);
-        if (keptSigs.has(sig)) continue;
-        keptSigs.add(sig);
-        root.ranked.push({ action: a, prior: tailPrior });
-      }
-      root.ranked = normalizePriors(root.ranked);
+
+  // Always build the full root shortlist + tail, even on a reused root:
+  // a reused root was an interior node in the previous search, so keeping its
+  // old ranked array would narrow the root from ~80 moves down to 8-12.
+  const rootTactical = rootLeaderThreatened || isTacticalNode(root);
+  const rootMaxKeep = rootTactical ? 26 : 18;
+  const rootMinKeep = rootTactical ? 14 : 10;
+  let rootRanked = normalizePriors(
+    candidates(rootState, rootCandidatesInput, {
+      maxKeep: rootMaxKeep,
+      minKeep: Math.min(rootMinKeep, rootCandidatesInput.length),
+      contextPriors
+    })
+  );
+  if (rootRanked.length === 0 && rootCandidatesInput.length > 0) {
+    const msg = `MCTS root candidate pool unexpectedly empty (legal=${rootCandidatesInput.length})`;
+    if (typeof process !== 'undefined' && process.env?.NODE_ENV === 'test') {
+      throw new Error(msg);
     }
-  } else if (Array.isArray(root.ranked) && root.ranked.length > 0) {
-    // Reapply current legal/root limits on reused roots
-    const filtered = root.ranked.filter((item) => item?.action && legalSigs.has(actionSig(item.action)));
-    if (filtered.length > 0) {
-      root.ranked = normalizePriors(filtered);
+    if (typeof console !== 'undefined' && console.warn) console.warn(msg);
+    rootRanked = normalizePriors(rootCandidatesInput.map((a) => ({ action: a, prior: 1 })));
+  } else if (opts.keepRootTail !== false && rootRanked.length < rootCandidatesInput.length) {
+    const keptSigs = new Set(rootRanked.map((item) => actionSig(item.action)));
+    const minPrior = rootRanked.length > 0 ? rootRanked[rootRanked.length - 1].prior : 0.01;
+    const tailPrior = Math.max(1e-4, Math.min(minPrior * 0.15, 0.002));
+    // Sort rejected root tail by candidate score so widening admits the best ones first.
+    const rawSorted = candidates(rootState, rootCandidatesInput, { raw: true, contextPriors });
+    for (let i = 0; i < rawSorted.length; i++) {
+      const a = rawSorted[i].action;
+      const sig = actionSig(a);
+      if (keptSigs.has(sig)) continue;
+      keptSigs.add(sig);
+      rootRanked.push({ action: a, prior: tailPrior });
     }
+    rootRanked = normalizePriors(rootRanked);
   }
-  if (tacticalPriorSig && Array.isArray(root.ranked)) {
+
+  // Boost/insert tactical forced-win prior without disturbing expandedCount invariants.
+  if (tacticalPriorSig) {
     let found = false;
-    for (let i = 0; i < root.ranked.length; i++) {
-      if (actionSig(root.ranked[i].action) === tacticalPriorSig) {
-        const [it] = root.ranked.splice(i, 1);
-        it.prior = Math.max(it.prior, 0.35);
-        root.ranked.unshift(it);
+    for (let i = 0; i < rootRanked.length; i++) {
+      if (actionSig(rootRanked[i].action) === tacticalPriorSig) {
+        rootRanked[i].prior = Math.max(rootRanked[i].prior, 0.35);
         found = true;
         break;
       }
     }
     if (!found && tacticalPriorAction) {
-      root.ranked.unshift({ action: tacticalPriorAction, prior: 0.35 });
+      rootRanked.push({ action: tacticalPriorAction, prior: 0.35 });
     }
-    root.ranked = normalizePriors(root.ranked);
+  }
+
+  if (reused) {
+    // Keep existing children statistics while strictly partitioning:
+    //   [0 .. expandedCount-1]         = already-expanded legal children (1-to-1)
+    //   [expandedCount .. length-1]    = unexpanded legal candidates (forced win first)
+    const childBySig = new Map();
+    const keptChildren = [];
+    for (let i = 0; i < root.children.length; i++) {
+      const ch = root.children[i];
+      if (!ch || !ch.action) continue;
+      const sig = actionSig(ch.action);
+      if (!legalSigs.has(sig) || childBySig.has(sig)) continue;
+      childBySig.set(sig, ch);
+      keptChildren.push(ch);
+    }
+    const rankedBySig = new Map();
+    for (let i = 0; i < rootRanked.length; i++) {
+      const item = rootRanked[i];
+      const sig = actionSig(item.action);
+      if (!rankedBySig.has(sig)) rankedBySig.set(sig, item);
+    }
+    const expandedItems = [];
+    const seenExpanded = new Set();
+    for (let i = 0; i < keptChildren.length; i++) {
+      const ch = keptChildren[i];
+      const sig = actionSig(ch.action);
+      seenExpanded.add(sig);
+      const item = rankedBySig.get(sig);
+      if (item) {
+        expandedItems.push(item);
+      } else {
+        expandedItems.push({ action: ch.action, prior: Math.max(1e-4, ch.prior || 1e-4) });
+      }
+    }
+    const unexpandedItems = [];
+    for (let i = 0; i < rootRanked.length; i++) {
+      const item = rootRanked[i];
+      const sig = actionSig(item.action);
+      if (!seenExpanded.has(sig)) unexpandedItems.push(item);
+    }
+    if (tacticalPriorSig) {
+      const idx = unexpandedItems.findIndex((it) => actionSig(it.action) === tacticalPriorSig);
+      if (idx > 0) {
+        const [it] = unexpandedItems.splice(idx, 1);
+        unexpandedItems.unshift(it);
+      }
+    }
+    root.children = keptChildren;
+    root.ranked = normalizePriors(expandedItems.concat(unexpandedItems));
+    root.expandedCount = expandedItems.length;
+  } else {
+    if (tacticalPriorSig) {
+      const idx = rootRanked.findIndex((it) => actionSig(it.action) === tacticalPriorSig);
+      if (idx > 0) {
+        const [it] = rootRanked.splice(idx, 1);
+        rootRanked.unshift(it);
+      }
+    }
+    root.ranked = normalizePriors(rootRanked);
+    root.expandedCount = 0;
   }
 
   // Build recent 24-ply repetition count map before search so selection
@@ -782,7 +840,7 @@ export function search(gs, opts = {}) {
     if (iterations > 0 && (nowMs() - t0) >= loopDeadlineMs) {
       break;
     }
-    if (earlyStop && maxIterations === Infinity && !hasHistory && iterations >= 200 && (iterations & 31) === 0 && root.children.length >= 2) {
+    if (earlyStop && maxIterations === Infinity && iterations >= 200 && (iterations & 31) === 0 && root.children.length >= 2) {
       let bestV = 0;
       let secondV = 0;
       const rc = root.children;

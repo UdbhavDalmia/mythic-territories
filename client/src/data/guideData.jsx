@@ -197,7 +197,7 @@ export const UNIT_PROFILES = {
       name: "Permafrost Ravager",
       title: "Ferocious beast shattering steel and stone",
       portrait: "/units/permafrostRavager.webp",
-      stats: { HP: 8.5, DEF: 2, STR: 3, RNG: 1.5, AGI: 1.4 },
+      stats: { HP: 8, DEF: 2, STR: 3, RNG: 1.5, AGI: 1.4 },
       abilities: [
         {
           name: "Avalanche Charge",
@@ -220,7 +220,7 @@ export const UNIT_PROFILES = {
       name: "Glacier Monk",
       title: "Calm center of the levitating tempest",
       portrait: "/units/sprites/glacierMonk/idle.webp",
-      stats: { HP: 6.5, DEF: 1.5, STR: 2.5, RNG: 1.5, AGI: 1.3 },
+      stats: { HP: 6.5, DEF: 1.5, STR: 2, RNG: 1.5, AGI: 1.3 },
       abilities: [
         {
           name: "Counter-Stance",
@@ -276,7 +276,7 @@ export const UNIT_PROFILES = {
       name: "Ash Reaper",
       title: "Thief of life and stolen strength",
       portrait: "/units/ashReaper.webp",
-      stats: { HP: 9, DEF: 2, STR: 3.5, RNG: 1.4, AGI: 1.8 },
+      stats: { HP: 9.5, DEF: 2, STR: 3.5, RNG: 1.4, AGI: 1.8 },
       abilities: [
         {
           name: "The Reaper's Toll",
@@ -345,7 +345,7 @@ export const UNIT_PROFILES = {
       name: "Furnace Golem",
       title: "Living forge of pressurized ash and slag",
       portrait: "/units/furnaceGolem.webp",
-      stats: { HP: 10, DEF: 2.5, STR: 2, RNG: 1.5, AGI: 1.5 },
+      stats: { HP: 10.5, DEF: 2.5, STR: 2, RNG: 1.5, AGI: 1.5 },
       abilities: [
         {
           name: "Furnace Beam",
@@ -368,7 +368,7 @@ export const UNIT_PROFILES = {
       name: "Obsidian Binder",
       title: "Warden of molten chains and shared torment",
       portrait: "/units/obsidianBinder.webp",
-      stats: { HP: 8, DEF: 2, STR: 2.5, RNG: 2.5, AGI: 1.5 },
+      stats: { HP: 8.5, DEF: 2, STR: 2.5, RNG: 2.5, AGI: 1.5 },
       abilities: [
         {
           name: "Molten Tether",
@@ -386,7 +386,7 @@ export const UNIT_PROFILES = {
       name: "Slag Mortar",
       title: "Arcing siege artillery of molten stone",
       portrait: "/units/slagMortar.webp",
-      stats: { HP: 7, DEF: 1, STR: 2.5, RNG: 3.5, AGI: 1.2 },
+      stats: { HP: 7.5, DEF: 1.5, STR: 3, RNG: 3.5, AGI: 1.2 },
       abilities: [
         {
           name: "High-Arc Shell",
@@ -422,7 +422,7 @@ export const UNIT_PROFILES = {
       name: "Ash Mimic",
       title: "Deceiver weaving cinder doubles",
       portrait: "/units/ashMimic.webp",
-      stats: { HP: 7, DEF: 1, STR: 2, RNG: 1.5, AGI: 2.4 },
+      stats: { HP: 7, DEF: 1.5, STR: 2.5, RNG: 1.5, AGI: 2.4 },
       abilities: [
         {
           name: "Shadow Projection",
@@ -445,7 +445,7 @@ export const UNIT_PROFILES = {
       name: "Blood Wing",
       title: "Night-ember stalker of the ash wastes",
       portrait: "/units/bloodWing.webp",
-      stats: { HP: 7, DEF: 1, STR: 2.5, RNG: 1.5, AGI: 2.6 },
+      stats: { HP: 8.5, DEF: 1.5, STR: 2.5, RNG: 1.5, AGI: 2.6 },
       abilities: [
         {
           name: "Cinder Swarm",

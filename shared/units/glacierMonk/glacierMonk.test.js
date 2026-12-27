@@ -15,7 +15,7 @@ describe('Glacier Monk Unit (snowGlacierMonk)', () => {
     assert.deepEqual(PIECE_TYPES.snowGlacierMonk.stats, {
       hp: 6.5,
       def: 1.5,
-      strength: 2.5,
+      strength: 2,
       range: 1.5,
       agility: 1.3,
       control: 0.7

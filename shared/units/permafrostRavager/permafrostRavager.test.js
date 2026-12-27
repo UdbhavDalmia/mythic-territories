@@ -11,7 +11,7 @@ describe('Permafrost Ravager Unit (snowPermafrostRavager)', () => {
     assert.equal(PermafrostRavagerUnit.key, 'snowPermafrostRavager');
     assert.equal(PermafrostRavagerUnit.name, 'Permafrost Ravager');
     assert.deepEqual(PIECE_TYPES.snowPermafrostRavager.stats, {
-      hp: 8.5,
+      hp: 8,
       def: 2,
       strength: 3,
       range: 1.5,

@@ -2,7 +2,7 @@
 export const BLOOD_WING_STATS = {
   key: "ashBloodWing",
   name: "Blood Wing",
-  stats: { hp: 7, def: 1, strength: 2.5, range: 1.5, agility: 2.6, control: 0.4 },
+  stats: { hp: 8.5, def: 1.5, strength: 2.5, range: 1.5, agility: 2.6, control: 0.4 },
   ability: { name: "Cinder Swarm", key: "CinderSwarm" },
   veteranAbility: {
     key: "CreepyHarvest",

@@ -15,7 +15,7 @@ describe('Obsidian Binder Unit (ashObsidianBinder)', () => {
     assert.equal(ObsidianBinderUnit.passiveDescription, null);
     assert.equal(getSynergyTier({ key: 'ashObsidianBinder' }), 'apex');
     assert.deepEqual(PIECE_TYPES.ashObsidianBinder.stats, {
-      hp: 8,
+      hp: 8.5,
       def: 2,
       strength: 2.5,
       range: 2.5,

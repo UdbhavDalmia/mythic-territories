@@ -16,8 +16,8 @@ describe('Ash Mimic Unit (ashAshMimic)', () => {
     assert.ok(PASSIVE_DESCRIPTIONS.ashAshMimic);
     assert.deepEqual(PIECE_TYPES.ashAshMimic.stats, {
       hp: 7,
-      def: 1,
-      strength: 2,
+      def: 1.5,
+      strength: 2.5,
       range: 1.5,
       agility: 2.4,
       control: 0.5

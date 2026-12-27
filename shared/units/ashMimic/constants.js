@@ -2,7 +2,7 @@
 export const ASH_MIMIC_STATS = {
   key: "ashAshMimic",
   name: "Ash Mimic",
-  stats: { hp: 7, def: 1, strength: 2, range: 1.5, agility: 2.4, control: 0.5 },
+  stats: { hp: 7, def: 1.5, strength: 2.5, range: 1.5, agility: 2.4, control: 0.5 },
   ability: { name: "Shadow Projection", key: "ShadowProjection" },
   veteranAbility: {
     key: "DoubleVision",

@@ -2,7 +2,7 @@
 export const PERMAFROST_RAVAGER_STATS = {
   key: "snowPermafrostRavager",
   name: "Permafrost Ravager",
-  stats: { hp: 8.5, def: 2, strength: 3, range: 1.5, agility: 1.4, control: 0.8 },
+  stats: { hp: 8, def: 2, strength: 3, range: 1.5, agility: 1.4, control: 0.8 },
   ability: { name: "Avalanche Charge", key: "AvalancheCharge" },
   veteranAbility: {
     key: "BloodlustFrenzy",

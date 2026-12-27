@@ -2,7 +2,7 @@
 export const ASH_REAPER_STATS = {
   key: "ashAshReaper",
   name: "Ash Reaper",
-  stats: { hp: 9, def: 2, strength: 3.5, range: 1.4, agility: 1.8, control: 0.8 },
+  stats: { hp: 9.5, def: 2, strength: 3.5, range: 1.4, agility: 1.8, control: 0.8 },
   ability: { name: "The Reaper's Toll", key: "TheReapersToll" },
   veteranAbility: {
     key: "RelentlessHarvest",

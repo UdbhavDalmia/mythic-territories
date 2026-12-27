@@ -477,8 +477,8 @@ export default function Game({ navigateTo }) {
       const gs = gameStateRef.current;
       if (!gs || gs.gameOver || !gs.gameStarted) return;
 
-      // Hold turn timers during pre-battle countdown
-      if (gs.battleStartTime && now < gs.battleStartTime) {
+      // Hold turn timers during pre-battle countdown or open AI settings overlay
+      if ((gs.battleStartTime && now < gs.battleStartTime) || (isLocal && vsAI && showAiSettingsRef.current)) {
         lastTick = now;
         return;
       }
@@ -640,7 +640,7 @@ export default function Game({ navigateTo }) {
       const elapsedMs = telemetryNowMs() - aiRequestStartedAtRef.current;
       aiFallbackTrackerRef.current.recordMove(elapsedMs, aiRequestCapMsRef.current);
       const latestState = gameStateRef.current;
-      if (!latestState || latestState.gameOver || latestState.currentTurn !== aiTeam) return;
+      if (!latestState || latestState.gameOver || latestState.currentTurn !== aiTeam || showAiSettingsRef.current) return;
       if (bestAction && bestAction.type !== 'SWITCH_TURN') {
         if (bestAction.type === 'COMPOSITE' && Array.isArray(bestAction.steps)) {
           for (const step of bestAction.steps) {
@@ -692,6 +692,23 @@ export default function Game({ navigateTo }) {
       gameState: workerState,
       aiConfig: { level, personality, timeMs, seed, history, reuseTree: true }
     });
+  };
+
+  const openAiSettings = () => {
+    showAiSettingsRef.current = true;
+    // Cancel any in-flight AI move so it cannot act behind the settings overlay
+    // eslint-disable-next-line react-hooks/immutability
+    aiRequestIdRef.current += 1;
+    // eslint-disable-next-line react-hooks/immutability
+    aiPendingRef.current = false;
+    setAiThinking(false);
+    setShowAiSettings(true);
+  };
+
+  const closeAiSettings = () => {
+    showAiSettingsRef.current = false;
+    setShowAiSettings(false);
+    checkAITurn();
   };
 
   useEffect(() => {
@@ -1394,7 +1411,7 @@ export default function Game({ navigateTo }) {
         visible={Boolean(isLocal && !roomId && vsAI && gameState && !gameState.gameOver && (showAiSettings || !gameState.gameStarted))}
         backLabel={showAiSettings ? 'Back to Game' : 'Back to Modes'}
         onBack={() => {
-          if (showAiSettings) setShowAiSettings(false);
+          if (showAiSettings) closeAiSettings();
           else handleExitToLobby();
         }}
         onStart={(cfg) => {
@@ -1403,6 +1420,7 @@ export default function Game({ navigateTo }) {
           setMyTeam(cfg.side);
           myTeamRef.current = cfg.side;
           saveAiConfig(cfg);
+          showAiSettingsRef.current = false;
           setShowAiSettings(false);
           handleStartReset({ autoStart: true, side: cfg.side });
         }}
@@ -1588,7 +1606,7 @@ export default function Game({ navigateTo }) {
                   id="aiMobileStatus"
                   role="status"
                   aria-live="polite"
-                  onClick={() => setShowAiSettings(true)}
+                  onClick={openAiSettings}
                   className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-ember-gold/35 bg-void-black/70 text-[10px] font-label-caps tracking-widest uppercase text-pure-snow cursor-pointer"
                 >
                   {aiThinking ? (
@@ -1696,7 +1714,7 @@ export default function Game({ navigateTo }) {
                   <button
                     type="button"
                     id="changeAiSettingsBtn"
-                    onClick={() => setShowAiSettings(true)}
+                    onClick={openAiSettings}
                     className="w-full cursor-pointer rounded-lg border border-ember-gold/30 bg-ember-gold/10 py-1.5 text-[10px] font-label-caps tracking-[0.2em] text-ember-gold uppercase transition-colors hover:border-ember-gold/60 hover:bg-ember-gold/20"
                   >
                     Change settings

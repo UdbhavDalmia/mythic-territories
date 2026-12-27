@@ -38,8 +38,8 @@ describe('UI contract: modal accessibility and responsive recovery', () => {
 
   test('lobby background becomes inert while any modal is active', () => {
     const source = read('client/src/components/Lobby.jsx');
-    assert.match(source, /aria-hidden=\{showModes \|\| showMultiplayer \|\| showFactionSelection\}/);
-    assert.match(source, /inert=\{showModes \|\| showMultiplayer \|\| showFactionSelection/);
+    assert.match(source, /aria-hidden=\{showModes \|\| showMultiplayer \|\| showFactionSelection \|\| showAiSetup\}/);
+    assert.match(source, /inert=\{showModes \|\| showMultiplayer \|\| showFactionSelection \|\| showAiSetup/);
   });
 
   test('mode and multiplayer overlays recover through vertical scrolling', () => {
