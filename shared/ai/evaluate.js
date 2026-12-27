@@ -10,6 +10,7 @@
  */
 
 import { buildCtx } from './ctx.js';
+import { PIECE_TYPES, SHAPES } from '../constants.js';
 import { isTerminal } from './engine.js';
 import { PROFILES } from './profiles.js';
 import { term as leaderPressure } from './terms/leaderPressure.js';
@@ -31,6 +32,38 @@ const TERM_ENTRIES = [
   ['exposure', exposure],
   ['formation', formation]
 ];
+
+const STARTING_ROSTERS = [SHAPES.bottomLayout, SHAPES.topLayout].map(layout => ({
+  count: layout.length,
+  hp: layout.reduce((hp, [, , key]) => hp + (PIECE_TYPES[key]?.stats?.hp ?? 5), 0)
+}));
+
+function remainingMaterial(ctx, team, roster) {
+  const indices = ctx.byTeam[team];
+  let hp = 0;
+  for (const index of indices) hp += ctx.units[index].hp;
+  return (Math.min(1, hp / roster.hp) + Math.min(1, indices.length / roster.count)) / 2;
+}
+
+function weightsFor(ctx, profile) {
+  const weights = profile.weights;
+  if (!profile.adaptive) return weights;
+
+  const snow = remainingMaterial(ctx, 'snow', STARTING_ROSTERS[0]);
+  const ash = remainingMaterial(ctx, 'ash', STARTING_ROSTERS[1]);
+  // Use the weaker roster for the phase so a lopsided game also enters cleanup.
+  // Both perspectives use the same weights, preserving a zero-sum evaluation.
+  const weaker = Math.min(snow, ash);
+  const stronger = Math.max(snow, ash);
+  const phase = weaker * weaker * (3 - 2 * weaker);
+  const imbalance = stronger > 0 ? 1 - weaker / stronger : 0;
+  return {
+    ...weights,
+    territory: weights.territory * phase,
+    shrineAscension: weights.shrineAscension * phase,
+    leaderPressure: weights.leaderPressure * (1 + (1 - phase) * (0.25 + 0.25 * imbalance))
+  };
+}
 
 function resolveProfile(profileOrName) {
   if (profileOrName && typeof profileOrName === 'object' && profileOrName.weights) {
@@ -55,7 +88,7 @@ export function evaluate(gs, team = gs?.currentTurn || 'snow', profile = 'balanc
   const prof = resolveProfile(profile);
   const opp = team === 'snow' ? 'ash' : 'snow';
   const ctx = buildCtx(gs);
-  const w = prof.weights;
+  const w = weightsFor(ctx, prof);
 
   let diff = 0;
   for (let i = 0; i < TERM_ENTRIES.length; i++) {
@@ -100,7 +133,7 @@ export function explain(gs, team = gs?.currentTurn || 'snow', profile = 'balance
 
   const opp = team === 'snow' ? 'ash' : 'snow';
   const ctx = buildCtx(gs);
-  const w = prof.weights;
+  const w = weightsFor(ctx, prof);
   const terms = {};
   let raw = 0;
 

@@ -7,26 +7,29 @@
  *
  * Run:
  *   node --import ./test/helpers/registerHooks.js sim/eval_validate.mjs
+ *   node --import ./test/helpers/registerHooks.js sim/eval_validate.mjs --adaptive
  */
 
 import os from 'node:os';
 import { isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
-import * as C from '../shared/constants.js';
 import { getEffectiveDefense } from '../shared/utils.js';
 import { cloneForSearch, legalActions, applyAction, isTerminal } from '../shared/ai/engine.js';
 import { evaluate, explain } from '../shared/ai/evaluate.js';
+import { PROFILES as EVAL_PROFILES } from '../shared/ai/profiles.js';
 import { buildCtx } from '../shared/ai/ctx.js';
 import { alive, isLeader, seededRng } from '../shared/ai/helpers.js';
 import { runWorkerPool } from './lib/workers.mjs';
 import { baseState } from './lib/positions.mjs';
 import { spearman } from './lib/stats.mjs';
+import { approachAction } from './lib/approach.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const NUM_WORKERS = Math.max(1, Math.min(Number(process.env.EVAL_WORKERS || os.cpus().length - 1 || 2), 8));
 const ROLLOUTS_PER_POS = 16;
 const MAX_ROLLOUT_PLIES = 240;
 const PROFILES = ['balanced', 'aggressor', 'turtle'];
+const FROZEN_BALANCED = { ...EVAL_PROFILES.balanced, adaptive: false };
 const TERMS = [
   'leaderPressure',
   'leaderDanger',
@@ -54,43 +57,6 @@ function hasContact(gs) {
     }
   }
   return false;
-}
-
-function approachAction(gs, acts, rand) {
-  if (acts.length === 0) return null;
-  const side = gs.currentTurn;
-  const pieces = gs.pieces || [];
-  const attacks = [];
-  const moves = [];
-  for (let i = 0; i < acts.length; i++) {
-    const a = acts[i];
-    if (a.type === 'MOVE') {
-      moves.push(a);
-      const t = C.getPieceAt(a.data.r, a.data.c, pieces);
-      if (t && t.team !== side && alive(t)) attacks.push(a);
-    }
-  }
-  if (attacks.length > 0 && rand() < 0.75) {
-    return attacks[Math.floor(rand() * attacks.length)];
-  }
-  if (moves.length > 0) {
-    const enemies = pieces.filter((p) => alive(p) && p.team !== side);
-    if (enemies.length > 0) {
-      let best = moves[0];
-      let bd = Infinity;
-      for (let i = 0; i < moves.length; i++) {
-        const m = moves[i];
-        for (let j = 0; j < enemies.length; j++) {
-          const e = enemies[j];
-          const d = Math.hypot(m.data.r - e.row, m.data.c - e.col);
-          if (d < bd) { bd = d; best = m; }
-        }
-      }
-      if (rand() < 0.85) return best;
-      return moves[Math.floor(rand() * moves.length)];
-    }
-  }
-  return acts[Math.floor(rand() * acts.length)];
 }
 
 function simpleMaterial(gs, team) {
@@ -160,6 +126,33 @@ function generatePositions() {
   return out;
 }
 
+function generateAdaptivePositions() {
+  const positions = [];
+  // Rotate the advantaged opening policy and also sample equal-policy games.
+  for (const [group, favored] of ['snow', 'ash', null].entries()) {
+    for (let game = 0; game < 12; game++) {
+      const seed = 41000 + group * 1000 + game;
+      const rand = seededRng(seed);
+      const gs = baseState();
+      const replay = [];
+      for (let ply = 1; ply <= 144 && !gs.gameOver; ply++) {
+        const acts = legalActions(gs);
+        if (!acts.length) break;
+        const action = favored && gs.currentTurn !== favored
+          ? acts[Math.floor(rand() * acts.length)]
+          : approachAction(gs, acts, rand);
+        applyAction(gs, action);
+        replay.push(action);
+        if (ply % 12 === 0 && !isTerminal(gs).over &&
+            !gs.pendingAscension && !gs.pendingHitAndRun) {
+          positions.push({ seed, turn: ply, replay: replay.slice(), frozenComparison: true });
+        }
+      }
+    }
+  }
+  return positions;
+}
+
 function evalWorkerItem(pos) {
   const gs = baseState();
   for (const a of pos.replay) applyAction(gs, a);
@@ -176,6 +169,10 @@ function evalWorkerItem(pos) {
     if (prof === 'balanced') {
       balancedExplain = explain(c, 'snow', 'balanced');
     }
+  }
+
+  if (pos.frozenComparison) {
+    evalScores.frozen = evaluate(cloneForSearch(gs), 'snow', FROZEN_BALANCED);
   }
 
   // 16 seeded rollouts (approach policy both sides, MAX_ROLLOUT_PLIES max)
@@ -241,17 +238,25 @@ function bootstrapCI(hits, resamples = 2000, seed = 42) {
   return [means[Math.floor(0.025 * resamples)], means[Math.min(resamples - 1, Math.floor(0.975 * resamples))]];
 }
 
-if (!isMainThread) {
-  const res = workerData.positions.map(evalWorkerItem);
-  parentPort.postMessage(res);
-} else {
-  const t0 = Date.now();
-  const positions = generatePositions();
-  console.log(`Generated ${positions.length} contact positions. Running ${ROLLOUTS_PER_POS} rollouts/pos with ${NUM_WORKERS} workers...`);
-  const chunks = Array.from({ length: NUM_WORKERS }, () => []);
-  positions.forEach((p, i) => chunks[i % NUM_WORKERS].push(p));
-  const results = (await runWorkerPool(__filename, chunks, (chunk) => ({ positions: chunk }))).flat();
+function reportAdaptiveComparison(results) {
+  const targets = results.map(row => row.snowShare);
+  const snow = results.filter(row => row.snowShare >= 0.75);
+  const ash = results.filter(row => row.snowShare <= 0.25);
+  if (!snow.length || !ash.length) throw new Error('Expected decisive labels for both factions');
+  console.log('Decisive positions: Snow=%d, Ash=%d', snow.length, ash.length);
+  for (const profile of ['frozen', 'balanced']) {
+    const rho = spearman(results.map(row => row.evalScores[profile]), targets);
+    const snowHits = snow.filter(row => row.evalScores[profile] >= 0).length;
+    const ashHits = ash.filter(row => row.evalScores[profile] < 0).length;
+    const accuracy = (snowHits + ashHits) / (snow.length + ash.length);
+    const balancedAccuracy = (snowHits / snow.length + ashHits / ash.length) / 2;
+    console.log('%s: spearman=%s accuracy=%s%% balancedAccuracy=%s%% snow=%d/%d ash=%d/%d',
+      profile, rho.toFixed(4), (accuracy * 100).toFixed(1), (balancedAccuracy * 100).toFixed(1),
+      snowHits, snow.length, ashHits, ash.length);
+  }
+}
 
+function reportValidation(results, t0) {
   const allShares = results.map((r) => r.snowShare);
   const allSharesTb = results.map((r) => r.snowShareTb);
   const termRate = (100 * results.reduce((s, r) => s + r.terminalRollouts, 0)) / (results.length * ROLLOUTS_PER_POS);
@@ -306,4 +311,20 @@ if (!isMainThread) {
     const flag = (dAcc > 2.0 || dRho > 0.02) ? '  <-- FLAG (>2pt improvement)' : '';
     console.log(`-${t.padEnd(17)} acc=${(abAcc * 100).toFixed(1)}% (${dAcc >= 0 ? '+' : ''}${dAcc.toFixed(1)}pp)  spearman=${abRho.toFixed(4)} (${dRho >= 0 ? '+' : ''}${dRho.toFixed(4)})  zeroDiff=${zeroPct.toFixed(1)}%${flag}`);
   }
+}
+
+if (!isMainThread) {
+  const res = workerData.positions.map(evalWorkerItem);
+  parentPort.postMessage(res);
+} else {
+  const t0 = Date.now();
+  const adaptive = process.argv.includes('--adaptive');
+  const positions = adaptive ? generateAdaptivePositions() : generatePositions();
+  console.log(`Generated ${positions.length} positions. Running ${ROLLOUTS_PER_POS} rollouts/pos with ${NUM_WORKERS} workers...`);
+  const chunks = Array.from({ length: NUM_WORKERS }, () => []);
+  positions.forEach((p, i) => chunks[i % NUM_WORKERS].push(p));
+  const results = (await runWorkerPool(__filename, chunks, (chunk) => ({ positions: chunk }))).flat();
+
+  if (adaptive) reportAdaptiveComparison(results);
+  else reportValidation(results, t0);
 }

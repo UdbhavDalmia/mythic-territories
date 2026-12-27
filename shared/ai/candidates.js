@@ -85,7 +85,7 @@ const isUnitInvulnerable = (p) =>
 
 // SECTION: REACH / THREAT GEOMETRY
 // Trust legalActions() for line of sight; do not re-run C.hasLineOfSight inside scoring.
-function buildScoringContext(gs, side) {
+function buildScoringContext(gs, side, contextPriors) {
   const pieces = gs.pieces || [];
   const alivePieces = [];
   const allies = [];
@@ -200,6 +200,9 @@ function buildScoringContext(gs, side) {
     }
   }
 
+  const enemyRoster = side === 'snow' ? C.SHAPES.topLayout : C.SHAPES.bottomLayout;
+  const enemyFraction = Math.min(1, enemies.length / enemyRoster.length);
+  const charge = Math.min(1, (gs.shrineChargeLevel || 0) / C.ABILITY_VALUES.Shrine.overloadCharges);
   return {
     side,
     alivePieces,
@@ -222,7 +225,14 @@ function buildScoringContext(gs, side) {
     enemyLeader,
     threatIds,
     leaderThreatened,
-    unitThreatened
+    unitThreatened,
+    contextPriors,
+    shrineScale: contextPriors
+      ? (0.25 + 0.75 * enemyFraction) * (1 + 0.25 * charge)
+      : (enemies.length <= 3 ? 0.25 : 1),
+    chaseScale: contextPriors && allies.length >= enemies.length
+      ? 1 + 1.5 * (1 - enemyFraction)
+      : 1
   };
 }
 
@@ -527,6 +537,9 @@ function scoreAbility(gs, side, action, ctx) {
       }
     }
   }
+  if (ctx.contextPriors) {
+    score += W.abilityFlat * (hasCombatEffect ? 0.5 : nearbyEnemy ? 0 : -0.6);
+  }
   if (model.effectValue && hits === 0 && enemyDebuffs === 0 && newWalls === 0 && newTethers === 0 && newGrounds === 0) {
     score += nearbyEnemy ? model.effectValue : model.effectValue * 0.15;
   }
@@ -663,7 +676,7 @@ function scoreMove(gs, side, action, ctx) {
   };
   const ascensionDone = Boolean(gs?.factionPassives?.[side]?.ascension?.isChosen);
   if (!ascensionDone && !isOnShrine(p.row, p.col) && isOnShrine(r, c)) {
-    score += ctx.enemies.length <= 3 ? W.shrine * 0.25 : W.shrine;
+    score += W.shrine * ctx.shrineScale;
   }
 
   let attackNext = false;
@@ -701,7 +714,7 @@ function scoreMove(gs, side, action, ctx) {
     const dAfter = dist(r, c, ctx.enemyLeader.row, ctx.enemyLeader.col);
     const gain = dBefore - dAfter;
     if (gain > 0) {
-      score += Math.min(gain, 4) * 0.06;
+      score += Math.min(gain, 4) * 0.06 * ctx.chaseScale;
     }
   }
   if (kite) score += W.kite;
@@ -811,7 +824,7 @@ export function candidates(gs, actions, opts = {}) {
   // ------------------------------------------------------------------
   // Normal turn: build per-call scoring context (stats + dmg table), then score every action.
   // ------------------------------------------------------------------
-  const ctx = buildScoringContext(gs, side);
+  const ctx = buildScoringContext(gs, side, opts.contextPriors === true);
   const { leader, leaderThreatened, unitThreatened } = ctx;
 
   const scored = [];

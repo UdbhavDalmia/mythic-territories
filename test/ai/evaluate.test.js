@@ -47,7 +47,7 @@ describe('Position evaluator', () => {
     assert.ok(n1 >= -1 && n1 <= 1);
   });
 
-  it('explain() returns all 7 terms and matches evaluate()', () => {
+  it('explain() returns all eight terms and matches evaluate()', () => {
     const gs = { testMode: false, quiet: true };
     Logic.initGame(gs);
     gs.gameStarted = true;
@@ -59,6 +59,39 @@ describe('Position evaluator', () => {
     assert.ok(Math.abs(ex.total - score) < 1e-12);
     const sumContrib = Object.values(ex.terms).reduce((s, t) => s + t.contribution, 0);
     assert.ok(Math.abs(sumContrib - ex.raw) < 1e-12);
+  });
+
+  it('fades board control and boosts leader pressure as material is depleted', () => {
+    const gs = { testMode: false, quiet: true };
+    Logic.initGame(gs);
+    gs.gameStarted = true;
+    const frozen = { ...PROFILES.balanced, adaptive: false };
+    const opening = explain(gs, 'snow', 'balanced');
+    assert.equal(opening.total, evaluate(gs, 'snow', frozen));
+
+    const damaged = {
+      ...gs,
+      pieces: gs.pieces.map(piece => ({
+        ...piece,
+        currentHp: piece.maxHp / 2
+      }))
+    };
+    const even = explain(damaged, 'snow', 'balanced');
+    assert.ok(even.terms.territory.weight < opening.terms.territory.weight);
+    assert.ok(even.terms.shrineAscension.weight < opening.terms.shrineAscension.weight);
+    assert.ok(even.terms.leaderPressure.weight > opening.terms.leaderPressure.weight);
+
+    const uneven = {
+      ...damaged,
+      pieces: damaged.pieces.map(piece => piece.team === 'snow'
+        ? { ...piece, currentHp: piece.maxHp }
+        : piece)
+    };
+    const late = explain(uneven, 'snow', 'balanced');
+    assert.equal(late.terms.territory.weight, even.terms.territory.weight);
+    assert.ok(late.terms.leaderPressure.weight > even.terms.leaderPressure.weight);
+    assert.equal(late.total, evaluate(uneven, 'snow', 'balanced'));
+    assert.equal(late.total, -evaluate(uneven, 'ash', 'balanced'));
   });
 
   it('is antisymmetric (snow + ash == 0 within 1e-9) across 200 real positions and all profiles', () => {

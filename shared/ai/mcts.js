@@ -178,7 +178,7 @@ function tryReuseSubtree(prevTree, targetSig, rootSide, profile) {
   return null;
 }
 
-function ensureRanked(node) {
+function ensureRanked(node, contextPriors) {
   if (node.ranked !== null) return node.ranked;
   const state = ensureNodeState(node);
   if (!state) {
@@ -190,13 +190,15 @@ function ensureRanked(node) {
     node.ranked = [];
     return node.ranked;
   }
-  const scored = candidates(state, rawActs, { maxKeep: Math.min(rawActs.length, 16), minKeep: Math.min(rawActs.length, 8) });
+  const scored = candidates(state, rawActs, {
+    maxKeep: Math.min(rawActs.length, 16), minKeep: Math.min(rawActs.length, 8), contextPriors
+  });
   node.ranked = normalizePriors(scored);
   return node.ranked;
 }
 
-function targetChildrenCount(node, w0, k, alpha) {
-  const ranked = ensureRanked(node);
+function targetChildrenCount(node, w0, k, alpha, contextPriors) {
+  const ranked = ensureRanked(node, contextPriors);
   if (ranked.length === 0) return 0;
   const limit = Math.max(w0, Math.floor(w0 + k * Math.pow(node.visits, alpha)));
   return Math.min(ranked.length, limit);
@@ -221,11 +223,43 @@ function selectChild(node, cPuct, penaltyFn = null) {
   return best;
 }
 
-function expandOne(node, profile) {
-  const ranked = ensureRanked(node);
+function orderingKey(side, action) {
+  return side + ':' + actionSig(action);
+}
+
+function promoteCandidate(node, ranked, depth, ordering) {
+  const start = node.expandedCount;
+  if (start === 0 || start === ranked.length - 1 ||
+      (!ordering.history.size && !ordering.killers.size)) return;
+  const killer = ordering.killers.get(depth + ':' + node.side);
+  const prior = ranked[start].prior;
+  let best = start;
+  let bestScore = prior;
+  for (let i = start; i < ranked.length; i++) {
+    const item = ranked[i];
+    const key = item.orderingKey ??= orderingKey(node.side, item.action);
+    const bonus = (ordering.history.get(key) || 0) + (key === killer ? 0.75 : 0);
+    if (!bonus) continue;
+    // Limit promotions to moves with comparable priors.
+    const score = item.prior + bonus / ranked.length;
+    if (score > bestScore) {
+      best = i;
+      bestScore = score;
+    }
+  }
+  if (best !== start) {
+    const [item] = ranked.splice(best, 1);
+    ranked.splice(start, 0, item);
+    ordering.promotions++;
+  }
+}
+
+function expandOne(node, profile, depth, contextPriors, ordering) {
+  const ranked = ensureRanked(node, contextPriors);
   if (node.expandedCount >= ranked.length) return null;
   const parentState = ensureNodeState(node);
   if (!parentState) return null;
+  if (ordering) promoteCandidate(node, ranked, depth, ordering);
   const item = ranked[node.expandedCount++];
   const nextState = cloneForSearch(parentState);
   try {
@@ -239,6 +273,17 @@ function expandOne(node, profile) {
   const child = createNode(nextState, item.action, item.prior, node, profile);
   node.children.push(child);
   return child;
+}
+
+function recordOrderingResult(parent, child, depth, value, ordering) {
+  const parentValue = child.side === parent.side ? value : -value;
+  const won = child.terminal?.winner === parent.side;
+  const improved = parent.visits > 0 && parentValue > parent.valueSum / parent.visits + 0.05;
+  if (!won && !improved) return;
+  const key = orderingKey(parent.side, child.action);
+  const previous = ordering.history.get(key) || 0;
+  ordering.history.set(key, Math.min(0.6, previous + 0.15));
+  if (won) ordering.killers.set(depth + ':' + parent.side, key);
 }
 
 function backpropagate(node, leafSide, leafValue) {
@@ -264,6 +309,9 @@ export function search(gs, opts = {}) {
   const widenAlpha = typeof widening.alpha === 'number' ? widening.alpha : 0.5;
   const leafMode = opts.leafMode || 'static';
   const rolloutFn = typeof opts.rollout === 'function' ? opts.rollout : null;
+  const contextPriors = opts.contextPriors === true;
+  const moveOrdering = opts.moveOrdering === true;
+  const ordering = moveOrdering ? { history: new Map(), killers: new Map(), promotions: 0 } : null;
 
   const rootTerm = isTerminal(rootState);
   if (rootTerm.over) {
@@ -343,7 +391,8 @@ export function search(gs, opts = {}) {
 
   const rootSig = boardSig(rootState);
   const forcedDefense = rootCandidatesInput !== legalNonSwitch;
-  const reused = (!forcedDefense && opts.prevTree)
+  const reused = (!forcedDefense && opts.prevTree?.contextPriors === contextPriors &&
+    opts.prevTree?.moveOrdering === moveOrdering)
     ? tryReuseSubtree(opts.prevTree, rootSig, rootSide, profile)
     : null;
   const root = reused || createNode(rootState, null, 1, null, profile);
@@ -351,7 +400,8 @@ export function search(gs, opts = {}) {
     root.ranked = normalizePriors(
       candidates(rootState, rootCandidatesInput, {
         maxKeep: 20,
-        minKeep: Math.min(12, rootCandidatesInput.length)
+        minKeep: Math.min(12, rootCandidatesInput.length),
+        contextPriors
       })
     );
     if (root.ranked.length === 0 && rootCandidatesInput.length > 0) {
@@ -416,8 +466,8 @@ export function search(gs, opts = {}) {
 
     // Selection
     while (!node.terminal) {
-      const target = targetChildrenCount(node, w0, widenK, widenAlpha);
-      if (node.children.length < target && node.expandedCount < ensureRanked(node).length) {
+      const target = targetChildrenCount(node, w0, widenK, widenAlpha, contextPriors);
+      if (node.children.length < target && node.expandedCount < node.ranked.length) {
         break;
       }
       if (node.children.length === 0) break;
@@ -427,8 +477,8 @@ export function search(gs, opts = {}) {
 
     // Expansion + Evaluation
     let leaf = node;
-    if (!node.terminal && node.expandedCount < ensureRanked(node).length) {
-      const child = expandOne(node, profile);
+    if (!node.terminal && node.expandedCount < node.ranked.length) {
+      const child = expandOne(node, profile, depth, contextPriors, ordering);
       if (child) {
         nodes++;
         depth++;
@@ -459,6 +509,7 @@ export function search(gs, opts = {}) {
       leaf.state = null;
     }
 
+    if (ordering && leaf !== node) recordOrderingResult(node, leaf, depth - 1, leafVal, ordering);
     backpropagate(leaf, leaf.side, leafVal);
     iterations++;
     depthSum += depth;
@@ -509,9 +560,10 @@ export function search(gs, opts = {}) {
   const rootValue = root.visits > 0 ? root.valueSum / root.visits : 0;
   return {
     action: chosenAction,
-    tree: { root },
+    tree: { root, contextPriors, moveOrdering },
     stats: {
       iterations,
+      orderingPromotions: ordering?.promotions ?? 0,
       nodes,
       depthAvg: iterations > 0 ? depthSum / iterations : 0,
       rootValue,

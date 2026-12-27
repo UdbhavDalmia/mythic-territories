@@ -85,6 +85,8 @@ export function chooseAction(gs, opts = {}) {
       widening: levelCfg.widening,
       leafMode: rolloutFn ? 'rollout' : 'static',
       rollout: rolloutFn,
+      contextPriors: opts.contextPriors,
+      moveOrdering: opts.moveOrdering,
       prevTree: opts.reuseTree ? cachedTree : null,
       history: Array.isArray(opts.history) ? opts.history : undefined
     });

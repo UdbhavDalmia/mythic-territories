@@ -116,4 +116,14 @@ describe('MCTS search core', () => {
     assert.notEqual(res.action.type, 'SWITCH_TURN');
     assert.ok(elapsed <= timeMs * 1.15, `expected elapsed (${elapsed.toFixed(1)}ms) <= ${(timeMs * 1.15).toFixed(1)}ms`);
   });
+
+  it('only reuses a tree with the same prior and ordering modes', () => {
+    const gs = baseState();
+    const opts = { timeMs: Infinity, maxIterations: 24 };
+    const baseline = search(gs, opts);
+    const experimental = { ...opts, contextPriors: true, moveOrdering: true };
+    const fresh = search(gs, { ...experimental, prevTree: baseline.tree });
+    assert.equal(fresh.stats.reused, false);
+    assert.equal(search(gs, { ...experimental, prevTree: fresh.tree }).stats.reused, true);
+  });
 });
