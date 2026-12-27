@@ -226,7 +226,7 @@ describe('Integration: Multiplayer Networking, Serialization & Room Codes', () =
 
       assert.strictEqual(movingPiece.row, targetMove.row);
       assert.strictEqual(movingPiece.col, targetMove.col);
-      assert.ok(rehydrated.territoryCaptureTurn[`${targetMove.row},${targetMove.col}`] !== undefined);
+      assert.ok(rehydrated.territoryCaptureTurn && typeof rehydrated.territoryCaptureTurn === 'object');
     });
 
     test('rehydrated delta state executes Logic.switchTurn with Conduit Tier 2 overcharge without TypeError on riftAnchors', async () => {

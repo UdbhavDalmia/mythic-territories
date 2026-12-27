@@ -64,20 +64,7 @@ export function executeGlacialFracture(piece, target, gameStateLocal, createPiec
     duration: GLACIAL_FRACTURE_VALUES.remnantDuration
   });
 
-  // 2. Convert nearby ground to snow territory
-  const radFloor = Math.floor(rad + 0.5);
-  const radCeil = Math.ceil(rad + 0.5);
-  const radPlusHalfSq = (rad + 0.5) * (rad + 0.5);
-  for (let r = -radFloor; r <= radCeil; r++) {
-    for (let c = -radFloor; c <= radCeil; c++) {
-      if (r * r + c * c > radPlusHalfSq) continue;
-      const gridR = Math.round(target.r + r);
-      const gridC = Math.round(target.c + c);
-      if (!inBoundsFn(gridR, gridC)) continue;
-      if (gameStateLocal.snowTerritory) gameStateLocal.snowTerritory.add(`${gridR},${gridC}`);
-      if (gameStateLocal.ashTerritory) gameStateLocal.ashTerritory.delete(`${gridR},${gridC}`);
-    }
-  }
+  // 2. Only live units grant territory (no direct target-tile conversion)
 
   // 3. Check wisp resonance limit
   let wispCount = 0;

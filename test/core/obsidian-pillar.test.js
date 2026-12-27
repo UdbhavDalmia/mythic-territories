@@ -7,7 +7,7 @@ const rootDir = process.cwd();
 
 describe('Unit: Obsidian Pillar Integration', () => {
 
-  test('Mode 1: Targeting empty ground spawns an Obsidian Pillar wall and claims Ash territory', async () => {
+  test('Mode 1: Targeting empty ground spawns an Obsidian Pillar wall without granting non-unit territory', async () => {
     const Logic = await import(path.resolve(rootDir, 'shared/logic.js'));
     const gs = createBaseGameState();
     Logic.initGame(gs);
@@ -27,8 +27,8 @@ describe('Unit: Obsidian Pillar Integration', () => {
     assert.strictEqual(pillar.type, 'obsidianPillar');
     assert.strictEqual(pillar.duration, 4);
 
-    // Territory claimed
-    assert.ok(gs.ashTerritory.has('5,6'), 'Ash territory must claim the created pillar tile');
+    // Non-unit territory is not granted by the pillar itself
+    assert.strictEqual(gs.ashTerritory.has('5,6'), false, 'Pillar tile must not directly claim Ash territory');
 
     // Animation event
     assert.ok(gs.events.some(e => e.type === 'ANIMATION' && e.name === 'ObsidianPillarCast' && e.subType === 'wall'));

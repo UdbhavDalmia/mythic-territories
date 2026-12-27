@@ -73,11 +73,6 @@ export const ObsidianPillarAbility = {
         type: 'obsidianPillar'
       });
 
-      const pos = `${t.r},${t.c}`;
-      if (gs.ashTerritory) gs.ashTerritory.add(pos);
-      if (gs.snowTerritory) gs.snowTerritory.delete(pos);
-      if (gs.territoryCaptureTurn) gs.territoryCaptureTurn[pos] = gs.turnCount;
-
       emit(gs, {
         type: "ANIMATION",
         name: "ObsidianPillarCast",
@@ -195,16 +190,6 @@ export const ObsidianPillarAbility = {
         tp.row = destR;
         tp.col = destC;
 
-        const pos = `${destR},${destC}`;
-        if (tp.team === "snow") {
-          if (gs.snowTerritory) gs.snowTerritory.add(pos);
-          if (gs.ashTerritory) gs.ashTerritory.delete(pos);
-        } else {
-          if (gs.ashTerritory) gs.ashTerritory.add(pos);
-          if (gs.snowTerritory) gs.snowTerritory.delete(pos);
-        }
-        if (gs.territoryCaptureTurn) gs.territoryCaptureTurn[pos] = gs.turnCount;
-
         gs.glacialWalls = gs.glacialWalls || [];
         gs.glacialWalls.push({
           row: t.r,
@@ -212,10 +197,6 @@ export const ObsidianPillarAbility = {
           duration: OBSIDIAN_PILLAR_VALUES.wallDuration,
           type: 'obsidianPillar'
         });
-        const pillarPos = `${t.r},${t.c}`;
-        if (gs.ashTerritory) gs.ashTerritory.add(pillarPos);
-        if (gs.snowTerritory) gs.snowTerritory.delete(pillarPos);
-        if (gs.territoryCaptureTurn) gs.territoryCaptureTurn[pillarPos] = gs.turnCount;
       } else {
         applyDebuffToPiece(tp, p.team, { type: "root", duration: 2 }, gs);
 

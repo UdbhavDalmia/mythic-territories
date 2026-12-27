@@ -1536,29 +1536,6 @@ function paintTerritoryPath(piece, startRow, startCol, endRow, endCol, gs = game
         time: Date.now()
       });
     }
-
-    const minR = Math.max(0, Math.floor(r - radius));
-    const maxR = Math.min(9, Math.ceil(r + radius));
-    const minC = Math.max(0, Math.floor(c - radius));
-    const maxC = Math.min(9, Math.ceil(c + radius));
-
-    for (let gr = minR; gr <= maxR; gr++) {
-      for (let gc = minC; gc <= maxC; gc++) {
-        const dx = gr - r;
-        const dy = gc - c;
-        if ((dx * dx + dy * dy) <= radius * radius) {
-          const pos = `${gr},${gc}`;
-          if (team === 'snow') {
-            gs.snowTerritory.add(pos);
-            gs.ashTerritory.delete(pos);
-          } else {
-            gs.ashTerritory.add(pos);
-            gs.snowTerritory.delete(pos);
-          }
-          gs.territoryCaptureTurn[pos] = gs.turnCount;
-        }
-      }
-    }
   }
 
   if (newPoints.length > 0) {
@@ -1955,31 +1932,6 @@ export function consumeCore(piece, r, c, gs = gameState) {
         piece.team === "snow" ? gs.snowTerritory : gs.ashTerritory;
       const oppTerritory =
         piece.team === "snow" ? gs.ashTerritory : gs.snowTerritory;
-      const dirs = [
-        [0, 1],
-        [1, 0],
-        [0, -1],
-        [-1, 0],
-        [1, 1],
-        [-1, -1],
-        [1, -1],
-        [-1, 1]
-      ];
-      dirs.forEach(([dr, dc]) => {
-        const nr = r + dr,
-          nc = c + dc;
-        if (
-          nr >= 0 &&
-          nr < C.ROWS &&
-          nc >= 0 &&
-          nc < C.COLS &&
-          !(gs.voidSquares || []).some((v) => v.row === nr && v.col === nc)
-        ) {
-          if (territory) territory.add(`${nr},${nc}`);
-          if (oppTerritory) oppTerritory.delete(`${nr},${nc}`);
-          if (gs.territoryCaptureTurn) gs.territoryCaptureTurn[`${nr},${nc}`] = gs.turnCount;
-        }
-      });
       msg = `${C.PIECE_TYPES[piece.key].name} triggers a Territorial Burst!`;
     }
   } else if (core.type === "emerald") {

@@ -117,8 +117,8 @@ export const ABILITY_MODELS = Object.freeze({
     flatDamage: FIRE_STORM_VALUES.baseDamage, // 4
     usesDef: true,
     hitsAllies: false,
-    effectValue: 0.2, // hazard ground
-    groundValue: 0.2,
+    effectValue: 0,
+    groundValue: 0.05,
     debuffPerTarget: 0.15 // FireStormScorch def shred
   },
 
@@ -145,12 +145,16 @@ export const ABILITY_MODELS = Object.freeze({
   },
   CinderSwarm: {
     shape: 'line',
-    radius: 0.65,
+    radius: 0,
+    gridStepLine: true,
+    range: CINDER_SWARM_VALUES.range, // 2.5
     damageMult: 0,
     flatDamage: CINDER_SWARM_VALUES.damage, // 1.5
     veteranFlatDamage: CINDER_SWARM_VALUES.veteranDamage,
+    healPerHit: CINDER_SWARM_VALUES.healPerHit, // 0.5
+    veteranHealPerHit: CINDER_SWARM_VALUES.veteranHealPerHit, // 0.8
     hitsAllies: false,
-    effectValue: 0.1 // heals per hit
+    effectValue: 0
   },
 
   // Single-target damage / debuff abilities
@@ -207,8 +211,8 @@ export const ABILITY_MODELS = Object.freeze({
     flatDamage: OBSIDIAN_PILLAR_VALUES.damage, // 1 on enemy target
     hitsAllies: false,
     allyProtection: true, // shield on ally target
-    wallValue: 0.2, // wall on empty target
-    effectValue: 0.2
+    wallValue: 0.05, // small wall value on empty target so it doesn't spam backline tiles
+    effectValue: 0
   },
   GlacialWall: {
     shape: 'wall',

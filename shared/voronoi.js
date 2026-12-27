@@ -516,41 +516,6 @@ export function syncTerritorySetsFromVoronoi(gameState, voronoiData) {
       }
     }
   }
-
-  if (Array.isArray(gameState.territoryTrails)) {
-    const trails = gameState.territoryTrails;
-    for (let i = 0; i < trails.length; i++) {
-      const tr = trails[i];
-      const rad = tr.radius >= 0.75 ? tr.radius : 1;
-      const minR = tr.row - rad;
-      const maxR = tr.row + rad;
-      const minC = tr.col - rad;
-      const maxC = tr.col + rad;
-      const rStart = minR < 0 ? 0 : minR > 9 ? 9 : Math.floor(minR);
-      const rEnd = maxR < 0 ? 0 : maxR > 9 ? 9 : Math.ceil(maxR);
-      const cStart = minC < 0 ? 0 : minC > 9 ? 9 : Math.floor(minC);
-      const cEnd = maxC < 0 ? 0 : maxC > 9 ? 9 : Math.ceil(maxC);
-      const radSq = rad * rad;
-
-      for (let gr = rStart; gr <= rEnd; gr++) {
-        const dx = gr - tr.row;
-        const dxSq = dx * dx;
-        for (let gc = cStart; gc <= cEnd; gc++) {
-          const dy = gc - tr.col;
-          if (dxSq + dy * dy <= radSq) {
-            const pos = `${gr},${gc}`;
-            if (tr.team === 'snow') {
-              gameState.snowTerritory.add(pos);
-              gameState.ashTerritory.delete(pos);
-            } else {
-              gameState.ashTerritory.add(pos);
-              gameState.snowTerritory.delete(pos);
-            }
-          }
-        }
-      }
-    }
-  }
 }
 
 // SECTION: ESTIMATE TERRITORY SCORES
@@ -704,41 +669,6 @@ export function syncTerritorySetsDirect(gameState) {
 
       if (bestTeam === 1) gameState.snowTerritory.add(`${r},${c}`);
       else if (bestTeam === 2) gameState.ashTerritory.add(`${r},${c}`);
-    }
-  }
-
-  if (Array.isArray(gameState.territoryTrails) && gameState.territoryTrails.length > 0) {
-    const trails = gameState.territoryTrails;
-    for (let i = 0; i < trails.length; i++) {
-      const tr = trails[i];
-      const rad = tr.radius >= 0.75 ? tr.radius : 1;
-      const minR = tr.row - rad;
-      const maxR = tr.row + rad;
-      const minC = tr.col - rad;
-      const maxC = tr.col + rad;
-      const rStart = minR < 0 ? 0 : minR > 9 ? 9 : Math.floor(minR);
-      const rEnd = maxR < 0 ? 0 : maxR > 9 ? 9 : Math.ceil(maxR);
-      const cStart = minC < 0 ? 0 : minC > 9 ? 9 : Math.floor(minC);
-      const cEnd = maxC < 0 ? 0 : maxC > 9 ? 9 : Math.ceil(maxC);
-      const radSq = rad * rad;
-
-      for (let gr = rStart; gr <= rEnd; gr++) {
-        const dx = gr - tr.row;
-        const dxSq = dx * dx;
-        for (let gc = cStart; gc <= cEnd; gc++) {
-          const dy = gc - tr.col;
-          if (dxSq + dy * dy <= radSq) {
-            const pos = `${gr},${gc}`;
-            if (tr.team === 'snow') {
-              gameState.snowTerritory.add(pos);
-              gameState.ashTerritory.delete(pos);
-            } else {
-              gameState.ashTerritory.add(pos);
-              gameState.snowTerritory.delete(pos);
-            }
-          }
-        }
-      }
     }
   }
 }

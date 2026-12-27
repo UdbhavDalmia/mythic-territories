@@ -13,7 +13,7 @@ describe('Magma Shaper Unit Domain Tests', () => {
   });
 
   // SECTION: OBSIDIAN PILLAR TESTS
-  it('ObsidianPillar on empty tile raises pillar wall and claims Ash territory', () => {
+  it('ObsidianPillar on empty tile raises pillar wall without granting non-unit territory', () => {
     const shaper = { id: 'ms1', key: 'ashMagmaShaper', team: 'ash', row: 5, col: 5 };
     const gs = {
       pieces: [shaper],
@@ -29,7 +29,7 @@ describe('Magma Shaper Unit Domain Tests', () => {
 
     assert.equal(gs.glacialWalls.length, 1);
     assert.equal(gs.glacialWalls[0].type, 'obsidianPillar');
-    assert.ok(gs.ashTerritory.has('5,6'));
+    assert.equal(gs.ashTerritory.has('5,6'), false);
   });
 
   it('ObsidianPillar on ally grants ObsidianPillarShield', () => {

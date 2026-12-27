@@ -348,8 +348,8 @@ function scoreAbility(gs, side, action, ctx) {
         allyBuffs = 1;
         const tDef = ctx.effDef.get(tp.id) || 0;
         const gainShield = shieldHp - curShield;
-        // Scale ally shield value by immediate enemy threat so backline shields
-        // out of combat do not crowd out real attacks or retreats.
+        // Scale ally shield value by immediate enemy threat and missing HP so
+        // low-HP / threatened allies and Leaders get prioritized over full-HP backliners.
         let threatScale = 0.25;
         const enemies = ctx.enemies;
         for (let i = 0; i < enemies.length; i++) {
@@ -362,7 +362,12 @@ function scoreAbility(gs, side, action, ctx) {
             threatScale = 0.6;
           }
         }
-        dmgFrac += gainShield * (tDef + 6) / 6 * threatScale;
+        const curHp = ctx.hpMap.get(tp.id) ?? tp.currentHp ?? 1;
+        const maxHp = (typeof tp.maxHp === 'number' && tp.maxHp > 0) ? tp.maxHp : Math.max(curHp, 1);
+        const hpFrac = Math.max(0, Math.min(1, curHp / maxHp));
+        const lowHpScale = hpFrac < 0.5 ? (1 + (0.5 - hpFrac) * 1.6) : 1.0;
+        const leaderScale = isLeader(tp) && hpFrac < 0.75 ? 1.3 : 1.0;
+        dmgFrac += gainShield * (tDef + 6) / 6 * threatScale * lowHpScale * leaderScale;
       }
     }
   } else if (model.shape === 'single') {
@@ -472,6 +477,40 @@ function scoreAbility(gs, side, action, ctx) {
           }
         }
       }
+    } else if (model.gridStepLine) {
+      const flat = isVet && model.veteranFlatDamage !== null && model.veteranFlatDamage !== undefined ? model.veteranFlatDamage : (model.flatDamage || 0);
+      const healPerHit = isVet && model.veteranHealPerHit !== null && model.veteranHealPerHit !== undefined ? model.veteranHealPerHit : (model.healPerHit || 0);
+      const dr = Math.sign(tr - cp.row);
+      const dc = Math.sign(tc - cp.col);
+      if (dr !== 0 || dc !== 0) {
+        const rows = gs?.boardRows || 10;
+        const cols = gs?.boardCols || 10;
+        const maxR = (model.range || 2.5) + 0.1;
+        let r = cp.row + dr;
+        let c = cp.col + dc;
+        let hits = 0;
+        while (r >= 0 && r < rows && c >= 0 && c < cols && Math.hypot(r - cp.row, c - cp.col) <= maxR) {
+          for (let i = 0; i < enemies.length; i++) {
+            const e = enemies[i];
+            if (Math.round(e.row) === r && Math.round(e.col) === c) {
+              applyHit(e, flat + wildfireBonus);
+              hits += 1;
+              break;
+            }
+          }
+          r += dr;
+          c += dc;
+        }
+        if (hits > 0 && healPerHit > 0) {
+          const maxHp = cp.maxHp ?? 6.5;
+          const curHp = ctx.hpMap.get(cp.id) ?? maxHp;
+          const actualHeal = Math.min(maxHp - curHp, hits * healPerHit);
+          if (actualHeal > 0) {
+            const cpDef = ctx.effDef.get(cp.id) || 0;
+            dmgFrac += actualHeal * (cpDef + 6) / 6;
+          }
+        }
+      }
     } else {
       const flat = isVet && model.veteranFlatDamage !== null && model.veteranFlatDamage !== undefined ? model.veteranFlatDamage : (model.flatDamage || 0);
       const dR = tr - cp.row;
@@ -525,7 +564,7 @@ function scoreAbility(gs, side, action, ctx) {
   if (leaderHit) score += W.leader;
   score += allyProtection * W.damageFrac;
   score += enemyDebuffs * 0.15;
-  score += (newWalls + newTethers + newGrounds) * 0.2;
+  score += newWalls * (model.wallValue ?? 0.2) + newTethers * 0.2 + newGrounds * (model.groundValue ?? 0.2);
   const hasCombatEffect = hits > 0 || allyProtection > 0 || enemyDebuffs > 0 || newWalls > 0 || newTethers > 0 || newGrounds > 0;
   let nearbyEnemy = false;
   if (!hasCombatEffect) {
