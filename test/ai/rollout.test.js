@@ -25,7 +25,7 @@ function baseState() {
   return gs;
 }
 
-describe('P4b: fast rollouts (shared/ai/rollout.js)', () => {
+describe('Fast seeded rollouts', () => {
   it('is deterministic and never mutates gs', () => {
     const gs = baseState();
     const before = JSON.stringify(gs.pieces.map((p) => [p.id, p.row, p.col, p.currentHp]));

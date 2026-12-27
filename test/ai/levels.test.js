@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { LEVELS, resolveBudget } from '../../shared/ai/levels.js';
 
-describe('P4c: levels and budget cap (shared/ai/levels.js)', () => {
+describe('AI difficulty levels and clock budget cap', () => {
   it('defines easy, normal, and hard with required fields and exact timeMs', () => {
     assert.equal(LEVELS.easy.timeMs, 500);
     assert.equal(LEVELS.normal.timeMs, 1500);

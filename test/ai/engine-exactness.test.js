@@ -27,7 +27,7 @@ function isEffective(gs, action) {
   return boardSig(gs) !== before || Boolean(res.turnEnded || res.ascensionPending || res.gameOver);
 }
 
-describe('AI Engine Exactness (F1)', () => {
+describe('AI engine action exactness', () => {
   it('filters out empty MOVE crossing a glacialArc wall', () => {
     const gs = baseState();
     gs.currentTurn = 'snow';

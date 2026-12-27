@@ -108,8 +108,14 @@ describe('Unit: Continuous Line-of-Sight & Vision Blocking', () => {
 
     const csp = globalRule.headers.find(k => k.key === 'Content-Security-Policy')?.value;
     assert.ok(csp, 'Content-Security-Policy header must exist');
-    assert.ok(csp.includes('style-src') && csp.includes('https://fonts.googleapis.com'), 'style-src must include https://fonts.googleapis.com');
-    assert.ok(csp.includes('font-src') && csp.includes('https://fonts.gstatic.com'), 'font-src must include https://fonts.gstatic.com');
+    const directives = new Map(
+      csp.split(';')
+        .map(part => part.trim().split(/\s+/).filter(Boolean))
+        .filter(tokens => tokens.length > 0)
+        .map(([name, ...sources]) => [name, new Set(sources)])
+    );
+    assert.ok(directives.get('style-src')?.has('https://fonts.googleapis.com'), 'style-src must include https://fonts.googleapis.com');
+    assert.ok(directives.get('font-src')?.has('https://fonts.gstatic.com'), 'font-src must include https://fonts.gstatic.com');
   });
 
 });

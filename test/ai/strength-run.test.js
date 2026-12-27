@@ -8,7 +8,7 @@ import {
   computeTeamHp
 } from '../../sim/strength_run.mjs';
 
-describe('A1: strength harness caps, metrics, and honest gates', () => {
+describe('Strength runner metrics and gates', () => {
   it('defaults maxPlies to 200', () => {
     assert.equal(DEFAULT_MAX_PLIES, 200);
   });

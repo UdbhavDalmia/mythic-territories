@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as Logic from '../../shared/logic.js';
 import { cloneForSearch, legalActions, applyAction, isTerminal } from '../../shared/ai/engine.js';
 
-describe('E1 engine hardening', () => {
+describe('AI engine action invariants', () => {
   it('cloneForSearch isolates mutations from original state', () => {
     const gs = { testMode: false, quiet: true };
     Logic.initGame(gs);

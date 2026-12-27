@@ -26,7 +26,7 @@ function isolatePieces(gs, keepPieces) {
   delete gs._voronoiKey;
 }
 
-describe('Snow Team Deep Polish & Balance Regression Suite', () => {
+describe('Snow unit mechanics and balance', () => {
   test('Frost Lord: FrostfallBlessing adds FrostShield even alongside other shields, HelpFromAbove emits GuardianSave', () => {
     const gs = makeCleanState('snow');
     const lord = gs.pieces.find((p) => p.key === 'snowFrostLord');

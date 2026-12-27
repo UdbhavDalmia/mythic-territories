@@ -127,7 +127,7 @@ function runSuite({ approachVsRandom, randomVsRandom, mctsVsApproach, maxPlies =
   return { emptyPools, totalTurns, below6Total, byPhase };
 }
 
-describe('Q1: candidates() never returns empty pool when legalActions is non-empty', () => {
+describe('AI candidate pool non-emptiness', () => {
   it('keeps fallback pool non-empty across real games (approach vs random, random vs random, MCTS-40 vs approach)', () => {
     const res = runSuite({
       approachVsRandom: 60,

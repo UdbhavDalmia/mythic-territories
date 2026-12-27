@@ -7,7 +7,7 @@ import { executeAscensionChoice } from '../../ascension.js';
 
 // SECTION: REGISTRATION TESTS
 describe('Glacial Brute Unit (snowGlacialBrute)', () => {
-  it('registers with key snowGlacialBrute, name Glacial Brute, and updated stats', () => {
+  it('registers with key snowGlacialBrute, name Glacial Brute, and base stats', () => {
     assert.equal(GlacialBruteUnit.key, 'snowGlacialBrute');
     assert.equal(GlacialBruteUnit.name, 'Glacial Brute');
     assert.deepEqual(PIECE_TYPES.snowGlacialBrute.stats, {

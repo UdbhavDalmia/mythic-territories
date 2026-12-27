@@ -7,8 +7,8 @@ import { createMockContext2D } from '../helpers/mockCanvas.js';
 
 const rootDir = process.cwd();
 
-describe('Regression suite: Engine, API, Services, Audio, VFX, and Docs fixes', () => {
-  test('Snow rework passives & Frostbite/Chilled combat modifiers compute accurately', async () => {
+describe('Rules, API, services, audio, and effects behavior', () => {
+  test('Snow passives and Frostbite/Chilled combat modifiers compute accurately', async () => {
     const {
       computeCombatDamage,
       getEffectiveStrength,
@@ -131,7 +131,7 @@ describe('Regression suite: Engine, API, Services, Audio, VFX, and Docs fixes', 
     assert.equal(rootedEnemy.currentHp, 6.5); // 8 - (1 + 0.5)
   });
 
-  test('api/roomCommand handles new origins, max-age CORS header, and auth guards', async () => {
+  test('api/roomCommand handles allowed origins, max-age CORS header, and auth guards', async () => {
     const { default: handler } = await import(path.resolve(rootDir, 'api/roomCommand.js'));
 
     const invoke = async (method, origin = null, auth = '') => {
@@ -220,7 +220,7 @@ describe('Regression suite: Engine, API, Services, Audio, VFX, and Docs fixes', 
     assert.equal(fallen2.fallenSnow.includes('snowYeti'), true);
   });
 
-  test('soundEngine registers new Snow tracks, respects muted sfxGain, and deduplicates buffer fetches', async () => {
+  test('soundEngine registers Snow tracks, respects muted sfxGain, and deduplicates buffer fetches', async () => {
     const { UNIT_SOUND_TRACKS } = await import(path.resolve(rootDir, 'client/src/sounds/unitSounds.js'));
     for (const key of ['groundStomp', 'thickHide', 'chainOfDeath', 'predatorsInstinct', 'frostShower', 'freezingGale']) {
       assert.ok(UNIT_SOUND_TRACKS[key]?.src, `Missing sound track ${key}`);

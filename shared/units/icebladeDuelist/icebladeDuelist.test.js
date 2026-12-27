@@ -7,7 +7,7 @@ import { executeAscensionChoice } from '../../ascension.js';
 
 // SECTION: REGISTRATION TESTS
 describe('Iceblade Duelist Unit (snowIcebladeDuelist)', () => {
-  it('registers with key snowIcebladeDuelist, name Iceblade Duelist, and updated stats', () => {
+  it('registers with key snowIcebladeDuelist, name Iceblade Duelist, and base stats', () => {
     assert.equal(IcebladeDuelistUnit.key, 'snowIcebladeDuelist');
     assert.equal(IcebladeDuelistUnit.name, 'Iceblade Duelist');
     assert.deepEqual(PIECE_TYPES.snowIcebladeDuelist.stats, {

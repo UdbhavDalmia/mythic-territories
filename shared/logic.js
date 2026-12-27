@@ -1778,7 +1778,12 @@ export function executeSacrifice(piece, gs = gameState) {
     gs.factionPassives[piece.team].ascension.isChosen
   )
     return false;
-  if (piece.key === "snowFrostLord" || piece.key === "ashAshTyrant" || piece.key === "snowIceWisp") {
+  if (
+    piece.key === "snowFrostLord" ||
+    piece.key === "ashAshTyrant" ||
+    piece.key === "snowIceWisp" ||
+    piece.key === "ashAshClone"
+  ) {
     return false;
   }
   flash(

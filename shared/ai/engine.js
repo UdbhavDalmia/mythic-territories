@@ -361,7 +361,8 @@ export function legalActions(gs) {
         !gs.factionPassives?.[side]?.ascension?.isChosen &&
         trapped.key !== 'snowFrostLord' &&
         trapped.key !== 'ashAshTyrant' &&
-        trapped.key !== 'snowIceWisp'
+        trapped.key !== 'snowIceWisp' &&
+        trapped.key !== 'ashAshClone'
       ) {
         actions.push({ type: 'SACRIFICE', data: { pieceId: trapped.id } });
       }

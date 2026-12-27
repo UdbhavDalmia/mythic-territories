@@ -16,7 +16,7 @@ function seededRng(seed) {
   };
 }
 
-describe('I1: shared/ai/evaluate.js', () => {
+describe('Position evaluator', () => {
   it('returns exact +1 / -1 / 0 for terminal states and noise never flips a terminal', () => {
     const winSnow = { gameOver: true, winner: 'snow', pieces: [] };
     assert.equal(evaluate(winSnow, 'snow', 'balanced', { noise: 0.5, seed: 1 }), 1);

@@ -14,7 +14,7 @@ function baseState() {
   return gs;
 }
 
-describe('Q3: repetition control (shared/ai/mcts.js)', () => {
+describe('MCTS repetition penalty', () => {
   it('records repetition penalties while retaining visit count as the primary ranking', () => {
     const gs = baseState();
     // First search with no history

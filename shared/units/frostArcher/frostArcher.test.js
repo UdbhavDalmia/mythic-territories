@@ -7,7 +7,7 @@ import { executeAscensionChoice } from '../../ascension.js';
 
 // SECTION: REGISTRATION TESTS
 describe('Frost Archer Unit (snowFrostArcher)', () => {
-  it('registers with key snowFrostArcher, name Frost Archer, and updated stats', () => {
+  it('registers with key snowFrostArcher, name Frost Archer, and base stats', () => {
     assert.equal(FrostArcherUnit.key, 'snowFrostArcher');
     assert.equal(FrostArcherUnit.name, 'Frost Archer');
     assert.deepEqual(PIECE_TYPES.snowFrostArcher.stats, {

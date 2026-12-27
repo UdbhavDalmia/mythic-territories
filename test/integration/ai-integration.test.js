@@ -16,7 +16,7 @@ function seededRng(seed) {
   };
 }
 
-describe('B2 bot integration (stub)', () => {
+describe('Bot action selection and full-game legality', () => {
   it('returns deterministic legal action and info without mutating gs', () => {
     const gs = { testMode: false, quiet: true };
     Logic.initGame(gs);

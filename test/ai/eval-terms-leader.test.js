@@ -22,7 +22,7 @@ function invalidate(gs) {
   markVoronoiDirty(gs);
 }
 
-describe('Q2: leaderPressure and leaderDanger terms', () => {
+describe('Evaluation terms: leader pressure and danger', () => {
   it('leaderPressure rises smoothly when moving closer to enemy Leader and when enemy Leader loses HP', () => {
     const gs = baseState();
     const snowUnit = gs.pieces.find((p) => p && p.team === 'snow' && !p.key?.includes('Lord'));

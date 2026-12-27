@@ -36,16 +36,18 @@ function makeBaseState(pieces = []) {
   };
 }
 
-describe('Unit: Reworked Ascension Paths, Shields & Territory', () => {
-  it('blocks Leaders and Ice Wisps from sacrificing for Ascension', () => {
+describe('Ascension paths, shields, and territory', () => {
+  it('blocks Leaders, Ice Wisps, and Ash Clones from sacrificing for Ascension', () => {
     const lord = { id: 'fl1', key: 'snowFrostLord', team: 'snow', row: 4, col: 4, isTrapped: true };
     const tyrant = { id: 'at1', key: 'ashAshTyrant', team: 'ash', row: 5, col: 5, isTrapped: true };
     const wisp = { id: 'w1', key: 'snowIceWisp', team: 'snow', row: 4, col: 5, isTrapped: true };
-    const gs = makeBaseState([lord, tyrant, wisp]);
+    const clone = { id: 'c1', key: 'ashAshClone', team: 'ash', row: 5, col: 4, isTrapped: true };
+    const gs = makeBaseState([lord, tyrant, wisp, clone]);
 
     assert.equal(Logic.executeSacrifice(lord, gs), false);
     assert.equal(Logic.executeSacrifice(tyrant, gs), false);
     assert.equal(Logic.executeSacrifice(wisp, gs), false);
+    assert.equal(Logic.executeSacrifice(clone, gs), false);
     assert.equal(gs.pendingAscension, null);
   });
 

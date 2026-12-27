@@ -9,7 +9,7 @@ const rootDir = process.cwd();
 
 describe('Integration: Cross-Feature Interactions', () => {
 
-  test('T3-01 (F2+F6): AI Worker structuredClone with multiplayer serializeDelta roundtrip', async () => {
+  test('AI Worker structuredClone with multiplayer serializeDelta roundtrip', async () => {
     const { serializeDelta, parseAndRehydrateGameState } = await import(path.resolve(rootDir, 'client/src/services/multiplayer.js'));
     const { deepClone } = await import(path.resolve(rootDir, 'shared/stateClone.js'));
 
@@ -35,7 +35,7 @@ describe('Integration: Cross-Feature Interactions', () => {
     assert.notStrictEqual(original.pieces[0].currentHp, 1);
   });
 
-  test('T3-02 (F3+F4): Territory caching _piecesKey together with voronoiData caching', async () => {
+  test('Territory caching _piecesKey together with voronoiData caching', async () => {
     const { calculateDynamicTerritoryAreas } = await import(path.resolve(rootDir, 'client/src/services/gameTerritory.js'));
     const gs = createBaseGameState();
     const scores1 = calculateDynamicTerritoryAreas(gs);
@@ -48,7 +48,7 @@ describe('Integration: Cross-Feature Interactions', () => {
     }
   });
 
-  test('T3-03 (F4+F13): Voronoi polygon sides (16 vs 24) cached in gs.voronoiData', async () => {
+  test('Voronoi polygon sides (16 vs 24) cached in gs.voronoiData', async () => {
     const { computePowerDiagram } = await import(path.resolve(rootDir, 'shared/voronoi.js'));
     const gs = createBaseGameState();
     const diagram = computePowerDiagram(gs.pieces);
@@ -60,7 +60,7 @@ describe('Integration: Cross-Feature Interactions', () => {
     assert.ok(leaderCell.polygon.length <= 24 && leaderCell.polygon.length >= 3, 'Leader cell polygon must be valid and bounded by 24 vertices');
   });
 
-  test('T3-04 (F3+F5): Territory key caching during canvas shadow reset in boardRenderer', async () => {
+  test('Territory key caching during canvas shadow reset in boardRenderer', async () => {
     const { renderTerritoryLayer } = await import(path.resolve(rootDir, 'client/src/rendering/boardRenderer.js'));
     const ctx = createMockContext2D();
     const gs = createBaseGameState();
@@ -74,7 +74,7 @@ describe('Integration: Cross-Feature Interactions', () => {
     }
   });
 
-  test('T3-05 (F5+F9): Canvas shadow state cleanup around offscreen crater pre-rendering', async () => {
+  test('Canvas shadow state cleanup around offscreen crater pre-rendering', async () => {
     const { renderTerritoryLayer } = await import(path.resolve(rootDir, 'client/src/rendering/boardRenderer.js'));
     const ctx = createMockContext2D();
     const gs = createActiveCombatGameState();
@@ -88,7 +88,7 @@ describe('Integration: Cross-Feature Interactions', () => {
     }
   });
 
-  test('T3-06 (F9+F10): Offscreen crater cache lookup during high-frequency mouse hover with useRef', () => {
+  test('Offscreen crater cache lookup during high-frequency mouse hover with useRef', () => {
     const mousePosRef = { current: { x: 350, y: 350 } };
     const craterMap = new Map();
     craterMap.set('5,5', createMockCanvas(70, 70));
@@ -102,7 +102,7 @@ describe('Integration: Cross-Feature Interactions', () => {
     }
   });
 
-  test('T3-07 (F1+F15): Lucide named imports combined with Vite build settings (es2020, esbuild minification)', async () => {
+  test('Lucide named imports combined with Vite build settings', async () => {
     const config = (await import(path.resolve(rootDir, 'client/vite.config.js'))).default;
     assert.strictEqual(config.build?.target, 'es2020');
     assert.strictEqual(config.build?.minify, 'esbuild');
@@ -110,14 +110,14 @@ describe('Integration: Cross-Feature Interactions', () => {
     assert.ok(Swords);
   });
 
-  test('T3-08 (F7+F8): Multiplayer chunk splitting with lazy Firebase dynamic import', async () => {
+  test('Multiplayer chunk splitting with lazy Firebase dynamic import', async () => {
     const config = (await import(path.resolve(rootDir, 'client/vite.config.js'))).default;
     const manualChunks = config.build?.rollupOptions?.output?.manualChunks;
     assert.strictEqual(manualChunks('/client/src/services/multiplayer.js'), 'multiplayer');
     assert.strictEqual(manualChunks('/client/node_modules/firebase/app/index.js'), 'vendor-firebase');
   });
 
-  test('T3-09 (F8+F14): Pure gameState passing during offline AI game without Firebase load', async () => {
+  test('Pure gameState passing during offline AI game without Firebase load', async () => {
     const { updateVoronoiState, setCurrentState, isState } = await import(path.resolve(rootDir, 'shared/logic.js'));
     const gs = createBaseGameState();
     updateVoronoiState(gs);
@@ -126,7 +126,7 @@ describe('Integration: Cross-Feature Interactions', () => {
     assert.ok(gs.events.length > 0);
   });
 
-  test('T3-10 (F6+F14): Multiplayer serializeDelta serialization from explicitly passed pure gameState', async () => {
+  test('Multiplayer serializeDelta serialization from explicitly passed pure gameState', async () => {
     const { serializeDelta } = await import(path.resolve(rootDir, 'client/src/services/multiplayer.js'));
     const customGs = createBaseGameState();
     customGs.turnCount = 42;
@@ -138,7 +138,7 @@ describe('Integration: Cross-Feature Interactions', () => {
     assert.strictEqual(parsed.currentTurn, 'ash');
   });
 
-  test('T3-11 (F11+F15): Dynamic GSAP loader with Vite es2020 build configuration', async () => {
+  test('Dynamic GSAP loader works with configured Vite build', async () => {
     const { loadGsap } = await import(path.resolve(rootDir, 'client/src/services/gsap.js'));
     const config = (await import(path.resolve(rootDir, 'client/vite.config.js'))).default;
     assert.strictEqual(config.build?.target, 'es2020');
@@ -146,7 +146,7 @@ describe('Integration: Cross-Feature Interactions', () => {
     assert.ok(typeof gsap.to === 'function');
   });
 
-  test('T3-12 (F12+F17): Inline critical CSS pruning in index.html with Firebase Cache-Control for assets and fonts', () => {
+  test('index.html font asset is covered by Firebase Cache-Control headers', () => {
     const html = fs.readFileSync(path.resolve(rootDir, 'client/index.html'), 'utf8');
     const fb = JSON.parse(fs.readFileSync(path.resolve(rootDir, 'firebase.json'), 'utf8'));
     assert.ok(html.includes('/fonts/almendra-sc-latin.woff2'));
@@ -154,21 +154,21 @@ describe('Integration: Cross-Feature Interactions', () => {
     assert.ok(fontHeader, 'Firebase headers must cover /fonts/** referenced by index.html');
   });
 
-  test('T3-13 (F1+F11): Lucide named imports and dynamic GSAP in Lobby and Info components', () => {
+  test('Guide uses named Lucide imports and dynamic GSAP loader', () => {
     const guideContent = fs.readFileSync(path.resolve(rootDir, 'client/src/components/Guide.jsx'), 'utf8');
     assert.ok(guideContent.includes('from "lucide-react"') || guideContent.includes("from 'lucide-react'"));
-    assert.strictEqual(guideContent.includes("^import gsap from 'gsap'"), false);
+    assert.strictEqual(/^import\s+gsap\s+from\s+['"]gsap['"]/m.test(guideContent), false);
     assert.ok(guideContent.includes('loadGsap'));
   });
 
-  test('T3-14 (F15+F16): Effects split (core vs unitEffects) under Vite rollup options', async () => {
+  test('Effects split (core vs unitEffects) exports cleanly', async () => {
     const core = await import(path.resolve(rootDir, 'client/src/effects/core.js'));
     const unitEffects = await import(path.resolve(rootDir, 'client/src/effects/unitEffects.js'));
     assert.ok(core.drawParticles);
     assert.ok(unitEffects.drawGlacialFractureAnimations);
   });
 
-  test('T3-15 (F2+F14): Pure gameState threading into AI worker simulation iterations', async () => {
+  test('Pure gameState threading into AI worker simulation branches', async () => {
     const { deepClone } = await import(path.resolve(rootDir, 'shared/stateClone.js'));
     const { setCurrentState } = await import(path.resolve(rootDir, 'shared/logic.js'));
 
@@ -180,14 +180,14 @@ describe('Integration: Cross-Feature Interactions', () => {
     assert.strictEqual(rootState.currentState, 'AWAITING_PIECE_SELECTION');
   });
 
-  test('T3-16 (F3+F13): Voronoi 16-side polygon tessellation area calculations with _piecesKey caching', async () => {
+  test('Voronoi tessellation area calculations with _piecesKey caching', async () => {
     const { calculateDynamicTerritoryAreas } = await import(path.resolve(rootDir, 'client/src/services/gameTerritory.js'));
     const gs = createBaseGameState();
     const scores = calculateDynamicTerritoryAreas(gs);
     assert.ok(scores.snow > 0 && scores.ash > 0);
   });
 
-  test('T3-17 (F6+F8): Multiplayer room action dispatch using serializeDelta with lazy Firestore deps', async () => {
+  test('Multiplayer room action dispatch using serializeDelta with lazy Firestore deps', async () => {
     const { serializeDelta, getFirestoreDeps } = await import(path.resolve(rootDir, 'client/src/services/multiplayer.js'));
     const gs = createBaseGameState();
     const delta = serializeDelta(gs);
@@ -195,7 +195,7 @@ describe('Integration: Cross-Feature Interactions', () => {
     assert.strictEqual(typeof getFirestoreDeps, 'function');
   });
 
-  test('T3-18 (F5+F10): Reticle canvas rendering with mouse useRef maintaining clean shadow context', async () => {
+  test('Reticle canvas rendering with mouse useRef maintains clean shadow context', async () => {
     const { renderInteractiveReticles } = await import(path.resolve(rootDir, 'client/src/rendering/boardRenderer.js'));
     const mouseRef = { current: { x: 210, y: 210 } };
     const ctx = createMockContext2D();
@@ -208,7 +208,7 @@ describe('Integration: Cross-Feature Interactions', () => {
     }
   });
 
-  test('T3-19 (F2+F3): AI worker simulation deepClones maintaining _piecesKey integrity', async () => {
+  test('AI worker simulation deepClones preserve _piecesKey integrity', async () => {
     const { deepClone } = await import(path.resolve(rootDir, 'shared/stateClone.js'));
     const gs = createBaseGameState();
     gs._piecesKey = '1:4.00,0.00,100,24|11:4.00,9.00,100,24';
@@ -217,7 +217,7 @@ describe('Integration: Cross-Feature Interactions', () => {
     assert.strictEqual(cloned._piecesKey, gs._piecesKey);
   });
 
-  test('T3-20 (F14+F16): Pure gameState passing to unit effect particle triggers', async () => {
+  test('Pure gameState passing to unit effect particle triggers', async () => {
     const { drawShrineEffects, initEffects } = await import(path.resolve(rootDir, 'client/src/effects/core.js'));
     const ctx = createMockContext2D();
     initEffects(ctx, ctx);

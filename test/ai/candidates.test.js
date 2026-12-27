@@ -297,37 +297,49 @@ describe('Benchmark: candidates vs 2-ply reference search', () => {
     return score;
   }
 
-  function referenceBest(gs, ourTeam, budgetMs) {
-    const actions = legalActions(gs);
-    let bestSig = null;
-    let bestEval = -Infinity;
+  function referenceBest(gs, ourTeam) {
     const start = nowMs();
+    const actions = legalActions(gs).filter((a) => a.type !== 'SWITCH_TURN');
+    // Deterministic 1-ply shortlist (no wall-clock truncation, so faster
+    // candidates() never weakens the reference oracle).
+    const onePly = [];
     for (const a of actions) {
-      if (nowMs() - start > budgetMs) break;
       const c = cloneForSearch(gs);
       let ok = false;
-      try { Logic.withGameState(c, () => { const r = applyAction(c, a); ok = Boolean(r?.turnEnded || r?.gameOver || r?.ascensionPending); }); } catch { continue; }
+      try {
+        Logic.withGameState(c, () => {
+          const r = applyAction(c, a);
+          ok = Boolean(r?.turnEnded || r?.gameOver || r?.ascensionPending);
+        });
+      } catch {
+        continue;
+      }
       if (!ok) continue;
-      let evalv;
       const term = isTerminal(c);
-      if (term.over) {
-        evalv = term.winner === ourTeam ? 1e9 : term.winner === null ? 0 : -1e9;
-      } else {
-        const eaList = legalActions(c);
+      const v = term.over ? (term.winner === ourTeam ? 1e9 : term.winner === null ? 0 : -1e9) : staticEval(c, ourTeam);
+      onePly.push({ a, c, v, term: term.over });
+    }
+    onePly.sort((x, y) => y.v - x.v);
+
+    // Deterministic 2-ply worst-case reply check across the top 12 1-ply moves.
+    let bestSig = null;
+    let bestEval = -Infinity;
+    const shortlist = onePly.slice(0, 12);
+    for (const item of shortlist) {
+      let evalv = item.v;
+      if (!item.term) {
+        const eaList = legalActions(item.c);
         let worst = Infinity;
         for (const ea of eaList) {
-          if (nowMs() - start > budgetMs) break;
-          const c2 = cloneForSearch(c);
+          const c2 = cloneForSearch(item.c);
           try { Logic.withGameState(c2, () => { applyAction(c2, ea); }); } catch { continue; }
           const t2 = isTerminal(c2);
-          let e2;
-          if (t2.over) e2 = t2.winner === ourTeam ? 1e9 : t2.winner === null ? 0 : -1e9;
-          else e2 = staticEval(c2, ourTeam);
+          const e2 = t2.over ? (t2.winner === ourTeam ? 1e9 : t2.winner === null ? 0 : -1e9) : staticEval(c2, ourTeam);
           if (e2 < worst) worst = e2;
         }
         evalv = worst;
       }
-      if (evalv > bestEval) { bestEval = evalv; bestSig = actionSig(a); }
+      if (evalv > bestEval) { bestEval = evalv; bestSig = actionSig(item.a); }
     }
     return { bestSig, ms: nowMs() - start };
   }
@@ -358,8 +370,7 @@ describe('Benchmark: candidates vs 2-ply reference search', () => {
           .filter((o) => o.action.type === 'ABILITY' && o.action.data?.abilityKey)
           .map((o) => `${o.action.data.pieceId}|${o.action.data.abilityKey}`)
       );
-      const budget = Math.max(5, Math.min(200, 20 * candMs));
-      const ref = referenceBest(gs, ourTeam, budget);
+      const ref = referenceBest(gs, ourTeam);
 
       totalKept += kept.length;
       totalCandMs += candMs;
@@ -378,7 +389,7 @@ describe('Benchmark: candidates vs 2-ply reference search', () => {
     const hitPct = (100 * hits) / n;
     console.log(
       `\nCANDIDATES BENCHMARK: n=${n} avgKept=${(totalKept / n).toFixed(2)} avgCandMs=${(totalCandMs / n).toFixed(3)} ` +
-      `avgRefMs=${(totalRefMs / n).toFixed(3)} refBudget=20x hitPct=${hitPct.toFixed(1)}% misses=${misses.length}`
+      `avgRefMs=${(totalRefMs / n).toFixed(3)} ref=top12-2ply hitPct=${hitPct.toFixed(1)}% misses=${misses.length}`
     );
     for (const m of misses.slice(0, 15)) {
       console.log(`MISS seed=${m.seed} turn=${m.turn} side=${m.side} ref=${m.ref} kept=${m.kept} kept=[${m.keptSigs.join(' | ')}]`);

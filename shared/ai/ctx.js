@@ -217,7 +217,7 @@ export function buildCtx(gs) {
         }
       }
     }
-    const isSacrificeEligible = trappedKey && trappedKey !== 'snowFrostLord' && trappedKey !== 'ashAshTyrant' && trappedKey !== 'snowIceWisp';
+    const isSacrificeEligible = trappedKey && trappedKey !== 'snowFrostLord' && trappedKey !== 'ashAshTyrant' && trappedKey !== 'snowIceWisp' && trappedKey !== 'ashAshClone';
     shrine = {
       row: SHRINE_CENTER.row,
       col: SHRINE_CENTER.col,

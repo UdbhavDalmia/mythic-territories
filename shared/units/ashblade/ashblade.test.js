@@ -61,8 +61,18 @@ describe('Ashblade Unit (ashAshblade)', () => {
     gs.board = Array.from({ length: 10 }, () => Array(10).fill(null));
     gs.board[2][2] = ab;
     gs.board[2][3] = prey;
-    gs.board[ashLeader.row][ashLeader.col] = ashLeader;
-    gs.board[snowLeader.row][snowLeader.col] = snowLeader;
+    const ashRow = Number(ashLeader.row);
+    const ashCol = Number(ashLeader.col);
+    const snowRow = Number(snowLeader.row);
+    const snowCol = Number(snowLeader.col);
+    assert.ok(
+      Number.isInteger(ashRow) && ashRow >= 0 && ashRow < gs.board.length &&
+      Number.isInteger(ashCol) && ashCol >= 0 && ashCol < gs.board[0].length &&
+      Number.isInteger(snowRow) && snowRow >= 0 && snowRow < gs.board.length &&
+      Number.isInteger(snowCol) && snowCol >= 0 && snowCol < gs.board[0].length
+    );
+    gs.board.at(ashRow)[ashCol] = ashLeader;
+    gs.board.at(snowRow)[snowCol] = snowLeader;
     movePiece(ab, 2, 3, false, gs);
 
     assert.equal(ab.currentHp, 5.5);

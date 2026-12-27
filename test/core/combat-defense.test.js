@@ -25,7 +25,7 @@ function makeState(pieces = []) {
   };
 }
 
-describe('Base Stat & Combat Rework', () => {
+describe('Combat damage and defense', () => {
   it('computes exact 0.1-rounded damage with percentage defense (def / (def + 6))', () => {
     const gs = makeState();
     const attacker = (strength) => ({ id: 'a', key: 'snowFrostLord', team: 'snow', strength, row: 0, col: 0 });

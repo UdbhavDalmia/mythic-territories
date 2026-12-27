@@ -72,7 +72,11 @@ function teamScore(ctx, team, enemyTeam) {
     }
   }
 
-  const trappedPenalty = hasEscapeTile(leader, enemies, ctx) ? 0 : 0.25;
+  // Only apply the no-escape-tile penalty when an enemy is actually threatening
+  // or adjacent to the Leader's reach; friendly bodyguards around a safe corner
+  // Leader are protection, not a trap.
+  const underThreat = incomingDmgFrac > 0 || nearestProx >= 0.7;
+  const trappedPenalty = underThreat && !hasEscapeTile(leader, enemies, ctx) ? 0.25 : 0;
   const rawDanger = incomingDmgFrac * 0.55 + nearestProx * 0.20 + trappedPenalty;
   const danger = clamp01(1 - Math.exp(-rawDanger * 1.15));
   return clamp01(1 - danger);

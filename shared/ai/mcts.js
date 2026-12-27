@@ -134,10 +134,25 @@ function createNode(state, action, prior, parent, profile) {
   };
 }
 
+function ensureNodeState(node) {
+  if (node.state !== null) return node.state;
+  const parentState = node.parent ? ensureNodeState(node.parent) : null;
+  if (!parentState || !node.action) return null;
+  const nextState = cloneForSearch(parentState);
+  try {
+    applyAction(nextState, node.action);
+  } catch {
+    return null;
+  }
+  node.state = nextState;
+  return nextState;
+}
+
 function tryReuseSubtree(prevTree, targetSig, rootSide, profile) {
   const prevRoot = prevTree?.root;
   if (!prevRoot || prevRoot.profile !== profile) return null;
   if (prevRoot.sig === targetSig && prevRoot.side === rootSide && !prevRoot.terminal) {
+    if (!ensureNodeState(prevRoot)) return null;
     prevRoot.parent = null;
     return prevRoot;
   }
@@ -145,6 +160,7 @@ function tryReuseSubtree(prevTree, targetSig, rootSide, profile) {
   for (let i = 0; i < c1.length; i++) {
     const ch = c1[i];
     if (ch.sig === targetSig && ch.side === rootSide && !ch.terminal) {
+      if (!ensureNodeState(ch)) return null;
       ch.parent = null;
       return ch;
     }
@@ -152,6 +168,7 @@ function tryReuseSubtree(prevTree, targetSig, rootSide, profile) {
     for (let j = 0; j < c2.length; j++) {
       const gc = c2[j];
       if (gc.sig === targetSig && gc.side === rootSide && !gc.terminal) {
+        if (!ensureNodeState(gc)) return null;
         gc.parent = null;
         return gc;
       }
@@ -162,12 +179,17 @@ function tryReuseSubtree(prevTree, targetSig, rootSide, profile) {
 
 function ensureRanked(node) {
   if (node.ranked !== null) return node.ranked;
-  const rawActs = filterNonSwitch(legalActions(node.state));
+  const state = ensureNodeState(node);
+  if (!state) {
+    node.ranked = [];
+    return node.ranked;
+  }
+  const rawActs = filterNonSwitch(legalActions(state));
   if (rawActs.length === 0) {
     node.ranked = [];
     return node.ranked;
   }
-  const scored = candidates(node.state, rawActs, { maxKeep: Math.min(rawActs.length, 16), minKeep: Math.min(rawActs.length, 8) });
+  const scored = candidates(state, rawActs, { maxKeep: Math.min(rawActs.length, 16), minKeep: Math.min(rawActs.length, 8) });
   node.ranked = normalizePriors(scored);
   return node.ranked;
 }
@@ -201,8 +223,10 @@ function selectChild(node, cPuct, penaltyFn = null) {
 function expandOne(node, profile) {
   const ranked = ensureRanked(node);
   if (node.expandedCount >= ranked.length) return null;
+  const parentState = ensureNodeState(node);
+  if (!parentState) return null;
   const item = ranked[node.expandedCount++];
-  const nextState = cloneForSearch(node.state);
+  const nextState = cloneForSearch(parentState);
   try {
     const res = applyAction(nextState, item.action);
     if (!res || res.corrupt || (!res.applied && !res.turnEnded && !res.ascensionPending && !res.gameOver)) {
@@ -378,8 +402,11 @@ export function search(gs, opts = {}) {
   let iterations = 0;
   let depthSum = 0;
 
+  // Reserve a tiny 3% margin for post-loop sorting and effectiveness validation.
+  const loopDeadlineMs = timeMs > 20 ? timeMs * 0.97 : timeMs;
+
   while (iterations < maxIterations) {
-    if (iterations > 0 && (iterations & 3) === 0 && (nowMs() - t0) >= timeMs) {
+    if (iterations > 0 && (nowMs() - t0) >= loopDeadlineMs) {
       break;
     }
 
@@ -412,15 +439,23 @@ export function search(gs, opts = {}) {
     if (leaf.terminal) {
       leafVal = terminalValue(leaf.terminal, leaf.side);
     } else if (leafMode === 'rollout' && rolloutFn) {
-      leafVal = rolloutFn(leaf.state, leaf.side, opts);
+      const leafState = ensureNodeState(leaf);
+      leafVal = leafState ? rolloutFn(leafState, leaf.side, opts) : 0;
     } else {
-      const cacheKey = `${leaf.sig}|${leaf.side}`;
+      const cacheKey = leaf.sig;
       if (evalCache.has(cacheKey)) {
         leafVal = evalCache.get(cacheKey);
       } else {
-        leafVal = evaluate(leaf.state, leaf.side, profile);
+        const leafState = ensureNodeState(leaf);
+        leafVal = leafState ? evaluate(leafState, leaf.side, profile) : 0;
         evalCache.set(cacheKey, leafVal);
       }
+    }
+
+    // Release cloned gameState + WeakMap caches on unexpanded leaves at depth >= 2;
+    // reconstructed lazily via ensureNodeState() only if re-selected.
+    if (leaf !== root && leaf.parent && leaf.parent !== root && leaf.children.length === 0) {
+      leaf.state = null;
     }
 
     backpropagate(leaf, leaf.side, leafVal);

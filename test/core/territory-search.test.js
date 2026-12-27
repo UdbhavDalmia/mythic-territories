@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as Logic from '../../shared/logic.js';
 import { cloneForSearch, applyAction, legalActions } from '../../shared/ai/engine.js';
 
-describe('E2 search-mode territory exactness', () => {
+describe('Search-mode territory exactness', () => {
   it('searchMode produces identical territory sets and counts to exact mode', () => {
     const gsExact = { testMode: false, quiet: true, searchMode: false };
     Logic.initGame(gsExact);

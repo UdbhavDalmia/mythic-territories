@@ -29,6 +29,9 @@ on:
         default: '120'
         type: number
 
+permissions:
+  contents: read
+
 jobs:
   soak:
     runs-on: ubuntu-latest

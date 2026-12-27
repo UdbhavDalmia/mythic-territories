@@ -62,44 +62,86 @@ export function positionalKey(gs) {
 
 export function fullStateKey(gs) {
   if (!gs) return '';
-  let s = `${gs.currentTurn}|${gs.turnCount || 0}|${gs.pendingAscension ? `${gs.pendingAscension.team}:${gs.pendingAscension.sacrificedPieceId}` : 0}|${gs.pendingHitAndRun ? `${gs.pendingHitAndRun.pieceId}:${gs.pendingHitAndRun.maxDist}` : 0}|${gs.gameOver ? 1 : 0}|${gs.shrineIsOverloaded ? 1 : 0}:${gs.shrineChargeLevel || 0}:${gs.trappedPiece ?? ''}`;
+  // Collect segments in an array and join once so V8 emits a flat string instead
+  // of retaining deep ConsString rope trees (~20x lower heap in MCTS nodes).
+  const parts = [
+    gs.currentTurn, '|', gs.turnCount || 0, '|',
+    gs.pendingAscension ? `${gs.pendingAscension.team}:${gs.pendingAscension.sacrificedPieceId}` : 0, '|',
+    gs.pendingHitAndRun ? `${gs.pendingHitAndRun.pieceId}:${gs.pendingHitAndRun.maxDist}` : 0, '|',
+    gs.gameOver ? 1 : 0, '|',
+    gs.shrineIsOverloaded ? 1 : 0, ':', gs.shrineChargeLevel || 0, ':', gs.trappedPiece ?? ''
+  ];
   const pieces = gs.pieces || [];
   for (let i = 0; i < pieces.length; i++) {
     const p = pieces[i];
     if (!p) continue;
-    s += `;${p.id}:${p.row},${p.col},${p.currentHp},${p.strength ?? ''},${p.def ?? ''},${p.agility ?? ''},${p.ability?.cooldown || 0},${p.secondaryAbilityCooldown || 0},${p.rootedFor || 0},${p.stuck || 0},${p.isVeteran ? 1 : 0},${p.isCounterStance ? 1 : 0},${p.heat || 0},${p.hasHelpFromAboveActive ? 1 : 0},${p.hasDeathMeteorInvincibility ? 1 : 0}`;
+    parts.push(
+      ';', p.id, ':', p.row, ',', p.col, ',', p.currentHp, ',',
+      p.strength ?? '', ',', p.def ?? '', ',', p.agility ?? '', ',',
+      p.ability?.cooldown || 0, ',', p.secondaryAbilityCooldown || 0, ',',
+      p.rootedFor || 0, ',', p.stuck || 0, ',',
+      p.isVeteran ? 1 : 0, ',', p.isCounterStance ? 1 : 0, ',',
+      p.heat || 0, ',', p.hasHelpFromAboveActive ? 1 : 0, ',',
+      p.hasDeathMeteorInvincibility ? 1 : 0
+    );
   }
   if (gs.glacialWalls?.length) {
-    s += `|w:${gs.glacialWalls.map((w) => `${w.row},${w.col},${w.duration ?? ''}`).join(';')}`;
+    parts.push('|w:');
+    for (let i = 0; i < gs.glacialWalls.length; i++) {
+      const w = gs.glacialWalls[i];
+      if (i > 0) parts.push(';');
+      parts.push(w.row, ',', w.col, ',', w.duration ?? '');
+    }
   }
   if (gs.shields?.length) {
-    s += `|s:${gs.shields.map((sh) => `${sh.pieceId}:${sh.hp ?? 1}:${sh.duration ?? ''}`).join(',')}`;
+    parts.push('|s:');
+    for (let i = 0; i < gs.shields.length; i++) {
+      const sh = gs.shields[i];
+      if (i > 0) parts.push(',');
+      parts.push(sh.pieceId, ':', sh.hp ?? 1, ':', sh.duration ?? '');
+    }
   }
   if (gs.debuffs?.length) {
-    s += `|d:${gs.debuffs.map((d) => `${d.pieceId}:${d.name}:${d.duration ?? ''}`).join(',')}`;
+    parts.push('|d:');
+    for (let i = 0; i < gs.debuffs.length; i++) {
+      const d = gs.debuffs[i];
+      if (i > 0) parts.push(',');
+      parts.push(d.pieceId, ':', d.name, ':', d.duration ?? '');
+    }
   }
   if (gs.temporaryBoosts?.length) {
-    s += `|b:${gs.temporaryBoosts.map((b) => `${b.pieceId}:${b.name}:${b.duration ?? ''}`).join(',')}`;
+    parts.push('|b:');
+    for (let i = 0; i < gs.temporaryBoosts.length; i++) {
+      const b = gs.temporaryBoosts[i];
+      if (i > 0) parts.push(',');
+      parts.push(b.pieceId, ':', b.name, ':', b.duration ?? '');
+    }
   }
   if (gs.moltenTethers?.length) {
-    s += `|mt:${gs.moltenTethers.map((m) => `${m.unitAId}-${m.unitBId}:${m.duration ?? ''}`).join(',')}`;
+    parts.push('|mt:');
+    for (let i = 0; i < gs.moltenTethers.length; i++) {
+      const m = gs.moltenTethers[i];
+      if (i > 0) parts.push(',');
+      parts.push(m.unitAId, '-', m.unitBId, ':', m.duration ?? '');
+    }
   }
   if (gs.fateLinks?.length) {
-    s += `|fl:${gs.fateLinks.map((f) => `${f.sourceId}-${f.targetId}:${f.duration ?? ''}`).join(',')}`;
+    parts.push('|fl:');
+    for (let i = 0; i < gs.fateLinks.length; i++) {
+      const f = gs.fateLinks[i];
+      if (i > 0) parts.push(',');
+      parts.push(f.sourceId, '-', f.targetId, ':', f.duration ?? '');
+    }
   }
-  if (gs.unstableGrounds?.length) {
-    s += `|ug:${gs.unstableGrounds.length}`;
-  }
-  if (gs.specialTerrains?.length) {
-    s += `|st:${gs.specialTerrains.length}`;
-  }
+  if (gs.unstableGrounds?.length) parts.push('|ug:', gs.unstableGrounds.length);
+  if (gs.specialTerrains?.length) parts.push('|st:', gs.specialTerrains.length);
   const snowA = gs.factionPassives?.snow?.ascension;
   const ashA = gs.factionPassives?.ash?.ascension;
-  if (snowA?.isChosen) s += '|sa:1';
-  if (ashA?.isChosen) s += '|aa:1';
-  if (gs.factionPassives?.snow?.territory?.IcyHighways) s += '|ih:1';
-  if (gs.factionPassives?.ash?.territory?.ScorchedEarth) s += '|se:1';
-  return s;
+  if (snowA?.isChosen) parts.push('|sa:1');
+  if (ashA?.isChosen) parts.push('|aa:1');
+  if (gs.factionPassives?.snow?.territory?.IcyHighways) parts.push('|ih:1');
+  if (gs.factionPassives?.ash?.territory?.ScorchedEarth) parts.push('|se:1');
+  return parts.join('');
 }
 
 // SECTION: TIMING

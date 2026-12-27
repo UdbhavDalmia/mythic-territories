@@ -73,7 +73,7 @@ describe('Integration: Gameplay Flow, Simulations & Win/Defeat Conditions', () =
   // Real-World Gameplay Scenarios (RW-01 to RW-07)
   // =========================================================================
   describe('Real-World Gameplay Flow & Simulations', () => {
-    test('RW-01: Complete 10-turn local AI skirmish game simulation', async () => {
+    test('Complete 10-turn local AI skirmish game simulation', async () => {
       const { updateVoronoiState, setCurrentState, isState, emit } = await import(path.resolve(rootDir, 'shared/logic.js'));
       const { deepClone } = await import(path.resolve(rootDir, 'shared/stateClone.js'));
       const { calculateDynamicTerritoryAreas } = await import(path.resolve(rootDir, 'client/src/services/gameTerritory.js'));
@@ -110,7 +110,7 @@ describe('Integration: Gameplay Flow, Simulations & Win/Defeat Conditions', () =
       assert.ok(gs.events.length >= 10, 'Must record game events for every simulated move');
     });
 
-    test('RW-02: Multiplayer 5-turn networked match with delta synchronization', async () => {
+    test('Multiplayer 5-turn networked match with delta synchronization', async () => {
       const { serializeDelta, parseAndRehydrateGameState } = await import(path.resolve(rootDir, 'client/src/services/multiplayer.js'));
       const { setCurrentState } = await import(path.resolve(rootDir, 'shared/logic.js'));
 
@@ -138,7 +138,7 @@ describe('Integration: Gameplay Flow, Simulations & Win/Defeat Conditions', () =
       assert.strictEqual(hostState.turnCount, 5);
     });
 
-    test('RW-03: Ascension state transition and leader ability execution', async () => {
+    test('Ascension state transition and leader ability execution', async () => {
       const { setCurrentState, isState, GameState } = await import(path.resolve(rootDir, 'shared/logic.js'));
       const { computePowerDiagram } = await import(path.resolve(rootDir, 'shared/voronoi.js'));
       const { deepClone } = await import(path.resolve(rootDir, 'shared/stateClone.js'));
@@ -163,7 +163,7 @@ describe('Integration: Gameplay Flow, Simulations & Win/Defeat Conditions', () =
       assert.strictEqual(clonedLeader.power, leader.power);
     });
 
-    test('RW-04: Death Meteor bombardment and crater terrain lifecycle', async () => {
+    test('Death Meteor bombardment and crater terrain lifecycle', async () => {
       const { serializeDelta, parseAndRehydrateGameState } = await import(path.resolve(rootDir, 'client/src/services/multiplayer.js'));
       const { renderTerritoryLayer } = await import(path.resolve(rootDir, 'client/src/rendering/boardRenderer.js'));
 
@@ -191,12 +191,12 @@ describe('Integration: Gameplay Flow, Simulations & Win/Defeat Conditions', () =
       assert.ok(rehydrated.specialTerrains.some(t => t.type === 'crater'));
     });
 
-    test('RW-05: Glacial Fracture unit effects module loads and exposes animation renderer', async () => {
+    test('Glacial Fracture unit effects module loads and exposes animation renderer', async () => {
       const unitEffects = await import(path.resolve(rootDir, 'client/src/effects/unitEffects.js'));
       assert.ok(unitEffects.drawGlacialFractureAnimations);
     });
 
-    test('RW-06: End-of-Game victory sequence and stats serialization', async () => {
+    test('End-of-game victory sequence and stats serialization', async () => {
       const { setCurrentState, GameState, isState } = await import(path.resolve(rootDir, 'shared/logic.js'));
       const { serializeDelta, parseAndRehydrateGameState } = await import(path.resolve(rootDir, 'client/src/services/multiplayer.js'));
 
@@ -217,7 +217,7 @@ describe('Integration: Gameplay Flow, Simulations & Win/Defeat Conditions', () =
       assert.strictEqual(victoryContent.includes("from 'lucide-react'"), false);
     });
 
-    test('RW-07: Concurrent simulation stress test (50 AI minimax lookahead branches)', async () => {
+    test('Concurrent simulation stress test (50 AI lookahead branches)', async () => {
       const { deepClone } = await import(path.resolve(rootDir, 'shared/stateClone.js'));
       const { setCurrentState } = await import(path.resolve(rootDir, 'shared/logic.js'));
       const { calculateDynamicTerritoryAreas } = await import(path.resolve(rootDir, 'client/src/services/gameTerritory.js'));

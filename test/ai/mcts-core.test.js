@@ -21,7 +21,7 @@ function invalidate(gs) {
   markVoronoiDirty(gs);
 }
 
-describe('P4a: MCTS core (shared/ai/mcts.js)', () => {
+describe('MCTS search core', () => {
   it('takes win-in-one immediately', () => {
     const gs = baseState();
     gs.currentTurn = 'snow';

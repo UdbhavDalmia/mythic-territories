@@ -11,7 +11,7 @@ describe('Rendering: 120 FPS Interaction Stress & Zero-DOM Re-render', () => {
   // =========================================================================
   // RW-09: Rapid canvas interaction and rendering stress test (120 frames)
   // =========================================================================
-  test('RW-09: Rapid canvas interaction and rendering stress test (120 consecutive frames)', async () => {
+  test('Rapid canvas interaction and rendering stress test (120 consecutive frames)', async () => {
     const { renderTerritoryLayer, renderInteractiveReticles, renderEnvironmentalEffects } = await import(path.resolve(rootDir, 'client/src/rendering/boardRenderer.js'));
     const { initEffects } = await import(path.resolve(rootDir, 'client/src/effects/core.js'));
 
@@ -45,7 +45,7 @@ describe('Rendering: 120 FPS Interaction Stress & Zero-DOM Re-render', () => {
   // =========================================================================
   // RW-11: High-frequency hover across entire 10x10 board with zero DOM re-renders
   // =========================================================================
-  test('RW-11: High-frequency hover across entire 10x10 board with zero DOM re-renders', () => {
+  test('High-frequency hover across entire 10x10 board with zero DOM re-renders', () => {
     const mousePosRef = { current: null };
     const domRenderCount = 0;
 

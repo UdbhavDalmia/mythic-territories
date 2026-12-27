@@ -159,15 +159,51 @@ export function ensureObsidianBulwarkHolder(gameState, excludedId = null, { gran
   return best;
 }
 
+const ASCENSION_UPGRADE_MAP = {
+  snowSoulLinker: ["SiphonSurge", "ColdHarvest"],
+  snowGlacialMage: ["WispShepherd", "GlacialSpread"],
+  snowIceWeaver: ["CrystallineArmor", "PermafrostAnchor"],
+  ashAshReaper: ["ExecutionersEdge", "SoulTax"],
+  ashMagmaShaper: ["ObsidianBulwark", "VolcanicSlam"],
+  ashScorchPriest: ["EmberBlessing", "Wildfire"],
+  ashFurnaceGolem: ["Afterburn", "VolatileAsh"],
+  ashAshblade: ["RuthlessPursuit", "CinderReflex"],
+  ashObsidianBinder: ["SharedAgony", "IronShackles"],
+  ashSlagMortar: ["ShrapnelShells", "Siegebreaker"],
+  ashAshMimic: ["PhantomVanguard", "Smokescreen"],
+  ashBloodWing: ["NightLunge", "SiphoningEmbers"],
+  snowYeti: ["AvalancheVanguard", "BrittleImpact"],
+  snowGlacialBrute: ["FrostforgedArmor", "ShatteredGuard"],
+  snowFrostArcher: ["TailwindOfWinter", "BitingCrosswind"],
+  snowIcebladeDuelist: ["DuelistsReflex", "CripplingEdge"],
+  snowPermafrostRavager: ["FrozenFangs", "ArmorShred"],
+  snowGlacierMonk: ["MonasticWard", "ChiResonance"]
+};
+
+const VALID_UPGRADE_KEYS = new Set(Object.values(ASCENSION_UPGRADE_MAP).flat());
+
 // SECTION: ASCENSION UPGRADE APPLICATION
 function applyUpgrade(gameState, team, upgradeKey, sacrificedPieceId = null) {
+  if (team !== "snow" && team !== "ash") return false;
+  if (
+    typeof upgradeKey !== "string" ||
+    upgradeKey === "__proto__" ||
+    upgradeKey === "constructor" ||
+    upgradeKey === "prototype" ||
+    !VALID_UPGRADE_KEYS.has(upgradeKey)
+  ) {
+    return false;
+  }
+
   gameState.factionPassives = gameState.factionPassives || {
     snow: { ascension: {}, territory: {} },
     ash: { ascension: {}, territory: {} }
   };
-  gameState.factionPassives[team] = gameState.factionPassives[team] || { ascension: {}, territory: {} };
-  gameState.factionPassives[team].ascension = gameState.factionPassives[team].ascension || {};
-  gameState.factionPassives[team].ascension[upgradeKey] = true;
+  const teamPassives = team === "snow"
+    ? (gameState.factionPassives.snow = gameState.factionPassives.snow || { ascension: {}, territory: {} })
+    : (gameState.factionPassives.ash = gameState.factionPassives.ash || { ascension: {}, territory: {} });
+  teamPassives.ascension = teamPassives.ascension || {};
+  teamPassives.ascension[upgradeKey] = true;
 
   const pieces = gameState.pieces || [];
 
@@ -357,7 +393,7 @@ function applyUpgrade(gameState, team, upgradeKey, sacrificedPieceId = null) {
     }
   };
 
-  if (upgradeHandlers[upgradeKey]) upgradeHandlers[upgradeKey]();
+  if (Object.hasOwn(upgradeHandlers, upgradeKey)) upgradeHandlers[upgradeKey]();
   return true;
 }
 
@@ -372,28 +408,9 @@ export function executeAscensionChoice(gameState, choice) {
 
   const { team, sacrificedPieceKey, sacrificedPieceId } = gameState.pendingAscension;
 
-  const unitKeyMap = {
-    snowSoulLinker: ["SiphonSurge", "ColdHarvest"],
-    snowGlacialMage: ["WispShepherd", "GlacialSpread"],
-    snowIceWeaver: ["CrystallineArmor", "PermafrostAnchor"],
-    ashAshReaper: ["ExecutionersEdge", "SoulTax"],
-    ashMagmaShaper: ["ObsidianBulwark", "VolcanicSlam"],
-    ashScorchPriest: ["EmberBlessing", "Wildfire"],
-    ashFurnaceGolem: ["Afterburn", "VolatileAsh"],
-    ashAshblade: ["RuthlessPursuit", "CinderReflex"],
-    ashObsidianBinder: ["SharedAgony", "IronShackles"],
-    ashSlagMortar: ["ShrapnelShells", "Siegebreaker"],
-    ashAshMimic: ["PhantomVanguard", "Smokescreen"],
-    ashBloodWing: ["NightLunge", "SiphoningEmbers"],
-    snowYeti: ["AvalancheVanguard", "BrittleImpact"],
-    snowGlacialBrute: ["FrostforgedArmor", "ShatteredGuard"],
-    snowFrostArcher: ["TailwindOfWinter", "BitingCrosswind"],
-    snowIcebladeDuelist: ["DuelistsReflex", "CripplingEdge"],
-    snowPermafrostRavager: ["FrozenFangs", "ArmorShred"],
-    snowGlacierMonk: ["MonasticWard", "ChiResonance"]
-  };
-
-  const pair = sacrificedPieceKey && unitKeyMap[sacrificedPieceKey];
+  const pair = sacrificedPieceKey && Object.hasOwn(ASCENSION_UPGRADE_MAP, sacrificedPieceKey)
+    ? ASCENSION_UPGRADE_MAP[sacrificedPieceKey]
+    : null;
   if (!pair) return false;
   if (choice !== "PathA" && choice !== "PathB") return false;
   const upgradeKey = pair[choice === "PathA" ? 0 : 1];
