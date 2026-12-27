@@ -22,6 +22,7 @@ export default function Lobby({ navigateTo, onWarm }) {
   const [showModes, setShowModes] = useState(false);
   const [showMultiplayer, setShowMultiplayer] = useState(false);
   const [showFactionSelection, setShowFactionSelection] = useState(false);
+  const [showAiSetup, setShowAiSetup] = useState(false);
   const [hoveredFaction, setHoveredFaction] = useState(null);
 
   const {
@@ -735,8 +736,8 @@ export default function Lobby({ navigateTo, onWarm }) {
       {/* ── SCREEN 1: MAIN MENU HERO & FOOTER ── */}
       <div
         className="relative z-10 flex min-h-0 flex-1 flex-col"
-        aria-hidden={showModes || showMultiplayer || showFactionSelection}
-        inert={showModes || showMultiplayer || showFactionSelection ? true : undefined}
+        aria-hidden={showModes || showMultiplayer || showFactionSelection || showAiSetup}
+        inert={showModes || showMultiplayer || showFactionSelection || showAiSetup ? true : undefined}
       >
       <LobbyHero
         recoverableSession={recoverableSession}
@@ -760,6 +761,25 @@ export default function Lobby({ navigateTo, onWarm }) {
         showModes={showModes}
         showMultiplayer={showMultiplayer}
         showFactionSelection={showFactionSelection}
+        showAiSetup={showAiSetup}
+        onOpenAiSetup={() => {
+          setShowModes(false);
+          setShowAiSetup(true);
+        }}
+        onCloseAiSetup={() => {
+          setShowAiSetup(false);
+          setShowModes(true);
+        }}
+        onStartAiGame={(cfg) => {
+          setShowAiSetup(false);
+          navigateTo('GAME', {
+            mode: 'local',
+            ai: '1',
+            team: cfg.side,
+            level: cfg.level,
+            personality: cfg.personality
+          });
+        }}
         modesOverlayRef={modesOverlayRef}
         modeCardsRef={modeCardsRef}
         modesBackRef={modesBackRef}

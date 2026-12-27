@@ -3,9 +3,10 @@ import { soundEngine } from '@sounds';
 import ModeSelectModal from './ModeSelectModal.jsx';
 import MultiplayerModal from './MultiplayerModal.jsx';
 import FactionSelectionOverlay from './FactionSelectionOverlay.jsx';
+import AiSetupOverlay from './AiSetupOverlay.jsx';
 
 export default function LobbyModals(props) {
-  const { showModes, showMultiplayer, showFactionSelection, modesOverlayRef, modeCardsRef, modesBackRef, isTransitioningRef, handleCloseModes, handleModesToMultiplayer, loadMultiplayer, handleCardMouseMove, handleCardMouseLeave, navigateTo, mpOverlayRef, handleCloseMp, handleMpToModes, handleQuickMatch, isMatching, mpCardsRef, mpBackRef, mpPanel, setMpPanel, hostIsPublic, setHostIsPublic, hostAutoCode, handleRerollCode, handleHostRealm, isHosting, roomCode, handleRoomCodeChange, handlePasteCode, handleJoinSpecificRoom, openRooms, factionOverlayRef, currentRoomId, copiedLink, handleCopyInviteLink, disbandCountdown, playersList, snowCardRef, ashCardRef, hoveredFaction, setHoveredFaction, handleSelectFaction, factionBackRef, handleCancelFaction, currentMode, snowBtnState, ashBtnState } = props;
+  const { showModes, showMultiplayer, showFactionSelection, showAiSetup, onOpenAiSetup, onCloseAiSetup, onStartAiGame, modesOverlayRef, modeCardsRef, modesBackRef, isTransitioningRef, handleCloseModes, handleModesToMultiplayer, loadMultiplayer, handleCardMouseMove, handleCardMouseLeave, navigateTo, mpOverlayRef, handleCloseMp, handleMpToModes, handleQuickMatch, isMatching, mpCardsRef, mpBackRef, mpPanel, setMpPanel, hostIsPublic, setHostIsPublic, hostAutoCode, handleRerollCode, handleHostRealm, isHosting, roomCode, handleRoomCodeChange, handlePasteCode, handleJoinSpecificRoom, openRooms, factionOverlayRef, currentRoomId, copiedLink, handleCopyInviteLink, disbandCountdown, playersList, snowCardRef, ashCardRef, hoveredFaction, setHoveredFaction, handleSelectFaction, factionBackRef, handleCancelFaction, currentMode, snowBtnState, ashBtnState } = props;
   return (
     <>
       {/* ── MODALS ── */}
@@ -23,6 +24,7 @@ export default function LobbyModals(props) {
           handleCardMouseMove={handleCardMouseMove}
           handleCardMouseLeave={handleCardMouseLeave}
           navigateTo={navigateTo}
+          onOpenAiSetup={onOpenAiSetup}
         />
       )}
 
@@ -78,6 +80,14 @@ export default function LobbyModals(props) {
           currentMode={currentMode}
           snowBtnState={snowBtnState}
           ashBtnState={ashBtnState}
+        />
+      )}
+
+      {showAiSetup && (
+        <AiSetupOverlay
+          visible={showAiSetup}
+          onBack={onCloseAiSetup}
+          onStart={onStartAiGame}
         />
       )}
 

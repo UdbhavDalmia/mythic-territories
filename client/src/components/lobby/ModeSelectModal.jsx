@@ -20,7 +20,8 @@ function ModeSelectModal({
   loadMultiplayer,
   handleCardMouseMove,
   handleCardMouseLeave,
-  navigateTo
+  navigateTo,
+  onOpenAiSetup
 }) {
   useDialogFocus(showModes && !showMultiplayer, modesOverlayRef);
   if (!showModes) return null;
@@ -98,7 +99,7 @@ function ModeSelectModal({
               className="card-gold glass-obsidian border border-outline/20 p-4 sm:p-6 md:p-8 rounded-xl flex flex-row md:flex-col items-center text-left md:text-center justify-start md:justify-center gap-4 sm:gap-6 group w-full cursor-pointer"
               style={{ opacity: 0 }}
               data-no-sfx
-              onClick={() => navigateTo('GAME', { mode: 'local', ai: '1' })}
+              onClick={() => (onOpenAiSetup ? onOpenAiSetup() : navigateTo('GAME', { mode: 'local', ai: '1' }))}
               onMouseMove={handleCardMouseMove}
               onMouseLeave={handleCardMouseLeave}
             >

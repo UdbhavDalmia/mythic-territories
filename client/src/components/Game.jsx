@@ -424,16 +424,24 @@ export default function Game({ navigateTo }) {
       gs.gameStarted = false;
     } else {
       const teamParam = params.get('team');
+      const levelParam = params.get('level');
+      const personalityParam = params.get('personality');
+      const hasLobbyConfig = Boolean(
+        (teamParam === 'ash' || teamParam === 'snow') &&
+        (levelParam && AI_LEVEL_TIME_MS[levelParam])
+      );
       const initialSide = teamParam === 'ash' || teamParam === 'snow' ? teamParam : aiSetup.side;
+      const initialLevel = levelParam && AI_LEVEL_TIME_MS[levelParam] ? levelParam : aiSetup.level;
+      const initialPersonality = personalityParam && AI_PERSONALITIES.includes(personalityParam) ? personalityParam : aiSetup.personality;
       setMyTeam(initialSide);
-      if (teamParam === 'ash' || teamParam === 'snow') {
+      if (teamParam || levelParam || personalityParam) {
         setAiSetup((prev) => {
-          const next = { ...prev, side: teamParam };
+          const next = { ...prev, side: initialSide, level: initialLevel, personality: initialPersonality };
           saveAiConfig(next);
           return next;
         });
       }
-      gs.gameStarted = false;
+      gs.gameStarted = hasLobbyConfig;
     }
 
     gs.playerTeam = params.get('team') || 'snow';
@@ -1955,9 +1963,6 @@ export default function Game({ navigateTo }) {
               fallenSnow={fallenSnow}
               fallenAsh={fallenAsh}
               pendingHitAndRun={gameState?.pendingHitAndRun}
-              showAiTools={Boolean(isLocal && vsAI)}
-              onReportMove={handleReportAiMove}
-              onExportAiLog={handleExportAiLog}
             />
           </div>
         </div>

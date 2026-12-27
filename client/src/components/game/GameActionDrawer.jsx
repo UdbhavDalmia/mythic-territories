@@ -28,10 +28,7 @@ function GameActionDrawer({
   setHoveredAbilityKey,
   fallenSnow = [],
   fallenAsh = [],
-  pendingHitAndRun = null,
-  showAiTools = false,
-  onReportMove = null,
-  onExportAiLog = null
+  pendingHitAndRun = null
 }) {
   const [activeTab, setActiveTab] = useState('abilities');
 
@@ -51,29 +48,6 @@ function GameActionDrawer({
     const r = Math.round(n * 10) / 10;
     return Number.isInteger(r) ? Math.round(r) : parseFloat(r.toFixed(1));
   };
-
-  const renderAiTools = () => showAiTools ? (
-    <div className="relative z-20 shrink-0 mt-2 flex items-center justify-end gap-2 px-2 pb-1" role="group" aria-label="AI diagnostics">
-      {onReportMove && (
-        <button
-          type="button"
-          className="rounded border border-outline/30 bg-surface-container/60 px-2 py-1 text-[10px] font-label-caps tracking-wider text-on-surface-variant hover:border-ember-gold/60 hover:text-ember-gold cursor-pointer"
-          onClick={onReportMove}
-        >
-          Report move
-        </button>
-      )}
-      {onExportAiLog && (
-        <button
-          type="button"
-          className="rounded border border-outline/30 bg-surface-container/60 px-2 py-1 text-[10px] font-label-caps tracking-wider text-on-surface-variant hover:border-ice-light/60 hover:text-ice-light cursor-pointer"
-          onClick={onExportAiLog}
-        >
-          Export AI log
-        </button>
-      )}
-    </div>
-  ) : null;
 
   return (
     <>
@@ -112,7 +86,6 @@ function GameActionDrawer({
         </div>
 
         <div id="roomStatusOverlay">
-          {renderAiTools()}
           {!isLocal && (
             <div id="playerCountDisplay">
               <Users className="h-4 w-4" aria-hidden="true" />
@@ -434,7 +407,6 @@ function GameActionDrawer({
               </div>
             )}
           </div>
-          {renderAiTools()}
         </div>
       </div>
     </>
