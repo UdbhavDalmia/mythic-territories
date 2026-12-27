@@ -98,8 +98,8 @@ export function cloneStateForSimulation(gameState, { cloneAll = true } = {}) {
     (gameState.debuffs?.length > 0) ||
     (gameState.markedPieces?.length > 0) ||
     (gameState.shields?.length > 0) ||
-    gameState.selectedPiece != null ||
-    gameState.abilityContext?.piece != null;
+    (gameState.selectedPiece !== null && gameState.selectedPiece !== undefined) ||
+    (gameState.abilityContext?.piece !== null && gameState.abilityContext?.piece !== undefined);
 
   let pieceMap = null;
   if (needsPieceMap) {
