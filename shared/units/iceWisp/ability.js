@@ -18,6 +18,7 @@ export const SUMMON_ICE_WISP_VALUES = {
 
 // SECTION: LOCAL HELPER
 function emit(gs, event) {
+  if (!gs || gs.quiet) return;
   if (!gs.events) gs.events = [];
   gs.events.push(event);
 }

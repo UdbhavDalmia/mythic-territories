@@ -678,8 +678,8 @@ function renderMoveReticle(ctx, gs, CS, mousePos) {
     ctx.arc(selCx, selCy, moveRadiusPx + 2, 0, Math.PI * 2);
     ctx.clip();
 
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.fillStyle = 'rgba(0, 0, 0, 1)';
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.35)';
 
     const farDist = moveRadiusPx + 30;
 
@@ -920,7 +920,7 @@ function renderAbilityReticle(ctx, gs, CS, mousePos, hoveredAbilityKey) {
     const mCx = mC * CS;
     const mCy = mR * CS;
 
-    const targetPiece = C.getPieceAt(mR, mC, gs.pieces);
+    const targetPiece = C.getPieceAt(mR - 0.5, mC - 0.5, gs.pieces);
     let isVisionBlocked = false;
     let blockerInfo = null;
     if (isValidTarget && !isSkyAbility && ability.canBeBlocked !== false) {
@@ -1730,7 +1730,7 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
 
       const fadeIn = Math.min(1, (ember.maxLife - ember.life) / 20);
       const fadeOut = Math.min(1, ember.life / 20);
-      const flick = 0.55 + 0.45 * Math.sin(now * ember.flickerSpeed + ember.seed);
+      const flick = 0.55 + 0.45 * Math.sin((now * 0.016) * ember.flickerSpeed + ember.seed);
       const a = Math.max(0, Math.min(1, ember.baseAlpha * fadeIn * fadeOut * Math.max(0.15, flick) * ember.intensity));
 
       const emberSprite = ember.isOrange ? emberOrangeSprite : emberGoldSprite;

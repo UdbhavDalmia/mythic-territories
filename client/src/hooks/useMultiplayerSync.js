@@ -77,17 +77,19 @@ export function useMultiplayerSync({
 
   const startDisconnectTimer = useCallback(() => {
     stopDisconnectTimer();
+    let remaining = 60;
+    setDisconnectTimeout(remaining);
     disconnectTimerIntervalRef.current = setInterval(() => {
-      setDisconnectTimeout((prev) => {
-        if (prev <= 1) {
-          stopDisconnectTimer();
-          if (roomId) disbandRoom(roomId, 'DISCONNECT_TIMEOUT');
-          alert('Match ended due to player disconnection.');
-          callbacksRef.current.onDisbanded?.();
-          return 0;
-        }
-        return prev - 1;
-      });
+      remaining -= 1;
+      if (remaining <= 0) {
+        stopDisconnectTimer();
+        setDisconnectTimeout(0);
+        if (roomId) disbandRoom(roomId, 'DISCONNECT_TIMEOUT');
+        alert('Match ended due to player disconnection.');
+        callbacksRef.current.onDisbanded?.();
+        return;
+      }
+      setDisconnectTimeout(remaining);
     }, 1000);
   }, [roomId, setDisconnectTimeout, stopDisconnectTimer]);
 

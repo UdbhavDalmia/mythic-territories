@@ -4,7 +4,6 @@ import { applyAbilityDamage, applyDebuffToPiece, getPushbackDistance } from "../
 // SECTION: OBSIDIAN PILLAR VALUES
 export const OBSIDIAN_PILLAR_VALUES = {
   range: 2,
-  duration: 2,
   wallDuration: 4,
   shieldDuration: 2,
   shieldHp: 2,
@@ -26,6 +25,7 @@ function getPieceAt(r, c, pieces = []) {
 }
 
 function emit(gs, event) {
+  if (!gs || gs.quiet) return;
   if (!gs.events) gs.events = [];
   gs.events.push(event);
 }
@@ -128,6 +128,9 @@ export const ObsidianPillarAbility = {
       const dmg = OBSIDIAN_PILLAR_VALUES.damage;
       if (typeof tp.currentHp === "number") {
         applyAbilityDamage(tp, dmg, gs);
+      }
+      if (typeof tp.currentHp === "number" && tp.currentHp <= 0) {
+        return true;
       }
 
       const pushDist = getPushbackDistance(tp, 1, gs);

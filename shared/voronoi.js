@@ -24,11 +24,13 @@ for (let i = 0; i < 24; i++) {
 // SECTION: INFLUENCE RADIUS
 export function getPieceInfluenceRadius(piece, synergy = null, gameState = null) {
   if (!piece) return 1.4;
-  const strength = Number(piece.strength ?? piece.stats?.strength) || 2;
+  const rawStr = Number(piece.strength ?? piece.stats?.strength);
+  const strength = Number.isFinite(rawStr) ? rawStr : 2;
+  const rawCtrl = Number(piece.stats?.control ?? piece.control);
   const control = gameState
     ? getEffectiveControl(piece, gameState)
-    : Number(piece.stats?.control ?? piece.control) || 0.1;
-  const isLeader = piece.key && (piece.key.includes('Lord') || piece.key.includes('Tyrant'));
+    : (Number.isFinite(rawCtrl) ? rawCtrl : 0.1);
+  const isLeader = piece.isLeader === true || (piece.key && (piece.key.includes('Lord') || piece.key.includes('Tyrant')));
 
   let r = 1.0 + (strength * 0.22) + (control * 0.4);
   if (isLeader) r += 0.8;
@@ -57,13 +59,15 @@ export function createBoundedPolygon(cx, cy, radius, numSides = 16, bounds = MAP
 // SECTION: TERRITORY WEIGHT
 export function getPieceTerritoryWeight(piece, synergy = null, gameState = null) {
   if (!piece) return 1.0;
+  const rawCtrl = Number(piece.stats?.control ?? piece.control);
   const control = gameState
     ? getEffectiveControl(piece, gameState)
-    : Number(piece.stats?.control ?? piece.control) || 0.1;
+    : (Number.isFinite(rawCtrl) ? rawCtrl : 0.1);
+  const rawStr = Number(piece.strength ?? piece.stats?.strength);
   const strength = gameState
     ? getEffectiveStrength(piece, gameState)
-    : Number(piece.strength ?? piece.stats?.strength) || 2;
-  const isLeader = piece.key && (piece.key.includes('Lord') || piece.key.includes('Tyrant'));
+    : (Number.isFinite(rawStr) ? rawStr : 2);
+  const isLeader = piece.isLeader === true || (piece.key && (piece.key.includes('Lord') || piece.key.includes('Tyrant')));
 
   const base = (strength * 2.2) + (control * 4.0);
   const leaderBonus = isLeader ? 3.0 : 0.0;

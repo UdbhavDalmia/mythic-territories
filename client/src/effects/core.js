@@ -37,6 +37,9 @@ export const updateShrineParticles = (charge, gs) => Shrine.updateShrineParticle
 
 // SECTION: LEGACY PARTICLES (shatter capture)
 export function triggerShatterCapture(x, y, color) {
+  if (legacyParticles.length > 240) {
+    legacyParticles.splice(0, legacyParticles.length - 200);
+  }
   for (let i = 0; i < 20; i++) {
     legacyParticles.push({
       x, y,
@@ -51,12 +54,17 @@ export function triggerShatterCapture(x, y, color) {
   }
 }
 
+export function clearLegacyParticles() {
+  legacyParticles.length = 0;
+}
+
 // SECTION: STATUS ICONS
 export function drawStatusIcons(ctxParam, piece, x, y) {
   const s = C.CELL_SIZE * 0.15;
   const cctx = ctxParam || ctx;
   if (!cctx) return;
   if (piece.isChilled || piece.frozen) {
+    cctx.save();
     cctx.strokeStyle = '#00f2ff';
     cctx.lineWidth = 2;
     const cx = x - C.CELL_SIZE * 0.3, cy = y - C.CELL_SIZE * 0.2;
@@ -66,6 +74,7 @@ export function drawStatusIcons(ctxParam, piece, x, y) {
       cctx.lineTo(cx + Math.cos(i * Math.PI / 3) * s, cy + Math.sin(i * Math.PI / 3) * s);
       cctx.stroke();
     }
+    cctx.restore();
   }
 }
 

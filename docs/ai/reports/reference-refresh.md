@@ -1,66 +1,72 @@
-# R1: AI Reference Refresh Report
+# AI Reference Refresh Report
 
-**Engine Commit:** `60fd71f0eecba8872665d8a5523db55c2060c4c3`  
+**Engine Commit:** `30b79c3ed05a927bcf577c15edf09106d96533b5` (plus uncommitted `candidates.js` / `select.js` fixes)  
 **Node Version:** `v26.14.0`  
-**Date:** `2026-12-25`  
+**Date:** `2026-12-27`  
 **Rules:** Real rules only (`testMode = false`).  
 **Cache state:** Fresh clone plus replayed actions per position (cold search-style state).  
 
-> **Note on reference value:** The reference value is a material-and-Leader-HP two-ply worst-case score (`sum(hp*(def+6)/6)` diff + leader HP diff, `±1e9` dead leader). It is a **screening tool**, not proof of playing strength.
+> **Note on reference value:** The reference value is a material-and-Leader-HP two-ply worst-case score (`sum(hp*(def+6)/6)` diff + leader HP diff, `±1e9` dead leader). It is a **screening tool**, not proof of playing strength — in particular, it rewards backing away from distant enemies (`5.7–7.2` tiles) by `+3.75` EHP.
 
 ## 1. Reference Files & Manifest
 
-- `docs/ai/reference/phase2_reference.json` (DESIGN): 500 positions, seeds 1000–1018, legal actions min=20 avg=78.30 max=144, spread min=0.000 median=2.333 avg=2.732 max=18.292.
-- `docs/ai/reference/phase2_reference_test.json` (TEST): 500 positions, seeds 5000–5017, legal actions min=24 avg=77.58 max=145, spread min=0.000 median=2.333 avg=2.577 max=15.000.
+- `docs/ai/reference/phase2_reference.json` (DESIGN): 500 positions, seeds 1000–1018, legal actions `min=20 avg=82.33 max=136`, spread `min=0.000 median=3.500 avg=3.451 max=17.067` (`180.7s`, 6 workers).
+- `docs/ai/reference/phase2_reference_test.json` (TEST): 500 positions, seeds 5000–5018, legal actions `min=27 avg=79.67 max=142`, spread `min=0.000 median=3.500 avg=3.669 max=15.400` (`172.0s`, 6 workers).
 - `docs/ai/reference/MANIFEST.json`: records engine commit hash, date, position counts, seed ranges, and SHA-256 hash of each set's `legalActions` action-set list.
-- Validity check: **0 mismatched positions** on both DESIGN and TEST across `measure_candidates.mjs`, `measure_extra.mjs`, and `measure_select.mjs`.
+- Validity check: **0 mismatched positions** on both DESIGN and TEST across `measure_candidates.mjs`, `measure_extra.mjs`, and `measure_select.mjs` (no `--allow-stale`).
 
-## 2. `measure_candidates.mjs` — Side-by-Side (n=500 each)
+## 2. `measure_candidates.mjs` — DESIGN (`n=500`)
 
-| Metric | DESIGN (seeds 1000–1018) | TEST (seeds 5000–5017) | TEST inside DESIGN 95% CI? |
-|---|---|---|---|
-| `top1` (exact actionSig) | 96.6% (483/500) | 93.6% (468/500) | — |
-| `regret <= 0.05` overall | **97.0%** (485/500) [95.4%, 98.4%] | **95.8%** (479/500) [94.0%, 97.6%] | **Yes** |
-| `avgRegret` | 0.0081 | 0.0196 | — |
-| `top3 recall` | 76.3% (1144/1500) | 75.7% (1136/1500) | — |
-| `avgKept` | 14.42 | 14.33 | — |
-| `candidates()` median ms | 0.749 | 0.822 | — |
-| `candidates()` p95 ms | 1.634 | 1.763 | — |
-| Flat (`spread < 0.2`) | 98.5% (66 pos) [95.5%, 100.0%] | 100.0% (73 pos) [100.0%, 100.0%] | **Yes** |
-| Non-flat (`spread >= 0.2`) | 96.8% (434 pos) [94.9%, 98.4%] | 95.1% (427 pos) [93.0%, 97.0%] | **Yes** |
-| MOVE recall | 96.2% (228/237) [93.2%, 98.3%] | 93.6% (221/236) [90.3%, 96.6%] | **Yes** |
-| ABILITY recall | 97.7% (257/263) [95.8%, 99.2%] | 97.7% (256/262) [95.8%, 99.2%] | **Yes** |
-| COMPOSITE recall | — (0/0) | 100.0% (2/2) [100.0%, 100.0%] | — |
-| DESPAWN recall | — (0/0) | — (0/0) | — |
+| Metric | Previous (`2026-12-25`, stale) | Current (`2026-12-27`, `30b79c3`) |
+|---|---:|---:|
+| `top1` (exact `actionSig`) | `96.6%` (`483/500`) | `81.2%` (`406/500`) |
+| `regret <= 0.05` overall | `97.0%` (`485/500`) | **`87.6%`** (`438/500`) `[84.8%, 90.6%]` |
+| `avgRegret` | `0.0081` | `0.0382` |
+| `top3 recall` | `76.3%` (`1144/1500`) | `73.2%` (`1098/1500`) |
+| `avgKept` | `14.42` | `14.37` |
+| `candidates()` median / p95 ms | `0.749` / `1.634` | **`0.189` / `0.329`** (`4.0×` faster) |
+| Flat (`spread < 0.2`) | `98.5%` (66 pos) | **`100.0%`** (10 pos) `[100.0%, 100.0%]` |
+| Non-flat (`spread >= 0.2`) | `96.8%` (434 pos) | `87.3%` (490 pos) `[84.3%, 90.2%]` |
+| `MOVE` recall | `96.2%` (`228/237`) | `68.4%` (`106/155`) `[61.3%, 75.5%]` |
+| `ABILITY` recall | `97.7%` (`257/263`) | **`96.6%`** (`314/325`) `[94.5%, 98.5%]` |
+| `COMPOSITE` recall | — (`0/0`) | **`90.0%`** (`18/20`) `[75.0%, 100.0%]` |
 
-## 3. `measure_extra.mjs` — Tie Buckets & Controls (n=500 each)
+## 3. `measure_extra.mjs` — Tie Buckets & Controls (`n=500`, DESIGN)
 
 ### Negative Controls
-| Control | DESIGN | TEST |
-|---|---|---|
-| `random-20` (20 seeds) | regretHit=55.0%, top1=28.6%, top3=29.0% | regretHit=56.9%, top1=28.3%, top3=28.7% |
-| `first-20` (list order) | regretHit=31.6%, top1=31.2%, top3=43.0% | regretHit=32.4%, top1=32.0%, top3=43.5% |
-| `oracle-20` (ref top20) | regretHit=100.0%, top1=100.0%, top3=100.0% | regretHit=100.0%, top1=100.0%, top3=100.0% |
+| Control | DESIGN |
+|---|---|
+| `random-20` (20 seeds) | `regretHit=54.6%`, `top1=27.0%`, `top3Recall=27.0%` |
+| `first-20` (list order) | `regretHit=20.4%`, `top1=19.8%`, `top3Recall=21.3%` |
+| `oracle-20` (ref top20) | `regretHit=100.0%`, `top1=100.0%`, `top3Recall=100.0%` |
 
-### Tie Bucket Breakdown (within 0.001 of `bestValue`)
-| Tie Bucket | DESIGN Positions | DESIGN Regret Hit | TEST Positions | TEST Regret Hit |
-|---|---|---|---|---|
-| `1` | 229 (45.8%) | 100.0% | 219 (43.8%) | 97.7% |
-| `2-3` | 71 (14.2%) | 97.2% | 70 (14.0%) | 95.7% |
-| `4-9` | 122 (24.4%) | 93.4% | 125 (25.0%) | 93.6% |
-| `10+` | 78 (15.6%) | 93.6% | 86 (17.2%) | 94.2% |
+### Tie Bucket Breakdown (within `0.001` of `bestValue`)
+| Tie Bucket | Positions | Regret Hit |
+|---|---:|---:|
+| `1` | 198 (`39.6%`) | `78.3%` |
+| `2-3` | 54 (`10.8%`) | `85.2%` |
+| `4-9` | 237 (`47.4%`) | `95.4%` |
+| `10+` | 11 (`2.2%`) | `100.0%` |
+
+### Attack Rank Distribution (`ref best = attack AND hit`, `n=74`)
+- `rank 1-5`: 20 (`27.0%`), `rank 6-10`: 30 (`40.5%`), `rank 11-15`: 18 (`24.3%`), `rank 16-20`: 4 (`5.4%`), `rank 21+`: 2 (`2.7%`).
 
 ### Duplicate Abilities in Kept List
-- DESIGN: avg 4.112 duplicate `(pieceId, abilityKey)` per position (total=2056).
-- TEST: avg 4.104 duplicate `(pieceId, abilityKey)` per position (total=2052).
+- DESIGN: avg `3.540` duplicate `(pieceId, abilityKey)` per position (`total=1770`).
 
-## 4. `measure_select.mjs` — Category Budget Sweep (n=500 each)
+## 4. `measure_select.mjs` — Category Budget Sweep (`n=500` each)
 
 | Config `(A,B_ab,R)` | DESIGN Kept | DESIGN All% | DESIGN NF% | DESIGN MOVE% | DESIGN AB% | TEST Kept | TEST All% | TEST NF% | TEST MOVE% | TEST AB% | DESP |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| `(6,6,4)` | 10.90 | 93.0% | 92.2% | 96.2% | 90.1% | 10.84 | 91.8% | 90.9% | 92.4% | 91.6% | 0/0 |
-| `(5,5,4)` | 10.05 | 91.6% | 90.6% | 96.2% | 87.5% | 9.97 | 90.4% | 89.2% | 92.4% | 88.9% | 0/0 |
-| `(5,4,3)` | 8.40 | 91.2% | 90.1% | 96.2% | 86.7% | 8.34 | 90.4% | 89.2% | 92.4% | 88.9% | 0/0 |
-| `(4,4,3)` | 8.40 | 91.2% | 90.1% | 96.2% | 86.7% | 8.33 | 90.2% | 89.0% | 91.9% | 88.9% | 0/0 |
-| `(4,3,3)` | 8.12 | 91.0% | 89.9% | 96.2% | 86.3% | 8.02 | 90.0% | 88.8% | 91.9% | 88.9% | 0/0 |
-| `(3,3,2)` | 7.11 | 91.0% | 89.9% | 96.2% | 86.3% | 7.01 | 90.0% | 88.8% | 91.9% | 88.9% | 0/0 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `(6,6,4)` | 10.94 | `77.6%` | `77.1%` | `67.1%` | `81.8%` | 10.93 | `77.6%` | `77.1%` | `64.6%` | `84.7%` | 0/0 |
+| `(5,5,4)` | 10.11 | `69.2%` | `68.6%` | `67.1%` | `68.9%` | 10.06 | `70.6%` | `69.9%` | `64.6%` | `74.7%` | 0/0 |
+| `(5,4,3)` | 8.67 | `65.0%` | `64.3%` | `63.2%` | `64.3%` | 8.51 | `68.0%` | `67.3%` | `62.5%` | `71.8%` | 0/0 |
+| `(4,4,3)` | 8.65 | `65.0%` | `64.3%` | `63.2%` | `64.3%` | 8.50 | `68.0%` | `67.3%` | `62.5%` | `71.8%` | 0/0 |
+| `(4,3,3)` | 8.46 | `65.0%` | `64.3%` | `63.2%` | `64.3%` | 8.21 | `66.4%` | `65.6%` | `62.5%` | `69.4%` | 0/0 |
+| `(3,3,2)` | 7.44 | `64.4%` | `63.7%` | `61.3%` | `64.3%` | 7.21 | `65.6%` | `64.8%` | `59.7%` | `69.4%` | 0/0 |
+
+## 5. Diagnostic & Fixes Applied (`2026-12-27`)
+
+- **All `49/49` `MOVE` misses are non-attacks (`attack=no`)**, led by `ashMagmaShaper` (`22×`), `ashAshMimic` (`7×`), and `snowPermafrostRavager` (`7×`); `30/49` have no kept move for that piece.
+- **Applied:** scaled `ObsidianPillar` ally-shield EHP by immediate enemy threat (`1.0` within reach, `0.6` within `4.5` tiles, `0.25` out of combat) in `shared/ai/candidates.js`, and wired `safeRetreat` through `candidates.js` into `shared/ai/select.js` (up to 2 reserved safe retreats for threatened units, matching `select.js`'s contract).
+- **Result:** attack ranks tightened (`rank 6-10`: `28 → 30`), `recall@K=10` `MOVE` rose `45.8% → 46.5%`, and `(6,6,4)` rose `+0.2pp` on both design (`77.4% → 77.6%`) and test (`77.4% → 77.6%`). The endgame chase bonus was intentionally kept so real-game conversion isn't regressed to chase a material-only 2-ply reference.

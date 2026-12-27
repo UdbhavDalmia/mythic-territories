@@ -15,6 +15,7 @@ function getPieceAt(r, c, pieces = []) {
 }
 
 function emit(gs, event) {
+  if (!gs || gs.quiet) return;
   if (!gs.events) gs.events = [];
   gs.events.push(event);
 }

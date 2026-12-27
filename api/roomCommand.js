@@ -5,10 +5,12 @@ const ALLOWED_ORIGINS = new Set([
   'https://mythic-territories-game.firebaseapp.com',
   'https://mythic-territories-game.web.app',
   'https://mythic-territories.vercel.app',
-  'https://mythic-territories.xyz',
   'https://www.mythic-territories.xyz',
-  'http://localhost:5173',
-  'http://127.0.0.1:5173'
+  'https://mythic-territories.xyz',
+  ...(process.env.VERCEL_ENV === 'production' ? [] : [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173'
+  ])
 ]);
 
 // SECTION: AUTH CONFIG
@@ -80,7 +82,15 @@ export default async function handler(req, res) {
     if (!uid) {
       return res.status(401).json({ error: { message: 'Invalid auth token.' } });
     }
-    const result = await handleRoomCommand(uid, req.body);
+    let body = req.body;
+    if (typeof body === 'string') {
+      try {
+        body = JSON.parse(body);
+      } catch {
+        return res.status(400).json({ error: { code: 'invalid-argument', message: 'Invalid JSON body.' } });
+      }
+    }
+    const result = await handleRoomCommand(uid, body);
     return res.status(200).json({ result });
   } catch (err) {
     const status = STATUS_MAP[err?.code] || 500;

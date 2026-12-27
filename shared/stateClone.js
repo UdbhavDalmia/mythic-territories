@@ -42,6 +42,7 @@ export function deepClone(obj) {
   if (Array.isArray(newState.unstableGrounds)) {
     for (let i = 0; i < newState.unstableGrounds.length; i++) {
       const g = newState.unstableGrounds[i];
+      if (!g) continue;
       const creatorId = (typeof g.creator === 'object' && g.creator !== null) ? g.creator.id : g.creator;
       if (creatorId !== null && creatorId !== undefined && pieceMap.has(creatorId)) {
         g.creator = pieceMap.get(creatorId);

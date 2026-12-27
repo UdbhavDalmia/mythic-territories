@@ -8,7 +8,7 @@ node sim/strength_run.mjs --pair=hard-vs-normal --games=40 --maxPlies=200 --work
 
 Supported pairs are `normal-vs-greedy1ply`, `hard-vs-normal`, `normal-vs-approach`, `balanced-vs-aggressor`, and `balanced-vs-turtle`. The first side is bot A. Seeds are `42000` onward, and the sides alternate by game index. Each completed game is appended durably (by rewriting the JSON array) to the state file. Resume keys include `(seed, snowIsA, maxPlies)`, so runs at different `--maxPlies` values stay isolated even in the same state file (legacy rows without `maxPlies` default to `200`).
 
-AI normal and hard moves receive 1000 ms and 3000 ms respectively. Baseline module opponents receive 1000 ms. A game is drawn after `--maxPlies` plies (default `200`). An invalid or throwing choice is counted as illegal and replaced with the first seeded-random legal action where possible; an empty legal-action pool is counted separately.
+AI normal and hard moves receive 1500 ms and 3000 ms respectively. Baseline module opponents receive 1000 ms. A game is drawn after `--maxPlies` plies (default `200`). An invalid or throwing choice is counted as illegal and replaced with the first seeded-random legal action where possible; an empty legal-action pool is counted separately.
 
 ## Per-game metrics recorded
 - `maxPlies`, `result`, `winningFaction`, `plies`, `ms`, `illegal`, `overCap`, `emptyPool`

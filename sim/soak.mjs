@@ -143,11 +143,13 @@ function playSoakGame({ seed, level, personality, maxPlies, maxIterations, timeM
   };
 }
 
+const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+
 if (!isMainThread) {
   const { jobs, maxPlies, maxIterations, timeMs, capTolerance } = workerData;
   const rows = jobs.map((job) => playSoakGame({ ...job, maxPlies, maxIterations, timeMs, capTolerance }));
   parentPort.postMessage(rows);
-} else {
+} else if (isDirectRun) {
   const { values: cli } = parseCliArgs({
     games: { type: 'string' },
     workers: { type: 'string' },
@@ -165,7 +167,7 @@ if (!isMainThread) {
   const seedBase = intArg(cli.seed, 90000, { min: 0, name: 'seed' });
   const maxPlies = intArg(cli.maxPlies, 120, { min: 1, name: 'maxPlies' });
   const maxIterations = intArg(cli.maxIterations, 16, { min: 1, name: 'maxIterations' });
-  const timeMs = intArg(cli.timeMs, 300, { min: 10, name: 'timeMs' });
+  const timeMs = intArg(cli.timeMs, 500, { min: 10, name: 'timeMs' });
   const capTolerance = floatArg(cli.capTolerance, 1.25, { min: 1.0, name: 'capTolerance' });
   const saveEvery = intArg(cli.saveEvery, 50, { min: 1, name: 'saveEvery' });
   const statePath = cli.state ? path.resolve(cli.state) : null;

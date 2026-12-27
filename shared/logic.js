@@ -234,7 +234,15 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
               soulLinker.currentHp = maxHp;
             }
             gs.shields = gs.shields || [];
-            gs.shields.push({ pieceId: soulLinker.id, hp: 1, maxHp: 1, duration: 999, permanent: true, name: 'FrostShield' });
+            const existingColdSnap = gs.shields.find(
+              (s) => s && s.pieceId === soulLinker.id && s.name === 'FrostShield' && s.permanent
+            );
+            if (existingColdSnap) {
+              existingColdSnap.hp = 1;
+              existingColdSnap.maxHp = 1;
+            } else {
+              gs.shields.push({ pieceId: soulLinker.id, hp: 1, maxHp: 1, duration: 999, permanent: true, name: 'FrostShield' });
+            }
             flash(`Cold Snap! Frost Shield formed on Soul Linker.`, soulLinker.team, gs);
           }
           emit(gs, {
@@ -658,7 +666,6 @@ export function executeAbility(
       const adj = pieces.find((other) => other && other.id !== enemy.id && other.team !== piece.team && (other.currentHp === undefined || other.currentHp > 0) && Math.hypot(other.row - enemy.row, other.col - enemy.col) <= 1.55);
       if (adj) {
         applyAbilityDamage(adj, 0.5, gameStateLocal, { bypassShields: false });
-        break;
       }
     }
   }
@@ -1222,7 +1229,12 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
         Math.hypot(e.row - defender.row, e.col - defender.col) <= 1.55);
     if (monkDistracted) {
       flash("Counter-Stance disrupted! An enemy within melee range broke Glacier Monk's focus.", "ash", gs);
-    } else if (defender.key === "snowGlacierMonk" && defender.isCounterStance && (piece.currentHp === undefined || piece.currentHp > 0)) {
+    } else if (
+      defender.key === "snowGlacierMonk" &&
+      defender.isCounterStance &&
+      (defender.currentHp === undefined || defender.currentHp > 0) &&
+      (piece.currentHp === undefined || piece.currentHp > 0)
+    ) {
       const reflectAmt = (defender.isVeteran || defender.isVeteranEnlightenedFocus)
         ? COUNTER_STANCE_VALUES.veteranReflectDamage
         : COUNTER_STANCE_VALUES.reflectDamage;
@@ -1368,7 +1380,8 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
             type: "debuffEntry",
             name: "ShatterfangDef",
             amount: 1,
-            duration: 2
+            duration: 2,
+            stackable: true
           }, gs);
         } else {
           existingShred.forEach(d => { d.duration = 2; });
@@ -1867,8 +1880,10 @@ export function executeRelease(piece, gs = gameState) {
   );
   piece.currentHp = Math.max(1, Math.round(((piece.currentHp ?? piece.maxHp ?? 5) - 2) * 10) / 10);
   piece.strength = Math.max(0.5, (piece.strength ?? 0.5) - 1);
-  piece.isRooted = true;
-  piece.rootedFor = 3;
+  if (!piece.isSteadfast && !piece.hasPermanentSteadfast && piece.key !== "snowYeti") {
+    piece.isRooted = true;
+    piece.rootedFor = 3;
+  }
   piece.isTrapped = false;
   invalidateStatCache(gs);
   markVoronoiDirty(gs);
@@ -2073,7 +2088,24 @@ function startOfTurnUpkeep(team, gs = gameState) {
     );
     const blockedByVoid = (gs.voidSquares || []).some((v) => Math.round(v.row) === stepR && Math.round(v.col) === stepC);
     const blockedByCrater = (gs.specialTerrains || []).some((t) => t && t.type === 'crater' && Math.round(t.row) === stepR && Math.round(t.col) === stepC);
-    const blockedByWall = (gs.glacialWalls || []).some((w) => w && (w.duration === undefined || w.duration > 0) && w.type !== 'glacialArc' && Math.round(w.row) === stepR && Math.round(w.col) === stepC);
+    const blockedByWall = (gs.glacialWalls || []).some((w) => {
+      if (!w || (w.duration !== undefined && w.duration <= 0)) return false;
+      if (w.type === "glacialArc" && Array.isArray(w.points) && w.points.length >= 2) {
+        for (let wi = 0; wi < w.points.length - 1; wi++) {
+          const a = w.points[wi];
+          const b = w.points[wi + 1];
+          const dx = b.c - a.c;
+          const dy = b.r - a.r;
+          const lenSq = dx * dx + dy * dy;
+          let t = lenSq === 0 ? 0 : ((stepC - a.c) * dx + (stepR - a.r) * dy) / lenSq;
+          if (t < 0) t = 0;
+          else if (t > 1) t = 1;
+          if (Math.hypot(stepC - (a.c + t * dx), stepR - (a.r + t * dy)) < 0.6) return true;
+        }
+        return false;
+      }
+      return Math.round(w.row) === stepR && Math.round(w.col) === stepC;
+    });
     if (stepR >= 0 && stepR < rows && stepC >= 0 && stepC < cols && !occupied && !blockedByVoid && !blockedByCrater && !blockedByWall) {
       updatePiecePosition(p, stepR, stepC, gs);
     }
@@ -2204,7 +2236,8 @@ function endOfTurnUpkeep(gs = gameState) {
       if (keepPermanent && item.permanent) {
         return aliveIds.has(pId);
       }
-      if (p && p.team === gs.currentTurn) item.duration--;
+      const tickTeam = item.team ?? (p ? p.team : null);
+      if (tickTeam && tickTeam === gs.currentTurn) item.duration--;
       return item.duration > 0 && aliveIds.has(pId);
     });
 

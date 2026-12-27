@@ -1,22 +1,22 @@
 {
   "version": 1,
-  "engineCommit": "60fd71f0eecba8872665d8a5523db55c2060c4c3",
-  "createdAt": "2026-12-26T04:39:46.714Z",
+  "engineCommit": "30b79c3ed05a927bcf577c15edf09106d96533b5",
+  "createdAt": "2026-12-27T02:38:28.062Z",
   "hashFormat": "sha256 of lines seed:turn:sortedActionSigs.join(\",\") joined by \n",
   "sets": {
     "design": {
-      "file": "docs/ref/phase2_reference.json",
+      "file": "docs/ai/reference/phase2_reference.json",
       "count": 500,
       "seedMin": 1000,
       "seedMax": 1018,
-      "actionSetHash": "f3efed0d026e74801c761ac48f9a238f60b6c2ead7a4b4fd8185dcb02583e683"
+      "actionSetHash": "3e09a4a45c398a387743210de41f3a4f0d1faf07c41c318c2f10d4fd6d3f8e08"
     },
     "test": {
-      "file": "docs/ref/phase2_reference_test.json",
+      "file": "docs/ai/reference/phase2_reference_test.json",
       "count": 500,
       "seedMin": 5000,
-      "seedMax": 5017,
-      "actionSetHash": "7d7a65f00464c456a21c6b4970c502b71fef975cf56f104859e8c55140047e4f"
+      "seedMax": 5018,
+      "actionSetHash": "9a9d6eb818dd27cdaf60e9159732b33df6ed38c39976faf13822a2b33fcb210e"
     }
   }
 }

@@ -23,3 +23,5 @@
 | [`q1-candidates-nonempty.md`](ai/reports/q1-candidates-nonempty.md) | Guaranteeing non-empty `candidates()` pools |
 | [`q2-eval-gradient.md`](ai/reports/q2-eval-gradient.md) | Leader-pressure and leader-danger gradient report |
 | [`q3-repetition-control.md`](ai/reports/q3-repetition-control.md) | MCTS repetition penalty and ranking report |
+| [`conversion.md`](ai/reports/conversion.md) | Endgame conversion diagnosis & draw-rate fixes |
+| [`soak.md`](ai/reports/soak.md) | CI soak harness setup and release-safety gates |

@@ -16,7 +16,7 @@ function teamScore(ctx, team) {
   let bestDist = Infinity;
   for (let k = 0; k < idxs.length; k++) {
     const u = ctx.units[idxs[k]];
-    if (u.isLeader) continue;
+    if (u.isLeader || u.key === 'snowIceWisp' || u.key === 'ashAshClone') continue;
     const d = Math.hypot(u.row - shrine.row, u.col - shrine.col);
     if (d < bestDist) bestDist = d;
   }

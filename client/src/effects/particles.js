@@ -349,7 +349,11 @@ export function drawProjectiles(ctx, gameState, dt = 16.67) {
 // SECTION: DRAW SHOCKWAVES
 export function drawShockwaves(ctx, gameState, dt = 16.67) {
   if (!gameState?.shockwaves?.length) return;
+  if (gameState.shockwaves.length > 40) {
+    gameState.shockwaves.splice(0, gameState.shockwaves.length - 40);
+  }
   const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
+  ctx.save();
   for (let i = gameState.shockwaves.length - 1; i >= 0; i--) {
     const wave = gameState.shockwaves[i];
     wave.radius += 3 * dtScale;
@@ -364,6 +368,7 @@ export function drawShockwaves(ctx, gameState, dt = 16.67) {
     ctx.lineWidth = 4;
     ctx.stroke();
   }
+  ctx.restore();
 }
 
 // SECTION: SPAWN HELPERS
@@ -382,6 +387,7 @@ export function initParticles(gameState) {
     gameState.snowParticles = snowParticlesPool;
     gameState.ashParticles = ashParticlesPool;
     gameState.battleParticles = [];
+    gameState.shockwaves = [];
     gameState.shrineParticles = [];
     gameState.shrineArcs = [];
     gameState.frostfallShards = [];

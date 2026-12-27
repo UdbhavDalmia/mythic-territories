@@ -260,6 +260,9 @@ export function drawShrineWalkSplashes(ctx, gameState, CS = C.CANVAS_SIZE / 10, 
           const sx = pCol * CS;
           const sy = pRow * CS;
           const count = nearBasin ? 12 : 7;
+          if (shrineSplashDrops.length > 180) {
+            shrineSplashDrops.splice(0, shrineSplashDrops.length - 150);
+          }
           for (let d = 0; d < count; d++) {
             const ang = Math.random() * Math.PI * 2;
             const spd = 1.2 + Math.random() * 2.6;

@@ -65,8 +65,7 @@ export const ABILITY_MODELS = Object.freeze({
     flatDamage: REIGN_OF_FIRE_VALUES.damage, // 2
     hitsAllies: true,
     allyDamage: REIGN_OF_FIRE_VALUES.allyDamage, // 0.5
-    effectValue: 0.2,
-    groundValue: 0.2
+    effectValue: 0.2
   },
   FrostfallBlessing: {
     shape: 'circle',
@@ -243,7 +242,7 @@ export const ABILITY_MODELS = Object.freeze({
     radius: 0,
     damageMult: 0,
     hitsAllies: false,
-    effectValue: 3 * (1 + 6) / 6 // 3.5 EHP Ash Clone
+    effectValue: 1.5 // Temporary 0-STR Ash Clone (below W.kill = 2.0)
   },
   CounterStance: {
     shape: 'self',

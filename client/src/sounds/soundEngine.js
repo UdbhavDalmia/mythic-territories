@@ -124,36 +124,47 @@ class SoundEngine {
   }
 
   _initAutoplayListeners() {
+    const events = ['pointerdown', 'pointerup', 'keydown', 'click', 'touchstart', 'touchend', 'wheel'];
+    const cleanup = () => {
+      events.forEach((event) => {
+        window.removeEventListener(event, unlock, true);
+      });
+    };
     const unlock = () => {
       const ctx = this._getAudioContext();
       if (ctx && ctx.state === 'suspended') {
         ctx.resume().then(() => {
-          this.isUnlocked = true;
-          this._notify();
-          if (this.shouldPlayBgm && this.currentTrackKey && !this.bgmSource) {
-            this._startWebAudioSource(this.currentTrackKey, 1.8);
+          if (ctx.state === 'running') {
+            this.isUnlocked = true;
+            cleanup();
+            this._notify();
+            if (this.shouldPlayBgm && this.currentTrackKey && !this.bgmSource) {
+              this._startWebAudioSource(this.currentTrackKey, 1.8);
+            }
           }
         }).catch(() => {});
       } else if (ctx && ctx.state === 'running') {
         this.isUnlocked = true;
+        cleanup();
         this._notify();
         if (this.shouldPlayBgm && this.currentTrackKey && !this.bgmSource) {
           this._startWebAudioSource(this.currentTrackKey, 1.8);
         }
       }
 
-      ['pointerdown', 'pointerup', 'keydown', 'click', 'touchstart', 'touchend', 'wheel'].forEach((event) => {
-        window.removeEventListener(event, unlock, true);
-      });
-
       // Pre-warm warning SFX buffer on first user gesture to avoid first-play decode hitch
       if (SFX_TRACKS.invalidWarning?.src) {
-        this._loadBuffer(SFX_TRACKS.invalidWarning.src).catch(() => {});
+        this._loadBuffer(SFX_TRACKS.invalidWarning.src).then((buf) => {
+          if (!buf && SFX_TRACKS.invalidWarning.fallback) {
+            return this._loadBuffer(SFX_TRACKS.invalidWarning.fallback);
+          }
+          return buf;
+        }).catch(() => {});
       }
     };
 
-    ['pointerdown', 'pointerup', 'keydown', 'click', 'touchstart', 'touchend', 'wheel'].forEach((event) => {
-      window.addEventListener(event, unlock, { once: true, passive: true, capture: true });
+    events.forEach((event) => {
+      window.addEventListener(event, unlock, { passive: true, capture: true });
     });
   }
 
@@ -226,7 +237,10 @@ class SoundEngine {
     const track = BGM_TRACKS[trackKey];
     if (!track) return;
 
-    const buffer = await this._loadBuffer(track.src);
+    let buffer = await this._loadBuffer(track.src);
+    if (!buffer && track.fallback) {
+      buffer = await this._loadBuffer(track.fallback);
+    }
     if (!buffer || !this.shouldPlayBgm || this.currentTrackKey !== trackKey || ctx.state === 'suspended') {
       return;
     }
@@ -372,7 +386,8 @@ class SoundEngine {
       }
     }
     if (!buffer || this.sfxMuted || this.sfxVolume <= 0) return;
-    this._playBuffer(buffer, this.sfxGain, volumeScale, options);
+    const trackGain = Number.isFinite(track.volume) ? track.volume : 1;
+    this._playBuffer(buffer, this.sfxGain, volumeScale * trackGain, options);
   }
 
   async startLoopingSfx(sfxKey, volumeScale = 0.5, fadeInSec = 0.45) {
@@ -393,7 +408,7 @@ class SoundEngine {
       buffer = this.audioBufferCache.get(track.fallback) || await this._loadBuffer(track.fallback);
     }
     const entry = this.loopingSfx.get(sfxKey);
-    if (!buffer || !entry || entry.cancelled) {
+    if (!buffer || !entry || entry.cancelled || this.sfxMuted || this.sfxVolume <= 0) {
       this.loopingSfx.delete(sfxKey);
       return;
     }
@@ -431,6 +446,9 @@ class SoundEngine {
       entry.gainNode.gain.cancelScheduledValues(now);
       entry.gainNode.gain.setValueAtTime(entry.gainNode.gain.value || 0.001, now);
       entry.gainNode.gain.linearRampToValueAtTime(0.0001, now + fadeOutSec);
+      entry.source.onended = () => {
+        try { entry.source.disconnect(); entry.gainNode.disconnect(); } catch { /* ignore */ }
+      };
       entry.source.stop(now + fadeOutSec + 0.05);
     } catch {
       // ignore already-stopped source
@@ -473,8 +491,9 @@ class SoundEngine {
     playGain.gain.setValueAtTime(targetVol, now);
 
     const pan = Number.isFinite(options.pan) ? Math.max(-1, Math.min(1, options.pan)) : 0;
+    let panner = null;
     if (pan !== 0 && typeof ctx.createStereoPanner === 'function') {
-      const panner = ctx.createStereoPanner();
+      panner = ctx.createStereoPanner();
       panner.pan.setValueAtTime(pan, now);
       source.connect(playGain);
       playGain.connect(panner);
@@ -485,7 +504,11 @@ class SoundEngine {
     }
 
     source.onended = () => {
-      try { source.disconnect(); playGain.disconnect(); } catch { /* ignore */ }
+      try {
+        source.disconnect();
+        playGain.disconnect();
+        if (panner) panner.disconnect();
+      } catch { /* ignore */ }
     };
     source.start(0);
   }

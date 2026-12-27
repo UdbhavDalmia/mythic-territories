@@ -318,39 +318,6 @@ function Board({
     const toPctX = (col) => (isAsh ? 95 - col * 10 : col * 10 + 5);
     const toPctY = (row) => (isAsh ? 95 - row * 10 : row * 10 + 5);
 
-    // Legacy piece tethers (if any)
-    const pieces = gameState.pieces || [];
-    const piecesLen = pieces.length;
-    for (let pi = 0; pi < piecesLen; pi++) {
-      const piece = pieces[pi];
-      if (!piece.tethers || !Array.isArray(piece.tethers)) continue;
-      const fromCol = toPctX(piece.col);
-      const fromRow = toPctY(piece.row);
-      const strokeColor = piece.team === 'snow' ? '#64c8ff' : '#ff6450';
-      const tethers = piece.tethers || [];
-      const tethersLen = tethers.length;
-      for (let ti = 0; ti < tethersLen; ti++) {
-        const tether = tethers[ti];
-        const targetId = typeof tether === 'object' ? (tether.allyId ?? tether.enemyId ?? tether.targetId) : tether;
-        const target = gameState.pieces.find(p => p.id === targetId);
-        if (!target) continue;
-        const toCol = toPctX(target.col);
-        const toRow = toPctY(target.row);
-        lines.push(
-          <g key={`tether-${piece.id}-${targetId}-${ti}`}>
-            <line
-              x1={`${fromCol}%`} y1={`${fromRow}%`}
-              x2={`${toCol}%`} y2={`${toRow}%`}
-              stroke={strokeColor}
-              strokeWidth={3}
-              strokeDasharray="4 4"
-              style={{ filter: `drop-shadow(0 0 4px ${strokeColor})` }}
-            />
-          </g>
-        );
-      }
-    }
-
     return (
       <svg className="absolute inset-0 w-full h-full pointer-events-none z-10">
         {lines}

@@ -413,7 +413,7 @@ export function getEffectiveDefense(piece, gameState) {
   if (_tbDef && _tbDef.length > 0) {
     for (let i = 0; i < _tbDef.length; i++) {
       const b = _tbDef[i];
-      if (b.pieceId === piece.id && b.name === "AegisDefense") def += safe(b.amount);
+      if (b.pieceId === piece.id && (b.name === "AegisDefense" || b.name === "CinderReflex")) def += safe(b.amount);
     }
   }
 
@@ -525,7 +525,7 @@ export function getEffectiveDefense(piece, gameState) {
 // SECTION: EFFECTIVE CONTROL
 export function getEffectiveControl(piece, gameState) {
   if (!piece) return 0;
-  let ctrl = piece.control || 0.1;
+  let ctrl = typeof piece.control === "number" ? piece.control : 0.1;
 
   const dynamicStats = getUnitDynamicStats(piece, gameState);
   if (dynamicStats?.controlBonus) {

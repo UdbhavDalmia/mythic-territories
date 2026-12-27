@@ -251,15 +251,20 @@ async function quickMatch(uid, input) {
     .filter((summary) => summary.playerCount === 1)
     .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 
+  let ownWaitingRoom = null;
   for (const candidate of candidates) {
     try {
       const joined = await joinRoom(uid, { ...input, roomId: candidate.id });
-      if (joined.room?.hostUid === uid && joined.isNew === false) continue;
+      if (joined.room?.hostUid === uid && joined.isNew === false) {
+        ownWaitingRoom = ownWaitingRoom || { ...joined, matched: false, isHost: true, roomId: candidate.id };
+        continue;
+      }
       return { ...joined, matched: true, roomId: candidate.id };
     } catch (error) {
       if (!['resource-exhausted', 'failed-precondition', 'not-found'].includes(error.code)) throw error;
     }
   }
+  if (ownWaitingRoom) return ownWaitingRoom;
   const created = await createRoom(uid, { ...input, isPublic: true });
   return { ...created, matched: false, isHost: true };
 }
@@ -343,8 +348,13 @@ async function dispatchAction(uid, input) {
     const room = snapshot.data();
     const player = assertParticipant(room, uid);
     if (room.status !== 'PLAYING') throw new HttpsError('failed-precondition', 'Match is not active.');
-    if (input.expectedMoveIndex !== null && input.expectedMoveIndex !== undefined && Number(input.expectedMoveIndex) !== (room.moveIndex || 0)) {
-      throw new HttpsError('aborted', 'Match state changed; please retry.');
+    if (input.expectedMoveIndex !== null && input.expectedMoveIndex !== undefined) {
+      const rawIdx = input.expectedMoveIndex;
+      const isNum = typeof rawIdx === 'number' || (typeof rawIdx === 'string' && rawIdx.trim() !== '');
+      const parsedIdx = Number(rawIdx);
+      if (!isNum || !Number.isInteger(parsedIdx) || parsedIdx !== (room.moveIndex || 0)) {
+        throw new HttpsError('aborted', 'Match state changed; please retry.');
+      }
     }
     const state = parseGameState(room.gameState);
     if (!state) throw new HttpsError('data-loss', 'Game state is unavailable.');
@@ -355,6 +365,7 @@ async function dispatchAction(uid, input) {
     }
     applyServerClock(room, state, now);
 
+    let lastActionIsHighway = false;
     if (actionType === 'TIMEOUT') {
       const victim = state.currentTurn;
       if ((state.timers?.[victim] ?? 1) > 0) {
@@ -365,8 +376,11 @@ async function dispatchAction(uid, input) {
       if (state.currentTurn !== player.team) {
         throw new HttpsError('permission-denied', 'It is not your turn.');
       }
-      const coordsOk = (value) => value && Number.isFinite(Number(value.r))
-        && Number.isFinite(Number(value.c)) && C.inBounds(Number(value.r), Number(value.c));
+      const isStrictNumber = (v) => typeof v === 'number'
+        ? Number.isFinite(v)
+        : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)));
+      const coordsOk = (value) => value && isStrictNumber(value.r) && isStrictNumber(value.c)
+        && C.inBounds(Number(value.r), Number(value.c));
       const piece = state.pieces.find((candidate) => candidate.id === data.pieceId);
       const isPieceAlive = (candidate) => candidate && (typeof candidate.currentHp !== 'number' || candidate.currentHp > 0);
 
@@ -405,11 +419,12 @@ async function dispatchAction(uid, input) {
               const col = move.col ?? move.c;
               return Math.hypot(row - Number(data.r), col - Number(data.c)) < 0.75;
             });
+            lastActionIsHighway = Boolean(matchedMove?.isIcyHighway);
             const res = applyGameAction(state, 'MOVE', {
               pieceId: data.pieceId,
               r: Number(data.r),
               c: Number(data.c),
-              isHighway: Boolean(matchedMove?.isIcyHighway)
+              isHighway: lastActionIsHighway
             });
             turnEnded = res.turnEnded;
             handledByShared = true;
@@ -528,12 +543,13 @@ async function dispatchAction(uid, input) {
             break;
           }
           case 'DESPAWN': {
-            if (!isPieceAlive(piece) || piece.team !== player.team) {
+            if (!isPieceAlive(piece) || piece.team !== player.team || piece.key !== 'snowIceWisp') {
               throw new HttpsError('permission-denied', 'Invalid despawn target.');
             }
             const res = applyGameAction(state, 'DESPAWN', { pieceId: piece.id });
             turnEnded = res.turnEnded;
             handledByShared = true;
+            if (!turnEnded) throw new HttpsError('failed-precondition', 'Unit cannot be despawned.');
             break;
           }
           default:
@@ -550,7 +566,7 @@ async function dispatchAction(uid, input) {
       pieceId: data.pieceId ?? null,
       r: data.r ?? null,
       c: data.c ?? null,
-      isHighway: false,
+      isHighway: actionType === 'MOVE' ? lastActionIsHighway : false,
       target: data.target || null,
       abilityKey: typeof data.abilityKey === 'string' ? data.abilityKey.slice(0, 64) : null,
       choice: typeof data.choice === 'string' ? data.choice.slice(0, 32) : null,
@@ -645,6 +661,7 @@ async function heartbeat(uid, input) {
     if (!snapshot.exists) return { success: false };
     const room = snapshot.data();
     assertParticipant(room, uid);
+    if (room.status === 'FINISHED' || room.status === 'DISBANDED') return { success: true };
     const now = Date.now();
     const players = room.players.map((player) => (
       player.uid === uid ? { ...player, lastSeen: now } : player
@@ -663,6 +680,7 @@ async function disbandRoom(uid, input) {
     if (!snapshot.exists) return { success: true };
     const room = snapshot.data();
     assertParticipant(room, uid);
+    if (room.status === 'FINISHED' || room.status === 'DISBANDED') return { success: true };
     const now = Date.now();
     const allPlayersStale = (room.players || []).every((player) => (
       now - (player.lastSeen || room.updatedAt || room.createdAt || 0) > INACTIVITY_TIMEOUT_MS

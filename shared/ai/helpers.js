@@ -82,7 +82,9 @@ export function fullStateKey(gs) {
       p.rootedFor || 0, ',', p.stuck || 0, ',',
       p.isVeteran ? 1 : 0, ',', p.isCounterStance ? 1 : 0, ',',
       p.heat || 0, ',', p.hasHelpFromAboveActive ? 1 : 0, ',',
-      p.hasDeathMeteorInvincibility ? 1 : 0
+      p.hasDeathMeteorInvincibility ? 1 : 0, ',',
+      p.isTrapped ? 1 : 0, ',', p.coiledCharges || 0, ',',
+      p.shrineBoost || 0, ',', p.anchorBoost || 0
     );
   }
   if (gs.glacialWalls?.length) {
@@ -137,8 +139,8 @@ export function fullStateKey(gs) {
   if (gs.specialTerrains?.length) parts.push('|st:', gs.specialTerrains.length);
   const snowA = gs.factionPassives?.snow?.ascension;
   const ashA = gs.factionPassives?.ash?.ascension;
-  if (snowA?.isChosen) parts.push('|sa:1');
-  if (ashA?.isChosen) parts.push('|aa:1');
+  if (snowA?.isChosen) parts.push('|sa:', Object.keys(snowA).sort().join(','));
+  if (ashA?.isChosen) parts.push('|aa:', Object.keys(ashA).sort().join(','));
   if (gs.factionPassives?.snow?.territory?.IcyHighways) parts.push('|ih:1');
   if (gs.factionPassives?.ash?.territory?.ScorchedEarth) parts.push('|se:1');
   return parts.join('');

@@ -136,7 +136,7 @@ async function runGame(botAPath, botBPath, gameSeed, snowIsA, maxTurns, timeMs) 
     else if (chosen && (chosen.type === 'ABILITY' || chosen.type === 'COMPOSITE')) {
       abilities++;
       if (side === 'snow' || side === 'ash') abilityCasts[side]++;
-    } else if (chosen && chosen.type === 'ASCENSION' && (side === 'snow' || side === 'ash')) {
+    } else if (chosen && chosen.type === 'ASCENSION_CHOICE' && (side === 'snow' || side === 'ash')) {
       const ch = chosen.data?.choice;
       if (ch === 'PathA' || ch === 'PathB') ascensions[side][ch]++;
     }

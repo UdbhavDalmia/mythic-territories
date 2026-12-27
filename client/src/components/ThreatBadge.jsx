@@ -1,5 +1,5 @@
 // SECTION: IMPORTS
-import React from 'react';
+import React, { useId } from 'react';
 import { PIECE_TYPES, PIECE_VALUES } from '@shared/constants.js';
 import { getEffectiveDefense, getEffectiveStrength } from '@shared/utils.js';
 
@@ -74,7 +74,8 @@ export default function ThreatBadge({ tier = 0, team = 'snow', className = '' })
   const t = Math.max(0, Math.min(7, Math.floor(tier)));
   const isSnow = team !== 'ash';
   const pal = isSnow ? PALETTES.snow : PALETTES.ash;
-  const uid = `${team}-${t}`;
+  const reactId = useId().replace(/:/g, '');
+  const uid = `${team}-${t}-${reactId}`;
 
   const renderEmblem = () => {
     switch (t) {

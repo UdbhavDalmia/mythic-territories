@@ -28,6 +28,7 @@
 - `sim/build_reference.mjs` — Generates reproducible 2-ply reference sets (`getEffectiveDefense`).
 - `sim/build_reference_manifest.mjs` — Rebuilds `docs/ai/reference/MANIFEST.json` action-set hashes.
 - `sim/calibrate_scores.mjs` — Compares candidate priors vs `oracleEhpDelta` and within-group ranks.
+- `sim/diagnose_draws.mjs` — Replays draw games to diagnose endgame stagnation and waiting moves.
 - `sim/eval_validate.mjs` — Validates `evaluate.js` against 16-rollout Monte Carlo labels.
 - `sim/lib/args.mjs` — Shared CLI arg parser (`parseCliArgs`, `intArg`, `floatArg`).
 - `sim/lib/positions.mjs` — Shared `baseState`, `generatePositions`, and `boardSig`.
@@ -37,6 +38,7 @@
 - `sim/measure_extra.mjs` — Negative controls, ties, recall@K, and duplicate-ability diagnostics.
 - `sim/measure_select.mjs` — Sweeps `select.js` category budgets `(A, B_ab, R)` (strict manifest).
 - `sim/selfplay.mjs` — Parallel self-play harness with Elo, Wilson CIs, and faction telemetry.
+- `sim/soak.mjs` — Resumable release-safety soak runner (`easy`/`normal`, zero-failure gates).
 - `sim/strength_run.mjs` — Resumable fixed-seed strength runner for local/CI matchup gates.
 
 ## 2. Check Commands
@@ -47,8 +49,8 @@
 - Strength run: `node --import ./test/helpers/registerHooks.js sim/strength_run.mjs --pair=normal-vs-greedy1ply --games=20 --workers=4 --state=tmp/strength.json`
 
 ## 3. Latest Numbers (with dates)
-- Tests (`2026-12-26`, Node, `npm test`): **`456/456` pass** (`101` suites, `0` fail, `93.8s`). Lint (`npm run lint`): `0` errors (`230` warnings).
-- Build (`2026-12-26`, Vite `8.4.2`): pass in `1.54s`, `22` JS chunks, Firestore `530.6 KiB` deferred.
+- Tests (`2026-12-27`, Node, `npm test`): **`469/469` pass** (`103` suites, `0` fail). Lint (`npm run lint`): `0` errors (`68` warnings).
+- Build (`2026-12-27`, Vite `8.4.2`): pass in `961ms`, `22` JS chunks, Firestore `530.6 KiB` deferred.
 - `selfplay.mjs` smoke (`2026-12-26`, `approach` vs `random`, `6` games, `seed=42`, `maxTurns=40`): `0.4s` (`829.5 games/min`), `0/0/6` draws, `notInLegal: 0, threw: 0, noEffect: 0, late: 0, stuck: 0`.
 - `mcts` vs `approach` quick match: **UNVERIFIED** (not run).
 - Soak / bench (`2026-12-26`, `ai_bench.mjs --positions=6 --iters=80`): `cloneForSearch` `0.031 ms`, `legalActions` `0.423 ms`, `candidatesRaw` `0.243 ms`, `evaluate` `0.067 ms`, `mcts` `30.623 ms` (`2,645 nodes/s`). Long soak: **UNVERIFIED**.

@@ -3252,3 +3252,11 @@ body.multiplayer #roomStatusOverlay {
 .reduced-motion .piece-ash-idle {
    animation: none !important;
 }
+
+/* Keyboard navigation focus indicator for board cells */
+.board-cell[aria-selected="true"],
+[role="gridcell"][aria-selected="true"]:focus-visible {
+  outline: 2px solid rgba(251, 191, 36, 0.9);
+  outline-offset: -2px;
+  box-shadow: inset 0 0 12px rgba(251, 191, 36, 0.35);
+}

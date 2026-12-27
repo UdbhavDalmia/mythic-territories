@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import * as Logic from '../shared/logic.js';
 import * as C from '../shared/constants.js';
@@ -21,10 +21,12 @@ import { cloneForSearch, legalActions, applyAction, isTerminal } from '../shared
 import { actionSig } from '../shared/ai/candidates.js';
 import { alive, isLeader, seededRng } from '../shared/ai/helpers.js';
 import { parseCliArgs, intArg } from './lib/args.mjs';
-import { runWorkerPool } from './lib/workers.mjs';
 import { baseState } from './lib/positions.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
+const REGISTER_HOOKS_PATH = fileURLToPath(
+  new URL('../test/helpers/registerHooks.js', import.meta.url)
+);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
 const { values: cli } = parseCliArgs({
@@ -39,7 +41,7 @@ const OUT_FILE = cli.out
   : path.join(ROOT, 'docs', 'ai', 'reference', 'phase2_reference.json');
 
 const TOTAL_POSITIONS = intArg(cli.positions ?? process.env.REF_POSITIONS, 500, { min: 1, name: 'positions' });
-const NUM_WORKERS = intArg(cli.workers ?? process.env.REF_WORKERS, Math.max(1, Math.min(os.cpus().length - 1 || 2, 8)), { min: 1, max: 16, name: 'workers' });
+const NUM_WORKERS = intArg(cli.workers ?? process.env.REF_WORKERS, Math.max(1, Math.min(os.cpus().length || 2, 16)), { min: 1, max: 16, name: 'workers' });
 
 export function staticEval(gs, ourTeam) {
   const term = isTerminal(gs);
@@ -183,7 +185,10 @@ function evaluatePosition(pos) {
               continue;
             }
             const v2 = staticEval(c2, ourTeam);
-            if (v2 < worst) worst = v2;
+            if (v2 < worst) {
+              worst = v2;
+              if (worst <= -1e9) break;
+            }
           }
           val = Number.isFinite(worst) ? worst : staticEval(c, ourTeam);
         }
@@ -214,19 +219,88 @@ function evaluatePosition(pos) {
 }
 
 if (!isMainThread) {
-  const results = workerData.positions.map((pos) => evaluatePosition(pos));
-  parentPort.postMessage(results);
+  parentPort.on('message', (msg) => {
+    if (msg.type === 'eval') {
+      const result = evaluatePosition(msg.pos);
+      parentPort.postMessage({ type: 'result', index: msg.index, result });
+    } else if (msg.type === 'stop') {
+      process.exit(0);
+    }
+  });
+  parentPort.postMessage({ type: 'ready' });
 } else {
   const t0 = Date.now();
   const positions = generatePositions(TOTAL_POSITIONS);
-  console.log(`Generated ${positions.length} reproducible mid-game positions. Evaluating with ${NUM_WORKERS} workers (full 2-ply, no time cap)...`);
+  const total = positions.length;
+  const workerCount = Math.min(NUM_WORKERS, Math.max(1, total));
+  console.log(`Generated ${total} reproducible mid-game positions (seedBase=${SEED_BASE}). Evaluating with ${workerCount} workers (full 2-ply, no time cap)...`);
 
-  const chunks = Array.from({ length: NUM_WORKERS }, () => []);
-  positions.forEach((p, i) => chunks[i % NUM_WORKERS].push(p));
+  const flat = new Array(total);
+  let nextIdx = 0;
+  let done = 0;
+  let lastLogAt = Date.now();
+  const reportProgress = (force = false) => {
+    const now = Date.now();
+    if (!force && done % 25 !== 0 && now - lastLogAt < 10000) return;
+    lastLogAt = now;
+    const elapsedSec = (now - t0) / 1000;
+    const rate = done > 0 ? done / Math.max(0.001, elapsedSec) : 0;
+    const etaSec = rate > 0 ? (total - done) / rate : 0;
+    const pct = ((100 * done) / Math.max(1, total)).toFixed(1);
+    console.log(`[${done}/${total}] ${pct}% | ${rate.toFixed(2)} pos/s | elapsed ${elapsedSec.toFixed(1)}s | ETA ${etaSec.toFixed(1)}s`);
+  };
 
-  const results = await runWorkerPool(__filename, chunks, (chunk) => ({ positions: chunk }));
+  await new Promise((resolve, reject) => {
+    let failed = false;
+    let exited = 0;
+    const workers = [];
+    for (let w = 0; w < workerCount; w++) {
+      const worker = new Worker(__filename, {
+        workerData: {},
+        execArgv: ['--import', REGISTER_HOOKS_PATH]
+      });
+      workers.push(worker);
+      const dispatch = () => {
+        if (failed) return;
+        if (nextIdx < total) {
+          const index = nextIdx++;
+          worker.postMessage({ type: 'eval', index, pos: positions[index] });
+        } else {
+          worker.postMessage({ type: 'stop' });
+        }
+      };
+      worker.on('message', (msg) => {
+        if (failed) return;
+        if (msg.type === 'ready') {
+          dispatch();
+        } else if (msg.type === 'result') {
+          flat[msg.index] = msg.result;
+          done++;
+          reportProgress(done === total);
+          dispatch();
+        }
+      });
+      worker.on('error', (err) => {
+        if (!failed) {
+          failed = true;
+          for (const wk of workers) wk.terminate();
+          reject(err);
+        }
+      });
+      worker.on('exit', (code) => {
+        exited++;
+        if (!failed && code !== 0) {
+          failed = true;
+          for (const wk of workers) wk.terminate();
+          reject(new Error(`Worker exited unexpectedly with code ${code}`));
+        } else if (!failed && exited === workerCount) {
+          if (done < total) reject(new Error(`Only ${done}/${total} positions evaluated`));
+          else resolve();
+        }
+      });
+    }
+  });
 
-  const flat = results.flat();
   fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
   fs.writeFileSync(
     OUT_FILE,

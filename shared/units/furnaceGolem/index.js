@@ -62,7 +62,7 @@ export const FurnaceGolemUnit = {
         if (dx * dx + dy * dy > radiusSq) continue;
 
         if (context.applyDamage) {
-          context.applyDamage(enemy, dmg, { attacker: piece, bypassShields: false });
+          context.applyDamage(enemy, dmg, { attacker: piece, bypassShields: true });
         } else {
           const hpBefore = enemy.currentHp ?? enemy.maxHp ?? 5;
           enemy.currentHp = Math.max(0, Math.round((hpBefore - dmg) * 10) / 10);

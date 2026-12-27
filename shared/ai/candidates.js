@@ -332,10 +332,28 @@ function scoreAbility(gs, side, action, ctx) {
     } else if (tp.team !== side) {
       applyHit(tp, (model.flatDamage || 1) + wildfireBonus);
     } else {
-      allyBuffs = 1;
-      const tDef = ctx.effDef.get(tp.id) || 0;
       const shieldHp = 2 + (isVet ? 1 : 0);
-      dmgFrac += shieldHp * (tDef + 6) / 6;
+      const curShield = ctx.shieldHp.get(tp.id) || 0;
+      if (curShield < shieldHp) {
+        allyBuffs = 1;
+        const tDef = ctx.effDef.get(tp.id) || 0;
+        const gainShield = shieldHp - curShield;
+        // Scale ally shield value by immediate enemy threat so backline shields
+        // out of combat do not crowd out real attacks or retreats.
+        let threatScale = 0.25;
+        const enemies = ctx.enemies;
+        for (let i = 0; i < enemies.length; i++) {
+          const e = enemies[i];
+          if (ctx.canReach(e, tp.row, tp.col)) {
+            threatScale = 1.0;
+            break;
+          }
+          if (dist(tp.row, tp.col, e.row, e.col) <= 4.5) {
+            threatScale = 0.6;
+          }
+        }
+        dmgFrac += gainShield * (tDef + 6) / 6 * threatScale;
+      }
     }
   } else if (model.shape === 'single') {
     const tp = getPieceAtFast(tr, tc, ctx);
@@ -394,7 +412,7 @@ function scoreAbility(gs, side, action, ctx) {
     if (model.groundValue) newGrounds = 1;
   } else if (model.shape === 'circle') {
     const rad = isVet && model.veteranRadius ? model.veteranRadius : (model.radius || 0);
-    const radSq = (rad + 0.45) * (rad + 0.45);
+    const radSq = rad * rad + 0.05;
     const enemies = ctx.enemies;
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
@@ -429,7 +447,7 @@ function scoreAbility(gs, side, action, ctx) {
     const enemies = ctx.enemies;
     if (model.heatScaled) {
       const heat = cp.heat || 0;
-      const rawBeam = (model.baseDamage || 2) + (model.heatScale || 0.5) * heat;
+      const rawBeam = (model.baseDamage || 2) + (model.heatScale || 0.5) * heat + wildfireBonus;
       const dr = Math.sign(tr - cp.row);
       const dc = Math.sign(tc - cp.col);
       if (dr !== 0 || dc !== 0) {
@@ -440,15 +458,21 @@ function scoreAbility(gs, side, action, ctx) {
           if (pointToSegmentDist(e.row, e.col, cp.row, cp.col, endR, endC) <= rad) {
             const def = Math.max(0, ctx.effDef.get(e.id) || 0);
             const beamDmg = Math.max(model.minDamage || 0.5, Math.round(rawBeam * (6 / (def + 6)) * 10) / 10);
-            applyHit(e, beamDmg + wildfireBonus);
+            applyHit(e, beamDmg);
           }
         }
       }
     } else {
       const flat = isVet && model.veteranFlatDamage !== null && model.veteranFlatDamage !== undefined ? model.veteranFlatDamage : (model.flatDamage || 0);
+      const dR = tr - cp.row;
+      const dC = tc - cp.col;
+      const segLen = Math.hypot(dR, dC);
+      const rayLen = 2.6;
+      const endR = segLen > 1e-6 ? cp.row + (dR / segLen) * rayLen : tr;
+      const endC = segLen > 1e-6 ? cp.col + (dC / segLen) * rayLen : tc;
       for (let i = 0; i < enemies.length; i++) {
         const e = enemies[i];
-        if (pointToSegmentDist(e.row, e.col, cp.row, cp.col, tr, tc) <= rad) {
+        if (pointToSegmentDist(e.row, e.col, cp.row, cp.col, endR, endC) <= rad) {
           applyHit(e, flat + wildfireBonus);
         }
       }
@@ -476,7 +500,7 @@ function scoreAbility(gs, side, action, ctx) {
 
   // Protection value: injured allies within reach of target for blessings/shields.
   let allyProtection = 0;
-  if (model.allyProtection) {
+  if (model.allyProtection && !(abKey === 'ObsidianPillar' && getPieceAtFast(tr, tc, ctx)?.team !== side)) {
     const ourAlive = ctx.allies.length;
     for (let i = 0; i < ourAlive; i++) {
       const fr = ctx.allies[i];
@@ -552,7 +576,7 @@ function scoreGlacialWall(gs, side, action, ctx) {
   if (leader && Array.isArray(action.steps)) {
     for (let i = 0; i < action.steps.length; i++) {
       const d = action.steps[i]?.data;
-      if (!d || d.r === null || d.c === null) continue;
+      if (!d || d.r === null || d.r === undefined || d.c === null || d.c === undefined) continue;
       if (Math.max(Math.abs(d.r - leader.row), Math.abs(d.c - leader.col)) <= 1.5) {
         for (let j = 0; j < ctx.enemies.length; j++) {
           const e = ctx.enemies[j];
@@ -664,7 +688,8 @@ function scoreMove(gs, side, action, ctx) {
     const eReach = eMove + 0.4;
     if (pRng && !ctx.ranged.get(e.id) && dSq <= pAtkSq && dSq > eReach * eReach) kite = true;
     const eMoveT = eMove + 0.01;
-    if (dSq <= eMoveT * eMoveT) reach++;
+    const eAtk = ctx.atkRad.get(e.id) || 0;
+    if (dSq <= eMoveT * eMoveT || (ctx.ranged.get(e.id) && dSq <= eAtk * eAtk)) reach++;
   }
   if (attackNext) {
     const bestDist = Math.sqrt(bestDistSq);
@@ -969,7 +994,8 @@ export function candidates(gs, actions, opts = {}) {
       action: list[s.index],
       prior: Math.max(s.score, s.mustKeep ? 1e-3 : 0),
       score: s.score,
-      mustKeep: Boolean(s.mustKeep)
+      mustKeep: Boolean(s.mustKeep),
+      safeRetreat: Boolean(s.safeRetreat)
     }));
     const out = selectCandidates(pool, { gs, A: 5, B_ab: 8, R: 5, minKeep, maxKeep });
     const stats = { calls: 1, actions: list.length, kept: out.length, mustKeep: must.length, preFallbackCount, ms: nowMs() - t0 };

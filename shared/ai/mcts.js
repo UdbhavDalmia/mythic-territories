@@ -90,7 +90,7 @@ function canThreatenWinInOne(gs, attackerTeam) {
   return false;
 }
 
-function enemyHasWinInOne(gs, rootSide) {
+function enemyHasWinInOne(gs, rootSide, deadlineMs = Infinity) {
   const opp = rootSide === 'snow' ? 'ash' : 'snow';
   if (!canThreatenWinInOne(gs, opp)) return false;
   const probe = cloneForSearch(gs);
@@ -98,6 +98,7 @@ function enemyHasWinInOne(gs, rootSide) {
   const oppLeaderTarget = findLeader(probe, rootSide);
   const oppActs = filterNonSwitch(legalActions(probe));
   for (let i = 0; i < oppActs.length; i++) {
+    if (deadlineMs < Infinity && nowMs() >= deadlineMs) return false;
     const a = oppActs[i];
     // For MOVE actions, only simulate moves near the target Leader
     if (a.type === 'MOVE' && oppLeaderTarget) {
@@ -315,7 +316,8 @@ export function search(gs, opts = {}) {
 
   // Shortcut 2: forced defense against enemy win-in-one (time-bounded)
   let rootCandidatesInput = legalNonSwitch;
-  if (enemyHasWinInOne(rootState, rootSide)) {
+  const rootLeaderThreatened = enemyHasWinInOne(rootState, rootSide);
+  if (rootLeaderThreatened) {
     const safe = [];
     for (let i = 0; i < legalNonSwitch.length; i++) {
       if ((i & 7) === 0 && (nowMs() - t0) >= timeMs * 0.6) break;
@@ -330,7 +332,7 @@ export function search(gs, opts = {}) {
         if (isTerminal(c).winner === rootSide) safe.push(a);
         continue;
       }
-      if (!enemyHasWinInOne(c, rootSide)) {
+      if (!enemyHasWinInOne(c, rootSide, t0 + timeMs * 0.85)) {
         safe.push(a);
       }
     }
@@ -371,7 +373,6 @@ export function search(gs, opts = {}) {
     historyCounts.set(h, (historyCounts.get(h) || 0) + 1);
   }
   const hasHistory = historyCounts.size > 0;
-  const rootLeaderThreatened = hasHistory ? enemyHasWinInOne(rootState, rootSide) : false;
 
   const isAttackOrKill = (child) => {
     const act = child.action;
@@ -379,7 +380,7 @@ export function search(gs, opts = {}) {
     const pieces = rootState.pieces || [];
     const r = act.data?.r;
     const c = act.data?.c;
-    if (r === null || c === null) return false;
+    if (r === null || r === undefined || c === null || c === undefined) return false;
     for (let i = 0; i < pieces.length; i++) {
       const p = pieces[i];
       if (!alivePiece(p) || p.team === rootSide) continue;

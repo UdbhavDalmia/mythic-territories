@@ -1,5 +1,5 @@
 // SECTION: IMPORTS
-import { lazy, Suspense, useState, useEffect, useCallback } from 'react';
+import { lazy, Suspense, useState, useEffect, useCallback, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import Lobby from './components/Lobby.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
@@ -107,6 +107,8 @@ export default function App() {
   });
   const [gateFading, setGateFading] = useState(false);
 
+  const gateTimerRef = useRef(null);
+
   const dismissAudioGate = useCallback((muteAudio = false) => {
     if (gateFading || !showAudioGate) return;
     if (muteAudio) {
@@ -115,14 +117,25 @@ export default function App() {
       soundEngine.unlock();
     }
     setGateFading(true);
-    setTimeout(() => {
+    if (gateTimerRef.current) clearTimeout(gateTimerRef.current);
+    gateTimerRef.current = setTimeout(() => {
       setShowAudioGate(false);
+      gateTimerRef.current = null;
     }, 450);
   }, [gateFading, showAudioGate]);
+
+  useEffect(() => () => {
+    if (gateTimerRef.current) clearTimeout(gateTimerRef.current);
+  }, []);
 
   useEffect(() => {
     if (!showAudioGate) return;
     const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        dismissAudioGate(true);
+        return;
+      }
+      if (e.key !== 'Enter' && e.key !== ' ') return;
       const target = e.target;
       if (target && typeof target.closest === 'function' && target.closest('button')) return;
       dismissAudioGate(false);

@@ -82,11 +82,11 @@ export const ReignOfFireAbility = {
           applyAbilityDamage(target, dmg, gs);
           if (target.currentHp <= 0) toRemove.push({ piece: target });
         } else {
-          // Deals 1 damage to allies caught in the radius (respecting shields)
+          // Deals 0.5 damage to allies caught in the cone (respecting shields)
           applyAbilityDamage(target, allyDmg, gs);
           if (target.currentHp <= 0) toRemove.push({ piece: target });
 
-          // Grants +2 Strength for 3 turns
+          // Grants +2 Strength for 4 turns
           gs.temporaryBoosts = gs.temporaryBoosts || [];
           gs.temporaryBoosts = gs.temporaryBoosts.filter(b => !(b.pieceId === target.id && b.name === "ReignOfFireStr"));
           gs.temporaryBoosts.push({

@@ -606,14 +606,21 @@ function Piece({
       label: resolvedHp
     });
   }
-  if ((piece.tethers?.length || 0) > 0) {
+  const hasFateLink = (gameState?.fateLinks || []).some(
+    (l) => l && (l.piece1Id === piece.id || l.piece2Id === piece.id || l.sourceId === piece.id || l.targetId === piece.id)
+  );
+  const hasMoltenTether = (gameState?.moltenTethers || []).some(
+    (t) => t && (t.allyId === piece.id || t.enemyId === piece.id)
+  );
+  if (hasFateLink || hasMoltenTether || (piece.tethers?.length || 0) > 0) {
     statusBadges.push({
       key: 'tether',
-      title: 'Soul Linked',
+      title: hasMoltenTether ? 'Molten Tether' : 'Soul Linked',
       cls: 'bg-indigo-950/90 border-indigo-300/90 text-indigo-200',
       Icon: GitMerge
     });
   }
+  const hasActiveDebuff = (gameState?.debuffs || []).some((d) => d && d.pieceId === piece.id) || (piece.debuffs?.length || 0) > 0;
   if (effStr > baseStr + 0.1 || piece.shrineBoost || piece.anchorBoost || piece.isEntrenched || piece.isSteadfast) {
     statusBadges.push({
       key: 'buff',
@@ -621,7 +628,7 @@ function Piece({
       cls: 'bg-emerald-950/90 border-emerald-400/90 text-emerald-200',
       Icon: ArrowUp
     });
-  } else if (effStr < baseStr - 0.1 || (piece.debuffs?.length || 0) > 0) {
+  } else if (effStr < baseStr - 0.1 || hasActiveDebuff) {
     statusBadges.push({
       key: 'debuff',
       title: 'Weakened / Debuffed',
@@ -951,6 +958,9 @@ export default React.memo(Piece, (prev, next) => {
       p1.anchorBoost !== p2.anchorBoost ||
       p1.tethers?.length !== p2.tethers?.length ||
       p1.debuffs?.length !== p2.debuffs?.length ||
+      (prev.gameState?.debuffs?.length || 0) !== (next.gameState?.debuffs?.length || 0) ||
+      (prev.gameState?.fateLinks?.length || 0) !== (next.gameState?.fateLinks?.length || 0) ||
+      (prev.gameState?.moltenTethers?.length || 0) !== (next.gameState?.moltenTethers?.length || 0) ||
       p1.damageDealt !== p2.damageDealt
     ) {
       return false;

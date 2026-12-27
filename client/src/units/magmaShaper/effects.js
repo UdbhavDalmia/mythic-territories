@@ -73,10 +73,12 @@ export function drawObsidianPillarAnimations(ctx, gameState, dt = 16.67) {
       const em = anim.embers[k];
       em.x += em.vx * dtScale; em.y += em.vy * dtScale; em.alpha -= 0.016 * dtScale;
       if (em.alpha <= 0) { anim.embers.splice(k, 1); continue; }
+      ctx.save();
       ctx.fillStyle = `rgba(249, 115, 22, ${em.alpha})`;
       ctx.shadowColor = 'rgba(239, 68, 68, 0.9)';
       ctx.shadowBlur = 6;
       ctx.beginPath(); ctx.arc(em.x, em.y, em.size, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
     }
     if (anim.ticks >= anim.maxTicks) gameState.obsidianPillarAnimations.splice(i, 1);
   }

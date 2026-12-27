@@ -20,7 +20,7 @@ export const PAIRS = {
   'balanced-vs-aggressor': [{ kind: 'ai', level: 'normal', personality: 'balanced' }, { kind: 'ai', level: 'normal', personality: 'aggressor' }],
   'balanced-vs-turtle': [{ kind: 'ai', level: 'normal', personality: 'balanced' }, { kind: 'ai', level: 'normal', personality: 'turtle' }]
 };
-export const BUDGET = { normal: 1000, hard: 3000, module: 1000 };
+export const BUDGET = { normal: 1500, hard: 3000, module: 1000 };
 export const DEFAULT_MAX_PLIES = 200;
 const THRESHOLDS = [75, 50, 25];
 const MIN_DECISIVE_GAMES = 30;

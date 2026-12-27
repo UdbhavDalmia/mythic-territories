@@ -113,7 +113,7 @@ export function selectCandidates(pool, opts = {}) {
   const keptSet = new Set(kept);
 
   // Attacks budget: top A
-  for (let i = 0; i < attacks.length && i < A; i++) {
+  for (let i = 0; i < attacks.length && i < A && kept.length < maxKeep; i++) {
     if (!keptSet.has(attacks[i].item)) {
       kept.push(attacks[i].item);
       keptSet.add(attacks[i].item);
@@ -126,7 +126,7 @@ export function selectCandidates(pool, opts = {}) {
   for (const group of abilitiesByKey.values()) {
     group.sort((a, b) => rankOf(b) - rankOf(a));
     const best = group[0];
-    if (best && !keptSet.has(best)) {
+    if (best && !keptSet.has(best) && kept.length < maxKeep) {
       kept.push(best);
       keptSet.add(best);
       abCount++;
@@ -136,7 +136,7 @@ export function selectCandidates(pool, opts = {}) {
     }
   }
   extras.sort((a, b) => rankOf(b) - rankOf(a));
-  for (let i = 0; i < extras.length && abCount < B_ab; i++) {
+  for (let i = 0; i < extras.length && abCount < B_ab && kept.length < maxKeep; i++) {
     if (!keptSet.has(extras[i])) {
       kept.push(extras[i]);
       keptSet.add(extras[i]);
@@ -144,11 +144,25 @@ export function selectCandidates(pool, opts = {}) {
     }
   }
 
-  // Quiet moves budget: best quiet move of up to R different pieces
+  // Quiet moves budget: reserve up to 2 safe retreats for threatened units
+  // (when marked), then keep the best quiet move of up to R different pieces.
   quietMoves.sort((a, b) => rankOf(b) - rankOf(a));
   const seenPieces = new Set();
+  let retreatCount = 0;
+  for (let i = 0; i < quietMoves.length && retreatCount < 2 && kept.length < maxKeep; i++) {
+    const it = quietMoves[i];
+    if (!it.safeRetreat) continue;
+    const pId = it.action?.data?.pieceId;
+    if (seenPieces.has(pId)) continue;
+    seenPieces.add(pId);
+    if (!keptSet.has(it)) {
+      kept.push(it);
+      keptSet.add(it);
+      retreatCount++;
+    }
+  }
   let qCount = 0;
-  for (let i = 0; i < quietMoves.length && qCount < R; i++) {
+  for (let i = 0; i < quietMoves.length && qCount < R && kept.length < maxKeep; i++) {
     const it = quietMoves[i];
     const pId = it.action?.data?.pieceId;
     if (seenPieces.has(pId)) continue;
@@ -188,12 +202,17 @@ export function selectCandidates(pool, opts = {}) {
     keptSet.add(pool[0]);
   }
 
-  // Re-normalize priors to sum to 1
+  // Re-normalize priors to sum to 1 (with small floor so kept actions are never starved in PUCT)
   const out = kept.map((o) => ({ action: o.action, prior: Math.max(0, o.prior) }));
   const sum = out.reduce((s, o) => s + o.prior, 0);
   if (out.length > 0) {
     if (sum > 0) {
-      for (let i = 0; i < out.length; i++) out[i].prior /= sum;
+      let normSum = 0;
+      for (let i = 0; i < out.length; i++) {
+        out[i].prior = Math.max(1e-4, out[i].prior / sum);
+        normSum += out[i].prior;
+      }
+      for (let i = 0; i < out.length; i++) out[i].prior /= normSum;
     } else {
       const u = 1 / out.length;
       for (let i = 0; i < out.length; i++) out[i].prior = u;

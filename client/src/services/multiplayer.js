@@ -301,7 +301,7 @@ export function validatePeerAction(prevGameState, lastAction, reportedGameState)
   const prevOpponentCount = prevGameState.pieces?.filter(p => p.team !== actingTeam).length || 0;
   const repOpponentCount = reportedGameState.pieces?.filter(p => p.team !== actingTeam).length || 0;
 
-  if (prevOpponentCount - repOpponentCount > 2) {
+  if (prevOpponentCount - repOpponentCount > 5) {
     return { valid: false, reason: 'Abnormal elimination of multiple units in a single action' };
   }
 

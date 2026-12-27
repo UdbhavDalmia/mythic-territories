@@ -266,28 +266,34 @@ export function useLobbyMatchmaking({
       });
     }, 15000);
 
-    setDisbandCountdown(180);
+    let remaining = 180;
+    setDisbandCountdown(remaining);
     const countdownInterval = setInterval(() => {
-      setDisbandCountdown((prev) => {
-        if (playersListRef.current.length >= 2) return 180;
-        if (prev <= 1) {
-          loadMultiplayer().then(({ disbandRoom }) => {
-            disbandRoom(currentRoomId, 'WAIT_TIMEOUT');
-          });
-          if (roomUnsubRef.current) {
-            roomUnsubRef.current();
-            roomUnsubRef.current = null;
-          }
-          alert('Realm was disbanded due to inactivity (no opponent joined within 3 minutes).');
-          setShowFactionSelection(false);
-          setMySelectedFaction(null);
-          setCurrentRoomId(null);
-          setCurrentRoomData(null);
-          setShowModes(true);
-          return 0;
+      if (playersListRef.current.length >= 2) {
+        remaining = 180;
+        setDisbandCountdown(remaining);
+        return;
+      }
+      remaining -= 1;
+      if (remaining <= 0) {
+        clearInterval(countdownInterval);
+        setDisbandCountdown(0);
+        loadMultiplayer().then(({ disbandRoom }) => {
+          disbandRoom(currentRoomId, 'WAIT_TIMEOUT');
+        });
+        if (roomUnsubRef.current) {
+          roomUnsubRef.current();
+          roomUnsubRef.current = null;
         }
-        return prev - 1;
-      });
+        alert('Realm was disbanded due to inactivity (no opponent joined within 3 minutes).');
+        setShowFactionSelection(false);
+        setMySelectedFaction(null);
+        setCurrentRoomId(null);
+        setCurrentRoomData(null);
+        setShowModes(true);
+        return;
+      }
+      setDisbandCountdown(remaining);
     }, 1000);
 
     return () => {

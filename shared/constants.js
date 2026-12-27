@@ -827,7 +827,7 @@ export const ABILITY_DESCRIPTIONS = {
   FrostShower: 'Rains ice arrows (Range 3.2, Radius 1.5; Radius 2.0 Veteran), dealing 4 base damage minus target Defence (min 0) and claiming the center tile for Frost.',
   FireStorm: 'Calls down sacred fire (Range 3.2, Radius 1.5; Radius 2.0 Veteran), dealing 4 base damage minus target Defence (min 0), scorching -1 Defence for 2 turns, and creating Unstable Ground (2 turns) on the center tile.',
   FurnaceBeam: 'Fires an infinite-range straight-line beam across the board (Cooldown 4, requires ≥1 Heat), dealing (2 + 0.5 × Heat) damage reduced by target Defence (6 / (DEF + 6), min 0.5) to all enemies in the line and consuming all Heat.',
-  PressurizedCore: 'Veteran Passive: Max Heat increases from 3 to 4 (up to 4.0 Strength), and Furnace Beam heals 0.5 HP per Heat spent.',
+  PressurizedCore: 'Veteran Passive: Max Heat increases from 3 to 4 (up to +2.0 Strength), and Furnace Beam heals 0.5 HP per Heat spent.',
   ExecutionersMomentum: 'Veteran Passive: Scoring a kill heals 1.5 HP and increases Fade Into Ash disengage range from 1.5 to 2.5 tiles.',
   MoltenTether: 'Links an enemy within 3 tiles to another enemy within 2.5 tiles (or Obsidian Binder), yanking the second 1 tile closer. For 2 turns (3 Veteran), linked units cannot move >2 tiles apart, lose 0.5 Agility (-0.8 Veteran), and echo 50% (65% Veteran) damage. If either dies, Chain Snap deals 2.0 unavoidable damage and Roots the survivor for 1 turn.',
   SoulforgedLinks: 'Veteran Passive: Molten Tether lasts 3 turns, echoes 65% damage, and slows by -0.8 Agility.',
@@ -869,7 +869,8 @@ export const PASSIVE_DESCRIPTIONS = {
   ashAshblade: UNIT_REGISTRY.ashAshblade.passiveDescription,
   ashSlagMortar: UNIT_REGISTRY.ashSlagMortar.passiveDescription,
   ashAshMimic: UNIT_REGISTRY.ashAshMimic.passiveDescription,
-  ashBloodWing: UNIT_REGISTRY.ashBloodWing.passiveDescription
+  ashBloodWing: UNIT_REGISTRY.ashBloodWing.passiveDescription,
+  ashMagmaShaper: UNIT_REGISTRY.ashMagmaShaper.passiveDescription
 };
 
 export { UNIT_REGISTRY, getUnit } from './units/registry.js';

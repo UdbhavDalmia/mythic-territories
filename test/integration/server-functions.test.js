@@ -179,6 +179,8 @@ test('rejects illegal moves and computes isHighway server-side instead of trusti
   });
   assert.equal(res.success, true);
   assert.equal(res.moveIndex, 1);
+  const savedRoom = await status();
+  assert.equal(savedRoom.lastAction.isHighway, false);
 });
 
 test('allows non-moving abilities while Rooted and rejects AvalancheCharge while Rooted', async (t) => {

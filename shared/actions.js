@@ -34,15 +34,17 @@ export function applyGameAction(state, type, data = {}, hooks = {}) {
 
     case 'MOVE': {
       const mp = find(data.pieceId);
-      if (mp) {
-        turnEnded = Logic.movePiece(mp, Number(data.r), Number(data.c), Boolean(data.isHighway), state);
+      const r = Number(data.r);
+      const c = Number(data.c);
+      if (mp && Number.isFinite(r) && Number.isFinite(c) && !state.pendingAscension) {
+        turnEnded = Logic.movePiece(mp, r, c, Boolean(data.isHighway), state);
       }
       break;
     }
 
     case 'ABILITY': {
       const cp = find(data.pieceId);
-      if (cp) {
+      if (cp && !state.pendingAscension) {
         if (data.target) {
           turnEnded = Logic.executeAbility(cp, data.target, data.abilityKey, state, Boolean(data.isAiTurn));
         } else {
@@ -52,9 +54,14 @@ export function applyGameAction(state, type, data = {}, hooks = {}) {
       break;
     }
 
-    case 'HANDLE_CLICK':
-      turnEnded = Logic.handleAbilityClick(Number(data.r), Number(data.c), state);
+    case 'HANDLE_CLICK': {
+      const r = Number(data.r);
+      const c = Number(data.c);
+      if (Number.isFinite(r) && Number.isFinite(c) && !state.pendingAscension) {
+        turnEnded = Logic.handleAbilityClick(r, c, state);
+      }
       break;
+    }
 
     case 'SWITCH_TURN':
       turnEnded = true;

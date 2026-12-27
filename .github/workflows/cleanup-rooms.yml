@@ -10,8 +10,9 @@ permissions: {}
 jobs:
   cleanup:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Trigger stale room cleanup
         run: |
-          curl -fsS -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+          curl -fsS --max-time 30 -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
             https://mythic-territories.vercel.app/api/cleanupStaleRooms

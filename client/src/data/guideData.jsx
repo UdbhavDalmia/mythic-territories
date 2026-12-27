@@ -263,7 +263,7 @@ export const UNIT_PROFILES = {
         {
           name: "Reign of Fire",
           type: "Active",
-          desc: "Directional cone (Range 2.5) — deals 2 damage to enemies; deals 0.5 damage to allies and grants them +2 Strength for 4 half-turns."
+          desc: "Directional cone (Range 2.5) — deals 2 damage to enemies; deals 0.5 damage to allies and grants them +2 Strength for 4 turns."
         },
         {
           name: "Death Meteor",
@@ -808,7 +808,7 @@ export const COMMON_RULES = [
 ];
 
 export const TERRAIN_RULES = [
-  { name: 'Unstable Ground', color: 'text-red-400', description: 'Enemies take 1 damage when stepping here. Lasts 3 turns.' },
+  { name: 'Unstable Ground', color: 'text-red-400', description: 'Enemies take 1 damage when stepping here. Lasts 2 turns.' },
   { name: 'Glacial Wall', color: 'text-slate-300', description: 'Ice wall that blocks movement and vision for 6 turns.' },
   { name: 'Obsidian Pillar', color: 'text-orange-400', description: 'Solid rock that blocks attacks.' }
 ];
