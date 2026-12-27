@@ -55,7 +55,7 @@ describe('Blood Wing Unit (ashBloodWing)', () => {
     assert.equal(res.hits, 2);
     assert.equal(e1.currentHp, 9);
     assert.equal(e2.currentHp, 5);
-    assert.equal(reaver.currentHp, 5.6);
+    assert.equal(reaver.currentHp, 6);
   });
 
   // SECTION: ASCENSION TESTS

@@ -5,13 +5,13 @@ export const FROSTFALL_BLESSING_VALUES = {
   range: 2.5,
   radius: 2,
   damage: 2,
-  heal: 1
+  heal: 0.5
 };
 
 // SECTION: HELP FROM ABOVE VALUES
 export const HELP_FROM_ABOVE_VALUES = {
-  cooldown: 10,
-  activeDuration: 3,
+  cooldown: 15,
+  activeDuration: 2,
   radius: 1.5,
   strengthBoost: 1
 };

@@ -11,7 +11,7 @@
 import { cloneForSearch, legalActions, applyAction, isTerminal, canFastPlainMove, makePlainMove, unmakePlainMove } from './engine.js';
 import { candidates, actionSig } from './candidates.js';
 import { evaluate } from './evaluate.js';
-import { fullStateKey, nowMs, alive as alivePiece, isLeader as isLeaderPiece } from './helpers.js';
+import { fullStateKey, positionalKey, nowMs, alive as alivePiece, isLeader as isLeaderPiece } from './helpers.js';
 import { setActiveSharedMoveCache } from '../stateCache.js';
 import { runTacticalSearch } from './tacticalSearch.js';
 
@@ -145,6 +145,7 @@ function createNode(state, action, prior, parent, profile) {
   return {
     state,
     sig: boardSig(state),
+    posSig: state ? positionalKey(state) : null,
     side: state.currentTurn,
     action,
     prior,
@@ -394,6 +395,7 @@ function expandOne(node, profile, depth, contextPriors, ordering, selective = fa
       return null;
     }
     const sig = boardSig(parentState);
+    const posSig = positionalKey(parentState);
     const side = parentState.currentTurn;
     const term = isTerminal(parentState);
     let leafVal;
@@ -409,6 +411,7 @@ function expandOne(node, profile, depth, contextPriors, ordering, selective = fa
     const child = {
       state: null,
       sig,
+      posSig,
       side,
       action: item.action,
       prior: item.prior,
@@ -573,27 +576,16 @@ export function search(gs, opts = {}) {
     }
   }
 
-  // Shortcut 3: bounded hybrid tactical search (2-6 ply forcing alpha-beta, opt-in)
+  // Shortcut 3: bounded hybrid tactical search (2-6 ply forcing alpha-beta).
+  // Promotes forcedWin as a strong prior instead of skipping MCTS outright,
+  // since forcing-only search caps defender replies and could miss quiet escapes.
   let tacticalStats = { tacticalMs: 0, tacticalDepth: 0, tacticalNodes: 0, forcedWinFound: false, blundersPruned: 0 };
+  let tacticalPriorSig = null;
   if (useTacticalSearch && rootCandidatesInput.length > 1) {
     const tac = runTacticalSearch(rootState, { timeMs, team: rootSide, profile });
     tacticalStats = tac.stats;
     if (tac.forcedWin && legalSigs.has(actionSig(tac.forcedWin.action))) {
-      return {
-        action: tac.forcedWin.action,
-        stats: {
-          iterations: 1,
-          nodes: 1 + tac.stats.tacticalNodes,
-          depthAvg: tac.forcedWin.depth,
-          rootValue: 1,
-          ttHits: 0,
-          ttMisses: 0,
-          ttPromoteHits: 0,
-          ttRankedHits: 0,
-          ...tac.stats,
-          top: [{ action: tac.forcedWin.action, visits: 1, value: 1 }]
-        }
-      };
+      tacticalPriorSig = actionSig(tac.forcedWin.action);
     }
     if (opts.tacticalPruneBlunders === true && tac.blunders.size > 0) {
       const nonBlunders = rootCandidatesInput.filter((a) => !tac.blunders.has(actionSig(a)));
@@ -632,6 +624,17 @@ export function search(gs, opts = {}) {
       if (typeof console !== 'undefined' && console.warn) console.warn(msg);
       root.ranked = normalizePriors(rootCandidatesInput.map((a) => ({ action: a, prior: 1 })));
     }
+    if (tacticalPriorSig && root.ranked.length > 1) {
+      for (let i = 0; i < root.ranked.length; i++) {
+        if (actionSig(root.ranked[i].action) === tacticalPriorSig) {
+          const [it] = root.ranked.splice(i, 1);
+          it.prior = Math.max(it.prior, 0.35);
+          root.ranked.unshift(it);
+          root.ranked = normalizePriors(root.ranked);
+          break;
+        }
+      }
+    }
   }
 
   // Build recent 24-ply repetition count map before search so selection
@@ -661,14 +664,14 @@ export function search(gs, opts = {}) {
 
   const childPenalty = (child) => {
     if (!hasHistory || rootLeaderThreatened) return 0;
-    const repeats = historyCounts.get(child.sig) || 0;
+    const repeats = (child.posSig && historyCounts.get(child.posSig)) || historyCounts.get(child.sig) || 0;
     if (repeats === 0) return 0;
     if (isAttackOrKill(child)) return 0;
     return Math.min(0.3, repeats * 0.08);
   };
   const rootSelectPenalty = hasHistory && !rootLeaderThreatened ? (ch) => childPenalty(ch) * 0.35 : null;
   const innerSelectPenalty = hasHistory && !rootLeaderThreatened ? (ch) => {
-    const repeats = historyCounts.get(ch.sig) || 0;
+    const repeats = (ch.posSig && historyCounts.get(ch.posSig)) || historyCounts.get(ch.sig) || 0;
     return repeats > 0 ? Math.min(0.3, repeats * 0.08) * 0.2 : 0;
   } : null;
   const evalCache = leafMode === 'static' ? new Map() : null;

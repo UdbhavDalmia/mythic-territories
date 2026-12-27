@@ -26,7 +26,7 @@ describe('Ash Tyrant Unit Domain Tests', () => {
     ReignOfFireAbility.effect(tyrant, { r: 3, c: 5 }, gs);
 
     assert.equal(enemy.currentHp, 2); // 5 - 3 dmg
-    assert.equal(ally.currentHp, 4.5); // 5 - 0.5 ally dmg
+    assert.equal(ally.currentHp, 5); // no ally friendly fire
     assert.ok(gs.temporaryBoosts.some(b => b.pieceId === 'al1' && b.name === 'ReignOfFireStr'));
   });
 

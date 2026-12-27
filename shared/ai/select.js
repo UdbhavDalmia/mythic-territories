@@ -52,7 +52,7 @@ function getPieceAt(r, c, pieces) {
 export function selectCandidates(pool, opts = {}) {
   const A = opts.A ?? 5;
   const B_ab = opts.B_ab ?? 8;
-  const R = opts.R ?? 3;
+  const R = opts.R ?? 5;
   const minKeep = typeof opts.minKeep === 'number' ? opts.minKeep : 0;
   const maxKeep = typeof opts.maxKeep === 'number' ? opts.maxKeep : Infinity;
   const rankOf = (o) => (typeof o.score === 'number' ? o.score : o.prior);
@@ -120,6 +120,37 @@ export function selectCandidates(pool, opts = {}) {
     }
   }
 
+  // Reserve up to 3 quiet-move/retreat slots BEFORE extra abilities fill the cap
+  // so ready abilities can never crowd out ordinary moves or escapes deep in the tree.
+  quietMoves.sort((a, b) => rankOf(b) - rankOf(a));
+  const seenPieces = new Set();
+  const reservedQuiet = Math.min(3, R);
+  let retreatCount = 0;
+  for (let i = 0; i < quietMoves.length && retreatCount < 2 && kept.length < maxKeep; i++) {
+    const it = quietMoves[i];
+    if (!it.safeRetreat) continue;
+    const pId = it.action?.data?.pieceId;
+    if (seenPieces.has(pId)) continue;
+    seenPieces.add(pId);
+    if (!keptSet.has(it)) {
+      kept.push(it);
+      keptSet.add(it);
+      retreatCount++;
+    }
+  }
+  let qCount = 0;
+  for (let i = 0; i < quietMoves.length && qCount < reservedQuiet && kept.length < maxKeep; i++) {
+    const it = quietMoves[i];
+    const pId = it.action?.data?.pieceId;
+    if (seenPieces.has(pId)) continue;
+    seenPieces.add(pId);
+    if (!keptSet.has(it)) {
+      kept.push(it);
+      keptSet.add(it);
+      qCount++;
+    }
+  }
+
   // Abilities budget: best target of EACH ready ability always, then extras up to B_ab total
   const extras = [];
   let abCount = 0;
@@ -144,24 +175,7 @@ export function selectCandidates(pool, opts = {}) {
     }
   }
 
-  // Quiet moves budget: reserve up to 2 safe retreats for threatened units
-  // (when marked), then keep the best quiet move of up to R different pieces.
-  quietMoves.sort((a, b) => rankOf(b) - rankOf(a));
-  const seenPieces = new Set();
-  let retreatCount = 0;
-  for (let i = 0; i < quietMoves.length && retreatCount < 2 && kept.length < maxKeep; i++) {
-    const it = quietMoves[i];
-    if (!it.safeRetreat) continue;
-    const pId = it.action?.data?.pieceId;
-    if (seenPieces.has(pId)) continue;
-    seenPieces.add(pId);
-    if (!keptSet.has(it)) {
-      kept.push(it);
-      keptSet.add(it);
-      retreatCount++;
-    }
-  }
-  let qCount = 0;
+  // Fill remaining quiet move quota up to R different pieces
   for (let i = 0; i < quietMoves.length && qCount < R && kept.length < maxKeep; i++) {
     const it = quietMoves[i];
     const pId = it.action?.data?.pieceId;

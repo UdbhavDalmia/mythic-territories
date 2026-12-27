@@ -162,9 +162,11 @@ export default function App() {
         window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
 
     if (typeof document !== 'undefined' && typeof document.startViewTransition === 'function' && !prefersReduced) {
-      document.startViewTransition(() => {
+      const vt = document.startViewTransition(() => {
         flushSync(() => setView(nextView));
       });
+      vt?.ready?.catch(() => {});
+      vt?.finished?.catch(() => {});
     } else {
       setView(nextView);
     }

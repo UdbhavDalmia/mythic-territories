@@ -4,8 +4,8 @@ export const CINDER_SWARM_VALUES = {
   range: 2.5,
   damage: 1.5,
   veteranDamage: 2.0,
-  healPerHit: 0.5,
-  veteranHealPerHit: 0.8
+  healPerHit: 1.0,
+  veteranHealPerHit: 1.0
 };
 
 // SECTION: COILED STRIKE VALUES

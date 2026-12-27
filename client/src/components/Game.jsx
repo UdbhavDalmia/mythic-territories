@@ -684,7 +684,7 @@ export default function Game({ navigateTo }) {
     const personality = AI_PERSONALITIES.includes(activeAiSetup.personality) ? activeAiSetup.personality : 'balanced';
     const timeMs = AI_LEVEL_TIME_MS[level];
     const seed = aiGameSeedRef.current;
-    const history = aiHistoryRef.current.slice(-12);
+    const history = aiHistoryRef.current.slice(-24);
     aiRequestStartedAtRef.current = telemetryNowMs();
     aiRequestCapMsRef.current = timeMs;
     worker.postMessage({
@@ -805,7 +805,7 @@ export default function Game({ navigateTo }) {
       gameBackgroundSnow: preloadedImagesRef.current.gameBackgroundSnow,
       gameBackgroundAsh: preloadedImagesRef.current.gameBackgroundAsh
     };
-    finalState.playerTeam = myTeam;
+    finalState.playerTeam = myTeamRef.current || myTeam || 'snow';
 
     // Handle visual animation ticks once synchronously
     if (nextState.events && nextState.events.length > 0) {
@@ -817,7 +817,7 @@ export default function Game({ navigateTo }) {
     setGameState(committedState);
 
     if (vsAI && committedState.gameStarted && !committedState.gameOver) {
-      const nextHistory = aiHistoryRef.current.slice(-11);
+      const nextHistory = aiHistoryRef.current.slice(-23);
       nextHistory.push(aiBoardSig(committedState));
       // eslint-disable-next-line react-hooks/immutability
       aiHistoryRef.current = nextHistory;

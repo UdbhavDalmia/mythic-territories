@@ -213,6 +213,7 @@ export async function play(job) {
   let emptyPool = 0;
   let plies = 0;
   const rand = rngFor(job.seed);
+  const posHistory = [];
 
   for (; plies < maxPlies; plies++) {
     const term = isTerminal(gs);
@@ -228,11 +229,12 @@ export async function play(job) {
     const level = spec.level || 'module';
     const budget = BUDGET[level] || 1000;
     const start = process.hrtime.bigint();
+    const recentHistory = posHistory.slice(-24);
     let picked;
     try {
       const out = spec.kind === 'module'
-        ? modules[botIndex].chooseAction(gs, { timeMs: budget, seed: (job.seed * 10007 + plies) >>> 0, rng: rand })
-        : await (await import('../shared/ai/bot.js')).chooseAction(gs, { level: spec.level, personality: spec.personality, timeMs: budget, seed: (job.seed * 10007 + plies) >>> 0, rng: rand });
+        ? modules[botIndex].chooseAction(gs, { timeMs: budget, seed: (job.seed * 10007 + plies) >>> 0, rng: rand, history: recentHistory })
+        : await (await import('../shared/ai/bot.js')).chooseAction(gs, { level: spec.level, personality: spec.personality, timeMs: budget, seed: (job.seed * 10007 + plies) >>> 0, rng: rand, history: recentHistory });
       picked = out?.action ?? out;
     } catch {
       picked = null;
@@ -281,6 +283,7 @@ export async function play(job) {
       }
     }
     const posKey = positionalKey(gs);
+    posHistory.push(posKey);
     if (seenPositions.has(posKey)) repeatedPositions++;
     else seenPositions.add(posKey);
   }

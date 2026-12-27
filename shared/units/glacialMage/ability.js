@@ -66,7 +66,13 @@ export function executeGlacialFracture(piece, target, gameStateLocal, createPiec
 
   // 2. Only live units grant territory (no direct target-tile conversion)
 
-  // 3. Check wisp resonance limit
+  // 3. Only summon an Ice Wisp if Glacial Fracture actually hits an enemy
+  if (enemiesCaught.length === 0) {
+    emitFn(gameStateLocal, { type: "ANIMATION", name: "GlacialFracture", pieceId: piece.id, targetR: tr, targetC: tc });
+    return true;
+  }
+
+  // 4. Check wisp resonance limit
   let wispCount = 0;
   for (let i = 0; i < piecesLen; i++) {
     const p = pieces[i];

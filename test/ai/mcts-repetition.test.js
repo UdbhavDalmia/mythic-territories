@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as Logic from '../../shared/logic.js';
 import { cloneForSearch, applyAction } from '../../shared/ai/engine.js';
 import { search, boardSig } from '../../shared/ai/mcts.js';
+import { positionalKey } from '../../shared/ai/helpers.js';
 import { actionSig } from '../../shared/ai/candidates.js';
 
 function baseState() {
@@ -80,5 +81,25 @@ describe('MCTS repetition penalty', () => {
       assert.ok(entry.repetitionPenalty <= 0.3, `penalty ${entry.repetitionPenalty} exceeded 0.3 cap`);
       assert.ok(entry.repetitionPenalty >= 0, `penalty ${entry.repetitionPenalty} was negative`);
     }
+  });
+
+  it('matches client positionalKey history against child nodes', () => {
+    const gs = baseState();
+    const baseRes = search(gs, { team: 'snow', profile: 'balanced', timeMs: 5000, maxIterations: 24, seed: 7, leafMode: 'static' });
+    const c = cloneForSearch(gs);
+    Logic.withGameState(c, () => applyAction(c, baseRes.action));
+    const posKey = positionalKey(c);
+
+    const penRes = search(gs, {
+      team: 'snow',
+      profile: 'balanced',
+      timeMs: 5000,
+      maxIterations: 24,
+      seed: 7,
+      leafMode: 'static',
+      history: [posKey, posKey]
+    });
+    const matched = penRes.stats.top.some((entry) => entry.repetitionPenalty > 0);
+    assert.ok(matched, 'expected positionalKey history to trigger a repetitionPenalty > 0');
   });
 });

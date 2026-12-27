@@ -1,5 +1,5 @@
 // SECTION: IMPORTS
-import React, { useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Zap } from "lucide-react";
 import { Swords } from "lucide-react";
 import { Snowflake } from "lucide-react";
@@ -61,9 +61,40 @@ function MultiplayerModal({
   openRooms
 }) {
   const panelRef = useRef(null);
+  const panelExitTimerRef = useRef(null);
+  const [panelEntered, setPanelEntered] = useState(false);
+  const [panelExiting, setPanelExiting] = useState(false);
+
+  const closePanel = useCallback(() => {
+    setPanelExiting((prev) => {
+      if (prev) return prev;
+      panelExitTimerRef.current = setTimeout(() => {
+        setPanelExiting(false);
+        setPanelEntered(false);
+        setMpPanel(null);
+      }, 240);
+      return true;
+    });
+  }, [setMpPanel]);
+
+  useEffect(() => {
+    if (!mpPanel) return undefined;
+    const raf = requestAnimationFrame(() => setPanelEntered(true));
+    const handleKey = (e) => {
+      if (e.key === 'Escape') closePanel();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('keydown', handleKey);
+      if (panelExitTimerRef.current) clearTimeout(panelExitTimerRef.current);
+    };
+  }, [mpPanel, closePanel]);
+
   useDialogFocus(showMultiplayer && !showModes && !mpPanel, mpOverlayRef);
-  useDialogFocus(Boolean(mpPanel), panelRef);
+  useDialogFocus(Boolean(mpPanel) && !panelExiting, panelRef);
   if (!showMultiplayer) return null;
+  const panelShown = panelEntered && !panelExiting;
 
   return (
     <div
@@ -190,235 +221,272 @@ function MultiplayerModal({
             aria-modal="true"
             aria-labelledby={`${mpPanel}-realm-title`}
             tabIndex={-1}
-            className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-void-black/80 backdrop-blur-md p-4 sm:p-6"
+            className={`fixed inset-0 z-[60] flex flex-col overflow-y-auto overflow-x-hidden bg-void-black/95 backdrop-blur-md transition-opacity duration-300 ease-out ${
+              panelShown ? 'opacity-100' : 'opacity-0'
+            }`}
             onClick={(e) => {
-              if (e.target === e.currentTarget) setMpPanel(null);
+              if (e.target === e.currentTarget) closePanel();
             }}
           >
-            {/* Host Realm Dialog */}
+            {/* Single seamless full-screen ambient backdrop (never trapped inside transformed child) */}
+            <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
+              <div
+                className="absolute -inset-[25%] transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{
+                  background:
+                    mpPanel === 'host'
+                      ? 'radial-gradient(circle at 50% 42%, rgba(56,189,248,0.22) 0%, rgba(245,158,11,0.08) 38%, transparent 66%)'
+                      : 'radial-gradient(circle at 50% 42%, rgba(249,115,22,0.22) 0%, rgba(239,68,68,0.08) 38%, transparent 66%)'
+                }}
+              />
+            </div>
+
+            {/* Host Realm Open View */}
             {mpPanel === 'host' && (
-              <div className="w-full max-w-sm sm:max-w-md my-auto glass-obsidian border border-ice-light/35 rounded-2xl p-5 sm:p-6 flex flex-col gap-5 shadow-[0_24px_80px_rgba(0,0,0,0.65),0_0_40px_rgba(137,206,255,0.08)] modal-pop-in relative overflow-hidden">
-                <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-ice-light/70 to-transparent" />
+              <div
+                className={`relative z-10 w-full min-h-full flex flex-col justify-between max-w-3xl mx-auto px-5 py-6 sm:px-10 sm:py-10 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  panelShown ? 'translate-y-0 opacity-100 scale-100' : 'translate-y-4 opacity-0 scale-[0.985]'
+                }`}
+              >
                 {/* Header */}
-                <div className="flex items-start justify-between gap-3 border-b border-outline/15 pb-3.5">
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-ice-light/30 bg-ice-light/10 text-ice-light">
-                      <PlusCircle className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <div>
-                      <h3 id="host-realm-title" className="almendra-font text-lg sm:text-xl text-pure-snow tracking-wide font-bold leading-tight">
-                        Host Realm
-                      </h3>
-                      <p className="text-[11px] text-on-surface-variant/80">Create a battle and invite your rival</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setMpPanel(null)}
-                    className="min-h-9 min-w-9 rounded-lg text-on-surface-variant hover:text-pure-snow hover:bg-white/10 transition-colors cursor-pointer flex items-center justify-center shrink-0"
-                    aria-label="Close host realm dialog"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-
-                {/* Assigned Code Section */}
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center justify-between">
-                    <span className="font-label-caps text-[10px] sm:text-[11px] text-on-surface-variant tracking-wider uppercase">Realm Code</span>
-                    <button
-                      type="button"
-                      onClick={handleRerollCode}
-                      className="inline-flex items-center gap-1 rounded-md border border-ember-gold/25 bg-ember-gold/10 px-2.5 py-1 text-[10px] font-label-caps text-ember-gold hover:bg-ember-gold/20 hover:border-ember-gold/45 transition-colors cursor-pointer"
-                      title="Roll a new realm code"
-                    >
-                      <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                      <span>Reroll</span>
-                    </button>
-                  </div>
-                  <div className="bg-void-black/90 border border-ember-gold/25 rounded-xl py-3.5 px-3 flex items-center justify-center shadow-inner">
-                    <span className="font-mono text-lg sm:text-2xl font-bold text-ember-gold tracking-[0.16em] sm:tracking-[0.22em] select-all">
-                      {hostAutoCode || 'GENERATING...'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Visibility Segmented Toggle */}
-                <div className="flex flex-col gap-2">
-                  <span className="font-label-caps text-[10px] sm:text-[11px] text-on-surface-variant tracking-wider uppercase">Realm Visibility</span>
-                  <div role="group" aria-label="Realm visibility" className="relative grid grid-cols-2 bg-void-black/75 p-1 rounded-xl border border-outline/25">
-                    <span
-                      aria-hidden="true"
-                      className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-lg border border-ember-gold/40 bg-ember-gold/20 shadow-xs transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                        hostIsPublic ? 'translate-x-0' : 'translate-x-full'
-                      }`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setHostIsPublic(true)}
-                      aria-pressed={hostIsPublic}
-                      className={`relative z-10 min-h-9 py-1.5 px-3 rounded-lg text-xs font-label-caps tracking-wider transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
-                        hostIsPublic ? 'text-ember-gold font-bold' : 'text-on-surface-variant hover:text-pure-snow'
-                      }`}
-                    >
-                      <Globe2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Public</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setHostIsPublic(false)}
-                      aria-pressed={!hostIsPublic}
-                      className={`relative z-10 min-h-9 py-1.5 px-3 rounded-lg text-xs font-label-caps tracking-wider transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
-                        !hostIsPublic ? 'text-ember-gold font-bold' : 'text-on-surface-variant hover:text-pure-snow'
-                      }`}
-                    >
-                      <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Private</span>
-                    </button>
-                  </div>
-                  <p className="text-[11px] text-on-surface-variant/75 text-center">
-                    {hostIsPublic
-                      ? 'Listed in Open Battles and available for Quick Match.'
-                      : 'Joinable only via invite link or realm code.'}
+                <div className="text-center">
+                  <p className="font-label-caps text-[10px] tracking-[0.34em] text-ice-light/80 uppercase">
+                    Online Realm · Host
+                  </p>
+                  <h3 id="host-realm-title" className="almendra-font mt-1.5 text-3xl sm:text-5xl text-pure-snow tracking-[0.14em] uppercase font-bold">
+                    Host Realm
+                  </h3>
+                  <p className="font-body-md mt-1.5 text-xs sm:text-sm text-on-surface-variant/80">
+                    Share your code or open the realm for anyone to join.
                   </p>
                 </div>
 
-                {/* Create Button */}
-                <button
-                  type="button"
-                  onClick={handleHostRealm}
-                  disabled={isHosting}
-                  className="w-full py-3 bg-gradient-to-r from-ice-light/90 via-sky-300 to-ember-gold/90 hover:brightness-110 text-void-black rye-font tracking-widest rounded-xl text-sm font-bold shadow-[0_0_24px_rgba(137,206,255,0.2)] cursor-pointer transition-all active:scale-[0.99] disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                  {isHosting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                  <span>{isHosting ? 'CREATING REALM...' : 'CREATE REALM'}</span>
-                </button>
+                {/* Open Controls */}
+                <div className="my-8 sm:my-12 space-y-8 sm:space-y-10">
+                  {/* Assigned Code Section */}
+                  <div className="flex flex-col items-center gap-3">
+                    <span className="font-label-caps text-[10px] tracking-[0.3em] text-on-surface-variant uppercase">
+                      Realm Code
+                    </span>
+                    <div className="w-full max-w-lg border-b-2 border-ember-gold/55 pb-3 flex items-center justify-center gap-2.5 sm:gap-3">
+                      <span className="font-mono whitespace-nowrap text-base sm:text-2xl md:text-3xl font-bold text-ember-gold tracking-[0.1em] sm:tracking-[0.16em] select-all">
+                        {hostAutoCode || 'GENERATING...'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleRerollCode}
+                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-on-surface-variant hover:text-ember-gold hover:bg-ember-gold/15 transition-colors cursor-pointer"
+                        title="Roll a new realm code"
+                        aria-label="Reroll realm code"
+                      >
+                        <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div aria-hidden="true" className="h-px w-full bg-gradient-to-r from-transparent via-outline/25 to-transparent" />
+
+                  {/* Visibility Segmented Underline Toggle */}
+                  <div className="flex flex-col items-center gap-3">
+                    <span className="font-label-caps text-[10px] tracking-[0.3em] text-on-surface-variant uppercase">
+                      Realm Visibility
+                    </span>
+                    <div role="group" aria-label="Realm visibility" className="relative grid grid-cols-2 w-full max-w-sm">
+                      <button
+                        type="button"
+                        onClick={() => setHostIsPublic(true)}
+                        aria-pressed={hostIsPublic}
+                        className={`pb-3 px-4 text-sm font-label-caps tracking-[0.2em] uppercase transition-colors flex items-center justify-center gap-2 cursor-pointer ${
+                          hostIsPublic ? 'text-ice-light font-bold' : 'text-on-surface-variant hover:text-pure-snow'
+                        }`}
+                      >
+                        <Globe2 className="h-4 w-4" aria-hidden="true" />
+                        <span>Public</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setHostIsPublic(false)}
+                        aria-pressed={!hostIsPublic}
+                        className={`pb-3 px-4 text-sm font-label-caps tracking-[0.2em] uppercase transition-colors flex items-center justify-center gap-2 cursor-pointer ${
+                          !hostIsPublic ? 'text-ember-gold font-bold' : 'text-on-surface-variant hover:text-pure-snow'
+                        }`}
+                      >
+                        <Lock className="h-4 w-4" aria-hidden="true" />
+                        <span>Private</span>
+                      </button>
+                      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-outline/20">
+                        <div
+                          className={`h-full w-1/2 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                            hostIsPublic
+                              ? 'translate-x-0 bg-ice-light shadow-[0_0_20px_rgba(165,243,252,0.75)]'
+                              : 'translate-x-full bg-ember-gold shadow-[0_0_20px_rgba(245,158,11,0.75)]'
+                          }`}
+                        />
+                      </div>
+                    </div>
+                    <p className="text-xs text-on-surface-variant/75 text-center">
+                      {hostIsPublic
+                        ? 'Listed in Open Battles and available for Quick Match.'
+                        : 'Joinable only via invite link or realm code.'}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Bottom Action Bar */}
+                <div className="flex flex-col-reverse items-center justify-between gap-4 border-t border-outline/20 pt-5 sm:flex-row sm:pt-6">
+                  <button
+                    type="button"
+                    onClick={closePanel}
+                    className="flex min-h-10 cursor-pointer items-center gap-2 font-label-caps text-xs tracking-[0.22em] text-on-surface-variant uppercase transition-colors hover:text-pure-snow"
+                    aria-label="Close host realm dialog"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                    <span>Cancel</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleHostRealm}
+                    disabled={isHosting}
+                    className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-ember-gold px-9 py-3 font-label-caps text-xs font-bold tracking-[0.24em] text-void-black uppercase shadow-[0_0_28px_rgba(245,158,11,0.4)] transition-all hover:scale-[1.03] hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50"
+                  >
+                    {isHosting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                    <span>{isHosting ? 'Creating Realm…' : 'Create Realm'}</span>
+                  </button>
+                </div>
               </div>
             )}
 
-            {/* Join Realm Dialog */}
+            {/* Join Realm Open View */}
             {mpPanel === 'join' && (
-              <div className="w-full max-w-sm sm:max-w-md my-auto glass-obsidian border border-magma-core/35 rounded-2xl p-5 sm:p-6 flex flex-col gap-5 shadow-[0_24px_80px_rgba(0,0,0,0.65),0_0_40px_rgba(239,68,68,0.08)] modal-pop-in relative overflow-hidden">
-                <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-magma-core/70 to-transparent" />
+              <div
+                className={`relative z-10 w-full min-h-full flex flex-col justify-between max-w-3xl mx-auto px-5 py-6 sm:px-10 sm:py-10 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  panelShown ? 'translate-y-0 opacity-100 scale-100' : 'translate-y-4 opacity-0 scale-[0.985]'
+                }`}
+              >
                 {/* Header */}
-                <div className="flex items-start justify-between gap-3 border-b border-outline/15 pb-3.5">
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-magma-core/30 bg-magma-core/10 text-magma-core">
-                      <Lock className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <div>
-                      <h3 id="join-realm-title" className="almendra-font text-lg sm:text-xl text-pure-snow tracking-wide font-bold leading-tight">
-                        Join Realm
-                      </h3>
-                      <p className="text-[11px] text-on-surface-variant/80">Enter a realm code or pick an open battle</p>
+                <div className="text-center">
+                  <p className="font-label-caps text-[10px] tracking-[0.34em] text-magma-core/85 uppercase">
+                    Online Realm · Join
+                  </p>
+                  <h3 id="join-realm-title" className="almendra-font mt-1.5 text-3xl sm:text-5xl text-pure-snow tracking-[0.14em] uppercase font-bold">
+                    Join Realm
+                  </h3>
+                  <p className="font-body-md mt-1.5 text-xs sm:text-sm text-on-surface-variant/80">
+                    Enter a realm code or step into an open battle below.
+                  </p>
+                </div>
+
+                {/* Open Controls */}
+                <div className="my-8 sm:my-10 space-y-8">
+                  {/* Code Input */}
+                  <div className="flex flex-col items-center gap-3">
+                    <div className="flex items-center gap-3">
+                      <span className="font-label-caps text-[10px] tracking-[0.3em] text-on-surface-variant uppercase">
+                        Realm Code
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handlePasteCode}
+                        className="inline-flex items-center gap-1 rounded-full bg-ember-gold/15 px-2.5 py-0.5 text-[10px] font-label-caps text-ember-gold hover:bg-ember-gold/25 transition-colors cursor-pointer"
+                        title="Paste from clipboard"
+                      >
+                        <Copy className="h-3 w-3" aria-hidden="true" />
+                        <span>Paste</span>
+                      </button>
                     </div>
+                    <input
+                      type="text"
+                      maxLength={15}
+                      value={roomCode}
+                      onChange={handleRoomCodeChange}
+                      placeholder="FROST-K7M4-Q9PX"
+                      className={`w-full max-w-lg bg-transparent border-b-2 text-center whitespace-nowrap text-base sm:text-2xl md:text-3xl tracking-[0.1em] sm:tracking-[0.16em] py-2.5 px-2 font-mono font-bold text-ember-gold outline-hidden uppercase placeholder:text-on-surface-variant/25 transition-colors ${
+                        isValidRoomCode(roomCode)
+                          ? 'border-emerald-400 focus:border-emerald-300'
+                          : 'border-outline/35 focus:border-ember-gold'
+                      }`}
+                      onKeyDown={(e) => { if (e.key === 'Enter' && isValidRoomCode(roomCode)) handleJoinSpecificRoom(roomCode); }}
+                      autoComplete="off"
+                      spellCheck="false"
+                      autoFocus
+                      aria-label="Realm code"
+                    />
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setMpPanel(null)}
-                    className="min-h-9 min-w-9 rounded-lg text-on-surface-variant hover:text-pure-snow hover:bg-white/10 transition-colors cursor-pointer flex items-center justify-center shrink-0"
-                    aria-label="Close join realm dialog"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
 
-                {/* Input with Paste Action */}
-                <div className="flex flex-col gap-2">
-                  <div className="flex items-center justify-between">
-                    <span className="font-label-caps text-[10px] sm:text-[11px] text-on-surface-variant tracking-wider uppercase">Realm Code</span>
-                    <button
-                      type="button"
-                      onClick={handlePasteCode}
-                      className="inline-flex items-center gap-1 rounded-md border border-ember-gold/25 bg-ember-gold/10 px-2.5 py-1 text-[10px] font-label-caps text-ember-gold hover:bg-ember-gold/20 hover:border-ember-gold/45 transition-colors cursor-pointer"
-                      title="Paste from clipboard"
-                    >
-                      <Copy className="h-3 w-3" aria-hidden="true" />
-                      <span>Paste</span>
-                    </button>
-                  </div>
-                  <input
-                    type="text"
-                    maxLength={15}
-                    value={roomCode}
-                    onChange={handleRoomCodeChange}
-                    placeholder="FROST-K7M4-Q9PX"
-                    className={`w-full bg-void-black/90 border text-center text-lg sm:text-xl tracking-[0.14em] sm:tracking-[0.2em] py-3 px-3 rounded-xl font-mono font-bold text-ember-gold outline-hidden uppercase shadow-inner placeholder:text-on-surface-variant/25 transition-colors ${
-                      isValidRoomCode(roomCode)
-                        ? 'border-emerald-400/60 focus:border-emerald-400'
-                        : 'border-outline/25 focus:border-ember-gold/70'
-                    }`}
-                    onKeyDown={(e) => { if (e.key === 'Enter' && isValidRoomCode(roomCode)) handleJoinSpecificRoom(roomCode); }}
-                    autoComplete="off"
-                    spellCheck="false"
-                    autoFocus
-                    aria-label="Realm code"
-                  />
-                </div>
-
-                {/* Join Button */}
-                <button
-                  type="button"
-                  onClick={() => handleJoinSpecificRoom(roomCode)}
-                  disabled={!isValidRoomCode(roomCode)}
-                  className={`w-full py-3 transition-all rye-font tracking-widest rounded-xl text-sm font-bold cursor-pointer ${isValidRoomCode(roomCode)
-                    ? 'bg-gradient-to-r from-ember-gold via-amber-500 to-magma-core text-void-black shadow-[0_0_24px_rgba(245,158,11,0.3)] hover:brightness-110 active:scale-[0.99]'
-                    : 'bg-void-black/60 border border-outline/20 text-on-surface-variant/40 cursor-not-allowed'
-                    }`}
-                >
-                  JOIN REALM
-                </button>
-
-                {/* Active Public Realms List */}
-                {openRooms.length > 0 && (
-                  <div className="pt-3.5 border-t border-outline/15 flex flex-col gap-2.5">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
+                  {/* Active Public Realms List */}
+                  {openRooms.length > 0 && (
+                    <div className="pt-6 border-t border-outline/20 flex flex-col gap-3">
+                      <div className="flex items-center justify-center gap-2">
                         <Radio className="h-3.5 w-3.5 text-emerald-400 animate-pulse" aria-hidden="true" />
-                        <span className="font-label-caps text-[11px] tracking-wider text-pure-snow font-bold">
+                        <span className="font-label-caps text-[10px] tracking-[0.28em] text-pure-snow/90 uppercase">
                           Open Battles ({openRooms.length})
                         </span>
                       </div>
-                    </div>
-                    <div className="flex flex-col gap-2 max-h-40 overflow-y-auto pr-1">
-                      {openRooms.map((r) => (
-                        <div
-                          key={r.id}
-                          className="flex items-center justify-between p-2.5 rounded-xl border border-outline/20 bg-void-black/70 hover:border-ember-gold/45 transition-all gap-2.5"
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${
-                              r.hostFaction === 'snow'
-                                ? 'border-ice-light/30 bg-ice-light/10 text-ice-light'
-                                : r.hostFaction === 'ash'
-                                  ? 'border-magma-core/30 bg-magma-core/10 text-magma-core'
-                                  : 'border-ember-gold/30 bg-ember-gold/10 text-ember-gold'
-                            }`}>
-                              {r.hostFaction === 'snow' ? (
-                                <Snowflake className="h-3.5 w-3.5" aria-hidden="true" />
-                              ) : r.hostFaction === 'ash' ? (
-                                <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-                              ) : (
-                                <Swords className="h-3.5 w-3.5" aria-hidden="true" />
-                              )}
-                            </span>
-                            <div className="min-w-0">
-                              <div className="font-mono text-xs font-bold text-pure-snow tracking-wider truncate">{r.id}</div>
-                              <div className="text-[10px] text-on-surface-variant">{formatTimeAgo(r.createdAt)}</div>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleJoinSpecificRoom(r.id)}
-                            className="min-h-8 px-3 py-1 bg-ember-gold/15 hover:bg-ember-gold/30 border border-ember-gold/40 text-ember-gold font-bold text-[10px] tracking-wider rounded-lg transition-all active:scale-95 cursor-pointer font-label-caps shrink-0"
+                      <div className="flex flex-col divide-y divide-outline/15 max-h-48 overflow-y-auto px-1">
+                        {openRooms.map((r) => (
+                          <div
+                            key={r.id}
+                            className="flex items-center justify-between py-2.5 px-2 hover:bg-white/[0.03] transition-colors gap-3"
                           >
-                            JOIN
-                          </button>
-                        </div>
-                      ))}
+                            <div className="flex items-center gap-3 min-w-0">
+                              <span className={`flex h-7 w-7 shrink-0 items-center justify-center ${
+                                r.hostFaction === 'snow'
+                                  ? 'text-ice-light'
+                                  : r.hostFaction === 'ash'
+                                    ? 'text-magma-core'
+                                    : 'text-ember-gold'
+                              }`}>
+                                {r.hostFaction === 'snow' ? (
+                                  <Snowflake className="h-4 w-4" aria-hidden="true" />
+                                ) : r.hostFaction === 'ash' ? (
+                                  <Flame className="h-4 w-4" aria-hidden="true" />
+                                ) : (
+                                  <Swords className="h-4 w-4" aria-hidden="true" />
+                                )}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="font-mono text-sm font-bold text-pure-snow tracking-wider truncate">{r.id}</div>
+                                <div className="text-[10px] text-on-surface-variant">{formatTimeAgo(r.createdAt)}</div>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleJoinSpecificRoom(r.id)}
+                              className="min-h-8 px-4 py-1 bg-ember-gold/15 hover:bg-ember-gold/30 text-ember-gold font-bold text-[10px] tracking-[0.2em] rounded-full transition-all active:scale-95 cursor-pointer font-label-caps uppercase shrink-0"
+                            >
+                              Join
+                            </button>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
+
+                {/* Bottom Action Bar */}
+                <div className="flex flex-col-reverse items-center justify-between gap-4 border-t border-outline/20 pt-5 sm:flex-row sm:pt-6">
+                  <button
+                    type="button"
+                    onClick={closePanel}
+                    className="flex min-h-10 cursor-pointer items-center gap-2 font-label-caps text-xs tracking-[0.22em] text-on-surface-variant uppercase transition-colors hover:text-pure-snow"
+                    aria-label="Close join realm dialog"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                    <span>Cancel</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleJoinSpecificRoom(roomCode)}
+                    disabled={!isValidRoomCode(roomCode)}
+                    className={`flex min-h-12 items-center justify-center rounded-full px-9 py-3 font-label-caps text-xs font-bold tracking-[0.24em] uppercase transition-all ${
+                      isValidRoomCode(roomCode)
+                        ? 'cursor-pointer bg-ember-gold text-void-black shadow-[0_0_28px_rgba(245,158,11,0.4)] hover:scale-[1.03] hover:bg-amber-400 active:scale-[0.98]'
+                        : 'bg-white/5 text-on-surface-variant/40 cursor-not-allowed'
+                    }`}
+                  >
+                    Join Realm
+                  </button>
+                </div>
               </div>
             )}
           </div>
