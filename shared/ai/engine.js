@@ -211,11 +211,16 @@ function pushSingleAbilityActions(piece, abilityKey, gs, actions, spatial = null
   // FateLink: atomic ABILITY with { r, c, target1: { r, c, id, team } }
   if (abilityKey === 'FateLink') {
     const range = ability.range || 3;
+    const rangeSq = range * range;
     const allies = [];
     const enemies = [];
-    for (const p of gs.pieces || []) {
+    const pieces = gs.pieces || [];
+    for (let i = 0; i < pieces.length; i++) {
+      const p = pieces[i];
       if (!alive(p) || p.id === piece.id) continue;
-      if (Math.hypot(p.col - piece.col, p.row - piece.row) > range) continue;
+      const dr = p.row - piece.row;
+      const dc = p.col - piece.col;
+      if (dr * dr + dc * dc > rangeSq) continue;
       if (!C.hasLineOfSight(piece.row, piece.col, p.row, p.col, gs, { ignoredPieceId: piece.id, targetPieceId: p.id, booleanOnly: true, spatial }).hasLos) continue;
       if (p.team === piece.team) allies.push(p);
       else enemies.push(p);
@@ -252,11 +257,15 @@ function pushSingleAbilityActions(piece, abilityKey, gs, actions, spatial = null
         if (dr * dr + dc * dc > range * range) continue;
         if (isBlockedFast(r, c) || hasPieceFast(r, c)) continue;
         if (!C.hasLineOfSight(piece.row, piece.col, r, c, gs, { ignoredPieceId: piece.id, booleanOnly: true, spatial }).hasLos) continue;
-        for (const [ddr, ddc] of dirs) {
-          const p2 = { r: r + ddr, c: c + ddc };
-          const p3 = { r: r + 2 * ddr, c: c + 2 * ddc };
-          if (isBlockedFast(p2.r, p2.c) || hasPieceFast(p2.r, p2.c)) continue;
-          if (isBlockedFast(p3.r, p3.c) || hasPieceFast(p3.r, p3.c)) continue;
+        for (let di = 0; di < dirs.length; di++) {
+          const ddr = dirs[di][0];
+          const ddc = dirs[di][1];
+          const p2r = r + ddr;
+          const p2c = c + ddc;
+          const p3r = r + 2 * ddr;
+          const p3c = c + 2 * ddc;
+          if (isBlockedFast(p2r, p2c) || hasPieceFast(p2r, p2c)) continue;
+          if (isBlockedFast(p3r, p3c) || hasPieceFast(p3r, p3c)) continue;
           actions.push({
             type: 'COMPOSITE',
             abilityKey: 'GlacialWall',
@@ -265,8 +274,8 @@ function pushSingleAbilityActions(piece, abilityKey, gs, actions, spatial = null
               { type: 'SELECT_PIECE', data: { pieceId: piece.id } },
               { type: 'ABILITY', data: { pieceId: piece.id, abilityKey: 'GlacialWall' } },
               { type: 'HANDLE_CLICK', data: { r: r + 0.5, c: c + 0.5 } },
-              { type: 'HANDLE_CLICK', data: { r: p2.r + 0.5, c: p2.c + 0.5 } },
-              { type: 'HANDLE_CLICK', data: { r: p3.r + 0.5, c: p3.c + 0.5 } }
+              { type: 'HANDLE_CLICK', data: { r: p2r + 0.5, c: p2c + 0.5 } },
+              { type: 'HANDLE_CLICK', data: { r: p3r + 0.5, c: p3c + 0.5 } }
             ]
           });
           count++;
@@ -316,23 +325,32 @@ function pushSingleAbilityActions(piece, abilityKey, gs, actions, spatial = null
   }
 
   // Standard single-target abilities validated by the game's own isTargetValid
-  const check = (r, c) => {
-    if (r < 0 || r >= C.ROWS || c < 0 || c >= C.COLS) return;
-    if (!Logic.isTargetValid(piece, { r, c }, ability, gs)) return;
-    actions.push({ type: 'ABILITY', data: { pieceId: piece.id, abilityKey, target: { r, c }, isAiTurn: true } });
-  };
-
+  const rangePad = (typeof ability.range === 'number' ? ability.range : 3) + 0.75;
+  const rangePadSq = rangePad * rangePad;
+  const pieces = gs.pieces || [];
   if (ability.targetType === 'enemy') {
-    for (const p of gs.pieces || []) {
-      if (alive(p) && p.team !== piece.team) check(p.row, p.col);
+    for (let i = 0; i < pieces.length; i++) {
+      const p = pieces[i];
+      if (!alive(p) || p.team === piece.team) continue;
+      const dr = p.row - piece.row;
+      const dc = p.col - piece.col;
+      if (dr * dr + dc * dc > rangePadSq) continue;
+      if (Logic.isTargetValid(piece, { r: p.row, c: p.col }, ability, gs)) {
+        actions.push({ type: 'ABILITY', data: { pieceId: piece.id, abilityKey, target: { r: p.row, c: p.col }, isAiTurn: true } });
+      }
     }
   } else if (ability.targetType === 'friendly') {
-    for (const p of gs.pieces || []) {
-      if (alive(p) && p.team === piece.team) check(p.row, p.col);
+    for (let i = 0; i < pieces.length; i++) {
+      const p = pieces[i];
+      if (!alive(p) || p.team !== piece.team) continue;
+      const dr = p.row - piece.row;
+      const dc = p.col - piece.col;
+      if (dr * dr + dc * dc > rangePadSq) continue;
+      if (Logic.isTargetValid(piece, { r: p.row, c: p.col }, ability, gs)) {
+        actions.push({ type: 'ABILITY', data: { pieceId: piece.id, abilityKey, target: { r: p.row, c: p.col }, isAiTurn: true } });
+      }
     }
   } else if (ability.targetType === 'empty' || ability.targetType === 'any') {
-    const rangePad = (typeof ability.range === 'number' ? ability.range : 3) + 0.75;
-    const rangePadSq = rangePad * rangePad;
     for (let r = minR; r <= maxR; r++) {
       const dr = r - piece.row;
       const drSq = dr * dr;
@@ -340,7 +358,9 @@ function pushSingleAbilityActions(piece, abilityKey, gs, actions, spatial = null
         const dc = c - piece.col;
         if (drSq + dc * dc > rangePadSq) continue;
         if (ability.targetType === 'empty' && (hasPieceFast(r, c) || isBlockedFast(r, c))) continue;
-        check(r, c);
+        if (Logic.isTargetValid(piece, { r, c }, ability, gs)) {
+          actions.push({ type: 'ABILITY', data: { pieceId: piece.id, abilityKey, target: { r, c }, isAiTurn: true } });
+        }
       }
     }
   }

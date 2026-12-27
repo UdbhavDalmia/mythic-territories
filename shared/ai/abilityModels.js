@@ -64,7 +64,8 @@ export const ABILITY_MODELS = Object.freeze({
     damageMult: 0,
     flatDamage: REIGN_OF_FIRE_VALUES.damage,
     hitsAllies: true,
-    allyDamage: REIGN_OF_FIRE_VALUES.allyDamage, // 0.5
+    allyDamage: REIGN_OF_FIRE_VALUES.allyDamage, // 0
+    allyStrengthBoost: REIGN_OF_FIRE_VALUES.strengthBoost, // +2 STR for 4 turns
     effectValue: 0.2
   },
   FrostfallBlessing: {
@@ -118,7 +119,7 @@ export const ABILITY_MODELS = Object.freeze({
     usesDef: true,
     hitsAllies: false,
     effectValue: 0,
-    groundValue: 0.05,
+    groundValue: 0.12,
     debuffPerTarget: 0.15 // FireStormScorch def shred
   },
 

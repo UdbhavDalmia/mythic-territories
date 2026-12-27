@@ -171,7 +171,7 @@ describe('Ascension paths, shields, and territory', () => {
     assert.equal(gs.shields.find((s) => s.pieceId === 'sl1' && s.name === 'CrystallineArmorShield')?.hp, 2);
   });
 
-  it('Executioners Edge preserves Mortar and Blood Wing alongside base Strength 1 or 2 at half HP', () => {
+  it('Executioners Edge preserves Mortar, Blood Wing and Ash Mimic alongside base Strength 1 or 2 at half HP', () => {
     const rf = { id: 'rf1', key: 'ashAshMimic', team: 'ash', strength: 2, row: 4, col: 2 };
     const ar = { id: 'ar1', key: 'ashAshReaper', team: 'ash', strength: 3, row: 0, col: 0 };
     const targetHalf = { id: 'fl1', key: 'snowFrostLord', team: 'snow', currentHp: 6, maxHp: 12, def: 3, row: 3, col: 2 };

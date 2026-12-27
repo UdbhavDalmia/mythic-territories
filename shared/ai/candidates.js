@@ -385,6 +385,32 @@ function scoreAbility(gs, side, action, ctx) {
       }
       if (model.tetherValue) newTethers = 1;
       if (model.debuffPerTarget && hits === 0) enemyDebuffs++;
+      // Target-aware intelligence for stat-steal / tether / defense-ignoring abilities
+      if (abKey === 'TheReapersToll') {
+        const tDef = Math.max(0, ctx.effDef.get(tp.id) || 0);
+        const tHp = ctx.hpMap.get(tp.id) ?? 0;
+        if (tHp > 0) {
+          enemyDebuffs += Math.min(2.5, tDef * 0.65) + (isLeader(tp) ? 0.9 : 0) + Math.min(0.8, tHp / 10);
+        }
+      } else if (abKey === 'MoltenTether') {
+        const linkRadSq = (model.radius || 2.55) * (model.radius || 2.55);
+        let bestPartner = 0;
+        const enemies = ctx.enemies;
+        for (let i = 0; i < enemies.length; i++) {
+          const e2 = enemies[i];
+          if (e2.id === tp.id) continue;
+          const dr2 = e2.row - tp.row;
+          const dc2 = e2.col - tp.col;
+          if (dr2 * dr2 + dc2 * dc2 <= linkRadSq) {
+            const pVal = 0.8 + (isLeader(e2) ? 0.9 : 0) + Math.min(0.6, (ctx.hpMap.get(e2.id) || 0) / 10);
+            if (pVal > bestPartner) bestPartner = pVal;
+          }
+        }
+        newTethers = bestPartner > 0 ? (1 + bestPartner) : 0.4;
+      } else if (abKey === 'Shatterstrike') {
+        const tStr = Math.max(0, tp.strength || 0);
+        if (tStr >= 3) enemyDebuffs += Math.min(1.0, (tStr - 2) * 0.35);
+      }
     }
   } else if (model.shape === 'cone') {
     // Exact cone geometry matching shared/units/ashTyrant/ability.js (ReignOfFire):
@@ -406,11 +432,12 @@ function scoreAbility(gs, side, action, ctx) {
       const rawDmg = (model.flatDamage || 2) + wildfireBonus;
       applyHit(e, rawDmg);
     }
-    if (model.hitsAllies && model.allyDamage > 0) {
+    if (model.hitsAllies && (model.allyDamage > 0 || model.allyStrengthBoost > 0)) {
       const allies = ctx.allies;
+      const enemies = ctx.enemies;
       for (let i = 0; i < allies.length; i++) {
         const fr = allies[i];
-        if (fr.id === cp.id || ctx.invuln.has(fr.id)) continue;
+        if (fr.id === cp.id) continue;
         const dr = fr.row - cp.row;
         const dc = fr.col - cp.col;
         const d = Math.hypot(dr, dc);
@@ -419,9 +446,22 @@ function scoreAbility(gs, side, action, ctx) {
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         if (Math.abs(diff) > arcSpread) continue;
-        const fDef = ctx.effDef.get(fr.id) || 0;
-        const fCapped = Math.min(model.allyDamage, ctx.hpMap.get(fr.id) || 1);
-        dmgFrac -= fCapped * (fDef + 6) / 6 + (isLeader(fr) ? fCapped : 0);
+        if (model.allyDamage > 0 && !ctx.invuln.has(fr.id)) {
+          const fDef = ctx.effDef.get(fr.id) || 0;
+          const fCapped = Math.min(model.allyDamage, ctx.hpMap.get(fr.id) || 1);
+          dmgFrac -= fCapped * (fDef + 6) / 6 + (isLeader(fr) ? fCapped : 0);
+        }
+        if (model.allyStrengthBoost > 0) {
+          // Value +2 STR buff higher when the ally is already near an enemy to swing with it.
+          let nearFight = false;
+          for (let j = 0; j < enemies.length; j++) {
+            if (dist(fr.row, fr.col, enemies[j].row, enemies[j].col) <= 3.5) {
+              nearFight = true;
+              break;
+            }
+          }
+          allyBuffs += nearFight ? 0.85 : 0.45;
+        }
       }
     }
     if (model.groundValue && (abKey !== 'FireStorm' || hits > 0) && (abKey !== 'GlacialFracture' || hits > 0)) newGrounds = 1;
@@ -442,6 +482,11 @@ function scoreAbility(gs, side, action, ctx) {
         rawDmg = ctx.getDmg(cp.id, e.id).dmg * model.damageMult;
       }
       applyHit(e, rawDmg);
+      if (abKey === 'FireStorm') {
+        // Extra credit for shredding high-DEF targets so follow-up attacks hit harder.
+        const eDef = ctx.effDef.get(e.id) || 0;
+        if (eDef >= 1.5) enemyDebuffs += Math.min(1.0, eDef * 0.25);
+      }
     }
     if (model.groundValue && (abKey !== 'FireStorm' || hits > 0) && (abKey !== 'GlacialFracture' || hits > 0)) newGrounds = 1;
     if (model.hitsAllies && model.allyDamage > 0) {
@@ -468,13 +513,20 @@ function scoreAbility(gs, side, action, ctx) {
       if (dr !== 0 || dc !== 0) {
         const endR = cp.row + dr * 9;
         const endC = cp.col + dc * 9;
+        let beamHits = 0;
         for (let i = 0; i < enemies.length; i++) {
           const e = enemies[i];
           if (pointToSegmentDist(e.row, e.col, cp.row, cp.col, endR, endC) <= rad) {
             const def = Math.max(0, ctx.effDef.get(e.id) || 0);
             const beamDmg = Math.max(model.minDamage || 0.5, Math.round(rawBeam * (6 / (def + 6)) * 10) / 10);
             applyHit(e, beamDmg);
+            beamHits++;
           }
+        }
+        // Conserve Heat on 1-Heat single non-lethal pokes; reward multi-hits and high-Heat beams.
+        if (beamHits >= 2) dmgFrac += beamHits * 0.35;
+        else if (heat === 1 && beamHits === 1 && !leaderHit && (!killedIds || killedIds.size === 0)) {
+          dmgFrac -= 0.4;
         }
       }
     } else if (model.gridStepLine) {
@@ -564,9 +616,10 @@ function scoreAbility(gs, side, action, ctx) {
   score += (killedIds ? killedIds.size : 0) * W.kill;
   if (leaderHit) score += W.leader;
   score += allyProtection * W.damageFrac;
+  score += allyBuffs * 0.55;
   score += enemyDebuffs * 0.15;
   score += newWalls * (model.wallValue ?? 0.2) + newTethers * 0.2 + newGrounds * (model.groundValue ?? 0.2);
-  const hasCombatEffect = hits > 0 || allyProtection > 0 || enemyDebuffs > 0 || newWalls > 0 || newTethers > 0 || newGrounds > 0;
+  const hasCombatEffect = hits > 0 || allyProtection > 0 || allyBuffs > 0 || enemyDebuffs > 0 || newWalls > 0 || newTethers > 0 || newGrounds > 0;
   let nearbyEnemy = false;
   if (!hasCombatEffect) {
     const enemies = ctx.enemies;
@@ -581,7 +634,30 @@ function scoreAbility(gs, side, action, ctx) {
     score += W.abilityFlat * (hasCombatEffect ? 0.5 : nearbyEnemy ? 0 : -0.6);
   }
   if (model.effectValue && hits === 0 && enemyDebuffs === 0 && newWalls === 0 && newTethers === 0 && newGrounds === 0) {
-    score += nearbyEnemy ? model.effectValue : model.effectValue * 0.15;
+    if (abKey === 'CounterStance') {
+      // Respect Broken Focus: enemies within 1.5 tiles suppress Counter-Stance DEF/reflect.
+      let minEnemyDist = Infinity;
+      const enemies = ctx.enemies;
+      for (let i = 0; i < enemies.length; i++) {
+        const d = dist(cp.row, cp.col, enemies[i].row, enemies[i].col);
+        if (d < minEnemyDist) minEnemyDist = d;
+      }
+      if (minEnemyDist <= 1.5) score += model.effectValue * 0.15;
+      else if (minEnemyDist <= 3.5) score += model.effectValue * 1.1;
+      else score += model.effectValue * 0.2;
+    } else if (abKey === 'ShadowProjection') {
+      let closeEnemy = false;
+      const enemies = ctx.enemies;
+      for (let i = 0; i < enemies.length; i++) {
+        if (dist(cp.row, cp.col, enemies[i].row, enemies[i].col) <= 3.5) {
+          closeEnemy = true;
+          break;
+        }
+      }
+      score += closeEnemy ? model.effectValue : model.effectValue * 0.2;
+    } else {
+      score += nearbyEnemy ? model.effectValue : model.effectValue * 0.15;
+    }
   }
   if (isLeader(cp) && (hasCombatEffect || nearbyEnemy)) score += 0.08;
 
@@ -1051,6 +1127,15 @@ export function candidates(gs, actions, opts = {}) {
       safeRetreat: Boolean(s.safeRetreat)
     }));
     const out = selectCandidates(pool, { gs, A: 5, B_ab: 8, R: 5, minKeep, maxKeep });
+    if (Array.isArray(opts.outTail) && out.length < list.length) {
+      const keptActions = new Set();
+      for (let i = 0; i < out.length; i++) keptActions.add(out[i].action);
+      const tailScored = scored.slice().sort((a, b) => b.score - a.score || a.index - b.index);
+      for (let i = 0; i < tailScored.length; i++) {
+        const a = list[tailScored[i].index];
+        if (!keptActions.has(a)) opts.outTail.push(a);
+      }
+    }
     const stats = { calls: 1, actions: list.length, kept: out.length, mustKeep: must.length, preFallbackCount, ms: nowMs() - t0 };
     if (log) log.push({ kind: 'CANDIDATES_STATS', ...stats });
     Object.defineProperty(out, 'stats', { value: stats, enumerable: false, writable: false });

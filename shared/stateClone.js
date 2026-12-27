@@ -81,8 +81,7 @@ export function cloneStateForSimulation(gameState, { cloneAll = true } = {}) {
     const p = srcPieces[i];
     pieces[i] = p ? {
       ...p,
-      ability: p.ability ? { ...p.ability } : undefined,
-      veteranAbility: p.veteranAbility ? { ...p.veteranAbility } : undefined
+      ability: p.ability ? { ...p.ability } : undefined
     } : p;
   }
   base.pieces = pieces;
@@ -112,28 +111,34 @@ export function cloneStateForSimulation(gameState, { cloneAll = true } = {}) {
 
   base.snowTerritory = gameState.snowTerritory ? new Set(gameState.snowTerritory) : new Set();
   base.ashTerritory = gameState.ashTerritory ? new Set(gameState.ashTerritory) : new Set();
-  base.specialTerrains = cloneObjArr(gameState.specialTerrains);
-  base.glacialWalls = gameState.glacialWalls && gameState.glacialWalls.length > 0
-    ? gameState.glacialWalls.map(w => (
-      w && Array.isArray(w.points) ? { ...w, points: cloneObjArr(w.points) } : { ...w }
-    ))
-    : [];
-  base.fateLinks = cloneObjArr(gameState.fateLinks);
-  base.moltenTethers = cloneObjArr(gameState.moltenTethers);
-  base.TheReapersTolls = cloneObjArr(gameState.TheReapersTolls);
-  base.reignOfFires = cloneObjArr(gameState.reignOfFires);
-  base.frostfallBlessings = cloneObjArr(gameState.frostfallBlessings);
-  base.glacialFractureZones = cloneObjArr(gameState.glacialFractureZones);
-  base.blizzardStorms = cloneObjArr(gameState.blizzardStorms);
-  base.spikeRains = cloneObjArr(gameState.spikeRains);
-  base.voidSquares = cloneObjArr(gameState.voidSquares);
-  base.voidScarSquares = cloneObjArr(gameState.voidScarSquares);
-  base.deathMeteors = cloneObjArr(gameState.deathMeteors);
-  base.shatterstrikeSteals = cloneObjArr(gameState.shatterstrikeSteals);
-  base.counterStances = cloneObjArr(gameState.counterStances);
-  base.pendingCaptures = cloneObjArr(gameState.pendingCaptures);
-  base.wallPoints = cloneObjArr(gameState.wallPoints);
-  base.elementalCores = cloneObjArr(gameState.elementalCores);
+  base.specialTerrains = gameState.specialTerrains?.length > 0 ? cloneObjArr(gameState.specialTerrains) : [];
+  if (gameState.glacialWalls?.length > 0) {
+    const gwSrc = gameState.glacialWalls;
+    const gwOut = new Array(gwSrc.length);
+    for (let i = 0; i < gwSrc.length; i++) {
+      const w = gwSrc[i];
+      gwOut[i] = w && Array.isArray(w.points) ? { ...w, points: cloneObjArr(w.points) } : { ...w };
+    }
+    base.glacialWalls = gwOut;
+  } else {
+    base.glacialWalls = [];
+  }
+  base.fateLinks = gameState.fateLinks?.length > 0 ? cloneObjArr(gameState.fateLinks) : [];
+  base.moltenTethers = gameState.moltenTethers?.length > 0 ? cloneObjArr(gameState.moltenTethers) : [];
+  base.TheReapersTolls = gameState.TheReapersTolls?.length > 0 ? cloneObjArr(gameState.TheReapersTolls) : [];
+  base.reignOfFires = gameState.reignOfFires?.length > 0 ? cloneObjArr(gameState.reignOfFires) : [];
+  base.frostfallBlessings = gameState.frostfallBlessings?.length > 0 ? cloneObjArr(gameState.frostfallBlessings) : [];
+  base.glacialFractureZones = gameState.glacialFractureZones?.length > 0 ? cloneObjArr(gameState.glacialFractureZones) : [];
+  base.blizzardStorms = gameState.blizzardStorms?.length > 0 ? cloneObjArr(gameState.blizzardStorms) : [];
+  base.spikeRains = gameState.spikeRains?.length > 0 ? cloneObjArr(gameState.spikeRains) : [];
+  base.voidSquares = gameState.voidSquares?.length > 0 ? cloneObjArr(gameState.voidSquares) : [];
+  base.voidScarSquares = gameState.voidScarSquares?.length > 0 ? cloneObjArr(gameState.voidScarSquares) : [];
+  base.deathMeteors = gameState.deathMeteors?.length > 0 ? cloneObjArr(gameState.deathMeteors) : [];
+  base.shatterstrikeSteals = gameState.shatterstrikeSteals?.length > 0 ? cloneObjArr(gameState.shatterstrikeSteals) : [];
+  base.counterStances = gameState.counterStances?.length > 0 ? cloneObjArr(gameState.counterStances) : [];
+  base.pendingCaptures = gameState.pendingCaptures?.length > 0 ? cloneObjArr(gameState.pendingCaptures) : [];
+  base.wallPoints = gameState.wallPoints?.length > 0 ? cloneObjArr(gameState.wallPoints) : [];
+  base.elementalCores = gameState.elementalCores?.length > 0 ? cloneObjArr(gameState.elementalCores) : [];
   base.territoryTrails = [];
   base.territoryCaptureTurn = gameState.territoryCaptureTurn ? { ...gameState.territoryCaptureTurn } : {};
   base.ascensionHolders = gameState.ascensionHolders ? { ...gameState.ascensionHolders } : {};

@@ -205,6 +205,8 @@ function tryReuseSubtree(prevTree, targetSig, rootSide, profile) {
 }
 
 const MAX_TT_ENTRIES = 16384;
+const MAX_AMAF_ENTRIES = 8192;
+const AMAF_EQUIV = 18;
 
 function ttGet(tt, sig) {
   return tt ? tt.map.get(sig) : undefined;
@@ -335,7 +337,7 @@ function ensureRanked(node, contextPriors, depth = 0, selective = false, tt = nu
   return node.ranked;
 }
 
-function targetChildrenCount(node, w0, k, alpha, contextPriors, depth = 0, selective = false, tt = null) {
+function targetChildrenCount(node, w0, k, alpha, contextPriors, depth = 0, selective = false, tt = null, entropyWidening = true) {
   const ranked = ensureRanked(node, contextPriors, depth, selective, tt);
   if (ranked.length === 0) return 0;
   let effW0 = w0;
@@ -349,7 +351,29 @@ function targetChildrenCount(node, w0, k, alpha, contextPriors, depth = 0, selec
       effK = k * 0.7;
     }
   }
-  const limit = Math.max(effW0, Math.floor(effW0 + effK * Math.pow(node.visits, effAlpha)));
+  let limit = Math.max(effW0, Math.floor(effW0 + effK * Math.pow(node.visits, effAlpha)));
+  // Entropy / tie-aware widening: widen by +1 when top-2 visited moves are close,
+  // and tighten by -1 on quiet deep nodes when one move is clearly dominating.
+  if (entropyWidening && node.children.length >= 2) {
+    const chs = node.children;
+    let v1 = 0, q1 = 0, v2 = 0, q2 = 0;
+    for (let i = 0; i < chs.length; i++) {
+      const ch = chs[i];
+      if (ch.visits < 2) continue;
+      const q = ch.side === node.side ? ch.valueSum / ch.visits : -ch.valueSum / ch.visits;
+      if (ch.visits >= v1) {
+        v2 = v1; q2 = q1;
+        v1 = ch.visits; q1 = q;
+      } else if (ch.visits > v2) {
+        v2 = ch.visits; q2 = q;
+      }
+    }
+    if (v2 >= 2) {
+      const gap = Math.abs(q1 - q2);
+      if (gap < 0.08) limit += 1;
+      else if (depth >= 2 && !isTacticalNode(node) && gap > 0.22) limit = Math.max(2, limit - 1);
+    }
+  }
   return Math.min(ranked.length, limit);
 }
 
@@ -371,7 +395,7 @@ function bestVisitedChildQ(node) {
   return found ? best : null;
 }
 
-function selectChild(node, cPuct, penaltyFn = null, tt = null, fpuReduction = 0, minimaxAlpha = 0) {
+function selectChild(node, cPuct, penaltyFn = null, tt = null, fpuReduction = 0, minimaxAlpha = 0, amaf = null) {
   const children = node.children;
   let best = children[0];
   let bestScore = -Infinity;
@@ -404,6 +428,17 @@ function selectChild(node, cPuct, penaltyFn = null, tt = null, fpuReduction = 0,
         qRaw = (ch.valueSum + ttQ) / (ch.visits + 1);
       } else {
         tt.misses++;
+      }
+    }
+    if (amaf && ch.visits >= 1 && ch.action) {
+      const aKey = ch._amafKey ??= orderingKey(node.side, ch.action);
+      const aEntry = amaf.get(aKey);
+      if (aEntry && aEntry.v >= 3) {
+        const beta = Math.min(0.3, Math.sqrt(AMAF_EQUIV / (3 * ch.visits + AMAF_EQUIV)));
+        const aQ = aEntry.s / aEntry.v;
+        const qOriented = ch.side === node.side ? qRaw : -qRaw;
+        const blended = (1 - beta) * qOriented + beta * aQ;
+        qRaw = ch.side === node.side ? blended : -blended;
       }
     }
     const q = (ch.side === node.side ? qRaw : -qRaw) - (penaltyFn ? penaltyFn(ch) : 0);
@@ -522,12 +557,28 @@ function recordOrderingResult(parent, child, depth, value, ordering) {
   if (won) ordering.killers.set(depth + ':' + parent.side, key);
 }
 
-function backpropagate(node, leafSide, leafValue, tt = null) {
+function backpropagate(node, leafSide, leafValue, tt = null, amaf = null) {
   let curr = node;
   while (curr !== null) {
     curr.visits += 1;
     curr.valueSum += curr.side === leafSide ? leafValue : -leafValue;
     ttUpdate(tt, curr, leafSide, leafValue);
+    if (amaf && curr.parent && curr.action) {
+      const pSide = curr.parent.side;
+      const aKey = curr._amafKey ??= orderingKey(pSide, curr.action);
+      const val = pSide === leafSide ? leafValue : -leafValue;
+      const entry = amaf.get(aKey);
+      if (entry) {
+        entry.v += 1;
+        entry.s += val;
+      } else {
+        if (amaf.size >= MAX_AMAF_ENTRIES) {
+          const oldest = amaf.keys().next().value;
+          if (oldest !== undefined) amaf.delete(oldest);
+        }
+        amaf.set(aKey, { v: 1, s: val });
+      }
+    }
     curr = curr.parent;
   }
 }
@@ -559,6 +610,8 @@ export function search(gs, opts = {}) {
   const fpuReduction = opts.relativeFpu === false ? 0 : (typeof opts.fpuReduction === 'number' ? opts.fpuReduction : 0.15);
   const minimaxAlpha = opts.minimaxBackup === true ? (typeof opts.minimaxBackupAlpha === 'number' ? opts.minimaxBackupAlpha : 0.25) : 0;
   const earlyStop = opts.earlyStop !== false;
+  const entropyWidening = opts.entropyWidening !== false;
+  const amaf = opts.useRave !== false ? new Map() : null;
   const ordering = moveOrdering ? { history: new Map(), killers: new Map(), promotions: 0 } : null;
 
   const rootTerm = isTerminal(rootState);
@@ -684,11 +737,13 @@ export function search(gs, opts = {}) {
   const rootTactical = rootLeaderThreatened || isTacticalNode(root);
   const rootMaxKeep = rootTactical ? 26 : 18;
   const rootMinKeep = rootTactical ? 14 : 10;
+  const rootTail = opts.keepRootTail !== false ? [] : null;
   let rootRanked = normalizePriors(
     candidates(rootState, rootCandidatesInput, {
       maxKeep: rootMaxKeep,
       minKeep: Math.min(rootMinKeep, rootCandidatesInput.length),
-      contextPriors
+      contextPriors,
+      outTail: rootTail
     })
   );
   if (rootRanked.length === 0 && rootCandidatesInput.length > 0) {
@@ -698,14 +753,12 @@ export function search(gs, opts = {}) {
     }
     if (typeof console !== 'undefined' && console.warn) console.warn(msg);
     rootRanked = normalizePriors(rootCandidatesInput.map((a) => ({ action: a, prior: 1 })));
-  } else if (opts.keepRootTail !== false && rootRanked.length < rootCandidatesInput.length) {
+  } else if (rootTail && rootTail.length > 0) {
     const keptSigs = new Set(rootRanked.map((item) => actionSig(item.action)));
     const minPrior = rootRanked.length > 0 ? rootRanked[rootRanked.length - 1].prior : 0.01;
     const tailPrior = Math.max(1e-4, Math.min(minPrior * 0.15, 0.002));
-    // Sort rejected root tail by candidate score so widening admits the best ones first.
-    const rawSorted = candidates(rootState, rootCandidatesInput, { raw: true, contextPriors });
-    for (let i = 0; i < rawSorted.length; i++) {
-      const a = rawSorted[i].action;
+    for (let i = 0; i < rootTail.length; i++) {
+      const a = rootTail[i];
       const sig = actionSig(a);
       if (keptSigs.has(sig)) continue;
       keptSigs.add(sig);
@@ -864,13 +917,13 @@ export function search(gs, opts = {}) {
 
     // Selection
     while (!node.terminal) {
-      const target = targetChildrenCount(node, w0, widenK, widenAlpha, contextPriors, depth, selectiveWidening, tt);
+      const target = targetChildrenCount(node, w0, widenK, widenAlpha, contextPriors, depth, selectiveWidening, tt, entropyWidening);
       if (node.children.length < target && node.expandedCount < node.ranked.length) {
         break;
       }
       if (node.children.length === 0) break;
       const effCPuct = (selectivePuct && depth >= 2 && !isTacticalNode(node)) ? cPuct * 0.85 : cPuct;
-      node = selectChild(node, effCPuct, node === root ? rootSelectPenalty : innerSelectPenalty, tt, fpuReduction, minimaxAlpha);
+      node = selectChild(node, effCPuct, node === root ? rootSelectPenalty : innerSelectPenalty, tt, fpuReduction, minimaxAlpha, amaf);
       depth++;
     }
 
@@ -913,7 +966,7 @@ export function search(gs, opts = {}) {
     }
 
     if (ordering && leaf !== node) recordOrderingResult(node, leaf, depth - 1, leafVal, ordering);
-    backpropagate(leaf, leaf.side, leafVal, tt);
+    backpropagate(leaf, leaf.side, leafVal, tt, amaf);
     iterations++;
     depthSum += depth;
   }

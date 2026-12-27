@@ -476,7 +476,7 @@ export const ASCENSION_ROLES = [
     ash: "Ash Reaper",
     A: {
       name: "Executioner's Edge",
-      desc: "Slag Mortar, Blood Wing and Ash units with base Strength 1 or 2 ignore enemy Defense when attacking enemies at 50% or less of their maximum Health."
+      desc: "Slag Mortar, Blood Wing, Ash Mimic and Ash units with base Strength 1 or 2 ignore enemy Defense when attacking enemies at 50% or less of their maximum Health."
     },
     B: {
       name: "Soul Tax",

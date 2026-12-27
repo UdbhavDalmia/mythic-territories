@@ -78,6 +78,36 @@ function seededNoise(seed) {
   return seededRng(seed ?? 1)() * 2 - 1;
 }
 
+function applyConversionBonus(score, ctx, team, opp) {
+  // Symmetric endgame conversion nudge: when one side is clearly winning,
+  // gently reward closing distance to the opposing Leader so games finish cleanly.
+  if (score <= 0.25 && score >= -0.25) return score;
+  const winTeam = score > 0 ? team : opp;
+  const loseTeam = score > 0 ? opp : team;
+  const loseLeaderIdx = ctx.leaders?.[loseTeam];
+  const loseLeader = (loseLeaderIdx !== undefined && loseLeaderIdx >= 0) ? ctx.units[loseLeaderIdx] : null;
+  const winIdxs = ctx.byTeam?.[winTeam];
+  if (!loseLeader || !winIdxs || winIdxs.length === 0) return score;
+  let distSum = 0;
+  let count = 0;
+  for (let i = 0; i < winIdxs.length; i++) {
+    const p = ctx.units[winIdxs[i]];
+    if (!p) continue;
+    const dr = p.row - loseLeader.row;
+    const dc = p.col - loseLeader.col;
+    distSum += Math.sqrt(dr * dr + dc * dc);
+    count++;
+  }
+  if (count === 0) return score;
+  const avgDist = distSum / count;
+  const closeness = Math.max(0, Math.min(1, 1 - avgDist / 10));
+  const bonus = closeness * 0.06 * Math.min(1, Math.abs(score));
+  const next = score + (score > 0 ? bonus : -bonus);
+  if (next > 1) return 1;
+  if (next < -1) return -1;
+  return next;
+}
+
 export function evaluate(gs, team = gs?.currentTurn || 'snow', profile = 'balanced', opts = null) {
   const term = isTerminal(gs);
   if (term.over) {
@@ -100,7 +130,7 @@ export function evaluate(gs, team = gs?.currentTurn || 'snow', profile = 'balanc
   }
 
   const scale = prof.scale > 0 ? prof.scale : 1;
-  let score = Math.tanh(diff / scale);
+  let score = applyConversionBonus(Math.tanh(diff / scale), ctx, team, opp);
 
   const noiseAmp = opts && typeof opts.noise === 'number' ? opts.noise : (prof.noise || 0);
   if (noiseAmp > 0) {
@@ -162,7 +192,7 @@ export function explain(gs, team = gs?.currentTurn || 'snow', profile = 'balance
     winner: null,
     scale,
     raw,
-    total: Math.tanh(raw / scale),
+    total: applyConversionBonus(Math.tanh(raw / scale), ctx, team, opp),
     terms
   };
 }

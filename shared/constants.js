@@ -590,7 +590,7 @@ export const ASCENSION_CHOICES = {
     A: {
       name: "Executioner's Edge",
       team: {
-        ash: "Slag Mortar, Blood Wing and Ash units with base Strength 1 or 2 ignore enemy Defense when attacking targets at 50% or less max HP."
+        ash: "Slag Mortar, Blood Wing, Ash Mimic and Ash units with base Strength 1 or 2 ignore enemy Defense when attacking targets at 50% or less max HP."
       },
       key: "ExecutionersEdge"
     },
