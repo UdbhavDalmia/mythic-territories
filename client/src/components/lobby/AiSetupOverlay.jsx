@@ -38,7 +38,7 @@ function saveAiSetup(cfg) {
   }
 }
 
-export default function AiSetupOverlay({ visible, onBack, onStart }) {
+export default function AiSetupOverlay({ visible, onBack, onStart, backLabel = 'Back to Modes' }) {
   const overlayRef = useRef(null);
   const exitTimerRef = useRef(null);
   const [setup, setSetup] = useState(() => loadSavedAiSetup());
@@ -50,6 +50,8 @@ export default function AiSetupOverlay({ visible, onBack, onStart }) {
     setExiting((prev) => {
       if (prev) return prev;
       exitTimerRef.current = setTimeout(() => {
+        setExiting(false);
+        setEntered(false);
         cb?.();
       }, 240);
       return true;
@@ -293,7 +295,7 @@ export default function AiSetupOverlay({ visible, onBack, onStart }) {
             className="flex min-h-10 cursor-pointer items-center gap-2 font-label-caps text-[11px] tracking-[0.22em] text-on-surface-variant uppercase transition-colors hover:text-pure-snow sm:min-h-11 sm:text-xs"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to Modes
+            {backLabel}
           </button>
 
           <div className="flex flex-col items-center gap-2.5 sm:flex-row sm:gap-5">

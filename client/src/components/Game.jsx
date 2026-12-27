@@ -1014,8 +1014,14 @@ export default function Game({ navigateTo }) {
     showFlash('AI log exported');
   };
 
-  const handleStartReset = () => {
+  const handleStartReset = (opts = {}) => {
     if (!isLocal) return; // In multiplayer, match start & turns are automated
+    const autoStart = Boolean(opts?.autoStart);
+    const overrideSide = opts?.side === 'ash' || opts?.side === 'snow' ? opts.side : null;
+    if (overrideSide) {
+      myTeamRef.current = overrideSide;
+      setMyTeam(overrideSide);
+    }
     if (aiWorkerRef.current) {
       aiWorkerRef.current.terminate();
       // eslint-disable-next-line react-hooks/immutability
@@ -1036,7 +1042,7 @@ export default function Game({ navigateTo }) {
     const prev = gameStateRef.current;
     if (!prev) return;
     const gs = cloneState(prev);
-    const startingNow = !gs.gameStarted;
+    const startingNow = !gs.gameStarted && !autoStart;
     if (startingNow) {
       gs.gameStarted = true;
       gs.playerTeam = myTeamRef.current || 'snow';
@@ -1063,8 +1069,8 @@ export default function Game({ navigateTo }) {
         gameBackgroundSnow: preloadedImagesRef.current.gameBackgroundSnow,
         gameBackgroundAsh: preloadedImagesRef.current.gameBackgroundAsh
       };
-      nextGs.playerTeam = myTeam;
-      nextGs.gameStarted = false;
+      nextGs.playerTeam = overrideSide || myTeamRef.current || 'snow';
+      nextGs.gameStarted = autoStart;
       nextGs.timers = { snow: 600, ash: 600 };
       nextGs.frostfallBlessings = [];
       nextGs.deathMeteors = [];
@@ -1078,6 +1084,12 @@ export default function Game({ navigateTo }) {
       const committed = cloneState(nextGs);
       gameStateRef.current = committed;
       setGameState(committed);
+      if (autoStart && vsAI) {
+        aiHistoryRef.current = [aiBoardSig(committed)];
+        if (committed.currentTurn !== myTeamRef.current && !committed.gameOver) {
+          setTimeout(checkAITurn, 200);
+        }
+      }
     }
   };
 
@@ -1424,6 +1436,7 @@ export default function Game({ navigateTo }) {
 
       <AiSetupOverlay
         visible={Boolean(isLocal && !roomId && vsAI && gameState && !gameState.gameOver && (showAiSettings || !gameState.gameStarted))}
+        backLabel={showAiSettings ? 'Back to Game' : 'Back to Modes'}
         onBack={() => {
           if (showAiSettings) setShowAiSettings(false);
           else handleExitToLobby();
@@ -1435,7 +1448,7 @@ export default function Game({ navigateTo }) {
           myTeamRef.current = cfg.side;
           saveAiConfig(cfg);
           setShowAiSettings(false);
-          handleStartReset();
+          handleStartReset({ autoStart: true, side: cfg.side });
         }}
       />
 
@@ -1652,7 +1665,7 @@ export default function Game({ navigateTo }) {
             </div>
 
             <div className="mobile-header-right header-action-group">
-              {isLocal && (
+              {isLocal && !vsAI && (
                 <button id="startResetBtn-mobile" className="menu-btn start-btn-mobile" onClick={handleStartReset}>
                   {gameState?.gameStarted ? <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> : <Play className="h-3.5 w-3.5" aria-hidden="true" />}
                   <span>{gameState?.gameStarted ? 'Reset' : 'Start'}</span>
