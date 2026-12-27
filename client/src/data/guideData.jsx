@@ -23,12 +23,12 @@ export const UNIT_PROFILES = {
         {
           name: "Frostfall Blessing",
           type: "Active",
-          desc: "Blesses an area (Range 2.5, Radius 2) for 3 pulses. Each pulse deals 2 damage to enemies and heals non-Leader allies for 1 HP. The cast shields allies (1-HP Frost Shield, 2 turns)."
+          desc: "Blesses an area (Range 2.5, Radius 2) for 3 pulses. Each pulse deals 2 damage to enemies and heals non-Leader allies for 0.5 HP. The cast shields allies (1-HP Frost Shield, 2 turns)."
         },
         {
           name: "Help From Above",
           type: "Passive",
-          desc: "Once every 10 turns, survives lethal damage at 1 HP: becomes invulnerable for 3 turns (personal STR becomes 3) and grants nearby allies (Range 1.5) +1 Strength."
+          desc: "Once every 15 turns, survives lethal damage at 1 HP: becomes invulnerable for 2 turns (personal STR becomes 3) and grants nearby allies (Range 1.5) +1 Strength."
         }
       ]
     },
@@ -110,7 +110,7 @@ export const UNIT_PROFILES = {
         {
           name: "Glacial Fracture",
           type: "Active",
-          desc: "Blasts an area (Range 2.5, Radius 2) for 2 damage, leaves a frost zone that deals 1 more damage to enemies on the next tick, claims Frost territory, and summons 1 Ice Wisp away from hit enemies (max 2 Wisps)."
+          desc: "Blasts an area (Range 2.5, Radius 2) for 2 damage, leaves a frost zone that deals 1 more damage to enemies on the next tick, and summons 1 Ice Wisp away from hit enemies if it hits an enemy (max 2 Wisps)."
         },
         {
           name: "Frost Duo",
@@ -263,7 +263,7 @@ export const UNIT_PROFILES = {
         {
           name: "Reign of Fire",
           type: "Active",
-          desc: "Directional cone (Range 2.5) deals 3 damage to enemies. Allies in the cone take 0.5 damage and gain +2 Strength for 4 turns."
+          desc: "Directional cone (Range 2.5) deals 3 damage to enemies and grants allies in the cone +2 Strength for 4 turns."
         },
         {
           name: "Death Meteor",
@@ -450,7 +450,7 @@ export const UNIT_PROFILES = {
         {
           name: "Cinder Swarm",
           type: "Active",
-          desc: "Sends a wave of night-embers in a line (Range 2.5, Cooldown 3), dealing 1.5 damage (2.0 Veteran) to enemies hit and healing 0.5 HP (0.8 Veteran) per enemy hit."
+          desc: "Sends a wave of night-embers in a line (Range 2.5, Cooldown 3), dealing 1.5 damage (2.0 Veteran) to enemies hit and healing 1.0 HP (1.3 Veteran) per enemy hit."
         },
         {
           name: "Coiled Strike",
@@ -460,7 +460,7 @@ export const UNIT_PROFILES = {
         {
           name: "Creepy Harvest",
           type: "Veteran",
-          desc: "Cinder Swarm deals 2.0 damage and heals 0.8 HP per enemy hit."
+          desc: "Cinder Swarm deals 2.0 damage and heals 1.3 HP per enemy hit."
         }
       ]
     }

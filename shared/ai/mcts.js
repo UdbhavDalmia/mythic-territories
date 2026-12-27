@@ -265,7 +265,51 @@ function ensureRanked(node, contextPriors, depth = 0, selective = false, tt = nu
   const scored = candidates(state, rawActs, {
     maxKeep: Math.min(rawActs.length, maxCap), minKeep: Math.min(rawActs.length, minCap), contextPriors
   });
-  const ranked = normalizePriors(scored);
+  let ranked = normalizePriors(scored);
+  // Protect up to 3 direct replies at depth === 1 (opponent's first reply)
+  // that hit or block the piece that just moved.
+  if (depth === 1 && ranked.length < rawActs.length && node.action?.data?.pieceId !== undefined && node.action?.data?.pieceId !== null) {
+    const movedId = node.action.data.pieceId;
+    const pieces = state.pieces || [];
+    let movedPiece = null;
+    for (let i = 0; i < pieces.length; i++) {
+      const p = pieces[i];
+      if (p && alivePiece(p) && p.id === movedId) {
+        movedPiece = p;
+        break;
+      }
+    }
+    if (movedPiece && movedPiece.team !== node.side) {
+      const keptSigs = new Set(ranked.map((item) => actionSig(item.action)));
+      const directHits = [];
+      const directBlocks = [];
+      for (let i = 0; i < rawActs.length; i++) {
+        const a = rawActs[i];
+        const sig = actionSig(a);
+        if (keptSigs.has(sig)) continue;
+        if (a.type === 'MOVE' && a.data) {
+          const d = Math.hypot(a.data.r - movedPiece.row, a.data.c - movedPiece.col);
+          if (d < 0.7) directHits.push(a);
+          else if (d <= 1.55) directBlocks.push(a);
+        } else if (a.type === 'ABILITY' && a.data?.target) {
+          const tr = a.data.target.r ?? a.data.target.row;
+          const tc = a.data.target.c ?? a.data.target.col;
+          if (typeof tr === 'number' && typeof tc === 'number' && Math.hypot(tr - movedPiece.row, tc - movedPiece.col) <= 1.5) {
+            directHits.push(a);
+          }
+        }
+      }
+      const extras = directHits.concat(directBlocks).slice(0, 3);
+      if (extras.length > 0) {
+        const minPrior = ranked.length > 0 ? ranked[ranked.length - 1].prior : 0.02;
+        const replyPrior = Math.max(0.015, Math.min(minPrior * 0.6, 0.04));
+        for (let i = 0; i < extras.length; i++) {
+          ranked.push({ action: extras[i], prior: replyPrior });
+        }
+        ranked = normalizePriors(ranked);
+      }
+    }
+  }
   if (ttEntry && ttEntry.bestActionSig && ranked.length > 1) {
     for (let i = 1; i < ranked.length; i++) {
       if (actionSig(ranked[i].action) === ttEntry.bestActionSig) {
@@ -309,7 +353,25 @@ function targetChildrenCount(node, w0, k, alpha, contextPriors, depth = 0, selec
   return Math.min(ranked.length, limit);
 }
 
-function selectChild(node, cPuct, penaltyFn = null, tt = null, fpuReduction = 0) {
+function bestVisitedChildQ(node) {
+  const chs = node.children;
+  if (!chs || chs.length === 0) return null;
+  let best = -Infinity;
+  let found = false;
+  for (let i = 0; i < chs.length; i++) {
+    const c = chs[i];
+    if (c.visits < 2) continue;
+    const raw = c.valueSum / c.visits;
+    const q = c.side === node.side ? raw : -raw;
+    if (q > best) {
+      best = q;
+      found = true;
+    }
+  }
+  return found ? best : null;
+}
+
+function selectChild(node, cPuct, penaltyFn = null, tt = null, fpuReduction = 0, minimaxAlpha = 0) {
   const children = node.children;
   let best = children[0];
   let bestScore = -Infinity;
@@ -321,6 +383,12 @@ function selectChild(node, cPuct, penaltyFn = null, tt = null, fpuReduction = 0)
     let usedTt = false;
     if (ch.visits > 0) {
       qRaw = ch.valueSum / ch.visits;
+      if (minimaxAlpha > 0 && ch.visits >= 4) {
+        const bestCQ = bestVisitedChildQ(ch);
+        if (bestCQ !== null) {
+          qRaw = (1 - minimaxAlpha) * qRaw + minimaxAlpha * bestCQ;
+        }
+      }
     } else if (fpuReduction > 0) {
       const fpu = parentQ - fpuReduction;
       qRaw = ch.side === node.side ? fpu : -fpu;
@@ -483,12 +551,14 @@ export function search(gs, opts = {}) {
   const leafMode = opts.leafMode || 'static';
   const rolloutFn = typeof opts.rollout === 'function' ? opts.rollout : null;
   const contextPriors = opts.contextPriors === true;
-  const moveOrdering = opts.moveOrdering === true;
+  const moveOrdering = opts.moveOrdering !== false;
   const selectiveWidening = opts.selectiveWidening !== false;
   const selectivePuct = opts.selectivePuct === true;
   const fastLeafMove = opts.fastLeafMove !== false;
   const useTacticalSearch = opts.useTacticalSearch !== false;
   const fpuReduction = opts.relativeFpu === false ? 0 : (typeof opts.fpuReduction === 'number' ? opts.fpuReduction : 0.15);
+  const minimaxAlpha = opts.minimaxBackup === true ? (typeof opts.minimaxBackupAlpha === 'number' ? opts.minimaxBackupAlpha : 0.25) : 0;
+  const earlyStop = opts.earlyStop !== false;
   const ordering = moveOrdering ? { history: new Map(), killers: new Map(), promotions: 0 } : null;
 
   const rootTerm = isTerminal(rootState);
@@ -581,11 +651,13 @@ export function search(gs, opts = {}) {
   // since forcing-only search caps defender replies and could miss quiet escapes.
   let tacticalStats = { tacticalMs: 0, tacticalDepth: 0, tacticalNodes: 0, forcedWinFound: false, blundersPruned: 0 };
   let tacticalPriorSig = null;
+  let tacticalPriorAction = null;
   if (useTacticalSearch && rootCandidatesInput.length > 1) {
     const tac = runTacticalSearch(rootState, { timeMs, team: rootSide, profile });
     tacticalStats = tac.stats;
     if (tac.forcedWin && legalSigs.has(actionSig(tac.forcedWin.action))) {
       tacticalPriorSig = actionSig(tac.forcedWin.action);
+      tacticalPriorAction = tac.forcedWin.action;
     }
     if (opts.tacticalPruneBlunders === true && tac.blunders.size > 0) {
       const nonBlunders = rootCandidatesInput.filter((a) => !tac.blunders.has(actionSig(a)));
@@ -623,18 +695,41 @@ export function search(gs, opts = {}) {
       }
       if (typeof console !== 'undefined' && console.warn) console.warn(msg);
       root.ranked = normalizePriors(rootCandidatesInput.map((a) => ({ action: a, prior: 1 })));
+    } else if (opts.keepRootTail !== false && root.ranked.length < rootCandidatesInput.length) {
+      const keptSigs = new Set(root.ranked.map((item) => actionSig(item.action)));
+      const minPrior = root.ranked.length > 0 ? root.ranked[root.ranked.length - 1].prior : 0.01;
+      const tailPrior = Math.max(1e-4, Math.min(minPrior * 0.15, 0.002));
+      for (let i = 0; i < rootCandidatesInput.length; i++) {
+        const a = rootCandidatesInput[i];
+        const sig = actionSig(a);
+        if (keptSigs.has(sig)) continue;
+        keptSigs.add(sig);
+        root.ranked.push({ action: a, prior: tailPrior });
+      }
+      root.ranked = normalizePriors(root.ranked);
     }
-    if (tacticalPriorSig && root.ranked.length > 1) {
-      for (let i = 0; i < root.ranked.length; i++) {
-        if (actionSig(root.ranked[i].action) === tacticalPriorSig) {
-          const [it] = root.ranked.splice(i, 1);
-          it.prior = Math.max(it.prior, 0.35);
-          root.ranked.unshift(it);
-          root.ranked = normalizePriors(root.ranked);
-          break;
-        }
+  } else if (Array.isArray(root.ranked) && root.ranked.length > 0) {
+    // Reapply current legal/root limits on reused roots
+    const filtered = root.ranked.filter((item) => item?.action && legalSigs.has(actionSig(item.action)));
+    if (filtered.length > 0) {
+      root.ranked = normalizePriors(filtered);
+    }
+  }
+  if (tacticalPriorSig && Array.isArray(root.ranked)) {
+    let found = false;
+    for (let i = 0; i < root.ranked.length; i++) {
+      if (actionSig(root.ranked[i].action) === tacticalPriorSig) {
+        const [it] = root.ranked.splice(i, 1);
+        it.prior = Math.max(it.prior, 0.35);
+        root.ranked.unshift(it);
+        found = true;
+        break;
       }
     }
+    if (!found && tacticalPriorAction) {
+      root.ranked.unshift({ action: tacticalPriorAction, prior: 0.35 });
+    }
+    root.ranked = normalizePriors(root.ranked);
   }
 
   // Build recent 24-ply repetition count map before search so selection
@@ -687,6 +782,24 @@ export function search(gs, opts = {}) {
     if (iterations > 0 && (nowMs() - t0) >= loopDeadlineMs) {
       break;
     }
+    if (earlyStop && maxIterations === Infinity && !hasHistory && iterations >= 200 && (iterations & 31) === 0 && root.children.length >= 2) {
+      let bestV = 0;
+      let secondV = 0;
+      const rc = root.children;
+      for (let i = 0; i < rc.length; i++) {
+        const v = rc[i].visits;
+        if (v >= bestV) { secondV = bestV; bestV = v; }
+        else if (v > secondV) { secondV = v; }
+      }
+      const elapsed = nowMs() - t0;
+      const remainingMs = loopDeadlineMs - elapsed;
+      if (remainingMs > 0 && elapsed > 0) {
+        const estRemaining = Math.ceil((remainingMs / elapsed) * iterations);
+        if (bestV > secondV + estRemaining * 1.15) {
+          break;
+        }
+      }
+    }
 
     let node = root;
     let depth = 0;
@@ -699,7 +812,7 @@ export function search(gs, opts = {}) {
       }
       if (node.children.length === 0) break;
       const effCPuct = (selectivePuct && depth >= 2 && !isTacticalNode(node)) ? cPuct * 0.85 : cPuct;
-      node = selectChild(node, effCPuct, node === root ? rootSelectPenalty : innerSelectPenalty, tt, fpuReduction);
+      node = selectChild(node, effCPuct, node === root ? rootSelectPenalty : innerSelectPenalty, tt, fpuReduction, minimaxAlpha);
       depth++;
     }
 

@@ -120,13 +120,13 @@ export function selectCandidates(pool, opts = {}) {
     }
   }
 
-  // Reserve up to 3 quiet-move/retreat slots BEFORE extra abilities fill the cap
-  // so ready abilities can never crowd out ordinary moves or escapes deep in the tree.
+  // Reserve up to 3 COMBINED safe-retreat + quiet-move slots BEFORE extra abilities
+  // so ready abilities never crowd out escapes, and quiet moves never crowd out abilities.
   quietMoves.sort((a, b) => rankOf(b) - rankOf(a));
   const seenPieces = new Set();
-  const reservedQuiet = Math.min(3, R);
+  const reservedQuietTotal = Math.min(3, R);
   let retreatCount = 0;
-  for (let i = 0; i < quietMoves.length && retreatCount < 2 && kept.length < maxKeep; i++) {
+  for (let i = 0; i < quietMoves.length && retreatCount < Math.min(2, reservedQuietTotal) && kept.length < maxKeep; i++) {
     const it = quietMoves[i];
     if (!it.safeRetreat) continue;
     const pId = it.action?.data?.pieceId;
@@ -138,8 +138,8 @@ export function selectCandidates(pool, opts = {}) {
       retreatCount++;
     }
   }
-  let qCount = 0;
-  for (let i = 0; i < quietMoves.length && qCount < reservedQuiet && kept.length < maxKeep; i++) {
+  let qCount = retreatCount;
+  for (let i = 0; i < quietMoves.length && qCount < reservedQuietTotal && kept.length < maxKeep; i++) {
     const it = quietMoves[i];
     const pId = it.action?.data?.pieceId;
     if (seenPieces.has(pId)) continue;

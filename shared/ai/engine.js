@@ -179,9 +179,27 @@ function pushSingleAbilityActions(piece, abilityKey, gs, actions, spatial = null
   if (!ability) return;
   if (ability.canUse && !ability.canUse(piece, gs)) return;
 
+  const occGrid = spatial && !spatial.hasFractionalPiece ? spatial.occGrid : null;
+  const blkGrid = spatial && !spatial.hasFractionalPiece ? spatial.blockerGrid : null;
+  const isBlockedFast = (r, c) => {
+    if (r < 0 || r >= C.ROWS || c < 0 || c >= C.COLS) return true;
+    if (blkGrid) return blkGrid[r * 10 + c] !== 0;
+    return isTileBlocked(r, c, gs);
+  };
+  const hasPieceFast = (r, c) => {
+    if (occGrid && r >= 0 && r < C.ROWS && c >= 0 && c < C.COLS) return Boolean(occGrid[r * 10 + c]);
+    return Boolean(C.getPieceAt(r, c, gs.pieces));
+  };
+
   if (abilityKey === 'SummonIceWisp') {
-    const activeWisps = (gs.pieces || []).filter((p) => alive(p) && p.key === 'snowIceWisp' && p.team === piece.team);
-    if (activeWisps.length >= 2) return;
+    const pieces = gs.pieces || [];
+    let wispCount = 0;
+    for (let i = 0; i < pieces.length; i++) {
+      const p = pieces[i];
+      if (alive(p) && p.key === 'snowIceWisp' && p.team === piece.team) {
+        if (++wispCount >= 2) return;
+      }
+    }
   }
 
   // Non-targeted instant ability (e.g., CounterStance)
@@ -232,13 +250,13 @@ function pushSingleAbilityActions(piece, abilityKey, gs, actions, spatial = null
         const dr = r - piece.row;
         const dc = c - piece.col;
         if (dr * dr + dc * dc > range * range) continue;
-        if (isTileBlocked(r, c, gs) || C.getPieceAt(r, c, gs.pieces)) continue;
+        if (isBlockedFast(r, c) || hasPieceFast(r, c)) continue;
         if (!C.hasLineOfSight(piece.row, piece.col, r, c, gs, { ignoredPieceId: piece.id, booleanOnly: true, spatial }).hasLos) continue;
         for (const [ddr, ddc] of dirs) {
           const p2 = { r: r + ddr, c: c + ddc };
           const p3 = { r: r + 2 * ddr, c: c + 2 * ddc };
-          if (isTileBlocked(p2.r, p2.c, gs) || C.getPieceAt(p2.r, p2.c, gs.pieces)) continue;
-          if (isTileBlocked(p3.r, p3.c, gs) || C.getPieceAt(p3.r, p3.c, gs.pieces)) continue;
+          if (isBlockedFast(p2.r, p2.c) || hasPieceFast(p2.r, p2.c)) continue;
+          if (isBlockedFast(p3.r, p3.c) || hasPieceFast(p3.r, p3.c)) continue;
           actions.push({
             type: 'COMPOSITE',
             abilityKey: 'GlacialWall',
@@ -313,9 +331,15 @@ function pushSingleAbilityActions(piece, abilityKey, gs, actions, spatial = null
       if (alive(p) && p.team === piece.team) check(p.row, p.col);
     }
   } else if (ability.targetType === 'empty' || ability.targetType === 'any') {
+    const rangePad = (typeof ability.range === 'number' ? ability.range : 3) + 0.75;
+    const rangePadSq = rangePad * rangePad;
     for (let r = minR; r <= maxR; r++) {
+      const dr = r - piece.row;
+      const drSq = dr * dr;
       for (let c = minC; c <= maxC; c++) {
-        if (ability.targetType === 'empty' && (C.getPieceAt(r, c, gs.pieces) || isTileBlocked(r, c, gs))) continue;
+        const dc = c - piece.col;
+        if (drSq + dc * dc > rangePadSq) continue;
+        if (ability.targetType === 'empty' && (hasPieceFast(r, c) || isBlockedFast(r, c))) continue;
         check(r, c);
       }
     }

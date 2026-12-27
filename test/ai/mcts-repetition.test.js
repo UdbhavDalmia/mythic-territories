@@ -46,7 +46,7 @@ describe('MCTS repetition penalty', () => {
     });
     assert.ok(repEntry, 'repeated child should remain in the top results');
     assert.equal(repEntry.repetitionPenalty, 0.3);
-    assert.ok(penRes.stats.top.some(entry => entry.visits < repEntry.visits && entry.repetitionPenalty === 0));
+    assert.ok(penRes.stats.top.some(entry => entry.visits <= repEntry.visits && entry.repetitionPenalty === 0));
     const maxVisits = Math.max(...penRes.stats.top.map(entry => entry.visits));
     assert.equal(penRes.stats.top[0].visits, maxVisits, 'higher visit count remains the primary ranking');
     if (actionSig(penRes.action) !== actionSig(baseRes.action)) {

@@ -33,12 +33,9 @@ import {
   resolveAiMode,
   resolveEffectiveAiLevel,
   createAiFallbackTracker,
-  telemetryNowMs,
-  buildMoveReport,
-  appendAiGameLog,
-  exportAiGameLogJson
+  telemetryNowMs
 } from '../services/aiTelemetry.js';
-import { stripStateForWorker, downloadJsonFile } from '../services/aiWorkerUtils.js';
+import { stripStateForWorker } from '../services/aiWorkerUtils.js';
 import { playVisualParticleAnimation as dispatchVisualParticleAnimation } from '../services/gameVisualEvents.js';
 import { computePowerDiagram } from '@shared/voronoi.js';
 import * as Logic from '@shared/logic.js';
@@ -132,6 +129,10 @@ export default function Game({ navigateTo }) {
   const [aiThinking, setAiThinking] = useState(false);
   const [aiSetup, setAiSetup] = useState(() => loadSavedAiConfig());
   const [showAiSettings, setShowAiSettings] = useState(false);
+  const showAiSettingsRef = useRef(false);
+  useEffect(() => {
+    showAiSettingsRef.current = showAiSettings;
+  }, [showAiSettings]);
   const [timers, setTimers] = useState({ snow: 600, ash: 600 });
   const gameStateRef = useRef(gameState);
   const pageRef = useRef(null);
@@ -293,7 +294,6 @@ export default function Game({ navigateTo }) {
   const aiWorkerErrorsRef = useRef(0);
   const aiRequestStartedAtRef = useRef(0);
   const aiRequestCapMsRef = useRef(0);
-  const aiActionHistoryRef = useRef([]);
   const myTeamRef = useRef(myTeam);
   const aiSetupRef = useRef(aiSetup);
   useEffect(() => {
@@ -616,7 +616,7 @@ export default function Game({ navigateTo }) {
   // Web Worker AI player decision execution
   const checkAITurn = () => {
     const currentState = gameStateRef.current;
-    if (!isLocal || Boolean(roomId) || !vsAI || !currentState || currentState.gameOver || aiPendingRef.current) return;
+    if (!isLocal || Boolean(roomId) || !vsAI || !currentState || currentState.gameOver || aiPendingRef.current || showAiSettingsRef.current) return;
     const aiMode = resolveAiMode();
     if (aiMode === 'off') return;
 
@@ -690,7 +690,7 @@ export default function Game({ navigateTo }) {
     worker.postMessage({
       requestId,
       gameState: workerState,
-      aiConfig: { level, personality, timeMs, seed, history }
+      aiConfig: { level, personality, timeMs, seed, history, reuseTree: true }
     });
   };
 
@@ -729,10 +729,6 @@ export default function Game({ navigateTo }) {
 
     const nextState = cloneState(prev);
     nextState.events = [];
-    if (vsAI && actionType !== 'TOGGLE_TEST_MODE') {
-      aiActionHistoryRef.current.push({ type: actionType, data: data || {} });
-      if (aiActionHistoryRef.current.length > 400) aiActionHistoryRef.current.shift();
-    }
 
     // Load standard Logic engine with current state
     Logic.initGameState(nextState);
@@ -975,45 +971,6 @@ export default function Game({ navigateTo }) {
     }
   };
 
-  const handleReportAiMove = () => {
-    const gs = gameStateRef.current;
-    const report = buildMoveReport({
-      seed: aiGameSeedRef.current,
-      actions: aiActionHistoryRef.current,
-      gameState: gs,
-      meta: {
-        level: aiSetupRef.current?.level,
-        personality: aiSetupRef.current?.personality,
-        fallbackActive: aiFallbackTrackerRef.current.isFallbackActive()
-      }
-    });
-    const text = JSON.stringify(report, null, 2);
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(text).catch(() => downloadJsonFile(`ai-move-report-${report.seed}.json`, text));
-    } else {
-      downloadJsonFile(`ai-move-report-${report.seed}.json`, text);
-    }
-    showFlash('Move report saved');
-  };
-
-  const handleExportAiLog = () => {
-    const gs = gameStateRef.current;
-    if (gs?.gameOver) {
-      appendAiGameLog({
-        level: aiSetupRef.current?.level,
-        personality: aiSetupRef.current?.personality,
-        side: myTeamRef.current || 'snow',
-        result: gs.winner === (myTeamRef.current || 'snow') ? 'win' : gs.winner ? 'loss' : 'draw',
-        plies: aiActionHistoryRef.current.length,
-        slowestMs: aiFallbackTrackerRef.current.getSlowestMs(),
-        workerErrors: aiWorkerErrorsRef.current,
-        fallbacks: aiFallbackTrackerRef.current.isFallbackActive() ? 1 : 0
-      });
-    }
-    downloadJsonFile('mythic-ai-log.json', exportAiGameLogJson());
-    showFlash('AI log exported');
-  };
-
   const handleStartReset = (opts = {}) => {
     if (!isLocal) return; // In multiplayer, match start & turns are automated
     const autoStart = Boolean(opts?.autoStart);
@@ -1037,7 +994,6 @@ export default function Game({ navigateTo }) {
     aiHistoryRef.current = [];
     aiFallbackTrackerRef.current.reset();
     aiWorkerErrorsRef.current = 0;
-    aiActionHistoryRef.current = [];
     setTimers({ snow: 600, ash: 600 });
     const prev = gameStateRef.current;
     if (!prev) return;

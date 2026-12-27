@@ -270,11 +270,17 @@ function pointToSegmentDist(px, py, x1, y1, x2, y2) {
   const dx = x2 - x1;
   const dy = y2 - y1;
   const lenSq = dx * dx + dy * dy;
-  if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+  if (lenSq === 0) {
+    const ax = px - x1;
+    const ay = py - y1;
+    return Math.sqrt(ax * ax + ay * ay);
+  }
   let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
   if (t < 0) t = 0;
   else if (t > 1) t = 1;
-  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  const bx = px - (x1 + t * dx);
+  const by = py - (y1 + t * dy);
+  return Math.sqrt(bx * bx + by * by);
 }
 
 // SECTION: ABILITY SCORING (zero-clone model evaluation)
@@ -418,7 +424,7 @@ function scoreAbility(gs, side, action, ctx) {
         dmgFrac -= fCapped * (fDef + 6) / 6 + (isLeader(fr) ? fCapped : 0);
       }
     }
-    if (model.groundValue && (abKey !== 'FireStorm' || hits > 0)) newGrounds = 1;
+    if (model.groundValue && (abKey !== 'FireStorm' || hits > 0) && (abKey !== 'GlacialFracture' || hits > 0)) newGrounds = 1;
   } else if (model.shape === 'circle') {
     const rad = isVet && model.veteranRadius ? model.veteranRadius : (model.radius || 0);
     const radSq = rad * rad + 0.05;
@@ -437,7 +443,7 @@ function scoreAbility(gs, side, action, ctx) {
       }
       applyHit(e, rawDmg);
     }
-    if (model.groundValue && (abKey !== 'FireStorm' || hits > 0)) newGrounds = 1;
+    if (model.groundValue && (abKey !== 'FireStorm' || hits > 0) && (abKey !== 'GlacialFracture' || hits > 0)) newGrounds = 1;
     if (model.hitsAllies && model.allyDamage > 0) {
       const allies = ctx.allies;
       for (let i = 0; i < allies.length; i++) {
@@ -522,14 +528,15 @@ function scoreAbility(gs, side, action, ctx) {
     }
   } else if (model.shape === 'wall') {
     if (model.wallValue) newWalls = 1;
-    if (model.groundValue && (abKey !== 'FireStorm' || hits > 0)) newGrounds = 1;
+    if (model.groundValue && (abKey !== 'FireStorm' || hits > 0) && (abKey !== 'GlacialFracture' || hits > 0)) newGrounds = 1;
   } else if (model.shape === 'self') {
     allyBuffs = 1;
   }
 
   let score = W.abilityFlat;
   // Wisp summon value (GlacialFracture / SummonIceWisp): add wisp EHP when below cap
-  if (model.summonWisp) {
+  // (GlacialFracture only summons when it actually hits an enemy).
+  if (model.summonWisp && (abKey !== 'GlacialFracture' || hits > 0)) {
     let wispCount = 0;
     for (let i = 0; i < ctx.allies.length; i++) {
       if (ctx.allies[i].key === 'snowIceWisp') wispCount++;
