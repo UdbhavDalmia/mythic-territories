@@ -13,7 +13,13 @@ import { eloDiff } from './lib/stats.mjs';
 const __filename = fileURLToPath(import.meta.url);
 const HERE = path.dirname(__filename);
 const REGISTER_HOOKS_PATH = fileURLToPath(new URL('../test/helpers/registerHooks.js', import.meta.url));
+const mirrorPair = (level) => Array.from({ length: 2 }, () => ({ kind: 'ai', level, personality: 'balanced' }));
+const mirrors = {
+  'normal-vs-normal': mirrorPair('normal'),
+  'hard-vs-hard': mirrorPair('hard')
+};
 export const PAIRS = {
+  ...mirrors,
   'normal-vs-greedy1ply': [{ kind: 'ai', level: 'normal', personality: 'balanced' }, { kind: 'module', file: 'bots/greedy1ply.mjs' }],
   'hard-vs-normal': [{ kind: 'ai', level: 'hard', personality: 'balanced' }, { kind: 'ai', level: 'normal', personality: 'balanced' }],
   'normal-vs-approach': [{ kind: 'ai', level: 'normal', personality: 'balanced' }, { kind: 'module', file: 'bots/approach.mjs' }],
@@ -101,14 +107,25 @@ export function summarizeRows(selected, { pairName, requestedGames, maxPlies }) 
   const lines = [];
   lines.push('| Metric | Value |');
   lines.push('|---|---|');
-  lines.push(`| ${pairName} (maxPlies=${maxPlies}) W / D / L (Elo) | ${wins} / ${draws} / ${losses} (${eloDiff(wins, losses, draws) >= 0 ? '+' : ''}${eloDiff(wins, losses, draws)}) |`);
-  lines.push(`| Bot A score (W + 0.5*D)/N (Wilson 95%) | ${(gate.score * 100).toFixed(1)}% [${(gate.scoreCI[0] * 100).toFixed(1)}%, ${(gate.scoreCI[1] * 100).toFixed(1)}%] |`);
+  if (Object.hasOwn(mirrors, pairName)) {
+    lines.push(`| ${pairName} (maxPlies=${maxPlies}) opener wins / draws / losses | ${wins} / ${draws} / ${losses} |`);
+  } else {
+    lines.push(`| ${pairName} (maxPlies=${maxPlies}) W / D / L (Elo) | ${wins} / ${draws} / ${losses} (${eloDiff(wins, losses, draws) >= 0 ? '+' : ''}${eloDiff(wins, losses, draws)}) |`);
+    lines.push(`| Bot A score (W + 0.5*D)/N (Wilson 95%) | ${(gate.score * 100).toFixed(1)}% [${(gate.scoreCI[0] * 100).toFixed(1)}%, ${(gate.scoreCI[1] * 100).toFixed(1)}%] |`);
+  }
   lines.push(`| Draw rate | ${(gate.drawRate * 100).toFixed(1)}% (${draws}/${gate.total}) |`);
   lines.push(`| Decisive games | ${gate.decisive} |`);
   for (const faction of ['snow', 'ash']) {
     const n = selected.length;
     const w = selected.filter((r) => r.winningFaction === faction).length;
     lines.push(`| ${faction} faction win rate | ${(100 * w / Math.max(1, n)).toFixed(1)}% (${w}/${n}) |`);
+  }
+  if (Object.hasOwn(mirrors, pairName)) {
+    for (const opener of ['snow', 'ash']) {
+      const games = selected.filter(r => r.firstFaction === opener);
+      const count = faction => games.filter(r => r.winningFaction === faction).length;
+      lines.push(`| ${opener} opens (Snow wins / draws / Ash wins) | ${count('snow')} / ${count('draw')} / ${count('ash')} |`);
+    }
   }
   const levels = {};
   for (const r of selected) {
@@ -168,6 +185,9 @@ export async function play(job) {
   const modules = await Promise.all([a, b].map(async (s) => s.kind === 'module' ? import(pathToFileURL(path.join(HERE, s.file)).href) : null));
   const gs = { testMode: false, quiet: true };
   Logic.initGame(gs);
+  // In self-play bot A opens both games of each seed, switching factions.
+  if (Object.hasOwn(mirrors, job.pair) && !job.snowIsA) gs.currentTurn = 'ash';
+  const firstFaction = gs.currentTurn;
   gs.gameStarted = true;
   const totals = {};
   for (const s of [a, b]) {
@@ -264,7 +284,8 @@ export async function play(job) {
     if (seenPositions.has(posKey)) repeatedPositions++;
     else seenPositions.add(posKey);
   }
-  return result('draw', maxPlies);
+  const final = isTerminal(gs);
+  return result(final.over ? final.winner : 'draw', maxPlies);
 
   function result(winner, count) {
     const winningBot = winner === 'draw' || winner === null ? 'draw' : ((winner === 'snow') === job.snowIsA ? 'A' : 'B');
@@ -273,6 +294,7 @@ export async function play(job) {
       pair: job.pair,
       seed: job.seed,
       snowIsA: job.snowIsA,
+      firstFaction,
       maxPlies,
       result: winningBot,
       winningFaction: winner || 'draw',
@@ -291,6 +313,16 @@ export async function play(job) {
       emptyPool
     };
   }
+}
+
+export function strengthJobs(pairName, games, maxPlies) {
+  return Array.from({ length: games }, (_, i) => ({
+    pair: pairName,
+    seed: 42000 + (Object.hasOwn(mirrors, pairName) ? Math.floor(i / 2) : i),
+    snowIsA: i % 2 === 0,
+    maxPlies,
+    spec: PAIRS[pairName]
+  }));
 }
 
 const isDirectRun = isMainThread && process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);
@@ -318,13 +350,9 @@ if (!isMainThread) {
   if (!Array.isArray(rows)) throw new Error('State file must contain a JSON array');
   const rowMaxPlies = (r) => r.maxPlies ?? DEFAULT_MAX_PLIES;
   const existing = new Set(rows.filter((r) => r.pair === pairName && rowMaxPlies(r) === maxPlies).map((r) => `${r.seed}:${r.snowIsA}`));
-  const pending = Array.from({ length: games }, (_, i) => ({
-    pair: pairName,
-    seed: 42000 + i,
-    snowIsA: i % 2 === 0,
-    maxPlies,
-    spec: PAIRS[pairName]
-  })).filter((j) => !existing.has(`${j.seed}:${j.snowIsA}`));
+  const jobs = strengthJobs(pairName, games, maxPlies);
+  const requested = new Set(jobs.map(j => `${j.seed}:${j.snowIsA}`));
+  const pending = jobs.filter(j => !existing.has(`${j.seed}:${j.snowIsA}`));
   fs.mkdirSync(path.dirname(statePath), { recursive: true });
   const saveState = () => {
     const tmp = `${statePath}.tmp`;
@@ -361,7 +389,7 @@ if (!isMainThread) {
     launch();
   });
   const selected = rows
-    .filter((r) => r.pair === pairName && rowMaxPlies(r) === maxPlies && r.seed >= 42000 && r.seed < 42000 + games)
+    .filter((r) => r.pair === pairName && rowMaxPlies(r) === maxPlies && requested.has(`${r.seed}:${r.snowIsA}`))
     .sort((x, y) => x.seed - y.seed);
   console.log(summarizeRows(selected, { pairName, requestedGames: games, maxPlies }));
 }

@@ -62,7 +62,7 @@ export const ABILITY_MODELS = Object.freeze({
     shape: 'cone',
     radius: REIGN_OF_FIRE_VALUES.radius, // 2
     damageMult: 0,
-    flatDamage: REIGN_OF_FIRE_VALUES.damage, // 2
+    flatDamage: REIGN_OF_FIRE_VALUES.damage,
     hitsAllies: true,
     allyDamage: REIGN_OF_FIRE_VALUES.allyDamage, // 0.5
     effectValue: 0.2

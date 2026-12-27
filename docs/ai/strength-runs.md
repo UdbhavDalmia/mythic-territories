@@ -6,12 +6,23 @@ Run a fixed-seed matchup locally:
 node sim/strength_run.mjs --pair=hard-vs-normal --games=40 --maxPlies=200 --workers=4 --state=tmp/strength.json
 ```
 
-Supported pairs are `normal-vs-greedy1ply`, `hard-vs-normal`, `normal-vs-approach`, `balanced-vs-aggressor`, and `balanced-vs-turtle`. The first side is bot A. Seeds are `42000` onward, and the sides alternate by game index. Each completed game is appended durably (by rewriting the JSON array) to the state file. Resume keys include `(seed, snowIsA, maxPlies)`, so runs at different `--maxPlies` values stay isolated even in the same state file (legacy rows without `maxPlies` default to `200`).
+Difficulty and personality comparisons include `normal-vs-greedy1ply`, `hard-vs-normal`, `normal-vs-approach`, `balanced-vs-aggressor`, and `balanced-vs-turtle`. The first side is bot A. Seeds are `42000` onward, and the sides alternate by game index. Each completed game is appended durably (by rewriting the JSON array) to the state file. Resume keys include `(seed, snowIsA, maxPlies)`, so runs at different `--maxPlies` values stay isolated even in the same state file (legacy rows without `maxPlies` default to `200`).
 
 AI normal and hard moves receive 1500 ms and 3000 ms respectively. Baseline module opponents receive 1000 ms. A game is drawn after `--maxPlies` plies (default `200`). An invalid or throwing choice is counted as illegal and replaced with the first seeded-random legal action where possible; an empty legal-action pool is counted separately.
 
+## Faction self-play
+
+Select `normal-vs-normal` or `hard-vs-hard` in **Actions → AI strength run**. Use an even number of games. A 40-game run plays seeds 42000–42019 twice each. Snow opens the first game of each seed and Ash opens the second. An odd count adds one Snow opening. Both bots use the balanced personality and identical budgets. Live play and other comparisons still start with Snow.
+
+```sh
+node sim/strength_run.mjs --pair=normal-vs-normal --games=40 --maxPlies=600 --workers=4 --state=tmp/normal-mirror.json
+node sim/strength_run.mjs --pair=hard-vs-hard --games=40 --maxPlies=600 --workers=4 --state=tmp/hard-mirror.json
+```
+
+Bot A is the opener in self-play. Compare the Snow / draw / Ash counts for each opener separately. The Snow-first row reflects the live opening rule. Timing is pooled by level. No difficulty gate or Elo comparison applies. Use fresh local state files when changing game rules.
+
 ## Per-game metrics recorded
-- `maxPlies`, `result`, `winningFaction`, `plies`, `ms`, `illegal`, `overCap`, `emptyPool`
+- `maxPlies`, `result`, `winningFaction`, `firstFaction`, `plies`, `ms`, `illegal`, `overCap`, `emptyPool`
 - `firstDamagePly` — first ply where any side's total HP decreased (`null` if never)
 - `hpThresholds` — per-side first ply where total HP fell strictly below `75%`, `50%`, and `25%` of starting total HP
 - `startHp`, `finalHp`, `finalLeaderHp` — total and leader HP for both `snow` and `ash`

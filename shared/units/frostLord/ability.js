@@ -1,7 +1,7 @@
 // SECTION: FROSTFALL BLESSING VALUES
 export const FROSTFALL_BLESSING_VALUES = {
   cooldown: 11,
-  duration: 5,
+  duration: 4, // The zone ticks after decrement, giving three pulses.
   range: 2.5,
   radius: 2,
   damage: 2,

@@ -33,7 +33,7 @@ export const IceWispUnit = {
   },
   handlers: {
     onDeath: handleColdFarewellDeath,
-    cannotAttack: (piece) => (piece.strength ?? 0) <= 0
+    cannotAttack: () => false
   }
 };
 

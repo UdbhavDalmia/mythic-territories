@@ -171,8 +171,8 @@ describe('Ascension paths, shields, and territory', () => {
     assert.equal(gs.shields.find((s) => s.pieceId === 'sl1' && s.name === 'CrystallineArmorShield')?.hp, 2);
   });
 
-  it('Executioners Edge ignores DEF only for base Strength 1 or 2 against <= 50% max HP', () => {
-    const rf = { id: 'rf1', key: 'ashSlagMortar', team: 'ash', strength: 2, row: 5, col: 2 };
+  it('Executioners Edge preserves Mortar and Blood Wing alongside base Strength 1 or 2 at half HP', () => {
+    const rf = { id: 'rf1', key: 'ashAshMimic', team: 'ash', strength: 2, row: 4, col: 2 };
     const ar = { id: 'ar1', key: 'ashAshReaper', team: 'ash', strength: 3, row: 0, col: 0 };
     const targetHalf = { id: 'fl1', key: 'snowFrostLord', team: 'snow', currentHp: 6, maxHp: 12, def: 3, row: 3, col: 2 };
     const targetHealthy = { id: 'fl2', key: 'snowFrostLord', team: 'snow', currentHp: 7, maxHp: 12, def: 3, row: 3, col: 3 };
@@ -183,6 +183,12 @@ describe('Ascension paths, shields, and territory', () => {
     assert.equal(previewDamage(rf, targetHalf, gs).dmg, 2);
     // Base STR 2 vs > 50% HP: normal DEF applies -> 2 * 6 / (3 + 6) = 1.3
     assert.equal(previewDamage(rf, targetHealthy, gs).dmg, 1.3);
+    for (const key of ['ashSlagMortar', 'ashBloodWing']) {
+      const unit = { ...rf, key, strength: 2.5, row: key === 'ashSlagMortar' ? 5 : 4 };
+      assert.equal(previewDamage(unit, targetHalf, gs).dmg, 2.5);
+      assert.equal(previewDamage(unit, targetHealthy, gs).dmg, 1.7);
+    }
+    assert.equal(previewDamage({ ...rf, key: 'ashScorchPriest', strength: 2.5, row: 5 }, targetHalf, gs).dmg, 1.7);
     // Base STR 3 (not < 3): normal DEF applies even vs <= 50% HP -> 3 * 1.15 (Momentum from 0,0 -> 3,2) * 6 / 9 = 2.3
     assert.equal(previewDamage(ar, targetHalf, gs).dmg, 2.3);
   });

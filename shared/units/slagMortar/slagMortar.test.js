@@ -18,7 +18,7 @@ describe('Slag Mortar Unit (ashSlagMortar)', () => {
     assert.deepEqual(PIECE_TYPES.ashSlagMortar.stats, {
       hp: 7,
       def: 1,
-      strength: 2.0,
+      strength: 2.5,
       range: 3.5,
       agility: 1.2,
       control: 0.6
@@ -65,7 +65,7 @@ describe('Slag Mortar Unit (ashSlagMortar)', () => {
     gs.board[4][6] = e2;
 
     movePiece(mortar, 3, 6, false, gs);
-    assert.equal(e1.currentHp, 5);
+    assert.equal(e1.currentHp, 4.5);
     assert.equal(e2.currentHp, 6.2);
   });
 

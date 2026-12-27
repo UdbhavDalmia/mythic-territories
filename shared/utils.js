@@ -59,8 +59,7 @@ export function getEffectivePower(
     !piece ||
     piece.stuck > 0 ||
     piece.isTrapped ||
-    piece.isCounterStance ||
-    (piece.key === "snowIceWisp" && (piece.strength || 0) <= 0)
+    piece.isCounterStance
   )
     return 0;
 
@@ -617,7 +616,8 @@ function shouldIgnoreDefenseExecutionersEdge(attacker, defender, gameState) {
     return false;
   }
   const baseStr = C.PIECE_TYPES[attacker.key]?.stats?.strength ?? attacker.strength ?? 1;
-  if (baseStr !== 1 && baseStr !== 2) return false;
+  // Preserve the original recipients after their base Strength rose to 2.5.
+  if (baseStr !== 1 && baseStr !== 2 && attacker.key !== 'ashSlagMortar' && attacker.key !== 'ashBloodWing') return false;
   const maxHp = defender.maxHp ?? C.PIECE_TYPES[defender.key]?.stats?.hp ?? 5;
   const defHp = typeof defender.currentHp === "number" ? defender.currentHp : maxHp;
   return defHp <= maxHp * 0.5;

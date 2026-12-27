@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_MAX_PLIES,
+  strengthJobs,
   evaluateStrengthGate,
   summarizeRows,
   wilson95,
@@ -129,5 +130,28 @@ describe('Strength runner metrics and gates', () => {
     assert.match(out, /Avg stagnation ply \| 129\.0/);
     assert.match(out, /Avg repeated positions \| 8\.0/);
     assert.match(out, /seed=42000 ply=42 level=hard ms=3610\.5/);
+  });
+});
+
+describe('Faction self-play', () => {
+  for (const level of ['normal', 'hard']) {
+    it(`pairs ${level} openings by seed and reports faction results`, () => {
+      const pairName = `${level}-vs-${level}`;
+      const jobs = strengthJobs(pairName, 3, 600);
+      assert.deepEqual(jobs.map(j => [j.seed, j.snowIsA]), [[42000, true], [42000, false], [42001, true]]);
+      assert.deepEqual(jobs[0].spec, [0, 1].map(() => ({ kind: 'ai', level, personality: 'balanced' })));
+      const rows = [
+        { firstFaction: 'snow', winningFaction: 'ash', result: 'B' },
+        { firstFaction: 'ash', winningFaction: 'snow', result: 'B' }
+      ];
+      const summary = summarizeRows(rows, { pairName, requestedGames: 2, maxPlies: 600 });
+      assert.match(summary, /snow opens .*0 \/ 0 \/ 1/);
+      assert.match(summary, /ash opens .*1 \/ 0 \/ 0/);
+      assert.doesNotMatch(summary, /strength gate/);
+    });
+  }
+
+  it('preserves distinct seeds for difficulty comparisons', () => {
+    assert.deepEqual(strengthJobs('hard-vs-normal', 2, 600).map(j => j.seed), [42000, 42001]);
   });
 });

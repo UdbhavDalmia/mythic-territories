@@ -28,6 +28,7 @@ describe('Frost Lord Unit Domain Tests', () => {
     FrostfallBlessingAbility.effect(caster, { r: 5, c: 4 }, gs);
 
     assert.equal(gs.frostfallBlessings.length, 1);
+    assert.equal(gs.frostfallBlessings[0].duration, 4);
     assert.equal(gs.frostfallBlessings[0].creatorId, 'fl1');
     assert.ok(gs.shields.some(s => s.pieceId === 'ally1'));
     assert.ok(gs.shields.some(s => s.pieceId === 'fl1'));

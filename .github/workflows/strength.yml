@@ -10,18 +10,20 @@ on:
         options:
           - normal-vs-greedy1ply
           - hard-vs-normal
+          - normal-vs-normal
+          - hard-vs-hard
           - normal-vs-approach
           - balanced-vs-aggressor
           - balanced-vs-turtle
       games:
-        description: Games per matchup (fixed seeds, resumes existing artifact if supplied)
+        description: Total games (use even counts for both opening orders in self-play)
         required: true
         default: '20'
         type: number
       maxPlies:
-        description: Ply cap before declaring a draw (default 200)
+        description: Ply cap before declaring a draw (default 600)
         required: true
-        default: '200'
+        default: '600'
         type: number
 
 permissions:

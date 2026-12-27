@@ -15,7 +15,7 @@ describe('Ash Mimic Unit (ashAshMimic)', () => {
     assert.equal(getSynergyTier({ key: 'ashAshMimic' }), 'light');
     assert.ok(PASSIVE_DESCRIPTIONS.ashAshMimic);
     assert.deepEqual(PIECE_TYPES.ashAshMimic.stats, {
-      hp: 6,
+      hp: 7,
       def: 1,
       strength: 2,
       range: 1.5,

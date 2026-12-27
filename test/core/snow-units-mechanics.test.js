@@ -307,7 +307,7 @@ describe('Snow unit mechanics and balance', () => {
     const lordW = gsW.pieces.find((p) => p.key === 'snowFrostLord');
     const mageW = gsW.pieces.find((p) => p.key === 'snowGlacialMage');
     const existingWisp = Logic.createPiece(5, 5, 'snowIceWisp', 'snow', gsW);
-    existingWisp.strength = 0; existingWisp.power = 0;
+    assert.equal(existingWisp.strength, 1, 'Base Wisps now always have STR 1 and can attack without Wisp Enhancement');
     lordW.row = 6; lordW.col = 6;
     mageW.row = 7; mageW.col = 6;
     isolatePieces(gsW, [lordW, mageW, existingWisp]);

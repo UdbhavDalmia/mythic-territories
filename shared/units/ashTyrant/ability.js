@@ -11,7 +11,7 @@ export const REIGN_OF_FIRE_VALUES = {
   duration: 4,
   range: 2.5,
   radius: 2,
-  damage: 2,
+  damage: 3,
   allyDamage: 0.5,
   strengthBoost: 2
 };

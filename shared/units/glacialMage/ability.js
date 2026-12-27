@@ -8,7 +8,7 @@ export const GLACIAL_FRACTURE_VALUES = {
   radius: 2,
   damage: 2,
   wispCap: 2,
-  remnantDuration: 3
+  remnantDuration: 2
 };
 
 export const WISP_ENHANCEMENT_VALUES = {
@@ -210,7 +210,7 @@ export function getGlacialMageDynamicStats(piece, gameState) {
     if (p && p.key === "snowIceWisp" && p.team === piece.team && p.currentHp > 0) wispCount++;
   }
   return {
-    strengthBonus: wispCount >= 2 ? 1 : 0,
+    strengthBonus: wispCount >= 2 ? 0.5 : 0,
     controlBonus: 0.2 * wispCount,
     agilityBonus: 0.2 * wispCount
   };

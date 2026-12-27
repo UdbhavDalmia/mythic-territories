@@ -23,7 +23,7 @@ export const UNIT_PROFILES = {
         {
           name: "Frostfall Blessing",
           type: "Active",
-          desc: "Blesses an area (Range 2.5, Radius 2) for 5 turns: deals 2 damage/turn to enemies, heals non-Leader allies 1 HP/turn, and shields allies on cast (1-HP Frost Shield, 2 turns)."
+          desc: "Blesses an area (Range 2.5, Radius 2) for 3 pulses. Each pulse deals 2 damage to enemies and heals non-Leader allies for 1 HP. The cast shields allies (1-HP Frost Shield, 2 turns)."
         },
         {
           name: "Help From Above",
@@ -82,7 +82,7 @@ export const UNIT_PROFILES = {
       name: "Glacial Brute",
       title: "Relentless hunter of the frozen vanguard",
       portrait: "/units/glacialBrute.webp",
-      stats: { HP: 9.5, DEF: 2, STR: 3, RNG: 1.5, AGI: 1.5 },
+      stats: { HP: 9, DEF: 2, STR: 3, RNG: 1.5, AGI: 1.5 },
       abilities: [
         {
           name: "Chain of Death",
@@ -105,17 +105,17 @@ export const UNIT_PROFILES = {
       name: "Glacial Mage",
       title: "Conduit of glacial fractures and frost storms",
       portrait: "/units/glacialMage.webp",
-      stats: { HP: 7, DEF: 2, STR: 2.5, RNG: 3.5, AGI: 1.4 },
+      stats: { HP: 7, DEF: 1.5, STR: 2.5, RNG: 3.5, AGI: 1.4 },
       abilities: [
         {
           name: "Glacial Fracture",
           type: "Active",
-          desc: "Blasts an area (Range 2.5, Radius 2) for 2 damage, leaves a 3-turn frost zone (1 damage/turn to enemies), claims Frost territory, and summons 1 Ice Wisp away from hit enemies (max 2 Wisps)."
+          desc: "Blasts an area (Range 2.5, Radius 2) for 2 damage, leaves a frost zone that deals 1 more damage to enemies on the next tick, claims Frost territory, and summons 1 Ice Wisp away from hit enemies (max 2 Wisps)."
         },
         {
           name: "Frost Duo",
           type: "Passive",
-          desc: "Gains +0.2 Control and +0.2 Agility per active Ice Wisp; gains an additional +1 Strength if both Wisps are active."
+          desc: "Gains +0.2 Control and +0.2 Agility per active Ice Wisp; gains an additional +0.5 Strength if both Wisps are active."
         },
         {
           name: "Wisp Enhancement",
@@ -197,7 +197,7 @@ export const UNIT_PROFILES = {
       name: "Permafrost Ravager",
       title: "Ferocious beast shattering steel and stone",
       portrait: "/units/permafrostRavager.webp",
-      stats: { HP: 9, DEF: 2, STR: 3, RNG: 1.5, AGI: 1.4 },
+      stats: { HP: 8.5, DEF: 2, STR: 3, RNG: 1.5, AGI: 1.4 },
       abilities: [
         {
           name: "Avalanche Charge",
@@ -243,7 +243,7 @@ export const UNIT_PROFILES = {
       name: "Ice Wisp",
       title: "Ethereal spirit of frost and sacrifice",
       portrait: "/units/wisp.webp",
-      stats: { HP: 2, DEF: 1, STR: 1, RNG: 1, AGI: 2 },
+      stats: { HP: 2, DEF: 1, STR: 0, RNG: 1, AGI: 2 },
       abilities: [
         {
           name: "A Cold Farewell",
@@ -263,7 +263,7 @@ export const UNIT_PROFILES = {
         {
           name: "Reign of Fire",
           type: "Active",
-          desc: "Directional cone (Range 2.5) — deals 2 damage to enemies; deals 0.5 damage to allies and grants them +2 Strength for 4 turns."
+          desc: "Directional cone (Range 2.5) deals 3 damage to enemies. Allies in the cone take 0.5 damage and gain +2 Strength for 4 turns."
         },
         {
           name: "Death Meteor",
@@ -345,7 +345,7 @@ export const UNIT_PROFILES = {
       name: "Furnace Golem",
       title: "Living forge of pressurized ash and slag",
       portrait: "/units/furnaceGolem.webp",
-      stats: { HP: 10, DEF: 2, STR: 2, RNG: 1.5, AGI: 1.5 },
+      stats: { HP: 10, DEF: 2.5, STR: 2, RNG: 1.5, AGI: 1.5 },
       abilities: [
         {
           name: "Furnace Beam",
@@ -386,7 +386,7 @@ export const UNIT_PROFILES = {
       name: "Slag Mortar",
       title: "Arcing siege artillery of molten stone",
       portrait: "/units/slagMortar.webp",
-      stats: { HP: 7, DEF: 1, STR: 2, RNG: 3.5, AGI: 1.2 },
+      stats: { HP: 7, DEF: 1, STR: 2.5, RNG: 3.5, AGI: 1.2 },
       abilities: [
         {
           name: "High-Arc Shell",
@@ -422,7 +422,7 @@ export const UNIT_PROFILES = {
       name: "Ash Mimic",
       title: "Deceiver weaving cinder doubles",
       portrait: "/units/ashMimic.webp",
-      stats: { HP: 6, DEF: 1, STR: 2, RNG: 1.5, AGI: 2.4 },
+      stats: { HP: 7, DEF: 1, STR: 2, RNG: 1.5, AGI: 2.4 },
       abilities: [
         {
           name: "Shadow Projection",
@@ -445,7 +445,7 @@ export const UNIT_PROFILES = {
       name: "Blood Wing",
       title: "Night-ember stalker of the ash wastes",
       portrait: "/units/bloodWing.webp",
-      stats: { HP: 6.5, DEF: 1, STR: 2, RNG: 1.5, AGI: 2.6 },
+      stats: { HP: 7, DEF: 1, STR: 2.5, RNG: 1.5, AGI: 2.6 },
       abilities: [
         {
           name: "Cinder Swarm",
@@ -476,7 +476,7 @@ export const ASCENSION_ROLES = [
     ash: "Ash Reaper",
     A: {
       name: "Executioner's Edge",
-      desc: "All Ash units with base Strength 1 or 2 ignore enemy Defense when attacking enemies at 50% or less of their maximum Health."
+      desc: "Slag Mortar, Blood Wing and Ash units with base Strength 1 or 2 ignore enemy Defense when attacking enemies at 50% or less of their maximum Health."
     },
     B: {
       name: "Soul Tax",

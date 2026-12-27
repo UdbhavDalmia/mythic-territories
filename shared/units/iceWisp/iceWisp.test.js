@@ -14,10 +14,10 @@ describe('Ice Wisp Unit Domain Tests', () => {
   });
 
   // SECTION: CANNOT ATTACK TESTS
-  it('cannotAttack returns true when strength is 0 or less', () => {
+  it('cannotAttack always returns false (Ice Wisp can always attack)', () => {
     const wispZero = { key: 'snowIceWisp', strength: 0 };
     const wispBuffed = { key: 'snowIceWisp', strength: 1 };
-    assert.equal(IceWispUnit.handlers.cannotAttack(wispZero), true);
+    assert.equal(IceWispUnit.handlers.cannotAttack(wispZero), false);
     assert.equal(IceWispUnit.handlers.cannotAttack(wispBuffed), false);
   });
 

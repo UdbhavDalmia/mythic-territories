@@ -14,11 +14,11 @@ describe('Furnace Golem Unit (ashFurnaceGolem)', () => {
     assert.equal(FurnaceGolemUnit.name, 'Furnace Golem');
     assert.deepEqual(PIECE_TYPES.ashFurnaceGolem.stats, {
       hp: 10,
-      def: 2,
+      def: 2.5,
       strength: 2,
       range: 1.5,
       agility: 1.5,
-      control: 0.7
+      control: 0.9
     });
   });
 

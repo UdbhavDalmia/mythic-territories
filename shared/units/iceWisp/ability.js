@@ -156,7 +156,7 @@ export const SummonIceWispAbility = {
       }
     }
     const hasWispEnhancement = Boolean(p.isVeteranWispEnhancement || hasVeteranMage);
-    wisp.strength = hasWispEnhancement ? 1 : 0;
+    wisp.strength = 1;
     if (hasWispEnhancement) {
       wisp.maxHp = (wisp.maxHp || 2) + 1;
       wisp.currentHp = wisp.maxHp;
