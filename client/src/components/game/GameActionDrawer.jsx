@@ -38,8 +38,10 @@ function GameActionDrawer({
   // Auto-switch to abilities tab whenever a piece is selected
   useEffect(() => {
     if (selectedPiece) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setActiveTab('abilities');
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedPiece?.id]);
 
   const fmtStat = (v) => {

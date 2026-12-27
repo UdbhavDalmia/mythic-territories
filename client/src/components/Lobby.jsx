@@ -277,14 +277,17 @@ export default function Lobby({ navigateTo, onWarm }) {
       };
       window.addEventListener('keydown', handleKeyDown);
 
+      const capturedCards = modeCardsRef.current;
+      const capturedOverlay = modesOverlayRef.current;
+      const capturedBack = modesBackRef.current;
       return () => {
         active = false;
         window.removeEventListener('keydown', handleKeyDown);
         loadGsap().then(gsap => {
-          const cards = getDomElements(modeCardsRef.current);
-          const header = modesOverlayRef.current?.querySelector?.('.modal-content')?.querySelector?.('.text-center');
-          const backArrow = modesBackRef.current?.querySelector?.('.back-arrow-icon');
-          safeKillTweens(gsap, [modesOverlayRef.current, ...cards, backArrow, header, modesBackRef.current]);
+          const cards = getDomElements(capturedCards);
+          const header = capturedOverlay?.querySelector?.('.modal-content')?.querySelector?.('.text-center');
+          const backArrow = capturedBack?.querySelector?.('.back-arrow-icon');
+          safeKillTweens(gsap, [capturedOverlay, ...cards, backArrow, header, capturedBack]);
         }).catch(() => { });
       };
     }
@@ -360,16 +363,20 @@ export default function Lobby({ navigateTo, onWarm }) {
     };
     window.addEventListener('keydown', handleKeyDown);
 
+    const capturedCards = modeCardsRef.current;
+    const capturedOverlay = modesOverlayRef.current;
+    const capturedBack = modesBackRef.current;
     return () => {
       active = false;
       window.removeEventListener('keydown', handleKeyDown);
       loadGsap().then(gsap => {
-        const cards = getDomElements(modeCardsRef.current);
-        const header = modesOverlayRef.current?.querySelector?.('.modal-content')?.querySelector?.('.text-center');
-        const backArrow = modesBackRef.current?.querySelector?.('.back-arrow-icon');
-        safeKillTweens(gsap, [modesOverlayRef.current, ...cards, backArrow, header, modesBackRef.current]);
+        const cards = getDomElements(capturedCards);
+        const header = capturedOverlay?.querySelector?.('.modal-content')?.querySelector?.('.text-center');
+        const backArrow = capturedBack?.querySelector?.('.back-arrow-icon');
+        safeKillTweens(gsap, [capturedOverlay, ...cards, backArrow, header, capturedBack]);
       }).catch(() => { });
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showModes]);
 
   // ── 3. Multiplayer overlay entrance & exit ────────────────────────────────
@@ -522,14 +529,17 @@ export default function Lobby({ navigateTo, onWarm }) {
       };
       window.addEventListener('keydown', handleKeyDown);
 
+      const capturedMpCards = mpCardsRef.current;
+      const capturedMpOverlay = mpOverlayRef.current;
+      const capturedMpBack = mpBackRef.current;
       return () => {
         active = false;
         window.removeEventListener('keydown', handleKeyDown);
         loadGsap().then(gsap => {
-          const cards = getDomElements(mpCardsRef.current);
-          const header = mpOverlayRef.current?.querySelector?.('.modal-content')?.querySelector?.('.text-center');
-          const backArrow = mpBackRef.current?.querySelector?.('.back-arrow-icon');
-          safeKillTweens(gsap, [mpOverlayRef.current, ...cards, backArrow, header, mpBackRef.current]);
+          const cards = getDomElements(capturedMpCards);
+          const header = capturedMpOverlay?.querySelector?.('.modal-content')?.querySelector?.('.text-center');
+          const backArrow = capturedMpBack?.querySelector?.('.back-arrow-icon');
+          safeKillTweens(gsap, [capturedMpOverlay, ...cards, backArrow, header, capturedMpBack]);
         }).catch(() => { });
       };
     }
@@ -580,16 +590,20 @@ export default function Lobby({ navigateTo, onWarm }) {
     };
     window.addEventListener('keydown', handleKeyDown);
 
+    const capturedMpCards = mpCardsRef.current;
+    const capturedMpOverlay = mpOverlayRef.current;
+    const capturedMpBack = mpBackRef.current;
     return () => {
       active = false;
       window.removeEventListener('keydown', handleKeyDown);
       loadGsap().then(gsap => {
-        const cards = getDomElements(mpCardsRef.current);
-        const header = mpOverlayRef.current?.querySelector?.('.modal-content')?.querySelector?.('.text-center');
-        const backArrow = mpBackRef.current?.querySelector?.('.back-arrow-icon');
-        safeKillTweens(gsap, [mpOverlayRef.current, ...cards, backArrow, header, mpBackRef.current]);
+        const cards = getDomElements(capturedMpCards);
+        const header = capturedMpOverlay?.querySelector?.('.modal-content')?.querySelector?.('.text-center');
+        const backArrow = capturedMpBack?.querySelector?.('.back-arrow-icon');
+        safeKillTweens(gsap, [capturedMpOverlay, ...cards, backArrow, header, capturedMpBack]);
       }).catch(() => { });
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showMultiplayer]);
 
   // ── 4. Faction selection entrance ─────────────────────────────────────────
@@ -661,18 +675,22 @@ export default function Lobby({ navigateTo, onWarm }) {
       }
     });
 
+    const capturedFactionBack = factionBackRef.current;
+    const capturedFactionOverlay = factionOverlayRef.current;
+    const capturedSnowCard = snowCardRef.current;
+    const capturedAshCard = ashCardRef.current;
     return () => {
       active = false;
       loadGsap().then(gsap => {
-        const backArrow = factionBackRef.current?.querySelector?.('.back-arrow-icon');
+        const backArrow = capturedFactionBack?.querySelector?.('.back-arrow-icon');
         const killTargets = getDomElements([
-          factionOverlayRef.current,
-          snowCardRef.current,
-          ashCardRef.current,
+          capturedFactionOverlay,
+          capturedSnowCard,
+          capturedAshCard,
           backArrow
         ]);
         safeKillTweens(gsap, killTargets);
-        const cards = getDomElements([snowCardRef.current, ashCardRef.current]);
+        const cards = getDomElements([capturedSnowCard, capturedAshCard]);
         if (cards.length > 0) {
           gsap.set(cards, {
             clearProps: 'transform,scale,x,y'

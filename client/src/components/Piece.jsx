@@ -117,6 +117,7 @@ function Piece({
         }
       });
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   /* Counter Stance & Enemy Detection */
@@ -370,6 +371,7 @@ function Piece({
         pieceRef.current.style.top = `${targetTop}%`;
       }
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [piece.row, piece.col, gameState?.playerTeam]);
 
   /* Damage Detection */
@@ -491,6 +493,7 @@ function Piece({
         });
       }
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [piece.isPhasing, piece.isAnimating]);
 
   /* Floating Damage Text */

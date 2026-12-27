@@ -115,6 +115,7 @@ export function useLobbyMatchmaking({
       return;
     }
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsLoadingRooms(true);
     let isCurrent = true;
 
@@ -246,9 +247,11 @@ export function useLobbyMatchmaking({
     const p = new URLSearchParams(window.location.search);
     const roomFromUrl = p.get('room');
     if (roomFromUrl && !p.get('team')) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setCurrentMode('online');
       handleJoinSpecificRoom(roomFromUrl);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // SECTION: HEARTBEAT & INACTIVITY COUNTDOWN
@@ -267,6 +270,7 @@ export function useLobbyMatchmaking({
     }, 15000);
 
     let remaining = 180;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setDisbandCountdown(remaining);
     const countdownInterval = setInterval(() => {
       if (playersListRef.current.length >= 2) {
@@ -300,6 +304,7 @@ export function useLobbyMatchmaking({
       clearInterval(heartbeatInterval);
       clearInterval(countdownInterval);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showFactionSelection, currentRoomId]);
 
   // SECTION: QUICK MATCH

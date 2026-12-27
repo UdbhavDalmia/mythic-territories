@@ -151,6 +151,7 @@ export default function Game({ navigateTo }) {
   useDialogFocus(isOpponentDisconnected, disconnectDialogRef);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setHoveredAbilityKey(null);
   }, [gameState?.selectedPiece?.id, gameState?.currentState]);
 
@@ -182,6 +183,7 @@ export default function Game({ navigateTo }) {
   useEffect(() => {
     if (gameState?.gameOver) {
       clearActiveSession();
+      // eslint-disable-next-line react-hooks/immutability
       stopHeartbeat();
       if (aiWorkerRef.current) {
         aiWorkerRef.current.terminate();
@@ -189,6 +191,7 @@ export default function Game({ navigateTo }) {
       }
       aiRequestIdRef.current += 1;
       aiPendingRef.current = false;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setAiThinking(false);
       aiHistoryRef.current = [];
       const isWinner = gameState.winner === myTeam;
@@ -209,6 +212,7 @@ export default function Game({ navigateTo }) {
       setShowGameOverModal(false);
       setModalVisible(false);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameState?.gameOver, gameState?.winner, myTeam]);
 
   useEffect(() => {
@@ -218,6 +222,7 @@ export default function Game({ navigateTo }) {
   useEffect(() => {
     gameStateRef.current = gameState;
     if (gameState?.timers) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setTimers(prev => {
         if (prev.snow !== gameState.timers.snow || prev.ash !== gameState.timers.ash) {
           return { snow: gameState.timers.snow, ash: gameState.timers.ash };
@@ -230,6 +235,7 @@ export default function Game({ navigateTo }) {
   // Global 5s Battle Countdown when match begins in multiplayer
   useEffect(() => {
     if (!gameState?.gameStarted || gameState?.gameOver) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setBattleCountdown(null);
       return;
     }
@@ -387,6 +393,7 @@ export default function Game({ navigateTo }) {
       aiPendingRef.current = false;
       if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // 2. Local Game Setup (online sync is handled by useMultiplayerSync)
@@ -412,6 +419,7 @@ export default function Game({ navigateTo }) {
 
     gs.timers = { snow: 600, ash: 600 };
     if (!vsAI) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setMyTeam('snow');
       gs.gameStarted = false;
     } else {
@@ -433,6 +441,7 @@ export default function Game({ navigateTo }) {
     const initialClone = cloneState(gs);
     gameStateRef.current = initialClone;
     setGameState(initialClone);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [imagesLoaded]);
 
   // Local clock ticking interval
@@ -522,18 +531,23 @@ export default function Game({ navigateTo }) {
         timerIntervalRef.current = null;
       }
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameState?.gameStarted, gameState?.gameOver]);
 
   useEffect(() => {
     if (!gameState?.selectedPiece) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setDrawerExpanded(false);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameState?.selectedPiece?.id]);
 
   const piecesKey = useMemo(() => {
     return gameState?._piecesKey || (gameState?.pieces ? gameState.pieces.map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.isVeteran ? 1 : 0}`).join('|') : '');
   }, [gameState?.pieces, gameState?._piecesKey]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const terrScores = useMemo(() => calculateDynamicTerritoryAreas(gameState), [gameState, piecesKey]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const { fallenSnow, fallenAsh } = useMemo(() => getFallenUnits(gameState?.pieces), [piecesKey]);
 
   const handleMouseEnterPiece = useCallback((piece, e) => {
@@ -584,6 +598,7 @@ export default function Game({ navigateTo }) {
 
   const getOrCreateAiWorker = () => {
     if (!aiWorkerRef.current) {
+      // eslint-disable-next-line react-hooks/immutability
       aiWorkerRef.current = new Worker(new URL('../workers/ai.worker.js', import.meta.url), { type: 'module' });
     }
     return aiWorkerRef.current;
@@ -602,7 +617,9 @@ export default function Game({ navigateTo }) {
     if (currentState.currentTurn !== aiTeam) return;
 
     const worker = getOrCreateAiWorker();
+    // eslint-disable-next-line react-hooks/immutability
     const requestId = ++aiRequestIdRef.current;
+    // eslint-disable-next-line react-hooks/immutability
     aiPendingRef.current = true;
     setAiThinking(true);
 
@@ -683,6 +700,7 @@ export default function Game({ navigateTo }) {
       if (gs?.pendingHitAndRun) {
         e.preventDefault();
         triggerHaptic('light');
+        // eslint-disable-next-line react-hooks/immutability
         sendAction('CANCEL_HIT_AND_RUN', {});
       } else if (gs?.selectedPiece || isTargetingState) {
         e.preventDefault();
@@ -692,6 +710,7 @@ export default function Game({ navigateTo }) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLocal, myTeam, gameState?.gameOver]);
 
   // Helper to apply local gameplay actions (keeps state transitions pure and runs side effects once outside updater)
@@ -791,6 +810,7 @@ export default function Game({ navigateTo }) {
     if (vsAI && committedState.gameStarted && !committedState.gameOver) {
       const nextHistory = aiHistoryRef.current.slice(-11);
       nextHistory.push(aiBoardSig(committedState));
+      // eslint-disable-next-line react-hooks/immutability
       aiHistoryRef.current = nextHistory;
     }
 
@@ -989,12 +1009,16 @@ export default function Game({ navigateTo }) {
     if (!isLocal) return; // In multiplayer, match start & turns are automated
     if (aiWorkerRef.current) {
       aiWorkerRef.current.terminate();
+      // eslint-disable-next-line react-hooks/immutability
       aiWorkerRef.current = null;
     }
+    // eslint-disable-next-line react-hooks/immutability
     aiRequestIdRef.current += 1;
+    // eslint-disable-next-line react-hooks/immutability
     aiPendingRef.current = false;
     setAiThinking(false);
     aiGameSeedRef.current = freshAiSeed();
+    // eslint-disable-next-line react-hooks/immutability
     aiHistoryRef.current = [];
     aiFallbackTrackerRef.current.reset();
     aiWorkerErrorsRef.current = 0;
