@@ -27,7 +27,7 @@ const AscensionModal = lazy(() => import('./AscensionModal.jsx'));
 const VictoryScreen = lazy(() => import('./VictoryScreen.jsx'));
 import PieceTooltip from './game/PieceTooltip.jsx';
 import GameActionDrawer from './game/GameActionDrawer.jsx';
-import AiSetupModal from './game/AiSetupModal.jsx';
+import AiSetupOverlay from './lobby/AiSetupOverlay.jsx';
 import { triggerHaptic } from '../services/haptics.js';
 import {
   resolveAiMode,
@@ -131,6 +131,7 @@ export default function Game({ navigateTo }) {
   const [modalVisible, setModalVisible] = useState(false);
   const [aiThinking, setAiThinking] = useState(false);
   const [aiSetup, setAiSetup] = useState(() => loadSavedAiConfig());
+  const [showAiSettings, setShowAiSettings] = useState(false);
   const [timers, setTimers] = useState({ snow: 600, ash: 600 });
   const gameStateRef = useRef(gameState);
   const pageRef = useRef(null);
@@ -1421,16 +1422,21 @@ export default function Game({ navigateTo }) {
         </div>
       )}
 
-      <AiSetupModal
-        visible={isLocal && !roomId && vsAI && gameState && !gameState.gameStarted && !gameState.gameOver}
-        aiSetup={aiSetup}
-        setAiSetup={setAiSetup}
-        setMyTeam={setMyTeam}
-        myTeamRef={myTeamRef}
-        aiSetupRef={aiSetupRef}
-        saveAiConfig={saveAiConfig}
-        handleExitToLobby={handleExitToLobby}
-        handleStartReset={handleStartReset}
+      <AiSetupOverlay
+        visible={Boolean(isLocal && !roomId && vsAI && gameState && !gameState.gameOver && (showAiSettings || !gameState.gameStarted))}
+        onBack={() => {
+          if (showAiSettings) setShowAiSettings(false);
+          else handleExitToLobby();
+        }}
+        onStart={(cfg) => {
+          setAiSetup(cfg);
+          aiSetupRef.current = cfg;
+          setMyTeam(cfg.side);
+          myTeamRef.current = cfg.side;
+          saveAiConfig(cfg);
+          setShowAiSettings(false);
+          handleStartReset();
+        }}
       />
 
       {/* Ascension Modal */}
@@ -1608,11 +1614,13 @@ export default function Game({ navigateTo }) {
 
             <div className="mobile-header-center">
               {vsAI ? (
-                <div
+                <button
+                  type="button"
                   id="aiMobileStatus"
                   role="status"
                   aria-live="polite"
-                  className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-ember-gold/35 bg-void-black/70 text-[10px] font-label-caps tracking-widest uppercase text-pure-snow"
+                  onClick={() => setShowAiSettings(true)}
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-ember-gold/35 bg-void-black/70 text-[10px] font-label-caps tracking-widest uppercase text-pure-snow cursor-pointer"
                 >
                   {aiThinking ? (
                     <>
@@ -1627,7 +1635,7 @@ export default function Game({ navigateTo }) {
                       <span className="text-ember-gold">{aiSetup.level}</span>
                     </>
                   )}
-                </div>
+                </button>
               ) : (
                 <div className="mobile-timer-stack" title="Remaining match timers">
                   <div className={`mobile-timer-card snow-card ${gameState?.currentTurn === 'snow' ? 'active' : ''}`}>
@@ -1667,7 +1675,7 @@ export default function Game({ navigateTo }) {
                 <span>Main menu</span>
               </button>
 
-              {isLocal && (
+              {isLocal && !vsAI && (
                 <button id="startResetBtn" className="top-menu-btn" onClick={handleStartReset}>
                   {gameState?.gameStarted ? <RotateCcw className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
                   <span>{gameState?.gameStarted ? 'Reset battle' : 'Start battle'}</span>
@@ -1716,6 +1724,14 @@ export default function Game({ navigateTo }) {
                       <div className="font-bold uppercase text-pure-snow mt-0.5 truncate">{aiSetup.personality}</div>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    id="changeAiSettingsBtn"
+                    onClick={() => setShowAiSettings(true)}
+                    className="w-full cursor-pointer rounded-lg border border-ember-gold/30 bg-ember-gold/10 py-1.5 text-[10px] font-label-caps tracking-[0.2em] text-ember-gold uppercase transition-colors hover:border-ember-gold/60 hover:bg-ember-gold/20"
+                  >
+                    Change settings
+                  </button>
                 </div>
               ) : (
                 <div className="timer-stack">
