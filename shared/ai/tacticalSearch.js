@@ -201,7 +201,7 @@ export function getForcingMoves(state, side, maxForcing = 6) {
 export function runTacticalSearch(rootState, opts = {}) {
   const t0 = nowMs();
   const timeMs = typeof opts.timeMs === 'number' ? opts.timeMs : 1000;
-  const budgetMs = Math.min(120, Math.floor(timeMs * 0.06));
+  const budgetMs = Math.min(45, Math.floor(timeMs * 0.04));
   const deadline = t0 + budgetMs;
   const rootSide = opts.team || rootState.currentTurn || 'snow';
   const profile = opts.profile || 'balanced';

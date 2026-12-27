@@ -593,9 +593,9 @@ export function search(gs, opts = {}) {
     }
   }
 
-  // Build recent 12-ply repetition count map before search so root selection
+  // Build recent 24-ply repetition count map before search so selection
   // gently discourages looping moves without dropping repeated tactics from top results.
-  const recentHistory = Array.isArray(opts.history) ? opts.history.slice(-12) : [];
+  const recentHistory = Array.isArray(opts.history) ? opts.history.slice(-24) : [];
   const historyCounts = new Map();
   for (let i = 0; i < recentHistory.length; i++) {
     const h = recentHistory[i];
@@ -625,7 +625,11 @@ export function search(gs, opts = {}) {
     if (isAttackOrKill(child)) return 0;
     return Math.min(0.3, repeats * 0.08);
   };
-  const rootSelectPenalty = hasHistory && !rootLeaderThreatened ? (ch) => childPenalty(ch) * 0.15 : null;
+  const rootSelectPenalty = hasHistory && !rootLeaderThreatened ? (ch) => childPenalty(ch) * 0.35 : null;
+  const innerSelectPenalty = hasHistory && !rootLeaderThreatened ? (ch) => {
+    const repeats = historyCounts.get(ch.sig) || 0;
+    return repeats > 0 ? Math.min(0.3, repeats * 0.08) * 0.2 : 0;
+  } : null;
   const evalCache = leafMode === 'static' ? new Map() : null;
 
   let nodes = reused ? Math.max(1, reused.visits) : 1;
@@ -651,7 +655,7 @@ export function search(gs, opts = {}) {
       }
       if (node.children.length === 0) break;
       const effCPuct = (selectivePuct && depth >= 2 && !isTacticalNode(node)) ? cPuct * 0.85 : cPuct;
-      node = selectChild(node, effCPuct, node === root ? rootSelectPenalty : null, tt);
+      node = selectChild(node, effCPuct, node === root ? rootSelectPenalty : innerSelectPenalty, tt);
       depth++;
     }
 

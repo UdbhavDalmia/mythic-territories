@@ -18,7 +18,7 @@ import * as Logic from '../logic.js';
 import { getValidMoves } from '../utils.js';
 import { applyGameAction } from '../actions.js';
 import { cloneStateForSimulation } from '../stateClone.js';
-import { markVoronoiDirty, clearVoronoiDirty, bumpBoardVersion, invalidateStatCache, isVoronoiDirty, getStateCache } from '../stateCache.js';
+import { markVoronoiDirty, clearVoronoiDirty, bumpBoardVersion, invalidateStatCache, isVoronoiDirty, getStateCache, ensureSpatialGrid } from '../stateCache.js';
 import { alive, isLeader, isRooted, isStuck, pointToSegDist, segsIntersect, positionalKey } from './helpers.js';
 
 const ASCENSION_CHOICES = ['PathA', 'PathB'];
@@ -115,7 +115,7 @@ function isTileBlocked(r, c, gs) {
  * including `glacialArc` segment distance/intersection, void squares, craters,
  * and non-highway line of sight.
  */
-function isEmptyMoveBlocked(piece, targetRow, targetCol, isHighway, gs) {
+function isEmptyMoveBlocked(piece, targetRow, targetCol, isHighway, gs, spatial = null) {
   const voids = gs.voidSquares;
   if (voids) {
     for (let i = 0; i < voids.length; i++) {
@@ -149,30 +149,32 @@ function isEmptyMoveBlocked(piece, targetRow, targetCol, isHighway, gs) {
   }
   if (!isHighway) {
     const los = C.hasLineOfSight(piece.row, piece.col, targetRow, targetCol, gs, {
-      ignoredPieceId: piece.id
+      ignoredPieceId: piece.id,
+      spatial,
+      booleanOnly: true
     });
     if (!los.hasLos) return true;
   }
   return false;
 }
 
-function pushAbilityActions(piece, gs, actions) {
+function pushAbilityActions(piece, gs, actions, spatial = null) {
   if (!piece || isStuck(piece)) return;
   const rooted = isRooted(piece);
 
   if (piece.ability?.key && (piece.ability.cooldown || 0) <= 0) {
     if (!(rooted && piece.ability.key === 'AvalancheCharge')) {
-      pushSingleAbilityActions(piece, piece.ability.key, gs, actions);
+      pushSingleAbilityActions(piece, piece.ability.key, gs, actions, spatial);
     }
   }
   if (piece.secondaryAbilityKey && piece.secondaryAbilityKey !== piece.ability?.key && (piece.secondaryAbilityCooldown || 0) <= 0) {
     if (!(rooted && piece.secondaryAbilityKey === 'AvalancheCharge')) {
-      pushSingleAbilityActions(piece, piece.secondaryAbilityKey, gs, actions);
+      pushSingleAbilityActions(piece, piece.secondaryAbilityKey, gs, actions, spatial);
     }
   }
 }
 
-function pushSingleAbilityActions(piece, abilityKey, gs, actions) {
+function pushSingleAbilityActions(piece, abilityKey, gs, actions, spatial = null) {
   const ability = C.ABILITIES[abilityKey];
   if (!ability) return;
   if (ability.canUse && !ability.canUse(piece, gs)) return;
@@ -196,7 +198,7 @@ function pushSingleAbilityActions(piece, abilityKey, gs, actions) {
     for (const p of gs.pieces || []) {
       if (!alive(p) || p.id === piece.id) continue;
       if (Math.hypot(p.col - piece.col, p.row - piece.row) > range) continue;
-      if (!C.hasLineOfSight(piece.row, piece.col, p.row, p.col, gs, { ignoredPieceId: piece.id, targetPieceId: p.id, booleanOnly: true }).hasLos) continue;
+      if (!C.hasLineOfSight(piece.row, piece.col, p.row, p.col, gs, { ignoredPieceId: piece.id, targetPieceId: p.id, booleanOnly: true, spatial }).hasLos) continue;
       if (p.team === piece.team) allies.push(p);
       else enemies.push(p);
     }
@@ -231,7 +233,7 @@ function pushSingleAbilityActions(piece, abilityKey, gs, actions) {
         const dc = c - piece.col;
         if (dr * dr + dc * dc > range * range) continue;
         if (isTileBlocked(r, c, gs) || C.getPieceAt(r, c, gs.pieces)) continue;
-        if (!C.hasLineOfSight(piece.row, piece.col, r, c, gs, { ignoredPieceId: piece.id }).hasLos) continue;
+        if (!C.hasLineOfSight(piece.row, piece.col, r, c, gs, { ignoredPieceId: piece.id, booleanOnly: true, spatial }).hasLos) continue;
         for (const [ddr, ddc] of dirs) {
           const p2 = { r: r + ddr, c: c + ddc };
           const p3 = { r: r + 2 * ddr, c: c + 2 * ddc };
@@ -371,6 +373,14 @@ export function legalActions(gs) {
   }
 
   const pieces = gs.pieces || [];
+  const spatial = ensureSpatialGrid(gs);
+  const occGrid = spatial && !spatial.hasFractionalPiece ? spatial.occGrid : null;
+  const hasBlockers = Boolean(
+    gs.glacialArc ||
+    (gs.voidSquares && gs.voidSquares.length > 0) ||
+    (gs.glacialWalls && gs.glacialWalls.length > 0) ||
+    (gs.specialTerrains && gs.specialTerrains.length > 0)
+  );
   for (let i = 0; i < pieces.length; i++) {
     const p = pieces[i];
     if (!alive(p) || p.team !== side) continue;
@@ -379,29 +389,45 @@ export function legalActions(gs) {
     for (let j = 0; j < moves.length; j++) {
       const m = moves[j];
       const isHighway = Boolean(m.isIcyHighway);
-      const targetPiece = pieces.find(
-        (other) => other && other.id !== p.id && alive(other) && Math.hypot(other.col - m.col, other.row - m.row) < 0.7
-      );
+      let targetPiece = null;
+      if (occGrid && Number.isInteger(m.row) && Number.isInteger(m.col) && m.row >= 0 && m.row < C.ROWS && m.col >= 0 && m.col < C.COLS) {
+        const occ = occGrid[m.row * 10 + m.col];
+        if (occ && occ.id !== p.id && alive(occ)) targetPiece = occ;
+      } else {
+        for (let k = 0; k < pieces.length; k++) {
+          const other = pieces[k];
+          if (!other || other.id === p.id || !alive(other)) continue;
+          const dr = other.row - m.row;
+          const dc = other.col - m.col;
+          if (dr * dr + dc * dc < 0.49) {
+            targetPiece = other;
+            break;
+          }
+        }
+      }
       if (targetPiece && targetPiece.team === p.team) continue;
       if (targetPiece && targetPiece.team !== p.team) {
         if (p.key === 'ashSlagMortar') {
           const minR = (p.isVeteran || p.isVeteranHeavyPayload) ? 1.2 : 1.5;
-          if (Math.hypot(targetPiece.row - p.row, targetPiece.col - p.col) <= minR) continue;
+          const dr = targetPiece.row - p.row;
+          const dc = targetPiece.col - p.col;
+          if (dr * dr + dc * dc <= minR * minR) continue;
         }
         if (!isHighway && p.key !== 'ashSlagMortar') {
           const los = C.hasLineOfSight(p.row, p.col, targetPiece.row, targetPiece.col, gs, {
             ignoredPieceId: p.id,
-            targetPieceId: targetPiece.id
+            targetPieceId: targetPiece.id,
+            spatial
           });
           if (!los.hasLos) continue;
         }
-      } else if (isEmptyMoveBlocked(p, m.row, m.col, isHighway, gs)) {
+      } else if (hasBlockers && isEmptyMoveBlocked(p, m.row, m.col, isHighway, gs, spatial)) {
         continue;
       }
       actions.push({ type: 'MOVE', data: { pieceId: p.id, r: m.row, c: m.col, isHighway } });
     }
 
-    pushAbilityActions(p, gs, actions);
+    pushAbilityActions(p, gs, actions, spatial);
 
     // DESPAWN is only legal for snowIceWisp
     if (p.key === 'snowIceWisp') {

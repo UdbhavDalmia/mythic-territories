@@ -99,7 +99,7 @@ function buildScoringContext(gs, side, contextPriors) {
   const invuln = new Set();
   const shieldHp = new Map();
   const hpMap = new Map();
-  const posGrid = new Map(); // integer key r*10+c -> alive piece
+  const posGrid = new Array(100); // integer key r*10+c -> alive piece
 
   // Sum shield HP per piece once.
   const shields = gs.shields || [];
@@ -124,8 +124,8 @@ function buildScoringContext(gs, side, contextPriors) {
     effDef.set(p.id, getEffectiveDefense(p, gs));
     effStr.set(p.id, getEffectiveStrength(p, gs));
     if (isUnitInvulnerable(p, gs)) invuln.add(p.id);
-    if (Number.isInteger(p.row) && Number.isInteger(p.col)) {
-      posGrid.set(p.row * 10 + p.col, p);
+    if (Number.isInteger(p.row) && Number.isInteger(p.col) && p.row >= 0 && p.row < 10 && p.col >= 0 && p.col < 10) {
+      posGrid[p.row * 10 + p.col] = p;
     }
     if (p.team === side) {
       allies.push(p);
@@ -136,35 +136,27 @@ function buildScoringContext(gs, side, contextPriors) {
     }
   }
 
-  // Lazy-memoized dmg[attackerId][defenderId] per call: computes computeCombatDamage
-  // + applyShieldAbsorption only for pairs actually queried instead of all ~200 pairs.
-  const dmgTable = new Map(); // attackerId -> Map(defenderId -> { dmg, isFatal })
+  // Lazy-memoized dmg[(atkId << 10) | defId] in a single flat Map per call
+  // instead of nested Map-of-Maps allocations.
+  const dmgTable = new Map();
+  const ZERO_DMG = { dmg: 0, isFatal: false };
   const getDmg = (atkId, defId) => {
-    let row = dmgTable.get(atkId);
-    if (row) {
-      const cached = row.get(defId);
-      if (cached) return cached;
-    } else {
-      row = new Map();
-      dmgTable.set(atkId, row);
-    }
+    const k = (typeof atkId === 'number' && typeof defId === 'number')
+      ? ((atkId << 10) | (defId & 1023))
+      : `${atkId}:${defId}`;
+    const cached = dmgTable.get(k);
+    if (cached) return cached;
     const atk = pieceById.get(atkId);
     const def = pieceById.get(defId);
-    if (!atk || !def || atk.team === def.team) {
-      const zero = { dmg: 0, isFatal: false };
-      row.set(defId, zero);
-      return zero;
-    }
-    if (invuln.has(defId)) {
-      const zero = { dmg: 0, isFatal: false };
-      row.set(defId, zero);
-      return zero;
+    if (!atk || !def || atk.team === def.team || invuln.has(defId)) {
+      dmgTable.set(k, ZERO_DMG);
+      return ZERO_DMG;
     }
     const raw = computeCombatDamage(atk, def, gs);
     const { remainingDmg } = applyShieldAbsorption(def, raw, gs, { mutate: false });
     const dHp = hpMap.get(defId);
     const entry = { dmg: remainingDmg, isFatal: remainingDmg >= dHp };
-    row.set(defId, entry);
+    dmgTable.set(k, entry);
     return entry;
   };
 
@@ -237,8 +229,8 @@ function buildScoringContext(gs, side, contextPriors) {
 }
 
 function getPieceAtFast(r, c, ctx) {
-  if (Number.isInteger(r) && Number.isInteger(c)) {
-    const exact = ctx.posGrid.get(r * 10 + c);
+  if (Number.isInteger(r) && Number.isInteger(c) && r >= 0 && r < 10 && c >= 0 && c < 10) {
+    const exact = ctx.posGrid[r * 10 + c];
     if (exact) return exact;
   }
   const pieces = ctx.alivePieces;
@@ -265,9 +257,10 @@ function leaderWillBeKilledFast(ctx, lr, lc, killedIds) {
   if (!ctx.leader) return true;
   const lid = ctx.leader.id;
   const enemies = ctx.enemies;
+  const isSet = killedIds instanceof Set;
   for (let i = 0; i < enemies.length; i++) {
     const e = enemies[i];
-    if (killedIds && killedIds.has(e.id)) continue;
+    if (killedIds !== null && killedIds !== undefined && (isSet ? killedIds.has(e.id) : e.id === killedIds)) continue;
     if (ctx.enemyCanKillAt(e, lid, lr, lc)) return true;
   }
   return false;
@@ -307,7 +300,7 @@ function scoreAbility(gs, side, action, ctx) {
   let leaderHit = false;
   let leaderKilled = false;
   const hitList = [];
-  const killedIds = new Set();
+  let killedIds = null;
   let allyBuffs = 0;
   let enemyDebuffs = 0;
   let newWalls = 0;
@@ -328,6 +321,7 @@ function scoreAbility(gs, side, action, ctx) {
       hitList.push(`${e.id}:${Math.round(actualDmg * 10) / 10}`);
       if (isLeader(e)) leaderHit = true;
       if (actualDmg >= before) {
+        if (!killedIds) killedIds = new Set();
         killedIds.add(e.id);
         if (isLeader(e)) leaderKilled = true;
       }
@@ -424,7 +418,7 @@ function scoreAbility(gs, side, action, ctx) {
         dmgFrac -= fCapped * (fDef + 6) / 6 + (isLeader(fr) ? fCapped : 0);
       }
     }
-    if (model.groundValue) newGrounds = 1;
+    if (model.groundValue && (abKey !== 'FireStorm' || hits > 0)) newGrounds = 1;
   } else if (model.shape === 'circle') {
     const rad = isVet && model.veteranRadius ? model.veteranRadius : (model.radius || 0);
     const radSq = rad * rad + 0.05;
@@ -443,7 +437,7 @@ function scoreAbility(gs, side, action, ctx) {
       }
       applyHit(e, rawDmg);
     }
-    if (model.groundValue) newGrounds = 1;
+    if (model.groundValue && (abKey !== 'FireStorm' || hits > 0)) newGrounds = 1;
     if (model.hitsAllies && model.allyDamage > 0) {
       const allies = ctx.allies;
       for (let i = 0; i < allies.length; i++) {
@@ -488,23 +482,23 @@ function scoreAbility(gs, side, action, ctx) {
         const maxR = (model.range || 2.5) + 0.1;
         let r = cp.row + dr;
         let c = cp.col + dc;
-        let hits = 0;
+        let lineHits = 0;
         while (r >= 0 && r < rows && c >= 0 && c < cols && Math.hypot(r - cp.row, c - cp.col) <= maxR) {
           for (let i = 0; i < enemies.length; i++) {
             const e = enemies[i];
             if (Math.round(e.row) === r && Math.round(e.col) === c) {
               applyHit(e, flat + wildfireBonus);
-              hits += 1;
+              lineHits += 1;
               break;
             }
           }
           r += dr;
           c += dc;
         }
-        if (hits > 0 && healPerHit > 0) {
-          const maxHp = cp.maxHp ?? 6.5;
+        if (lineHits > 0 && healPerHit > 0) {
+          const maxHp = cp.maxHp ?? 7;
           const curHp = ctx.hpMap.get(cp.id) ?? maxHp;
-          const actualHeal = Math.min(maxHp - curHp, hits * healPerHit);
+          const actualHeal = Math.min(maxHp - curHp, lineHits * healPerHit);
           if (actualHeal > 0) {
             const cpDef = ctx.effDef.get(cp.id) || 0;
             dmgFrac += actualHeal * (cpDef + 6) / 6;
@@ -528,7 +522,7 @@ function scoreAbility(gs, side, action, ctx) {
     }
   } else if (model.shape === 'wall') {
     if (model.wallValue) newWalls = 1;
-    if (model.groundValue) newGrounds = 1;
+    if (model.groundValue && (abKey !== 'FireStorm' || hits > 0)) newGrounds = 1;
   } else if (model.shape === 'self') {
     allyBuffs = 1;
   }
@@ -560,7 +554,7 @@ function scoreAbility(gs, side, action, ctx) {
   }
 
   if (hits > 0 || dmgFrac !== 0) score += dmgFrac * W.damageFrac;
-  score += killedIds.size * W.kill;
+  score += (killedIds ? killedIds.size : 0) * W.kill;
   if (leaderHit) score += W.leader;
   score += allyProtection * W.damageFrac;
   score += enemyDebuffs * 0.15;
@@ -784,7 +778,7 @@ function movePreventsThreat(gs, side, action, ctx) {
   const defender = getPieceAtFast(data.r, data.c, ctx);
   let killedIds = null;
   if (defender && defender.team !== side && ctx.getDmg(p.id, defender.id).isFatal) {
-    killedIds = new Set([defender.id]);
+    killedIds = defender.id;
   }
 
   const leaderMoved = isLeader(p);
@@ -1096,9 +1090,16 @@ export function candidates(gs, actions, opts = {}) {
     for (const pId of unitThreatened) {
       const have = (byPiece.get(pId) || []).length;
       if (have >= MAX_RETREATS) continue;
-      const retreats = rest.filter((s) => s.kind === 'RETREAT' && s.pId === pId && !kept.includes(s));
+      const retreats = [];
+      for (let i = 0; i < rest.length; i++) {
+        const s = rest[i];
+        if (s.kind === 'RETREAT' && s.pId === pId && !keptSet.has(s)) retreats.push(s);
+      }
       retreats.sort((a, b) => b.score - a.score || a.index - b.index);
-      for (let i = 0; i < MAX_RETREATS - have && i < retreats.length; i++) kept.push(retreats[i]);
+      for (let i = 0; i < MAX_RETREATS - have && i < retreats.length; i++) {
+        kept.push(retreats[i]);
+        keptSet.add(retreats[i]);
+      }
     }
   }
 

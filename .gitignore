@@ -58,6 +58,7 @@ Thumbs.db
 .vscode/
 .idea/
 *.suo
+*.zip
 *.ntvs*
 *.njsproj
 *.sln

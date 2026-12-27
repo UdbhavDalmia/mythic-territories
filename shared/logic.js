@@ -1928,11 +1928,14 @@ export function consumeCore(piece, r, c, gs = gameState) {
       promoteToVeteran(piece, gs);
       msg = `${C.PIECE_TYPES[piece.key].name} awakened as a Veteran!`;
     } else {
-      const territory =
-        piece.team === "snow" ? gs.snowTerritory : gs.ashTerritory;
-      const oppTerritory =
-        piece.team === "snow" ? gs.ashTerritory : gs.snowTerritory;
-      msg = `${C.PIECE_TYPES[piece.key].name} triggers a Territorial Burst!`;
+      if (!gs.temporaryBoosts) gs.temporaryBoosts = [];
+      gs.temporaryBoosts.push({
+        pieceId: piece.id,
+        amount: 1,
+        duration: 2,
+        name: "TopazTempo"
+      });
+      msg = `${C.PIECE_TYPES[piece.key].name} gains +1 Power for 2 turns!`;
     }
   } else if (core.type === "emerald") {
     if (!piece.hasPermanentAegis) {
