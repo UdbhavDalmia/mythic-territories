@@ -134,7 +134,7 @@ export function cloneStateForSimulation(gameState, { cloneAll = true } = {}) {
   base.pendingCaptures = cloneObjArr(gameState.pendingCaptures);
   base.wallPoints = cloneObjArr(gameState.wallPoints);
   base.elementalCores = cloneObjArr(gameState.elementalCores);
-  base.territoryTrails = (!gameState.searchMode && gameState.territoryTrails && gameState.territoryTrails.length > 0) ? gameState.territoryTrails.slice() : [];
+  base.territoryTrails = [];
   base.territoryCaptureTurn = gameState.territoryCaptureTurn ? { ...gameState.territoryCaptureTurn } : {};
   base.ascensionHolders = gameState.ascensionHolders ? { ...gameState.ascensionHolders } : {};
   base.pendingAscension = gameState.pendingAscension ? { ...gameState.pendingAscension } : null;

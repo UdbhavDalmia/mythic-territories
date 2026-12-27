@@ -1,6 +1,6 @@
 // SECTION: IMPORTS
 import * as C from "./constants.js";
-import { isCaptureSuccessful, getValidMoves, getEffectiveControl, applyAbilityDamage } from "./utils.js";
+import { isCaptureSuccessful, getValidMoves, applyAbilityDamage } from "./utils.js";
 import {
   executeAscensionChoice as _executeAscensionLogic,
   applySiphonSurgeShield,
@@ -1502,66 +1502,6 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
   return true;
 }
 
-// SECTION: TERRITORY PATH PAINTING
-function paintTerritoryPath(piece, startRow, startCol, endRow, endCol, gs = gameState) {
-  ensureSets(gs);
-  if (!gs.territoryTrails) gs.territoryTrails = [];
-  if (!gs.territoryCaptureTurn) gs.territoryCaptureTurn = {};
-
-  const dist = Math.hypot(endCol - startCol, endRow - startRow);
-  const effCtrl = piece ? getEffectiveControl(piece, gs) : 1;
-  const radius = Math.max(0.75, effCtrl);
-  const team = piece ? piece.team : 'snow';
-  const steps = dist === 0 ? 0 : Math.max(1, Math.ceil(dist / 0.5));
-  const newPoints = [];
-
-  for (let i = 0; i <= steps; i++) {
-    const t = steps === 0 ? 0 : i / steps;
-    const r = startRow + (endRow - startRow) * t;
-    const c = startCol + (endCol - startCol) * t;
-
-    const isRedundant = gs.territoryTrails.some(oldT => {
-      if (oldT.team !== team || oldT.radius < radius) return false;
-      const dx = oldT.col - c;
-      const dy = oldT.row - r;
-      return (dx * dx + dy * dy) < 0.04;
-    });
-
-    if (!isRedundant) {
-      newPoints.push({
-        row: r,
-        col: c,
-        radius: radius,
-        team: team,
-        time: Date.now()
-      });
-    }
-  }
-
-  if (newPoints.length > 0) {
-    const radiusSqOther = radius * radius;
-    const radiusSqSame = (radius * 0.5) * (radius * 0.5);
-    gs.territoryTrails = gs.territoryTrails.filter(oldT => {
-      const radiusSq = oldT.team !== team ? radiusSqOther : radiusSqSame;
-      for (let i = 0; i < newPoints.length; i++) {
-        const np = newPoints[i];
-        const dx = oldT.col - np.col;
-        const dy = oldT.row - np.row;
-        if ((dx * dx + dy * dy) <= radiusSq) {
-          return false;
-        }
-      }
-      return true;
-    });
-  }
-
-  gs.territoryTrails.push(...newPoints);
-
-  if (gs.territoryTrails.length > 500) {
-    gs.territoryTrails = gs.territoryTrails.slice(-500);
-  }
-}
-
 // SECTION: UPDATE PIECE POSITION
 function updatePiecePosition(p, r, c, gs = gameState) {
   const startR = p.row;
@@ -1574,7 +1514,6 @@ function updatePiecePosition(p, r, c, gs = gameState) {
   bumpBoardVersion(gs);
   invalidateStatCache(gs);
   markVoronoiDirty(gs);
-  paintTerritoryPath(p, startR, startC, r, c, gs);
 }
 
 // SECTION: SELECT / DESELECT
@@ -2666,10 +2605,6 @@ export function initGame(gs = gameState) {
     const testKeys = [...Object.keys(UNIT_REGISTRY), "snowIceWeaver"];
     gs.pieces = gs.pieces.filter(p => testKeys.includes(p.key));
   }
-
-  gs.pieces.forEach((p) => {
-    paintTerritoryPath(p, p.row, p.col, p.row, p.col, gs);
-  });
 
   updateVoronoiState(gs);
 

@@ -530,6 +530,15 @@ export function search(gs, opts = {}) {
             nodes: 2,
             depthAvg: 1,
             rootValue: 1,
+            ttHits: 0,
+            ttMisses: 0,
+            ttPromoteHits: 0,
+            ttRankedHits: 0,
+            tacticalMs: 0,
+            tacticalDepth: 0,
+            tacticalNodes: 0,
+            forcedWinFound: false,
+            blundersPruned: 0,
             top: [{ action: a, visits: 1, value: 1 }]
           }
         };
@@ -580,6 +589,7 @@ export function search(gs, opts = {}) {
           ttHits: 0,
           ttMisses: 0,
           ttPromoteHits: 0,
+          ttRankedHits: 0,
           ...tac.stats,
           top: [{ action: tac.forcedWin.action, visits: 1, value: 1 }]
         }

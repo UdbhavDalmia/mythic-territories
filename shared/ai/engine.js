@@ -568,7 +568,6 @@ export function makePlainMove(gs, action) {
     prevVoronoiDirty: cache ? cache.voronoiDirty : false,
     prevVoronoiData: gs.voronoiData,
     prevEventsLen: gs.events ? gs.events.length : 0,
-    prevTrailsLen: gs.territoryTrails ? gs.territoryTrails.length : 0,
     prevPendingAscension: gs.pendingAscension,
     prevPendingHitAndRun: gs.pendingHitAndRun,
     prevPieceMoves: gs.pieceMoves
@@ -622,7 +621,6 @@ export function unmakePlainMove(gs, undo) {
   if (undo.prevAshTerritory) gs.ashTerritory = undo.prevAshTerritory;
   if (undo.prevTerritoryCaptureTurn) gs.territoryCaptureTurn = undo.prevTerritoryCaptureTurn;
   if (gs.events && gs.events.length > undo.prevEventsLen) gs.events.length = undo.prevEventsLen;
-  if (gs.territoryTrails && gs.territoryTrails.length > undo.prevTrailsLen) gs.territoryTrails.length = undo.prevTrailsLen;
 
   gs._rev = undo.prevRev;
   gs._voronoiKey = undo.prevVoronoiKey;

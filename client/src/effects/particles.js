@@ -46,40 +46,25 @@ function getTerritorySignature(territory) {
   return '';
 }
 
-function getTrailsSignature(territoryTrails, team) {
-  if (!Array.isArray(territoryTrails) || territoryTrails.length === 0) return '';
-  const parts = [];
-  for (let i = 0; i < territoryTrails.length; i++) {
-    const t = territoryTrails[i];
-    if (t?.team === team) {
-      parts.push(`${Math.round(t.row)},${Math.round(t.col)}`);
-    }
-  }
-  return parts.join('|');
-}
-
-function getTerritoryData(territory, territoryTrails, team) {
+function getTerritoryData(territory, team) {
   const cache = cachedTerritory[team];
   const rawSig = getTerritorySignature(territory);
-  const trailsSig = getTrailsSignature(territoryTrails, team);
 
-  if (cache.rawSig === rawSig && cache.trailsSig === trailsSig) {
+  if (cache.rawSig === rawSig) {
     return cache;
   }
 
-  const cells = extractTerritoryCells(territory, territoryTrails, team);
+  const cells = extractTerritoryCells(territory);
   const set = new Set(cells.map(c => c.key));
   cache.raw = territory;
   cache.rawSig = rawSig;
-  cache.trails = territoryTrails;
-  cache.trailsSig = trailsSig;
   cache.cells = cells;
   cache.set = set;
   return cache;
 }
 
 // SECTION: EXTRACT TERRITORY CELLS
-function extractTerritoryCells(territory, territoryTrails, team) {
+function extractTerritoryCells(territory) {
   const result = [];
   const visited = new Set();
 
@@ -111,22 +96,6 @@ function extractTerritoryCells(territory, territoryTrails, team) {
     }
   }
 
-  if (Array.isArray(territoryTrails)) {
-    for (const t of territoryTrails) {
-      if (t.team === team) {
-        const r = Math.round(t.row);
-        const c = Math.round(t.col);
-        if (r >= 0 && r < 10 && c >= 0 && c < 10) {
-          const key = `${r},${c}`;
-          if (!visited.has(key)) {
-            visited.add(key);
-            result.push({ r, c, key });
-          }
-        }
-      }
-    }
-  }
-
   return result;
 }
 
@@ -135,8 +104,8 @@ export function drawParticles(ctx, gameState, dt = 16.67) {
   if (!gameState || !ctx) return;
   const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
 
-  const { cells: snowCells, set: snowSet } = getTerritoryData(gameState.snowTerritory, gameState.territoryTrails, 'snow');
-  const { cells: ashCells, set: ashSet } = getTerritoryData(gameState.ashTerritory, gameState.territoryTrails, 'ash');
+  const { cells: snowCells, set: snowSet } = getTerritoryData(gameState.snowTerritory, 'snow');
+  const { cells: ashCells, set: ashSet } = getTerritoryData(gameState.ashTerritory, 'ash');
 
   const targetSnowCount = snowCells.length > 0 ? Math.min(Math.max(snowCells.length * 3, 8), 50) : 0;
   const targetAshCount = ashCells.length > 0 ? Math.min(Math.max(ashCells.length * 3, 8), 50) : 0;
