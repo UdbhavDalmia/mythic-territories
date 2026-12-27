@@ -92,10 +92,22 @@ export function cloneStateForSimulation(gameState, { cloneAll = true } = {}) {
 
   if (!cloneAll) return base;
 
-  const pieceMap = new Map();
-  for (let i = 0; i < pLen; i++) {
-    const p = pieces[i];
-    if (p) pieceMap.set(p.id, p);
+  const needsPieceMap =
+    (gameState.unstableGrounds?.length > 0) ||
+    (gameState.temporaryBoosts?.length > 0) ||
+    (gameState.debuffs?.length > 0) ||
+    (gameState.markedPieces?.length > 0) ||
+    (gameState.shields?.length > 0) ||
+    gameState.selectedPiece != null ||
+    gameState.abilityContext?.piece != null;
+
+  let pieceMap = null;
+  if (needsPieceMap) {
+    pieceMap = new Map();
+    for (let i = 0; i < pLen; i++) {
+      const p = pieces[i];
+      if (p) pieceMap.set(p.id, p);
+    }
   }
 
   base.snowTerritory = gameState.snowTerritory ? new Set(gameState.snowTerritory) : new Set();
@@ -122,7 +134,7 @@ export function cloneStateForSimulation(gameState, { cloneAll = true } = {}) {
   base.pendingCaptures = cloneObjArr(gameState.pendingCaptures);
   base.wallPoints = cloneObjArr(gameState.wallPoints);
   base.elementalCores = cloneObjArr(gameState.elementalCores);
-  base.territoryTrails = gameState.territoryTrails && gameState.territoryTrails.length > 0 ? gameState.territoryTrails.slice() : [];
+  base.territoryTrails = (!gameState.searchMode && gameState.territoryTrails && gameState.territoryTrails.length > 0) ? gameState.territoryTrails.slice() : [];
   base.territoryCaptureTurn = gameState.territoryCaptureTurn ? { ...gameState.territoryCaptureTurn } : {};
   base.ascensionHolders = gameState.ascensionHolders ? { ...gameState.ascensionHolders } : {};
   base.pendingAscension = gameState.pendingAscension ? { ...gameState.pendingAscension } : null;
@@ -148,26 +160,26 @@ export function cloneStateForSimulation(gameState, { cloneAll = true } = {}) {
       }
     };
   }
-  base.unstableGrounds = gameState.unstableGrounds ? gameState.unstableGrounds.map(g => {
+  base.unstableGrounds = gameState.unstableGrounds?.length > 0 ? gameState.unstableGrounds.map(g => {
     const creatorId = (typeof g.creator === 'object' && g.creator !== null) ? g.creator.id : g.creator;
     return {
       ...g,
       creator: (creatorId !== null && creatorId !== undefined && pieceMap.has(creatorId)) ? pieceMap.get(creatorId) : g.creator
     };
   }) : [];
-  base.temporaryBoosts = gameState.temporaryBoosts ? gameState.temporaryBoosts.map(b => ({
+  base.temporaryBoosts = gameState.temporaryBoosts?.length > 0 ? gameState.temporaryBoosts.map(b => ({
     ...b,
     piece: b.pieceId !== null && b.pieceId !== undefined ? pieceMap.get(b.pieceId) : b.piece
   })) : [];
-  base.debuffs = gameState.debuffs ? gameState.debuffs.map(d => ({
+  base.debuffs = gameState.debuffs?.length > 0 ? gameState.debuffs.map(d => ({
     ...d,
     piece: d.pieceId !== null && d.pieceId !== undefined ? pieceMap.get(d.pieceId) : d.piece
   })) : [];
-  base.markedPieces = gameState.markedPieces ? gameState.markedPieces.map(m => ({
+  base.markedPieces = gameState.markedPieces?.length > 0 ? gameState.markedPieces.map(m => ({
     ...m,
     target: m.targetId !== null && m.targetId !== undefined ? pieceMap.get(m.targetId) : m.target
   })) : [];
-  base.shields = gameState.shields ? gameState.shields.map(s => ({
+  base.shields = gameState.shields?.length > 0 ? gameState.shields.map(s => ({
     ...s,
     piece: s.pieceId !== null && s.pieceId !== undefined ? pieceMap.get(s.pieceId) : s.piece
   })) : [];

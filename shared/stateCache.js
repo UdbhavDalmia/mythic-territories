@@ -163,12 +163,39 @@ export function getStateCache(gs) {
   return cache;
 }
 
+export const SHARED_MOVE_CACHE_MAX = 4096;
+
+let activeSharedMoveCache = null;
+
+export function setActiveSharedMoveCache(cache) {
+  const prev = activeSharedMoveCache;
+  activeSharedMoveCache = cache || null;
+  return prev;
+}
+
+export function getActiveSharedMoveCache() {
+  return activeSharedMoveCache;
+}
+
+export function sharedMoveCacheSet(cache, key, moves) {
+  if (!cache) return;
+  if (cache.size >= SHARED_MOVE_CACHE_MAX) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, moves);
+}
+
 // Give simulation children a private Map seeded with immutable parent entries.
 // getValidMoves always returns a copy of cached.moves, so entries can be shared.
 export function inheritMoveCache(source, target) {
   const sourceCache = getStateCache(source);
-  if (!sourceCache?.moveCache.size) return;
+  if (!sourceCache || (!sourceCache.sharedMoveCache && !sourceCache.moveCache.size)) return;
   const targetCache = getStateCache(target);
+  if (sourceCache.sharedMoveCache) {
+    targetCache.sharedMoveCache = sourceCache.sharedMoveCache;
+  }
+  if (!sourceCache.moveCache.size) return;
   targetCache.globalMoveSig = sourceCache.globalMoveSig;
   targetCache.moveCache = new Map(sourceCache.moveCache);
 }

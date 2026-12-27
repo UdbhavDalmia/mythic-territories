@@ -18,7 +18,7 @@ import * as Logic from '../logic.js';
 import { getValidMoves } from '../utils.js';
 import { applyGameAction } from '../actions.js';
 import { cloneStateForSimulation } from '../stateClone.js';
-import { markVoronoiDirty, clearVoronoiDirty, bumpBoardVersion, invalidateStatCache, isVoronoiDirty } from '../stateCache.js';
+import { markVoronoiDirty, clearVoronoiDirty, bumpBoardVersion, invalidateStatCache, isVoronoiDirty, getStateCache } from '../stateCache.js';
 import { alive, isLeader, isRooted, isStuck, pointToSegDist, segsIntersect, positionalKey } from './helpers.js';
 
 const ASCENSION_CHOICES = ['PathA', 'PathB'];
@@ -452,4 +452,161 @@ export function applyAction(gs, action) {
     const applied = boardSignature(gs) !== beforeSig;
     return { ...res, applied };
   });
+}
+
+function hasAny(arr) {
+  return Array.isArray(arr) && arr.length > 0;
+}
+
+/**
+ * Cheap guard checking whether `action` is a plain non-attacking MOVE on a board
+ * free of turn-start/terrain expiry arrays that could mutate complex structures.
+ */
+export function canFastPlainMove(gs, action) {
+  if (!gs || !action || action.type !== 'MOVE') return false;
+  if (gs.pendingAscension || gs.pendingHitAndRun || gs.gameOver) return false;
+  if (hasAny(gs.unstableGrounds) || hasAny(gs.specialTerrains) || hasAny(gs.glacialWalls) ||
+      hasAny(gs.voidSquares) || hasAny(gs.voidScarSquares) || hasAny(gs.temporaryBoosts) ||
+      hasAny(gs.debuffs) || hasAny(gs.markedPieces) || hasAny(gs.shields) ||
+      hasAny(gs.fateLinks) || hasAny(gs.moltenTethers) || hasAny(gs.TheReapersTolls) ||
+      hasAny(gs.reignOfFires) || hasAny(gs.frostfallBlessings) || hasAny(gs.glacialFractureZones) ||
+      hasAny(gs.blizzardStorms) || hasAny(gs.spikeRains) || hasAny(gs.deathMeteors) ||
+      hasAny(gs.counterStances) || hasAny(gs.pendingCaptures) || hasAny(gs.shatterstrikeSteals) ||
+      hasAny(gs.elementalCores)) {
+    return false;
+  }
+  const data = action.data;
+  if (!data || data.isHighway) return false;
+  const pieces = gs.pieces;
+  if (!pieces) return false;
+  let mover = null;
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    if (!p || !alive(p)) continue;
+    if (p.id === data.pieceId) mover = p;
+    else if (Math.hypot(p.col - data.c, p.row - data.r) < 0.7) return false;
+  }
+  if (!mover || mover.rootedFor || mover.stuck || mover.isTrapped) return false;
+  if (!Number.isInteger(data.r) || !Number.isInteger(data.c)) return false;
+  if (data.r === 4 && (data.c === 4 || data.c === 5) || data.r === 5 && (data.c === 4 || data.c === 5)) return false;
+  return true;
+}
+
+/**
+ * Applies a plain MOVE in place and returns a minimal undo snapshot for `unmakePlainMove`.
+ * Caller must verify `canFastPlainMove(gs, action)` first.
+ */
+export function makePlainMove(gs, action) {
+  const data = action.data;
+  const pieces = gs.pieces;
+  let piece = null;
+  const prevCooldowns = new Array(pieces.length);
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    if (!p) continue;
+    if (p.id === data.pieceId) piece = p;
+    prevCooldowns[i] = [
+      p.ability ? p.ability.cooldown : undefined,
+      p.secondaryAbilityCooldown,
+      p.turnsSinceAttack,
+      p.coiledCharges,
+      p.rootedFor,
+      p.stuck,
+      p.heat,
+      p.hasMoved
+    ];
+  }
+  const cache = getStateCache(gs);
+
+  const undo = {
+    piece,
+    prevRow: piece.row,
+    prevCol: piece.col,
+    prevCooldowns,
+    prevTurn: gs.currentTurn,
+    prevTurnCount: gs.turnCount,
+    prevMovesLeft: gs.movesLeft,
+    prevGameOver: gs.gameOver,
+    prevWinner: gs.winner,
+    prevShrineCharge: gs.shrineChargeLevel,
+    prevShrineOverloaded: gs.shrineIsOverloaded,
+    prevLastMovedId: gs.lastMovedPieceId,
+    prevBoardMap: gs.boardMap,
+    prevSnowTerritory: gs.snowTerritory ? new Set(gs.snowTerritory) : null,
+    prevAshTerritory: gs.ashTerritory ? new Set(gs.ashTerritory) : null,
+    prevTerritoryCaptureTurn: gs.territoryCaptureTurn ? { ...gs.territoryCaptureTurn } : null,
+    prevRev: gs._rev,
+    prevVoronoiKey: gs._voronoiKey,
+    prevPiecesKey: gs._piecesKey,
+    prevBoardVersion: cache ? cache.boardVersion : 0,
+    prevVoronoiDirty: cache ? cache.voronoiDirty : false,
+    prevVoronoiData: gs.voronoiData,
+    prevEventsLen: gs.events ? gs.events.length : 0,
+    prevTrailsLen: gs.territoryTrails ? gs.territoryTrails.length : 0,
+    prevPendingAscension: gs.pendingAscension,
+    prevPendingHitAndRun: gs.pendingHitAndRun,
+    prevPieceMoves: gs.pieceMoves
+  };
+
+  bumpBoardVersion(gs);
+  invalidateStatCache(gs);
+  const res = applyAction(gs, action);
+  invalidateStatCache(gs);
+  if (cache) {
+    cache.spatialSig = '';
+    cache.voronoiDirty = true;
+  }
+  undo.applied = res.applied;
+  undo.res = res;
+  return undo;
+}
+
+export function unmakePlainMove(gs, undo) {
+  if (!undo) return;
+  const pieces = gs.pieces;
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    const snap = undo.prevCooldowns[i];
+    if (!p || !snap) continue;
+    if (p.ability && snap[0] !== undefined) p.ability.cooldown = snap[0];
+    p.secondaryAbilityCooldown = snap[1];
+    p.turnsSinceAttack = snap[2];
+    p.coiledCharges = snap[3];
+    p.rootedFor = snap[4];
+    p.stuck = snap[5];
+    p.heat = snap[6];
+    p.hasMoved = snap[7];
+  }
+  undo.piece.row = undo.prevRow;
+  undo.piece.col = undo.prevCol;
+  gs.currentTurn = undo.prevTurn;
+  gs.turnCount = undo.prevTurnCount;
+  gs.movesLeft = undo.prevMovesLeft;
+  gs.gameOver = undo.prevGameOver;
+  gs.winner = undo.prevWinner;
+  gs.shrineChargeLevel = undo.prevShrineCharge;
+  gs.shrineIsOverloaded = undo.prevShrineOverloaded;
+  gs.lastMovedPieceId = undo.prevLastMovedId;
+  gs.boardMap = undo.prevBoardMap;
+  gs.pendingAscension = undo.prevPendingAscension;
+  gs.pendingHitAndRun = undo.prevPendingHitAndRun;
+  gs.pieceMoves = undo.prevPieceMoves;
+
+  if (undo.prevSnowTerritory) gs.snowTerritory = undo.prevSnowTerritory;
+  if (undo.prevAshTerritory) gs.ashTerritory = undo.prevAshTerritory;
+  if (undo.prevTerritoryCaptureTurn) gs.territoryCaptureTurn = undo.prevTerritoryCaptureTurn;
+  if (gs.events && gs.events.length > undo.prevEventsLen) gs.events.length = undo.prevEventsLen;
+  if (gs.territoryTrails && gs.territoryTrails.length > undo.prevTrailsLen) gs.territoryTrails.length = undo.prevTrailsLen;
+
+  gs._rev = undo.prevRev;
+  gs._voronoiKey = undo.prevVoronoiKey;
+  gs._piecesKey = undo.prevPiecesKey;
+  gs.voronoiData = undo.prevVoronoiData;
+  const cache = getStateCache(gs);
+  if (cache) {
+    cache.boardVersion = undo.prevBoardVersion;
+    cache.voronoiDirty = undo.prevVoronoiDirty;
+    cache.spatialSig = '';
+    cache.statSig = '';
+  }
 }

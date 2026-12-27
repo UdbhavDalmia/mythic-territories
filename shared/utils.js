@@ -2,7 +2,7 @@
 import * as C from "./constants.js";
 import { UNIT_REGISTRY, isUnitInvulnerable, getUnitDynamicStats } from "./units/registry.js";
 import { applyShieldAbsorption, applyAbilityDamage, registerStatHelpers } from "./combatHelpers.js";
-import { ensureSpatialGrid, invalidateStatCache, markVoronoiDirty } from "./stateCache.js";
+import { ensureSpatialGrid, invalidateStatCache, markVoronoiDirty, getActiveSharedMoveCache, sharedMoveCacheSet } from "./stateCache.js";
 
 export { applyShieldAbsorption, applyAbilityDamage };
 
@@ -950,21 +950,7 @@ export function getValidMoves(piece, gameState, options = {}) {
       spatial.globalMoveSig = globalMoveSig;
       spatial.moveCache.clear();
     }
-    let localFractional = false;
-    if (spatial.hasFractionalPiece) {
-      const fps = spatial.fractionalPieces;
-      if (fps) {
-        for (let i = 0; i < fps.length; i++) {
-          const fp = fps[i];
-          if (fp && fp.row >= minBoxR - 1 && fp.row <= maxBoxR + 1 && fp.col >= minBoxC - 1 && fp.col <= maxBoxC + 1) {
-            localFractional = true;
-            break;
-          }
-        }
-      } else {
-        localFractional = true;
-      }
-    }
+    const localFractional = Boolean(spatial.hasFractionalPiece && !spatial.fractionalPieces);
     if (!bypassMoveCache && localFractional) {
       moveCacheStats.misses++;
       moveCacheStats.reasonFractional++;
@@ -983,6 +969,16 @@ export function getValidMoves(piece, gameState, options = {}) {
             h = (h * 31 + idx * 17 + (op.id | 0) + (op.team === 'ash' ? 1024 : 2048) + Math.round((op.currentHp ?? 0) * 10) * 7 + (op.def ?? 0) * 13 + opInv * 29) | 0;
           }
           if (b) h = (h * 31 + b + (idx << 3)) | 0;
+        }
+      }
+      if (spatial.hasFractionalPiece && spatial.fractionalPieces) {
+        const fps = spatial.fractionalPieces;
+        for (let i = 0; i < fps.length; i++) {
+          const fp = fps[i];
+          if (fp && fp.row >= minBoxR - 1 && fp.row <= maxBoxR + 1 && fp.col >= minBoxC - 1 && fp.col <= maxBoxC + 1) {
+            const fpInv = (fp.hasHelpFromAboveActive ? 1 : 0) | (fp.hasDeathMeteorInvincibility ? 2 : 0) | (fp.isCounterStance ? 4 : 0) | (fp.isVeteran ? 8 : 0);
+            h = (h * 31 + (fp.id | 0) + Math.round(fp.row * 1000) * 17 + Math.round(fp.col * 1000) * 23 + (fp.team === 'ash' ? 1 : 2) * 1024 + fpInv * 29) | 0;
+          }
         }
       }
       if (isIcyHighways) {
@@ -1023,6 +1019,16 @@ export function getValidMoves(piece, gameState, options = {}) {
         if (cached && cached.key === moveCacheKey) {
           moveCacheStats.hits++;
           return cached.moves.slice();
+        }
+        const sharedCache = spatial.sharedMoveCache || getActiveSharedMoveCache();
+        if (sharedCache) {
+          const sharedKey = `${globalMoveSig}|${piece.id}|${moveCacheKey}`;
+          const sharedMoves = sharedCache.get(sharedKey);
+          if (sharedMoves) {
+            moveCacheStats.hits++;
+            spatial.moveCache.set(piece.id, { key: moveCacheKey, posKey, flagsKey, moves: sharedMoves });
+            return sharedMoves.slice();
+          }
         }
         moveCacheStats.misses++;
         if (!cached) moveCacheStats.reasonNoEntry++;
@@ -1066,7 +1072,11 @@ export function getValidMoves(piece, gameState, options = {}) {
         if (los.hasLos) stepMoves.push({ row: r, col: c, isHitAndRunReposition: true });
       }
     }
-    if (spatial && !bypassMoveCache) spatial.moveCache.set(piece.id, { key: moveCacheKey, posKey, flagsKey, moves: stepMoves });
+    if (spatial && !bypassMoveCache) {
+      spatial.moveCache.set(piece.id, { key: moveCacheKey, posKey, flagsKey, moves: stepMoves });
+      const sharedCache = spatial.sharedMoveCache || getActiveSharedMoveCache();
+      if (sharedCache) sharedMoveCacheSet(sharedCache, `${globalMoveSig}|${piece.id}|${moveCacheKey}`, stepMoves);
+    }
     return stepMoves.slice();
   }
 
@@ -1457,6 +1467,8 @@ export function getValidMoves(piece, gameState, options = {}) {
 
   if (spatial && !bypassMoveCache) {
     spatial.moveCache.set(piece.id, { key: moveCacheKey, posKey, flagsKey, moves });
+    const sharedCache = spatial.sharedMoveCache || getActiveSharedMoveCache();
+    if (sharedCache) sharedMoveCacheSet(sharedCache, `${globalMoveSig}|${piece.id}|${moveCacheKey}`, moves);
   }
   return moves.slice();
 }

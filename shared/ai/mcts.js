@@ -8,10 +8,12 @@
  *   search(gs, opts) -> { action, stats: { iterations, nodes, depthAvg, rootValue, top } }
  */
 
-import { cloneForSearch, legalActions, applyAction, isTerminal } from './engine.js';
+import { cloneForSearch, legalActions, applyAction, isTerminal, canFastPlainMove, makePlainMove, unmakePlainMove } from './engine.js';
 import { candidates, actionSig } from './candidates.js';
 import { evaluate } from './evaluate.js';
 import { fullStateKey, nowMs, alive as alivePiece, isLeader as isLeaderPiece } from './helpers.js';
+import { setActiveSharedMoveCache } from '../stateCache.js';
+import { runTacticalSearch } from './tacticalSearch.js';
 
 export const boardSig = fullStateKey;
 
@@ -116,6 +118,28 @@ function enemyHasWinInOne(gs, rootSide, deadlineMs = Infinity) {
   return false;
 }
 
+function computeIsTactical(state, action) {
+  if (action && (action.type === 'ABILITY' || action.type === 'ATTACK' || action.isAttack || action.captures)) {
+    return true;
+  }
+  const pieces = state?.pieces;
+  if (pieces) {
+    for (let i = 0; i < pieces.length; i++) {
+      const p = pieces[i];
+      if (!alivePiece(p) || !isLeaderPiece(p)) continue;
+      const maxHp = typeof p.maxHp === 'number' && p.maxHp > 0 ? p.maxHp : (typeof p.hp === 'number' && p.hp > 0 ? p.hp : 0);
+      if (maxHp > 0 && p.currentHp <= maxHp * 0.5) return true;
+    }
+  }
+  return false;
+}
+
+function isTacticalNode(node) {
+  if (node.isTactical) return true;
+  if (node.visits > 0 && Math.abs(node.valueSum / node.visits) > 0.35) return true;
+  return false;
+}
+
 function createNode(state, action, prior, parent, profile) {
   const term = isTerminal(state);
   return {
@@ -131,7 +155,8 @@ function createNode(state, action, prior, parent, profile) {
     ranked: null,
     expandedCount: 0,
     terminal: term.over ? term : null,
-    profile
+    profile,
+    isTactical: computeIsTactical(state, action)
   };
 }
 
@@ -178,7 +203,36 @@ function tryReuseSubtree(prevTree, targetSig, rootSide, profile) {
   return null;
 }
 
-function ensureRanked(node, contextPriors) {
+const MAX_TT_ENTRIES = 16384;
+
+function ttGet(tt, sig) {
+  return tt ? tt.map.get(sig) : undefined;
+}
+
+function ttUpdate(tt, node, leafSide, leafValue) {
+  if (!tt) return;
+  let entry = tt.map.get(node.sig);
+  if (!entry) {
+    if (tt.map.size >= MAX_TT_ENTRIES) {
+      const oldest = tt.map.keys().next().value;
+      if (oldest !== undefined) tt.map.delete(oldest);
+    }
+    entry = { visits: 0, valueSum: 0, side: node.side, bestActionSig: null };
+    tt.map.set(node.sig, entry);
+  }
+  entry.visits += 1;
+  entry.valueSum += entry.side === leafSide ? leafValue : -leafValue;
+  const chs = node.children;
+  if (chs.length > 0) {
+    let best = chs[0];
+    for (let i = 1; i < chs.length; i++) {
+      if (chs[i].visits > best.visits) best = chs[i];
+    }
+    if (best && best.action) entry.bestActionSig = actionSig(best.action);
+  }
+}
+
+function ensureRanked(node, contextPriors, depth = 0, selective = false, tt = null) {
   if (node.ranked !== null) return node.ranked;
   const state = ensureNodeState(node);
   if (!state) {
@@ -190,28 +244,72 @@ function ensureRanked(node, contextPriors) {
     node.ranked = [];
     return node.ranked;
   }
+  let maxCap = 16;
+  let minCap = 8;
+  if (selective && depth >= 2) {
+    if (isTacticalNode(node)) {
+      maxCap = 12;
+      minCap = 6;
+    } else {
+      maxCap = 8;
+      minCap = 4;
+    }
+  }
   const scored = candidates(state, rawActs, {
-    maxKeep: Math.min(rawActs.length, 16), minKeep: Math.min(rawActs.length, 8), contextPriors
+    maxKeep: Math.min(rawActs.length, maxCap), minKeep: Math.min(rawActs.length, minCap), contextPriors
   });
-  node.ranked = normalizePriors(scored);
+  const ranked = normalizePriors(scored);
+  const ttEntry = ttGet(tt, node.sig);
+  if (ttEntry && ttEntry.bestActionSig && ranked.length > 1) {
+    for (let i = 1; i < ranked.length; i++) {
+      if (actionSig(ranked[i].action) === ttEntry.bestActionSig) {
+        const [item] = ranked.splice(i, 1);
+        ranked.unshift(item);
+        tt.promoteHits++;
+        break;
+      }
+    }
+  }
+  node.ranked = ranked;
   return node.ranked;
 }
 
-function targetChildrenCount(node, w0, k, alpha, contextPriors) {
-  const ranked = ensureRanked(node, contextPriors);
+function targetChildrenCount(node, w0, k, alpha, contextPriors, depth = 0, selective = false, tt = null) {
+  const ranked = ensureRanked(node, contextPriors, depth, selective, tt);
   if (ranked.length === 0) return 0;
-  const limit = Math.max(w0, Math.floor(w0 + k * Math.pow(node.visits, alpha)));
+  let effW0 = w0;
+  let effK = k;
+  const effAlpha = alpha;
+  if (selective && depth > 0) {
+    if (isTacticalNode(node)) {
+      if (depth <= 2) effW0 = w0 + 1;
+    } else if (depth >= 2) {
+      effW0 = Math.max(2, w0 - 1);
+      effK = k * 0.7;
+    }
+  }
+  const limit = Math.max(effW0, Math.floor(effW0 + effK * Math.pow(node.visits, effAlpha)));
   return Math.min(ranked.length, limit);
 }
 
-function selectChild(node, cPuct, penaltyFn = null) {
+function selectChild(node, cPuct, penaltyFn = null, tt = null) {
   const children = node.children;
   let best = children[0];
   let bestScore = -Infinity;
   const sqrtN = Math.sqrt(Math.max(1, node.visits));
   for (let i = 0; i < children.length; i++) {
     const ch = children[i];
-    const qRaw = ch.visits > 0 ? ch.valueSum / ch.visits : 0;
+    let qRaw = ch.visits > 0 ? ch.valueSum / ch.visits : 0;
+    if (tt && ch.visits < 4) {
+      const entry = tt.map.get(ch.sig);
+      if (entry && entry.visits > ch.visits) {
+        tt.hits++;
+        const ttQ = (entry.side === ch.side ? entry.valueSum : -entry.valueSum) / entry.visits;
+        qRaw = (ch.valueSum + ttQ) / (ch.visits + 1);
+      } else {
+        tt.misses++;
+      }
+    }
     const q = (ch.side === node.side ? qRaw : -qRaw) - (penaltyFn ? penaltyFn(ch) : 0);
     const u = cPuct * ch.prior * sqrtN / (1 + ch.visits);
     const score = q + u;
@@ -254,13 +352,53 @@ function promoteCandidate(node, ranked, depth, ordering) {
   }
 }
 
-function expandOne(node, profile, depth, contextPriors, ordering) {
-  const ranked = ensureRanked(node, contextPriors);
+function expandOne(node, profile, depth, contextPriors, ordering, selective = false, tt = null, fastLeafEval = null) {
+  const ranked = ensureRanked(node, contextPriors, depth, selective, tt);
   if (node.expandedCount >= ranked.length) return null;
   const parentState = ensureNodeState(node);
   if (!parentState) return null;
   if (ordering) promoteCandidate(node, ranked, depth, ordering);
   const item = ranked[node.expandedCount++];
+  if (fastLeafEval && depth >= 1 && canFastPlainMove(parentState, item.action)) {
+    const undo = makePlainMove(parentState, item.action);
+    const res = undo.res;
+    if (!res || res.corrupt || (!res.applied && !res.turnEnded && !res.ascensionPending && !res.gameOver)) {
+      unmakePlainMove(parentState, undo);
+      return null;
+    }
+    const sig = boardSig(parentState);
+    const side = parentState.currentTurn;
+    const term = isTerminal(parentState);
+    let leafVal;
+    if (term.over) {
+      leafVal = terminalValue(term, side);
+    } else if (fastLeafEval.cache.has(sig)) {
+      leafVal = fastLeafEval.cache.get(sig);
+    } else {
+      leafVal = evaluate(parentState, side, profile);
+      fastLeafEval.cache.set(sig, leafVal);
+    }
+    unmakePlainMove(parentState, undo);
+    const child = {
+      state: null,
+      sig,
+      side,
+      action: item.action,
+      prior: item.prior,
+      parent: node,
+      visits: 0,
+      valueSum: 0,
+      children: [],
+      ranked: null,
+      expandedCount: 0,
+      terminal: term.over ? term : null,
+      profile,
+      isTactical: computeIsTactical(null, item.action),
+      _fastLeafVal: leafVal
+    };
+    node.children.push(child);
+    return child;
+  }
   const nextState = cloneForSearch(parentState);
   try {
     const res = applyAction(nextState, item.action);
@@ -286,16 +424,21 @@ function recordOrderingResult(parent, child, depth, value, ordering) {
   if (won) ordering.killers.set(depth + ':' + parent.side, key);
 }
 
-function backpropagate(node, leafSide, leafValue) {
+function backpropagate(node, leafSide, leafValue, tt = null) {
   let curr = node;
   while (curr !== null) {
     curr.visits += 1;
     curr.valueSum += curr.side === leafSide ? leafValue : -leafValue;
+    ttUpdate(tt, curr, leafSide, leafValue);
     curr = curr.parent;
   }
 }
 
 export function search(gs, opts = {}) {
+  const sharedMoveCache = new Map();
+  const prevSharedMoveCache = setActiveSharedMoveCache(sharedMoveCache);
+  const tt = opts.useTT !== false ? { map: new Map(), hits: 0, misses: 0, promoteHits: 0 } : null;
+  try {
   const t0 = nowMs();
   const rootState = cloneForSearch(gs);
   const rootSide = opts.team || rootState.currentTurn || 'snow';
@@ -311,6 +454,10 @@ export function search(gs, opts = {}) {
   const rolloutFn = typeof opts.rollout === 'function' ? opts.rollout : null;
   const contextPriors = opts.contextPriors === true;
   const moveOrdering = opts.moveOrdering === true;
+  const selectiveWidening = opts.selectiveWidening !== false;
+  const selectivePuct = opts.selectivePuct === true;
+  const fastLeafMove = opts.fastLeafMove !== false;
+  const useTacticalSearch = opts.useTacticalSearch !== false;
   const ordering = moveOrdering ? { history: new Map(), killers: new Map(), promotions: 0 } : null;
 
   const rootTerm = isTerminal(rootState);
@@ -386,6 +533,38 @@ export function search(gs, opts = {}) {
     }
     if (safe.length > 0) {
       rootCandidatesInput = safe;
+    }
+  }
+
+  // Shortcut 3: bounded hybrid tactical search (2-6 ply forcing alpha-beta, opt-in)
+  let tacticalStats = { tacticalMs: 0, tacticalDepth: 0, tacticalNodes: 0, forcedWinFound: false, blundersPruned: 0 };
+  if (useTacticalSearch && rootCandidatesInput.length > 1) {
+    const tac = runTacticalSearch(rootState, { timeMs, team: rootSide, profile });
+    tacticalStats = tac.stats;
+    if (tac.forcedWin && legalSigs.has(actionSig(tac.forcedWin.action))) {
+      return {
+        action: tac.forcedWin.action,
+        stats: {
+          iterations: 1,
+          nodes: 1 + tac.stats.tacticalNodes,
+          depthAvg: tac.forcedWin.depth,
+          rootValue: 1,
+          ttHits: 0,
+          ttMisses: 0,
+          ttPromoteHits: 0,
+          ...tac.stats,
+          top: [{ action: tac.forcedWin.action, visits: 1, value: 1 }]
+        }
+      };
+    }
+    if (opts.tacticalPruneBlunders === true && tac.blunders.size > 0) {
+      const nonBlunders = rootCandidatesInput.filter((a) => !tac.blunders.has(actionSig(a)));
+      if (nonBlunders.length > 0) {
+        tacticalStats.blundersPruned = rootCandidatesInput.length - nonBlunders.length;
+        rootCandidatesInput = nonBlunders;
+      } else if (tac.bestSurvival && legalSigs.has(actionSig(tac.bestSurvival))) {
+        rootCandidatesInput = [tac.bestSurvival];
+      }
     }
   }
 
@@ -466,19 +645,21 @@ export function search(gs, opts = {}) {
 
     // Selection
     while (!node.terminal) {
-      const target = targetChildrenCount(node, w0, widenK, widenAlpha, contextPriors);
+      const target = targetChildrenCount(node, w0, widenK, widenAlpha, contextPriors, depth, selectiveWidening, tt);
       if (node.children.length < target && node.expandedCount < node.ranked.length) {
         break;
       }
       if (node.children.length === 0) break;
-      node = selectChild(node, cPuct, node === root ? rootSelectPenalty : null);
+      const effCPuct = (selectivePuct && depth >= 2 && !isTacticalNode(node)) ? cPuct * 0.85 : cPuct;
+      node = selectChild(node, effCPuct, node === root ? rootSelectPenalty : null, tt);
       depth++;
     }
 
     // Expansion + Evaluation
     let leaf = node;
+    const fastLeafEval = (fastLeafMove && leafMode === 'static' && evalCache) ? { cache: evalCache } : null;
     if (!node.terminal && node.expandedCount < node.ranked.length) {
-      const child = expandOne(node, profile, depth, contextPriors, ordering);
+      const child = expandOne(node, profile, depth, contextPriors, ordering, selectiveWidening, tt, fastLeafEval);
       if (child) {
         nodes++;
         depth++;
@@ -487,7 +668,10 @@ export function search(gs, opts = {}) {
     }
 
     let leafVal;
-    if (leaf.terminal) {
+    if (typeof leaf._fastLeafVal === 'number') {
+      leafVal = leaf._fastLeafVal;
+      leaf._fastLeafVal = undefined;
+    } else if (leaf.terminal) {
       leafVal = terminalValue(leaf.terminal, leaf.side);
     } else if (leafMode === 'rollout' && rolloutFn) {
       const leafState = ensureNodeState(leaf);
@@ -510,7 +694,7 @@ export function search(gs, opts = {}) {
     }
 
     if (ordering && leaf !== node) recordOrderingResult(node, leaf, depth - 1, leafVal, ordering);
-    backpropagate(leaf, leaf.side, leafVal);
+    backpropagate(leaf, leaf.side, leafVal, tt);
     iterations++;
     depthSum += depth;
   }
@@ -569,7 +753,16 @@ export function search(gs, opts = {}) {
       rootValue,
       reused: Boolean(reused),
       reusedVisits: reused ? reused.visits : 0,
+      ttHits: tt?.hits ?? 0,
+      ttMisses: tt?.misses ?? 0,
+      ttPromoteHits: tt?.promoteHits ?? 0,
+      ...tacticalStats,
       top
     }
   };
+  } finally {
+    if (tt) tt.map.clear();
+    sharedMoveCache.clear();
+    setActiveSharedMoveCache(prevSharedMoveCache);
+  }
 }
