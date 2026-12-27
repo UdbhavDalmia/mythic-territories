@@ -303,6 +303,7 @@ export default function Game({ navigateTo }) {
   const timerIntervalRef = useRef(null);
   const processAnimationEventsRef = useRef(null);
   const handleExitToLobbyRef = useRef(null);
+  const checkAITurnRef = useRef(null);
 
   const params = new URLSearchParams(window.location.search);
   const roomId = params.get('room');
@@ -434,15 +435,18 @@ export default function Game({ navigateTo }) {
       const initialSide = teamParam === 'ash' || teamParam === 'snow' ? teamParam : aiSetup.side;
       const initialLevel = levelParam && AI_LEVEL_TIME_MS[levelParam] ? levelParam : aiSetup.level;
       const initialPersonality = personalityParam && AI_PERSONALITIES.includes(personalityParam) ? personalityParam : aiSetup.personality;
+      myTeamRef.current = initialSide;
       setMyTeam(initialSide);
       if (teamParam || levelParam || personalityParam) {
         setAiSetup((prev) => {
           const next = { ...prev, side: initialSide, level: initialLevel, personality: initialPersonality };
+          aiSetupRef.current = next;
           saveAiConfig(next);
           return next;
         });
       }
       gs.gameStarted = hasLobbyConfig;
+      gs.currentTurn = 'snow';
     }
 
     gs.playerTeam = params.get('team') || 'snow';
@@ -715,7 +719,7 @@ export default function Game({ navigateTo }) {
     const onKeyDown = (e) => {
       if (e.key !== 'Escape') return;
       const gs = gameStateRef.current || gameState;
-      const myTurnNow = isLocal || gs?.currentTurn === myTeam;
+      const myTurnNow = (isLocal && !vsAI) || gs?.currentTurn === myTeam;
       if (!myTurnNow || gs?.gameOver) return;
       const isTargetingState = [
         'ABILITY_TARGETING',
@@ -941,7 +945,18 @@ export default function Game({ navigateTo }) {
   useEffect(() => {
     processAnimationEventsRef.current = processAnimationEvents;
     handleExitToLobbyRef.current = handleExitToLobby;
+    checkAITurnRef.current = checkAITurn;
   });
+
+  // Automatically start the AI when it is the AI's turn (e.g., player chooses Ash and Snow moves first)
+  useEffect(() => {
+    if (!imagesLoaded || !isLocal || Boolean(roomId) || !vsAI || !gameState?.gameStarted || gameState?.gameOver || showAiSettings) return;
+    if (gameState.currentTurn === myTeam || aiPendingRef.current) return;
+    const t = setTimeout(() => {
+      checkAITurnRef.current?.();
+    }, 250);
+    return () => clearTimeout(t);
+  }, [imagesLoaded, isLocal, roomId, vsAI, gameState?.gameStarted, gameState?.gameOver, gameState?.currentTurn, myTeam, showAiSettings]);
 
   useEffect(() => {
     return () => {
@@ -957,7 +972,9 @@ export default function Game({ navigateTo }) {
   };
 
   const sendAction = (actionType, data) => {
-    if (isCountdownActive(gameStateRef.current)) return;
+    const currentGs = gameStateRef.current;
+    if (isCountdownActive(currentGs)) return;
+    if (vsAI && actionType !== 'TOGGLE_TEST_MODE' && currentGs?.gameStarted && !currentGs?.gameOver && currentGs?.currentTurn !== myTeamRef.current) return;
     if (['ABILITY', 'HANDLE_CLICK'].includes(actionType)) {
       triggerHaptic('ability');
     } else if (['SACRIFICE', 'RELEASE', 'ASCENSION_CHOICE'].includes(actionType)) {
@@ -1048,6 +1065,16 @@ export default function Game({ navigateTo }) {
       nextGs.frostfallBlessings = [];
       nextGs.deathMeteors = [];
       nextGs.blizzardStorms = [];
+      nextGs.glacialWalls = [];
+      nextGs.wallPoints = [];
+      nextGs.unstableGrounds = [];
+      nextGs.snowTerritory = new Set();
+      nextGs.ashTerritory = new Set();
+      nextGs.territoryCaptureTurn = {};
+      delete nextGs._piecesKey;
+      delete nextGs._voronoiKey;
+      delete nextGs.voronoiData;
+      Logic.updateVoronoiState(nextGs);
       renderStateRef.current = Logic.createRenderState();
       Object.assign(nextGs, renderStateRef.current);
       Effects.initParticles(nextGs);
@@ -1070,7 +1097,7 @@ export default function Game({ navigateTo }) {
   const handleBoardClick = (r, c) => {
     if (battleCountdown !== null && battleCountdown > 0) return;
     const currentGs = gameStateRef.current || gameState;
-    const isMyTurn = isLocal || currentGs?.currentTurn === myTeam;
+    const isMyTurn = (isLocal && !vsAI) || currentGs?.currentTurn === myTeam;
     if (!isMyTurn || currentGs?.gameOver) return;
 
     if (currentGs?.pendingHitAndRun) {
@@ -1198,10 +1225,10 @@ export default function Game({ navigateTo }) {
   const handlePieceClick = (piece) => {
     const currentGs = gameStateRef.current || gameState;
     if (isCountdownActive(currentGs)) return;
-    const isMyTurn = isLocal || currentGs?.currentTurn === myTeam;
+    const isMyTurn = (isLocal && !vsAI) || currentGs?.currentTurn === myTeam;
     if (!isMyTurn || currentGs?.gameOver) return;
 
-    const allowedSelectTeam = isLocal ? currentGs.currentTurn : myTeam;
+    const allowedSelectTeam = (isLocal && !vsAI) ? currentGs.currentTurn : myTeam;
     const isAllowedPiece = currentGs?.testMode || piece.team === allowedSelectTeam;
     const isAbilityTargeting = currentGs?.currentState === 'ABILITY_TARGETING';
 
@@ -1319,7 +1346,7 @@ export default function Game({ navigateTo }) {
     );
   }
 
-  const isMyTurn = isLocal || gameState?.currentTurn === myTeam;
+  const isMyTurn = (isLocal && !vsAI) || gameState?.currentTurn === myTeam;
   const turnLabel = gameState?.gameOver
     ? 'GAME OVER'
     : `TURN ${gameState?.turnCount || 1}: ${gameState?.currentTurn === 'ash' ? 'ASH' : 'FROST'}`;

@@ -616,7 +616,17 @@ function scoreAbility(gs, side, action, ctx) {
   score += (killedIds ? killedIds.size : 0) * W.kill;
   if (leaderHit) score += W.leader;
   score += allyProtection * W.damageFrac;
-  score += allyBuffs * 0.55;
+  score += Math.min(1.5, allyBuffs) * 0.25;
+  if (abKey === 'ReignOfFire' && hits === 0) {
+    // Do not waste ReignOfFire purely buffing allies when an enemy is right in melee range.
+    const enemies = ctx.enemies;
+    for (let i = 0; i < enemies.length; i++) {
+      if (dist(cp.row, cp.col, enemies[i].row, enemies[i].col) <= 1.6) {
+        score -= 0.45;
+        break;
+      }
+    }
+  }
   score += enemyDebuffs * 0.15;
   score += newWalls * (model.wallValue ?? 0.2) + newTethers * 0.2 + newGrounds * (model.groundValue ?? 0.2);
   const hasCombatEffect = hits > 0 || allyProtection > 0 || allyBuffs > 0 || enemyDebuffs > 0 || newWalls > 0 || newTethers > 0 || newGrounds > 0;

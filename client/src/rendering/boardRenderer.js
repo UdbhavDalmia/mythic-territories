@@ -1442,6 +1442,48 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
   if (Effects.drawGroundEffectParticles) Effects.drawGroundEffectParticles(currentGs, dt);
   if (Effects.drawProjectiles) Effects.drawProjectiles(currentGs, dt);
   if (Effects.drawSummonWispAnimations) Effects.drawSummonWispAnimations(currentGs, dt);
+  // Render persistent Glacial Wall arcs and ice blocks (DOM cells skip glacialArc)
+  if (Array.isArray(currentGs.glacialWalls) && currentGs.glacialWalls.length > 0) {
+    ctx.save();
+    for (let wi = 0; wi < currentGs.glacialWalls.length; wi++) {
+      const w = currentGs.glacialWalls[wi];
+      if (!w || (w.duration !== undefined && w.duration <= 0)) continue;
+      if (w.type === 'glacialArc' && Array.isArray(w.points) && w.points.length >= 2) {
+        const pts = w.points;
+        const wallAlpha = w.duration !== undefined ? Math.min(1, 0.45 + w.duration * 0.2) : 1;
+        ctx.save();
+        ctx.globalAlpha = wallAlpha;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        const trace = () => {
+          ctx.beginPath();
+          ctx.moveTo((pts[0].col + 0.5) * CS, (pts[0].row + 0.5) * CS);
+          for (let pi = 1; pi < pts.length; pi++) {
+            ctx.lineTo((pts[pi].col + 0.5) * CS, (pts[pi].row + 0.5) * CS);
+          }
+        };
+        // Outer frost halo
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.35)';
+        ctx.lineWidth = CS * 0.36;
+        trace();
+        ctx.stroke();
+        // Main crystalline ice wall
+        ctx.strokeStyle = 'rgba(100, 200, 255, 0.92)';
+        ctx.lineWidth = CS * 0.22;
+        trace();
+        ctx.stroke();
+        // Crisp inner highlight ridge
+        ctx.strokeStyle = 'rgba(240, 252, 255, 0.88)';
+        ctx.lineWidth = Math.max(2, CS * 0.06);
+        trace();
+        ctx.stroke();
+        ctx.restore();
+      } else if (w.type !== 'obsidianPillar' && Effects.drawGlacialWallBlock) {
+        Effects.drawGlacialWallBlock(ctx, w.row, w.col, CS, currentGs, w.duration ?? 3);
+      }
+    }
+    ctx.restore();
+  }
   if (Effects.drawGlacialWallAnimations) Effects.drawGlacialWallAnimations(currentGs, dt);
   if (Effects.drawIceShardsAnimations) Effects.drawIceShardsAnimations(currentGs, dt);
   if (Effects.drawFrostArrowAnimations) Effects.drawFrostArrowAnimations(currentGs, dt);
