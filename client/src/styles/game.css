@@ -800,36 +800,28 @@ body::before {
    border-radius: 12px;
 }
 
-/* Snow panel — icy blue glassmorphism */
+/* Snow panel — open editorial frost HUD */
 .primal-snow {
    --elemental-glow: #5599ee;
-   --elemental-glass: rgba(6, 18, 42, 0.48);
+   --elemental-glass: linear-gradient(180deg, rgba(6, 16, 34, 0.72) 0%, rgba(4, 10, 22, 0.44) 55%, rgba(6, 16, 34, 0.68) 100%);
    --elemental-text: #d8eeff;
    --elemental-header: #aaddff;
-   border-radius: 16px;
-   border: 1.5px solid rgba(80, 160, 255, 0.45);
+   border-radius: 0;
+   border: none;
    background: var(--elemental-glass);
-
-   box-shadow:
-      0 0 0 1px rgba(80, 160, 255, 0.12) inset,
-      0 8px 40px rgba(0, 40, 120, 0.45),
-      0 0 60px rgba(30, 90, 255, 0.08) inset;
+   box-shadow: none;
 }
 
-/* Ash panel — molten fire glassmorphism */
+/* Ash panel — open editorial magma HUD */
 .primal-ash {
    --elemental-glow: #ee5522;
-   --elemental-glass: rgba(42, 10, 4, 0.48);
+   --elemental-glass: linear-gradient(180deg, rgba(30, 10, 6, 0.72) 0%, rgba(16, 6, 4, 0.44) 55%, rgba(30, 10, 6, 0.68) 100%);
    --elemental-text: #ffe8d8;
    --elemental-header: #ffbb88;
-   border-radius: 16px;
-   border: 1.5px solid rgba(255, 90, 30, 0.45);
+   border-radius: 0;
+   border: none;
    background: var(--elemental-glass);
-
-   box-shadow:
-      0 0 0 1px rgba(255, 90, 30, 0.12) inset,
-      0 8px 40px rgba(120, 30, 0, 0.45),
-      0 0 60px rgba(255, 60, 0, 0.08) inset;
+   box-shadow: none;
 }
 
 /* -------------------------
@@ -875,6 +867,38 @@ body::before {
    color: #111;
    box-shadow: 0 0 15px var(--elemental-glow, #66aaff);
    transform: scale(1.02);
+}
+
+/* Open editorial pill overrides for sidebar nav controls */
+#left-column .top-menu-btn {
+   background: rgba(255, 255, 255, 0.04);
+   border: 1px solid rgba(255, 255, 255, 0.14);
+   border-radius: 999px;
+   margin-bottom: 0;
+   font-size: 11px;
+   letter-spacing: 0.18em;
+   padding: 9px 16px;
+}
+
+#left-column .top-menu-btn:hover {
+   background: rgba(125, 223, 255, 0.14);
+   border-color: rgba(125, 223, 255, 0.45);
+   color: #f8fbff;
+   box-shadow: 0 0 18px rgba(56, 189, 248, 0.18);
+   transform: none;
+}
+
+#left-column #startResetBtn {
+   background: rgba(245, 158, 11, 0.14);
+   border-color: rgba(245, 158, 11, 0.45);
+   color: #f6c453;
+}
+
+#left-column #startResetBtn:hover {
+   background: rgba(245, 158, 11, 0.9);
+   border-color: rgba(245, 158, 11, 0.95);
+   color: #0b0e14;
+   box-shadow: 0 0 22px rgba(245, 158, 11, 0.35);
 }
 
 .game-screen .action-btn:disabled,
@@ -935,14 +959,15 @@ body::before {
    height: 981px;
    display: flex;
    flex-direction: column;
-   padding: 16px 12px;
+   padding: 18px 14px;
    overflow-y: auto;
    overflow-x: hidden;
    scrollbar-width: thin;
-   scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
-   border-top: 2.5px solid rgba(100, 180, 255, 0.6);
+   scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+   border-top: 1.5px solid rgba(125, 223, 255, 0.38);
+   border-right: 1px solid rgba(125, 223, 255, 0.14);
    box-sizing: border-box;
-   gap: 12px;
+   gap: 14px;
    flex-shrink: 0;
 }
 
@@ -951,12 +976,13 @@ body::before {
    height: 981px;
    display: flex;
    flex-direction: column;
-   padding: 16px 12px;
+   padding: 18px 14px;
    overflow-y: auto;
    overflow-x: hidden;
    scrollbar-width: thin;
-   scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
-   border-top: 2.5px solid rgba(255, 100, 40, 0.6);
+   scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+   border-top: 1.5px solid rgba(255, 138, 101, 0.38);
+   border-left: 1px solid rgba(255, 138, 101, 0.14);
    box-sizing: border-box;
    flex-shrink: 0;
 }
@@ -1033,11 +1059,12 @@ body::before {
 
 .ability-panel {
    width: 100%;
-   border: 1px solid rgba(255, 255, 255, 0.1);
-   background: rgba(8, 12, 22, 0.48);
-   border-radius: 8px;
-   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-   padding: 10px 12px;
+   border: none;
+   border-top: 1px solid rgba(255, 255, 255, 0.12);
+   background: transparent;
+   border-radius: 0;
+   box-shadow: none;
+   padding: 12px 2px 4px;
    display: flex;
    flex-direction: column;
    color: var(--elemental-text);
@@ -1582,19 +1609,16 @@ body.multiplayer #roomStatusOverlay {
       left: 0 !important;
       right: 0 !important;
       z-index: 1000 !important;
-      /* Exactly match desktop left-panel .primal-snow color, opacity, and glass texture */
-      --elemental-glass: rgba(6, 18, 42, 0.48);
+      /* Open dark translucent mobile header matching the new open HUD */
+      --elemental-glass: rgba(8, 11, 18, 0.84);
       background: var(--elemental-glass) !important;
-      backdrop-filter: blur(16px) saturate(160%);
-      -webkit-backdrop-filter: blur(16px) saturate(160%);
-      border-bottom: 1.5px solid rgba(80, 160, 255, 0.45) !important;
+      backdrop-filter: blur(16px) saturate(140%);
+      -webkit-backdrop-filter: blur(16px) saturate(140%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
       border-top: none !important;
       border-left: none !important;
       border-right: none !important;
-      box-shadow:
-         0 0 0 1px rgba(80, 160, 255, 0.12) inset,
-         0 8px 40px rgba(0, 40, 120, 0.45),
-         0 0 60px rgba(30, 90, 255, 0.08) inset !important;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4) !important;
       box-sizing: border-box !important;
       gap: 8px;
       flex-wrap: nowrap;
@@ -1783,19 +1807,16 @@ body.multiplayer #roomStatusOverlay {
       bottom: 0;
       left: 0;
       width: 100%;
-      /* Exactly match desktop right-panel .primal-ash color, with softened opacity for higher transparency */
-      --elemental-glass: rgba(38, 8, 4, 0.38);
+      /* Open dark translucent bottom sheet matching the new open HUD */
+      --elemental-glass: rgba(8, 11, 18, 0.84);
       background: var(--elemental-glass) !important;
-      backdrop-filter: blur(18px) saturate(160%);
-      -webkit-backdrop-filter: blur(18px) saturate(160%);
-      border-top: 1.5px solid rgba(255, 90, 30, 0.4) !important;
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      border-top: 1px solid rgba(255, 255, 255, 0.14) !important;
       border-right: none;
       border-left: none;
       border-bottom: none;
-      box-shadow:
-         0 0 0 1px rgba(255, 90, 30, 0.1) inset,
-         0 -8px 40px rgba(120, 30, 0, 0.38),
-         0 0 60px rgba(255, 60, 0, 0.06) inset !important;
+      box-shadow: 0 -10px 36px rgba(0, 0, 0, 0.55) !important;
       z-index: 10000;
       transition: max-height 0.42s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s ease;
       padding: 0 12px 16px 12px;
@@ -2243,14 +2264,13 @@ body.multiplayer #roomStatusOverlay {
    display: flex;
    align-items: center;
    justify-content: space-between;
-   padding: 8px 14px;
-   border: 1px solid rgba(255, 255, 255, 0.1);
-   border-radius: 8px;
-   background: rgba(3, 7, 18, 0.58);
-   opacity: 0.72;
-   transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), 
-               opacity 0.25s ease, 
-               border-color 0.25s ease, 
+   padding: 10px 8px;
+   border: none;
+   border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+   border-radius: 0;
+   background: transparent;
+   opacity: 0.62;
+   transition: opacity 0.25s ease,
                box-shadow 0.25s ease,
                background 0.25s ease;
 }
@@ -2291,13 +2311,13 @@ body.multiplayer #roomStatusOverlay {
 
 .timer-card.active {
    opacity: 1;
-   transform: scale(1.02);
-   border-color: currentColor;
-   box-shadow: 0 0 18px rgba(56, 189, 248, 0.3);
+   background: rgba(56, 189, 248, 0.07);
+   box-shadow: inset 2px 0 0 currentColor;
 }
 
 .timer-card.ash-card.active {
-   box-shadow: 0 0 18px rgba(251, 106, 61, 0.3);
+   background: rgba(251, 106, 61, 0.07);
+   box-shadow: inset 2px 0 0 currentColor;
 }
 
 .fallen-units-panel {
@@ -2306,11 +2326,12 @@ body.multiplayer #roomStatusOverlay {
    display: flex;
    flex-direction: column;
    gap: 8px;
-   padding: 8px 6px;
-   border: 1px solid rgba(255, 255, 255, 0.08);
-   border-radius: 9px;
-   background: rgba(8, 12, 22, 0.45);
-   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+   padding: 12px 2px 4px;
+   border: none;
+   border-top: 1px solid rgba(255, 255, 255, 0.12);
+   border-radius: 0;
+   background: transparent;
+   box-shadow: none;
    overflow: hidden;
    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -2510,33 +2531,6 @@ body.multiplayer #roomStatusOverlay {
 
 .ash-column .empty-count {
    color: #fb6a3d;
-}
-
-.test-mode-control {
-   display: flex;
-   align-items: center;
-   justify-content: center;
-   gap: 7px;
-   color: rgba(226, 232, 240, 0.78);
-   font-family: 'Space Grotesk', sans-serif;
-   font-size: 11px;
-   font-weight: 700;
-   letter-spacing: 0.08em;
-   text-transform: uppercase;
-   padding: 10px 12px;
-   border-top: 1px solid rgba(255, 255, 255, 0.08);
-   width: 100%;
-   margin-top: auto;
-   transition: color 0.2s ease;
-}
-
-.test-mode-control:hover {
-   color: #f1f5f9;
-}
-
-.test-mode-control input {
-   accent-color: #e8c15e;
-   cursor: pointer;
 }
 
 .selected-unit-heading {
@@ -2868,19 +2862,16 @@ body.multiplayer #roomStatusOverlay {
       left: 0 !important;
       right: 0 !important;
       z-index: 1000 !important;
-      /* Exactly match desktop left-panel .primal-snow color, opacity, and glass texture */
-      --elemental-glass: rgba(6, 18, 42, 0.48);
+      /* Open dark translucent mobile header matching the new open HUD */
+      --elemental-glass: rgba(8, 11, 18, 0.84);
       background: var(--elemental-glass) !important;
-      backdrop-filter: blur(16px) saturate(160%);
-      -webkit-backdrop-filter: blur(16px) saturate(160%);
-      border-bottom: 1.5px solid rgba(80, 160, 255, 0.45) !important;
+      backdrop-filter: blur(16px) saturate(140%);
+      -webkit-backdrop-filter: blur(16px) saturate(140%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
       border-top: none !important;
       border-left: none !important;
       border-right: none !important;
-      box-shadow:
-         0 0 0 1px rgba(80, 160, 255, 0.12) inset,
-         0 8px 40px rgba(0, 40, 120, 0.45),
-         0 0 60px rgba(30, 90, 255, 0.08) inset !important;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4) !important;
       box-sizing: border-box !important;
       overflow: visible !important;
    }
@@ -2989,19 +2980,16 @@ body.multiplayer #roomStatusOverlay {
       padding-bottom: max(14px, env(safe-area-inset-bottom));
       padding-left: max(12px, env(safe-area-inset-left));
       transform: translateX(-50%);
-      /* Exactly match desktop right-panel .primal-ash color, with softened opacity for higher transparency */
-      --elemental-glass: rgba(38, 8, 4, 0.38);
+      /* Open dark translucent bottom sheet matching the new open HUD */
+      --elemental-glass: rgba(8, 11, 18, 0.84);
       background: var(--elemental-glass) !important;
-      backdrop-filter: blur(18px) saturate(160%);
-      -webkit-backdrop-filter: blur(18px) saturate(160%);
-      border-top: 1.5px solid rgba(255, 90, 30, 0.4) !important;
-      border-right: 1.5px solid rgba(255, 90, 30, 0.3);
-      border-left: 1.5px solid rgba(255, 90, 30, 0.3);
-      border-radius: 16px 16px 0 0;
-      box-shadow:
-         0 0 0 1px rgba(255, 90, 30, 0.1) inset,
-         0 -12px 40px rgba(120, 30, 0, 0.38),
-         0 0 60px rgba(255, 60, 0, 0.06) inset !important;
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      border-top: 1px solid rgba(255, 255, 255, 0.14) !important;
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+      border-left: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 18px 18px 0 0;
+      box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.58) !important;
       overflow: hidden;
       transition:
          height 480ms cubic-bezier(0.16, 1, 0.3, 1),

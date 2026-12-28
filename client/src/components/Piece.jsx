@@ -278,8 +278,16 @@ function Piece({
     // Check if position actually changed
     const moved = prevCoords.current.row !== piece.row || prevCoords.current.col !== piece.col;
 
-    if (piece.deathMeteorOrigin && handledMeteorOriginRef.current !== piece.deathMeteorOrigin) {
-      handledMeteorOriginRef.current = piece.deathMeteorOrigin;
+    const meteorKey = (piece.deathMeteorOrigin && piece.hasDeathMeteorInvincibility)
+      ? `${piece.deathMeteorOrigin.row},${piece.deathMeteorOrigin.col}`
+      : null;
+
+    if (!meteorKey) {
+      handledMeteorOriginRef.current = null;
+    }
+
+    if (meteorKey && handledMeteorOriginRef.current !== meteorKey) {
+      handledMeteorOriginRef.current = meteorKey;
       const origR = piece.deathMeteorOrigin.row;
       const origC = piece.deathMeteorOrigin.col;
       let originLeft = origC * 10;

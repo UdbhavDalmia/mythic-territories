@@ -177,34 +177,34 @@ export default function Guide({ navigateTo }) {
         />
         <div className="absolute inset-0 bg-gradient-to-b from-slate-900/80 via-slate-900/60 to-slate-900/90" />
         <div className="absolute inset-y-0 left-0 w-1/2 bg-[radial-gradient(circle_at_0%_50%,rgba(137,206,255,0.12),transparent_60%)]" />
-        <div className="absolute inset-y-0 right-0 w-1/2 bg-[radial-gradient(circle_at_100%_50%,rgba(239,68,68,0.10),transparent_60%)]" />
+        <div className="absolute inset-y-0 right-0 w-1/2 bg-[radial-gradient(circle_at_100%_50%,rgba(249,115,22,0.14),transparent_62%)]" />
       </div>
 
-      <div ref={pageRef} className="relative z-10 min-h-screen flex flex-col text-slate-100 select-text font-sans overflow-y-auto" style={{ opacity: 0 }}>
+      <div ref={pageRef} className="relative z-10 min-h-screen flex flex-col text-pure-snow select-text font-sans overflow-y-auto" style={{ opacity: 0 }}>
         {/* Navigation */}
-        <header className="sticky top-0 w-full z-50 bg-slate-900/80 backdrop-blur-md border-b border-slate-700/60 shadow-[0_4px_20px_rgba(0,0,0,0.3)]">
+        <header className="sticky top-0 w-full z-50 bg-void-black/78 backdrop-blur-md border-b border-outline/20">
           <div className="flex justify-between items-center w-full px-4 md:px-12 py-3.5 max-w-6xl mx-auto">
             <a
               href="/"
               onClick={(e) => { e.preventDefault(); handleNavigate('LOBBY'); }}
-              className="group flex items-center gap-2 text-sm text-slate-300 hover:text-white transition-colors cursor-pointer"
+              className="group flex items-center gap-2 font-label-caps text-xs tracking-[0.22em] uppercase text-on-surface-variant hover:text-ember-gold transition-colors cursor-pointer"
             >
               <ArrowLeft className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-1" />
               <span>Back</span>
             </a>
-            <span className="text-xs uppercase tracking-widest text-slate-400 font-semibold">Rulebook</span>
+            <span className="font-label-caps text-[10px] uppercase tracking-[0.3em] text-on-surface-variant/80">Rulebook</span>
           </div>
 
           {/* Search Bar shifted directly beneath the top bar */}
-          <div className="w-full border-t border-slate-800 bg-slate-900/60 backdrop-blur-md px-4 md:px-12 py-2.5">
+          <div className="w-full border-t border-outline/15 bg-void-black/55 backdrop-blur-md px-4 md:px-12 py-2.5">
             <div className="max-w-4xl mx-auto relative">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-on-surface-variant" aria-hidden="true" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder="Search rules, statuses, units, or abilities…"
-                className="h-10 w-full rounded-lg border border-slate-700/80 bg-slate-800/80 py-2 pl-10 pr-20 text-xs sm:text-sm text-slate-100 outline-hidden transition-colors placeholder:text-slate-400 focus:border-amber-400/70 focus:ring-1 focus:ring-amber-400/40"
+                className="h-10 w-full bg-transparent border-b border-outline/30 py-2 pl-10 pr-20 text-xs sm:text-sm text-pure-snow outline-hidden transition-colors placeholder:text-on-surface-variant/60 focus:border-ember-gold"
                 aria-label="Search rules, statuses, units, or abilities"
               />
               {searchQuery && (
@@ -908,15 +908,15 @@ export default function Guide({ navigateTo }) {
           )}
         </main>
 
-        {/* Minimal Footer matching Settings & Notes */}
-        <footer className="w-full border-t border-slate-800 py-6 text-xs text-slate-400 mt-auto">
+        {/* Minimal Footer */}
+        <footer className="w-full border-t border-outline/20 bg-void-black/60 backdrop-blur-xs py-5 font-label-caps text-[11px] tracking-[0.18em] uppercase text-on-surface-variant mt-auto">
           <div className="max-w-5xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <span>Mythic Territories</span>
+            <span className="text-on-surface-variant/70">Mythic Territories</span>
             <div className="flex gap-6">
               <a
                 href="/rules"
                 onClick={(e) => { e.preventDefault(); handleNavigate('GUIDE'); }}
-                className="text-amber-400 transition-colors cursor-pointer flex items-center gap-1.5 font-medium"
+                className="text-ember-gold transition-colors cursor-pointer flex items-center gap-1.5 font-semibold"
               >
                 <BookOpen className="h-3.5 w-3.5" />
                 <span>Rules</span>
@@ -924,14 +924,14 @@ export default function Guide({ navigateTo }) {
               <a
                 href="/notes"
                 onClick={(e) => { e.preventDefault(); handleNavigate('NOTES'); }}
-                className="hover:text-slate-200 transition-colors cursor-pointer flex items-center gap-1.5"
+                className="hover:text-pure-snow transition-colors cursor-pointer flex items-center gap-1.5"
               >
                 <ScrollText className="h-3.5 w-3.5" />
                 <span>Updates</span>
               </a>
               <button
                 onClick={() => handleNavigate('SETTINGS')}
-                className="hover:text-slate-200 transition-colors cursor-pointer flex items-center gap-1.5"
+                className="hover:text-pure-snow transition-colors cursor-pointer flex items-center gap-1.5"
               >
                 <SettingsIcon className="h-3.5 w-3.5" />
                 <span>Settings</span>

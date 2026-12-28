@@ -1,5 +1,5 @@
 // SECTION: IMPORTS
-import React from 'react';
+import React, { useState } from 'react';
 import { Users } from "lucide-react";
 import { Globe2 } from "lucide-react";
 import { Bot } from "lucide-react";
@@ -18,12 +18,11 @@ function ModeSelectModal({
   handleCloseModes,
   handleModesToMultiplayer,
   loadMultiplayer,
-  handleCardMouseMove,
-  handleCardMouseLeave,
   navigateTo,
   onOpenAiSetup
 }) {
   useDialogFocus(showModes && !showMultiplayer, modesOverlayRef);
+  const [hovered, setHovered] = useState(null);
   if (!showModes) return null;
   const aiEnabled = resolveAiMode() !== 'off';
 
@@ -34,95 +33,161 @@ function ModeSelectModal({
       aria-modal="true"
       aria-labelledby="mode-select-title"
       tabIndex={-1}
-      className={`fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 sm:p-6 bg-void-black/80 backdrop-blur-md ${showModes && showMultiplayer ? 'pointer-events-none' : ''}`}
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-void-black/92 backdrop-blur-md ${showModes && showMultiplayer ? 'pointer-events-none' : ''}`}
       style={{ opacity: 0 }}
       onClick={(e) => {
         if (e.target === modesOverlayRef.current && !isTransitioningRef.current) handleCloseModes();
       }}
     >
-      <div className="modal-content w-full max-w-5xl my-auto py-2 sm:py-6">
-        <div className="flex flex-col items-center">
-          <div className="mb-4 sm:mb-7 md:mb-10 text-center">
-            <p className="mb-2 font-label-caps text-[10px] tracking-[0.3em] text-on-surface-variant">Enter the conflict</p>
-            <h2 id="mode-select-title" className="almendra-font text-xl sm:text-2xl md:text-3xl text-ember-gold tracking-widest uppercase font-bold">
-              Select Game Mode
-            </h2>
-          </div>
+      {/* Single seamless full-screen ambient backdrop + lightweight desktop hover tint */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div
+          className={`absolute -inset-[25%] transition-opacity duration-500 ease-out ${hovered === null ? 'opacity-100' : 'opacity-40'}`}
+          style={{
+            background:
+              'radial-gradient(ellipse 46% 52% at 22% 48%, rgba(56,189,248,0.14) 0%, transparent 70%), radial-gradient(ellipse 42% 48% at 50% 42%, rgba(245,158,11,0.10) 0%, transparent 68%), radial-gradient(ellipse 46% 52% at 78% 48%, rgba(249,115,22,0.13) 0%, transparent 70%)'
+          }}
+        />
+        <div
+          className={`hidden md:block absolute -inset-[25%] transition-opacity duration-500 ease-out ${hovered === 0 ? 'opacity-100' : 'opacity-0'}`}
+          style={{
+            background: 'radial-gradient(circle at 30% 48%, rgba(56,189,248,0.24) 0%, rgba(14,165,233,0.08) 38%, transparent 68%)'
+          }}
+        />
+        <div
+          className={`hidden md:block absolute -inset-[25%] transition-opacity duration-500 ease-out ${hovered === 1 ? 'opacity-100' : 'opacity-0'}`}
+          style={{
+            background: 'radial-gradient(circle at 50% 48%, rgba(249,115,22,0.24) 0%, rgba(239,68,68,0.08) 38%, transparent 68%)'
+          }}
+        />
+        <div
+          className={`hidden md:block absolute -inset-[25%] transition-opacity duration-500 ease-out ${hovered === 2 ? 'opacity-100' : 'opacity-0'}`}
+          style={{
+            background: 'radial-gradient(circle at 70% 48%, rgba(245,158,11,0.24) 0%, rgba(217,119,6,0.08) 38%, transparent 68%)'
+          }}
+        />
+      </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 w-full">
-            {/* Pass & Play */}
-            <button
-              ref={el => modeCardsRef.current[0] = el}
-              className="card-frost glass-obsidian border border-outline/20 p-4 sm:p-6 md:p-8 rounded-xl flex flex-row md:flex-col items-center text-left md:text-center justify-start md:justify-center gap-4 sm:gap-6 group w-full cursor-pointer"
-              style={{ opacity: 0 }}
-              data-no-sfx
-              onClick={() => navigateTo('GAME', { mode: 'local' })}
-              onMouseMove={handleCardMouseMove}
-              onMouseLeave={handleCardMouseLeave}
-            >
-              <div className="w-10 h-10 sm:w-16 sm:h-16 rounded-full bg-ice-light/10 flex items-center justify-center border border-ice-light/30 group-hover:bg-ice-light/20 transition-all duration-300 ease-out group-hover:scale-105 shrink-0">
-                <Users className="h-5 w-5 sm:h-8 sm:w-8 text-ice-light" aria-hidden="true" />
-              </div>
-              <div className="flex flex-col items-start md:items-center">
-                <h3 className="font-label-caps text-pure-snow text-xs sm:text-base md:text-xl tracking-widest mb-0.5 md:mb-2">PASS &amp; PLAY</h3>
-                <p className="font-body-md text-on-surface-variant text-[10px] sm:text-xs md:text-sm opacity-70">Two commanders, one device</p>
-                <span className="mt-3 rounded-full border border-ice-light/20 bg-ice-light/10 px-2.5 py-1 font-label-caps text-[9px] tracking-widest text-ice-light">Available</span>
-              </div>
-              <div className="h-1 w-12 bg-ice-light opacity-0 group-hover:opacity-100 transition-opacity duration-300 hidden md:block rounded-full" />
-            </button>
+      <div className="modal-content relative z-10 w-full flex flex-col items-center justify-center max-w-5xl mx-auto px-5 py-5 sm:px-10 sm:py-6 -mt-2 sm:-mt-4">
+        {/* Header */}
+        <div className="text-center">
+          <p className="font-label-caps text-[10px] tracking-[0.34em] text-ember-gold/80 uppercase">
+            Enter The Conflict
+          </p>
+          <h2 id="mode-select-title" className="almendra-font mt-1 text-3xl sm:text-5xl text-pure-snow tracking-[0.14em] uppercase font-bold">
+            Select Mode
+          </h2>
+          <p className="font-body-md mt-1 text-xs sm:text-sm text-on-surface-variant/75">
+            Choose how you enter the battleground.
+          </p>
+        </div>
 
-            {/* Online Realm */}
-            <button
-              ref={el => modeCardsRef.current[1] = el}
-              className="card-fire glass-obsidian border border-outline/20 p-4 sm:p-6 md:p-8 rounded-xl flex flex-row md:flex-col items-center text-left md:text-center justify-start md:justify-center gap-4 sm:gap-6 group w-full cursor-pointer"
-              style={{ opacity: 0 }}
-              onClick={handleModesToMultiplayer}
-              onMouseEnter={loadMultiplayer}
-              onMouseMove={handleCardMouseMove}
-              onMouseLeave={handleCardMouseLeave}
-            >
-              <div className="w-10 h-10 sm:w-16 sm:h-16 rounded-full bg-magma-core/10 flex items-center justify-center border border-magma-core/30 group-hover:bg-magma-core/20 transition-all duration-300 ease-out group-hover:scale-105 shrink-0">
-                <Globe2 className="h-5 w-5 sm:h-8 sm:w-8 text-magma-core" aria-hidden="true" />
-              </div>
-              <div className="flex flex-col items-start md:items-center">
-                <h3 className="font-label-caps text-pure-snow text-xs sm:text-base md:text-xl tracking-widest mb-0.5 md:mb-2">ONLINE REALM</h3>
-                <p className="font-body-md text-on-surface-variant text-[10px] sm:text-xs md:text-sm opacity-70">Create or join with a realm code</p>
-                <span className="mt-3 rounded-full border border-magma-core/20 bg-magma-core/10 px-2.5 py-1 font-label-caps text-[9px] tracking-widest text-magma-core">Available</span>
-              </div>
-              <div className="h-1 w-12 bg-magma-core opacity-0 group-hover:opacity-100 transition-opacity duration-300 hidden md:block rounded-full" />
-            </button>
+        {/* Open 3-mode editorial layout */}
+        <div className={`my-5 sm:my-9 grid grid-cols-1 ${aiEnabled ? 'md:grid-cols-3' : 'md:grid-cols-2'} w-full divide-y divide-outline/20 md:divide-y-0 md:divide-x md:divide-outline/20`}>
+          {/* Pass & Play */}
+          <button
+            ref={el => modeCardsRef.current[0] = el}
+            className="group relative flex flex-row md:flex-col items-center text-left md:text-center justify-start md:justify-center gap-5 md:gap-4 px-2 py-5 sm:px-6 md:px-8 md:py-8 cursor-pointer bg-transparent hover:bg-white/[0.025] focus-visible:outline-none focus-visible:bg-white/[0.03] transition-colors duration-300"
+            style={{ opacity: 0 }}
+            data-no-sfx
+            onClick={() => navigateTo('GAME', { mode: 'local' })}
+            onMouseEnter={() => setHovered(0)}
+            onMouseLeave={() => setHovered(null)}
+          >
+            <Users
+              className="h-7 w-7 sm:h-9 sm:w-9 text-ice-light shrink-0 transition-all duration-300 ease-out group-hover:scale-110 group-hover:drop-shadow-[0_0_16px_rgba(165,243,252,0.55)]"
+              aria-hidden="true"
+            />
+            <div className="flex flex-col items-start md:items-center min-w-0">
+              <h3 className="font-label-caps text-pure-snow group-hover:text-ice-light transition-colors text-sm sm:text-base md:text-xl tracking-[0.22em]">
+                PASS &amp; PLAY
+              </h3>
+              <p className="font-body-md text-on-surface-variant/75 text-xs sm:text-sm mt-1">
+                Two commanders, one device
+              </p>
+              <span className="mt-2.5 font-label-caps text-[9px] tracking-[0.28em] text-ice-light/70 uppercase">
+                Local Match
+              </span>
+            </div>
+            <div
+              aria-hidden="true"
+              className="hidden md:block mt-2 h-[2px] w-10 bg-ice-light/50 group-hover:w-20 group-hover:bg-ice-light group-hover:shadow-[0_0_16px_rgba(165,243,252,0.75)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            />
+          </button>
 
-            {/* Ancient Trials */}
-            {aiEnabled && (
+          {/* Online Realm */}
+          <button
+            ref={el => modeCardsRef.current[1] = el}
+            className="group relative flex flex-row md:flex-col items-center text-left md:text-center justify-start md:justify-center gap-5 md:gap-4 px-2 py-5 sm:px-6 md:px-8 md:py-8 cursor-pointer bg-transparent hover:bg-white/[0.025] focus-visible:outline-none focus-visible:bg-white/[0.03] transition-colors duration-300"
+            style={{ opacity: 0 }}
+            onClick={handleModesToMultiplayer}
+            onMouseEnter={() => { setHovered(1); loadMultiplayer(); }}
+            onMouseLeave={() => setHovered(null)}
+          >
+            <Globe2
+              className="h-7 w-7 sm:h-9 sm:w-9 text-magma-core shrink-0 transition-all duration-300 ease-out group-hover:scale-110 group-hover:drop-shadow-[0_0_16px_rgba(249,115,22,0.55)]"
+              aria-hidden="true"
+            />
+            <div className="flex flex-col items-start md:items-center min-w-0">
+              <h3 className="font-label-caps text-pure-snow group-hover:text-magma-core transition-colors text-sm sm:text-base md:text-xl tracking-[0.22em]">
+                ONLINE REALM
+              </h3>
+              <p className="font-body-md text-on-surface-variant/75 text-xs sm:text-sm mt-1">
+                Create or join with a realm code
+              </p>
+              <span className="mt-2.5 font-label-caps text-[9px] tracking-[0.28em] text-magma-core/75 uppercase">
+                Live PvP
+              </span>
+            </div>
+            <div
+              aria-hidden="true"
+              className="hidden md:block mt-2 h-[2px] w-10 bg-magma-core/50 group-hover:w-20 group-hover:bg-magma-core group-hover:shadow-[0_0_16px_rgba(249,115,22,0.75)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            />
+          </button>
+
+          {/* Ancient Trials */}
+          {aiEnabled && (
             <button
               ref={el => modeCardsRef.current[2] = el}
-              className="card-gold glass-obsidian border border-outline/20 p-4 sm:p-6 md:p-8 rounded-xl flex flex-row md:flex-col items-center text-left md:text-center justify-start md:justify-center gap-4 sm:gap-6 group w-full cursor-pointer"
+              className="group relative flex flex-row md:flex-col items-center text-left md:text-center justify-start md:justify-center gap-5 md:gap-4 px-2 py-5 sm:px-6 md:px-8 md:py-8 cursor-pointer bg-transparent hover:bg-white/[0.025] focus-visible:outline-none focus-visible:bg-white/[0.03] transition-colors duration-300"
               style={{ opacity: 0 }}
               data-no-sfx
               onClick={() => (onOpenAiSetup ? onOpenAiSetup() : navigateTo('GAME', { mode: 'local', ai: '1' }))}
-              onMouseMove={handleCardMouseMove}
-              onMouseLeave={handleCardMouseLeave}
+              onMouseEnter={() => setHovered(2)}
+              onMouseLeave={() => setHovered(null)}
             >
-              <div className="w-10 h-10 sm:w-16 sm:h-16 rounded-full bg-ember-gold/10 flex items-center justify-center border border-ember-gold/30 group-hover:bg-ember-gold/20 transition-all duration-300 ease-out group-hover:scale-105 shrink-0">
-                <Bot className="h-5 w-5 sm:h-8 sm:w-8 text-ember-gold" aria-hidden="true" />
+              <Bot
+                className="h-7 w-7 sm:h-9 sm:w-9 text-ember-gold shrink-0 transition-all duration-300 ease-out group-hover:scale-110 group-hover:drop-shadow-[0_0_16px_rgba(245,158,11,0.55)]"
+                aria-hidden="true"
+              />
+              <div className="flex flex-col items-start md:items-center min-w-0">
+                <h3 className="font-label-caps text-pure-snow group-hover:text-ember-gold transition-colors text-sm sm:text-base md:text-xl tracking-[0.22em]">
+                  ANCIENT TRIALS
+                </h3>
+                <p className="font-body-md text-on-surface-variant/75 text-xs sm:text-sm mt-1">
+                  Test your tactics against the AI
+                </p>
+                <span className="mt-2.5 font-label-caps text-[9px] tracking-[0.28em] text-ember-gold/75 uppercase">
+                  Solo vs AI
+                </span>
               </div>
-              <div className="flex flex-col items-start md:items-center">
-                <h3 className="font-label-caps text-pure-snow text-xs sm:text-base md:text-xl tracking-widest mb-0.5 md:mb-2">ANCIENT TRIALS</h3>
-                <p className="font-body-md text-on-surface-variant text-[10px] sm:text-xs md:text-sm opacity-70">Test your tactics against the AI</p>
-                <span className="mt-3 rounded-full border border-ember-gold/20 bg-ember-gold/10 px-2.5 py-1 font-label-caps text-[9px] tracking-widest text-ember-gold">Available</span>
-              </div>
-              <div className="h-1 w-12 bg-ember-gold opacity-0 group-hover:opacity-100 transition-opacity duration-300 hidden md:block rounded-full" />
+              <div
+                aria-hidden="true"
+                className="hidden md:block mt-2 h-[2px] w-10 bg-ember-gold/50 group-hover:w-20 group-hover:bg-ember-gold group-hover:shadow-[0_0_16px_rgba(245,158,11,0.75)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              />
             </button>
-            )}
-          </div>
+          )}
+        </div>
 
+        {/* Bottom Action Bar */}
+        <div className="modal-footer w-full flex items-center justify-center border-t border-outline/20 pt-5 sm:pt-6">
           <button
             ref={modesBackRef}
-            className="mt-5 sm:mt-8 md:mt-14 min-h-11 px-3 text-on-surface-variant hover:text-ember-gold transition-colors flex items-center gap-2 group cursor-pointer font-label-caps tracking-widest text-xs sm:text-sm"
+            className="min-h-10 px-5 rounded-full text-on-surface-variant hover:text-ember-gold hover:bg-white/[0.04] transition-colors flex items-center justify-center gap-2 group cursor-pointer font-label-caps tracking-[0.24em] text-xs uppercase"
             onClick={handleCloseModes}
           >
-            <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5 back-arrow-icon" aria-hidden="true" />
-            RETURN TO MENU
+            <ArrowLeft className="h-4 w-4 back-arrow-icon" aria-hidden="true" />
+            <span>Return to Menu</span>
           </button>
         </div>
       </div>

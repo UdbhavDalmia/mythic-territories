@@ -110,7 +110,7 @@
 .v-dom-head { display: flex; justify-content: space-between; margin-bottom: 6px; font-weight: 700; font-size: .88rem; }
 .v-dom-win { color: var(--accent); }
 .v-dom-lose { opacity: .85; }
-.v-bar { height: 10px; border-radius: 4px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+.v-bar { height: 4px; border-radius: 999px; overflow: hidden; box-shadow: none; }
 .v-bar-win {
   height: 100%;
   background: linear-gradient(90deg, var(--mid), var(--accent));
@@ -124,19 +124,19 @@
 }
 .v-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-  padding: 12px 26px; border-radius: 12px; cursor: pointer;
-  font: 700 0.95rem 'Fira Sans', sans-serif; text-transform: uppercase; letter-spacing: 0.06em;
-  transition: transform .18s ease, box-shadow .2s ease, background .2s ease;
+  padding: 12px 30px; border-radius: 999px; cursor: pointer;
+  font: 700 0.78rem 'Space Grotesk', 'Fira Sans', sans-serif; text-transform: uppercase; letter-spacing: 0.22em;
+  transition: transform .22s cubic-bezier(.22,1,.36,1), box-shadow .22s ease, background .22s ease, color .22s ease;
 }
-.v-btn:hover { transform: translateY(-2px) scale(1.03); }
-.v-btn:active { transform: translateY(0) scale(0.97); }
+.v-btn:hover { transform: translateY(-1px) scale(1.03); }
+.v-btn:active { transform: translateY(0) scale(0.98); }
 .v-btn-primary {
   border: 0; color: var(--btn-text);
-  background: linear-gradient(180deg, var(--light), var(--accent));
-  box-shadow: 0 6px 24px rgba(var(--accent-rgb), .55);
+  background: var(--accent);
+  box-shadow: 0 0 28px rgba(var(--accent-rgb), .42);
 }
-.v-btn-ghost { color: var(--light); background: var(--panel); border: 1.5px solid var(--line); }
-.v-btn-ghost:hover { background: rgba(var(--accent-rgb), .22); }
+.v-btn-ghost { color: var(--light); background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.14); }
+.v-btn-ghost:hover { background: rgba(var(--accent-rgb), .18); border-color: rgba(var(--accent-rgb), .45); }
 
 @media (max-width: 760px) {
   .v-stage { grid-template-columns: 1fr; text-align: center; justify-items: center; gap: 14px; }

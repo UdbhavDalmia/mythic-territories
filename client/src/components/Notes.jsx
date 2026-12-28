@@ -198,28 +198,28 @@ export default function Notes({ navigateTo }) {
           fetchPriority="high"
           decoding="async"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-slate-900/80 via-slate-900/60 to-slate-900/90" />
-        <div className="absolute inset-y-0 left-0 w-1/2 bg-[radial-gradient(circle_at_0%_50%,rgba(137,206,255,0.12),transparent_60%)]" />
-        <div className="absolute inset-y-0 right-0 w-1/2 bg-[radial-gradient(circle_at_100%_50%,rgba(239,68,68,0.10),transparent_60%)]" />
+        <div className="absolute inset-0 bg-void-black/82" />
+        <div className="absolute inset-y-0 left-0 w-1/2 bg-[radial-gradient(circle_at_0%_50%,rgba(56,189,248,0.14),transparent_62%)]" />
+        <div className="absolute inset-y-0 right-0 w-1/2 bg-[radial-gradient(circle_at_100%_50%,rgba(249,115,22,0.14),transparent_62%)]" />
       </div>
 
       <div
         ref={pageRef}
-        className="relative z-10 min-h-screen flex flex-col justify-between text-slate-100 select-text overflow-x-hidden font-sans"
+        className="relative z-10 min-h-screen flex flex-col justify-between text-pure-snow select-text overflow-x-hidden font-sans"
         style={{ opacity: 0 }}
       >
-        {/* Top Header matching Settings */}
-        <header className="w-full border-b border-slate-700/60 bg-slate-900/80 backdrop-blur-md sticky top-0 z-40">
+        {/* Top Header */}
+        <header className="w-full border-b border-outline/20 bg-void-black/72 backdrop-blur-md sticky top-0 z-40">
           <div className="max-w-2xl lg:max-w-4xl xl:max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
             <a
               href="/"
               onClick={(e) => { e.preventDefault(); handleNavigate('LOBBY'); }}
-              className="group flex items-center gap-2 text-sm text-slate-300 hover:text-white transition-colors cursor-pointer"
+              className="group flex items-center gap-2 font-label-caps text-xs tracking-[0.22em] uppercase text-on-surface-variant hover:text-ember-gold transition-colors cursor-pointer"
             >
               <ArrowLeft className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-1" />
               <span>Back</span>
             </a>
-            <span className="text-xs uppercase tracking-widest text-slate-400 font-semibold">Changelog</span>
+            <span className="font-label-caps text-[10px] uppercase tracking-[0.3em] text-on-surface-variant/80">Changelog</span>
           </div>
         </header>
 
@@ -333,15 +333,15 @@ export default function Notes({ navigateTo }) {
         </section>
       </main>
 
-      {/* Minimal Footer matching Settings */}
-      <footer className="relative z-10 w-full border-t border-slate-800/80 bg-slate-900/60 backdrop-blur-xs py-6 text-xs text-slate-400">
+      {/* Minimal Footer */}
+      <footer className="relative z-10 w-full border-t border-outline/20 bg-void-black/60 backdrop-blur-xs py-5 font-label-caps text-[11px] tracking-[0.18em] uppercase text-on-surface-variant">
         <div className="max-w-2xl lg:max-w-4xl xl:max-w-5xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <span>Mythic Territories</span>
+          <span className="text-on-surface-variant/70">Mythic Territories</span>
           <div className="flex gap-6">
             <a
               href="/rules"
               onClick={(e) => { e.preventDefault(); handleNavigate('GUIDE'); }}
-              className="hover:text-slate-200 transition-colors cursor-pointer flex items-center gap-1.5"
+              className="hover:text-pure-snow transition-colors cursor-pointer flex items-center gap-1.5"
             >
               <BookOpen className="h-3.5 w-3.5" />
               <span>Rules</span>
@@ -349,14 +349,14 @@ export default function Notes({ navigateTo }) {
             <a
               href="/notes"
               onClick={(e) => { e.preventDefault(); handleNavigate('NOTES'); }}
-              className="text-amber-400 transition-colors cursor-pointer flex items-center gap-1.5 font-medium"
+              className="text-ember-gold transition-colors cursor-pointer flex items-center gap-1.5 font-semibold"
             >
               <ScrollText className="h-3.5 w-3.5" />
               <span>Updates</span>
             </a>
             <button
               onClick={() => handleNavigate('SETTINGS')}
-              className="hover:text-slate-200 transition-colors cursor-pointer flex items-center gap-1.5"
+              className="hover:text-pure-snow transition-colors cursor-pointer flex items-center gap-1.5"
             >
               <SettingsIcon className="h-3.5 w-3.5" />
               <span>Settings</span>

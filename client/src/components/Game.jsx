@@ -7,7 +7,6 @@ import { ArrowLeft } from "lucide-react";
 import { ChevronDown } from "lucide-react";
 import { ChevronUp } from "lucide-react";
 import { Clock3 } from "lucide-react";
-import { FlaskConical } from "lucide-react";
 import { Flame } from "lucide-react";
 import { Play } from "lucide-react";
 import { RotateCcw } from "lucide-react";
@@ -637,6 +636,7 @@ export default function Game({ navigateTo }) {
     setAiThinking(true);
 
     worker.onmessage = (ev) => {
+      if (ev.data?.type === 'PONDER_DONE') return;
       const { bestAction, requestId: responseId } = ev.data;
       if (responseId !== aiRequestIdRef.current) return;
       aiPendingRef.current = false;
@@ -783,36 +783,11 @@ export default function Game({ navigateTo }) {
     // Load standard Logic engine with current state
     Logic.initGameState(nextState);
 
-    // 1. Apply action via shared dispatcher (keep visual animation flags & TOGGLE_TEST_MODE client-side)
+    // 1. Apply action via shared dispatcher (keep visual animation flags client-side)
     let turnEnded = false;
     const find = (id) => nextState.pieces.find(x => x.id === id);
 
-    if (actionType === 'TOGGLE_TEST_MODE') {
-      nextState.testMode = data.enabled;
-      if (nextState.testMode) {
-        if (!nextState.originalPieces) {
-          nextState.originalPieces = JSON.parse(JSON.stringify(nextState.pieces));
-        }
-        const testKeys = Object.keys(C.UNIT_REGISTRY || {});
-        nextState.pieces = nextState.pieces.filter(x => testKeys.includes(x.key));
-        delete nextState._piecesKey;
-        delete nextState._voronoiKey;
-        Logic.updateVoronoiState(nextState);
-      } else {
-        if (nextState.originalPieces) {
-          nextState.pieces = JSON.parse(JSON.stringify(nextState.originalPieces));
-          delete nextState.originalPieces;
-        }
-        delete nextState._piecesKey;
-        delete nextState._voronoiKey;
-        Logic.updateVoronoiState(nextState);
-        nextState.blizzardStorms = [];
-        nextState.glacialFractureAnimations = [];
-        nextState.aColdFarewellAnimations = [];
-        nextState.farewellVignette = null;
-      }
-      E.updateBoardMap(nextState);
-    } else {
+    {
       const actionResult = applyGameAction(nextState, actionType, data, {
         before: (state, type, payload) => {
           if (type === 'MOVE') {
@@ -1003,7 +978,7 @@ export default function Game({ navigateTo }) {
   const sendAction = (actionType, data) => {
     const currentGs = gameStateRef.current;
     if (isCountdownActive(currentGs)) return;
-    if (vsAI && actionType !== 'TOGGLE_TEST_MODE' && currentGs?.gameStarted && !currentGs?.gameOver && currentGs?.currentTurn !== myTeamRef.current) return;
+    if (vsAI && currentGs?.gameStarted && !currentGs?.gameOver && currentGs?.currentTurn !== myTeamRef.current) return;
     if (['ABILITY', 'HANDLE_CLICK'].includes(actionType)) {
       triggerHaptic('ability');
     } else if (['SACRIFICE', 'RELEASE', 'ASCENSION_CHOICE'].includes(actionType)) {
@@ -1079,10 +1054,6 @@ export default function Game({ navigateTo }) {
       Logic.initGameState(gs);
       Logic.initGame(gs);
       const nextGs = Logic.getGameState(gs);
-      if (nextGs.testMode) {
-        const freshFullGame = Logic.initGame({});
-        nextGs.originalPieces = JSON.parse(JSON.stringify(freshFullGame.pieces));
-      }
       nextGs.images = preloadedImagesRef.current;
       nextGs.boardImgs = {
         gameBackgroundSnow: preloadedImagesRef.current.gameBackgroundSnow,
@@ -1238,7 +1209,7 @@ export default function Game({ navigateTo }) {
       // No piece currently selected: allow selecting an allied piece by clicking on or near it
       const activeTeam = isLocal ? currentGs.currentTurn : myTeam;
       const clickedAlly = currentGs.pieces.find(
-        p => (currentGs.testMode || p.team === activeTeam) && Math.hypot((p.row + 0.5) - r, (p.col + 0.5) - c) <= 0.65
+        p => p.team === activeTeam && Math.hypot((p.row + 0.5) - r, (p.col + 0.5) - c) <= 0.65
       );
       if (clickedAlly) {
         triggerHaptic('select');
@@ -1258,7 +1229,7 @@ export default function Game({ navigateTo }) {
     if (!isMyTurn || currentGs?.gameOver) return;
 
     const allowedSelectTeam = (isLocal && !vsAI) ? currentGs.currentTurn : myTeam;
-    const isAllowedPiece = currentGs?.testMode || piece.team === allowedSelectTeam;
+    const isAllowedPiece = piece.team === allowedSelectTeam;
     const isAbilityTargeting = currentGs?.currentState === 'ABILITY_TARGETING';
 
     if (currentGs?.pendingHitAndRun) {
@@ -1409,31 +1380,46 @@ export default function Game({ navigateTo }) {
           aria-modal="true"
           aria-labelledby="battle-countdown-title"
           tabIndex={-1}
-          className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-void-black/80 backdrop-blur-md pointer-events-auto transition-opacity duration-300"
+          className="fixed inset-0 z-[9999] flex flex-col items-center justify-center overflow-hidden bg-void-black/92 backdrop-blur-md pointer-events-auto transition-opacity duration-300"
         >
-          <div className="flex flex-col items-center text-center p-6 sm:p-8 rounded-2xl glass-obsidian border border-ember-gold/40 shadow-[0_0_60px_rgba(245,158,11,0.35)] max-w-sm sm:max-w-md w-full mx-4">
-            <span className="font-label-caps text-xs sm:text-sm tracking-[0.3em] text-ember-gold/80 uppercase mb-2">
+          {/* Single seamless ambient ember-gold backdrop */}
+          <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
+            <div
+              className="absolute -inset-[25%]"
+              style={{
+                background:
+                  battleCountdown > 0
+                    ? 'radial-gradient(circle at 50% 48%, rgba(245,158,11,0.22) 0%, rgba(217,119,6,0.07) 36%, transparent 66%)'
+                    : 'radial-gradient(circle at 50% 48%, rgba(56,189,248,0.22) 0%, rgba(16,185,129,0.08) 36%, transparent 66%)'
+              }}
+            />
+          </div>
+
+          <div className="relative z-10 flex flex-col items-center text-center px-6 w-full max-w-md">
+            <span className="font-label-caps text-[10px] sm:text-xs tracking-[0.34em] text-ember-gold/85 uppercase">
               Both Commanders Connected
             </span>
-            <h2 id="battle-countdown-title" className="almendra-font text-2xl sm:text-3xl font-bold tracking-widest text-pure-snow uppercase mb-4">
+            <h2 id="battle-countdown-title" className="almendra-font mt-1.5 text-2xl sm:text-4xl font-bold tracking-[0.14em] text-pure-snow uppercase">
               {battleCountdown > 0 ? 'Battle Commences In' : 'Battle Commences!'}
             </h2>
 
-            <div className="relative flex items-center justify-center my-3">
+            <div className="relative flex items-center justify-center my-8">
               {battleCountdown > 0 ? (
-                <div key={battleCountdown} className="w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 border-ember-gold/60 bg-ember-gold/15 flex items-center justify-center shadow-[0_0_35px_rgba(245,158,11,0.5)] animate-pulse">
-                  <span className="rye-font text-5xl sm:text-6xl font-black text-ember-gold drop-shadow-[0_2px_12px_rgba(245,158,11,0.8)]">
-                    {battleCountdown}
-                  </span>
-                </div>
+                <span
+                  key={battleCountdown}
+                  className="rye-font text-7xl sm:text-8xl font-black text-ember-gold tabular-nums drop-shadow-[0_0_32px_rgba(245,158,11,0.75)] animate-pulse"
+                >
+                  {battleCountdown}
+                </span>
               ) : (
-                <div className="px-6 py-3 rounded-xl bg-emerald-500/20 border-2 border-emerald-400 text-emerald-300 font-label-caps tracking-widest text-base sm:text-xl font-bold shadow-[0_0_30px_rgba(52,211,153,0.5)] animate-bounce">
-                  FROST COMMANDS FIRST
-                </div>
+                <span className="font-label-caps tracking-[0.3em] text-lg sm:text-2xl font-bold text-ice-light uppercase drop-shadow-[0_0_24px_rgba(165,243,252,0.7)] animate-pulse">
+                  Frost Commands First
+                </span>
               )}
             </div>
 
-            <p className="text-on-surface-variant font-label-caps text-[11px] sm:text-xs tracking-wider mt-4">
+            <div aria-hidden="true" className="h-px w-32 bg-gradient-to-r from-transparent via-outline/40 to-transparent" />
+            <p className="mt-4 text-on-surface-variant/85 font-label-caps text-[10px] sm:text-xs tracking-[0.26em] uppercase">
               {battleCountdown > 0 ? 'Synchronizing elemental battlefield...' : 'The war for dominion begins!'}
             </p>
           </div>
@@ -1449,14 +1435,54 @@ export default function Game({ navigateTo }) {
           aria-modal="true"
           aria-labelledby="disconnectMessage"
           tabIndex={-1}
-          className="fixed inset-0 z-[10000] flex items-center justify-center bg-void-black/85 backdrop-blur-md p-4"
+          className="fixed inset-0 z-[10000] flex flex-col items-center justify-center overflow-hidden bg-void-black/92 backdrop-blur-md p-6"
         >
-          <div className="w-full max-w-md glass-obsidian border border-magma-core/30 p-8 rounded-2xl text-center shadow-[0_20px_50px_rgba(0,0,0,0.8)]">
-            <WifiOff className="mx-auto mb-4 h-12 w-12 text-magma-core" aria-hidden="true" />
-            <div id="disconnectMessage" className="font-display-lg text-lg text-pure-snow tracking-widest mb-6 uppercase">
-              Opponent disconnected. Closing in {disconnectTimeout}s
+          {/* Single seamless ambient magma backdrop */}
+          <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
+            <div
+              className="absolute -inset-[25%]"
+              style={{
+                background:
+                  'radial-gradient(circle at 50% 45%, rgba(249,115,22,0.22) 0%, rgba(239,68,68,0.08) 36%, transparent 66%)'
+              }}
+            />
+          </div>
+
+          <div className="relative z-10 flex w-full max-w-md flex-col items-center text-center">
+            <WifiOff
+              className="mb-4 h-12 w-12 text-magma-core animate-pulse drop-shadow-[0_0_20px_rgba(249,115,22,0.55)]"
+              aria-hidden="true"
+            />
+            <p className="font-label-caps text-[10px] tracking-[0.34em] text-magma-core/85 uppercase">
+              Connection Lost
+            </p>
+            <h2
+              id="disconnectMessage"
+              className="almendra-font mt-1.5 text-2xl sm:text-4xl font-bold tracking-[0.12em] text-pure-snow uppercase"
+            >
+              Opponent Disconnected
+            </h2>
+            <p className="font-label-caps mt-3 text-xs tracking-[0.26em] text-on-surface-variant uppercase">
+              Closing in <span className="text-ember-gold tabular-nums">{disconnectTimeout}s</span>
+            </p>
+
+            {/* Crisp countdown bar */}
+            <div
+              aria-hidden="true"
+              className="mt-5 h-[2px] w-full max-w-xs overflow-hidden rounded-full bg-outline/25"
+            >
+              <div
+                className="h-full bg-magma-core shadow-[0_0_14px_rgba(249,115,22,0.75)] transition-all duration-1000 ease-linear"
+                style={{ width: `${Math.max(0, Math.min(100, (disconnectTimeout / 60) * 100))}%` }}
+              />
             </div>
-            <button id="mainMenuBtn" className="action-btn w-full py-3 bg-magma-core/20 border border-magma-core/50 hover:bg-magma-core/40 transition-all text-pure-snow font-label-caps tracking-widest rounded-lg" onClick={handleExitToLobby}>
+
+            <button
+              id="mainMenuBtn"
+              type="button"
+              onClick={handleExitToLobby}
+              className="mt-8 flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-white/[0.06] hover:bg-magma-core/25 px-9 py-3 font-label-caps text-xs font-bold tracking-[0.24em] text-pure-snow uppercase transition-all duration-200 hover:scale-[1.03] active:scale-[0.98]"
+            >
               Go to Main Menu
             </button>
           </div>
@@ -1726,16 +1752,18 @@ export default function Game({ navigateTo }) {
               )}
 
               {vsAI ? (
-                <div id="aiMatchStatusCard" className="rounded-xl border border-ember-gold/30 bg-void-black/55 p-3 space-y-2.5 font-label-caps">
+                <div id="aiMatchStatusCard" className="border-t border-outline/20 pt-3.5 pb-1 space-y-3 font-label-caps">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] tracking-[0.22em] text-on-surface-variant uppercase">Ancient Trials</span>
+                    <span className="text-[10px] tracking-[0.26em] text-on-surface-variant uppercase">Ancient Trials</span>
                     <span
                       role="status"
                       aria-live="polite"
-                      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[9px] tracking-widest uppercase border ${
+                      className={`inline-flex items-center gap-1.5 text-[9px] tracking-[0.22em] uppercase font-semibold ${
                         aiThinking
-                          ? 'border-ember-gold/60 bg-ember-gold/15 text-ember-gold'
-                          : 'border-outline/25 bg-void-black/50 text-pure-snow/85'
+                          ? 'text-ember-gold'
+                          : gameState?.currentTurn === 'snow'
+                            ? 'text-ice-light'
+                            : 'text-magma-core'
                       }`}
                     >
                       <span
@@ -1751,19 +1779,19 @@ export default function Game({ navigateTo }) {
                       {aiThinking ? 'AI Thinking…' : gameState?.currentTurn === myTeam ? 'Your Turn' : 'AI Turn'}
                     </span>
                   </div>
-                  <div className="grid grid-cols-3 gap-1.5 text-center text-[9px] tracking-wider">
-                    <div className="rounded-lg border border-outline/20 bg-void-black/50 py-1.5 px-1">
-                      <div className="text-on-surface-variant/75 text-[8px] uppercase">Side</div>
+                  <div className="grid grid-cols-3 divide-x divide-outline/20 text-center text-[9px] tracking-[0.18em]">
+                    <div className="py-1 px-1">
+                      <div className="text-on-surface-variant/70 text-[8px] uppercase">Side</div>
                       <div className={`font-bold uppercase mt-0.5 ${aiSetup.side === 'snow' ? 'text-ice-light' : 'text-magma-core'}`}>
                         {aiSetup.side === 'snow' ? 'Frost' : 'Ash'}
                       </div>
                     </div>
-                    <div className="rounded-lg border border-outline/20 bg-void-black/50 py-1.5 px-1">
-                      <div className="text-on-surface-variant/75 text-[8px] uppercase">Level</div>
+                    <div className="py-1 px-1">
+                      <div className="text-on-surface-variant/70 text-[8px] uppercase">Level</div>
                       <div className="font-bold uppercase text-ember-gold mt-0.5">{aiSetup.level}</div>
                     </div>
-                    <div className="rounded-lg border border-outline/20 bg-void-black/50 py-1.5 px-1">
-                      <div className="text-on-surface-variant/75 text-[8px] uppercase">Style</div>
+                    <div className="py-1 px-1">
+                      <div className="text-on-surface-variant/70 text-[8px] uppercase">Style</div>
                       <div className="font-bold uppercase text-pure-snow mt-0.5 truncate">{aiSetup.personality}</div>
                     </div>
                   </div>
@@ -1771,7 +1799,7 @@ export default function Game({ navigateTo }) {
                     type="button"
                     id="changeAiSettingsBtn"
                     onClick={openAiSettings}
-                    className="w-full cursor-pointer rounded-lg border border-ember-gold/30 bg-ember-gold/10 py-1.5 text-[10px] font-label-caps tracking-[0.2em] text-ember-gold uppercase transition-colors hover:border-ember-gold/60 hover:bg-ember-gold/20"
+                    className="w-full cursor-pointer rounded-full bg-white/[0.05] hover:bg-ember-gold/20 border border-outline/25 hover:border-ember-gold/50 py-2 text-[10px] font-label-caps tracking-[0.22em] text-pure-snow/90 hover:text-ember-gold uppercase transition-colors"
                   >
                     Change settings
                   </button>
@@ -1947,20 +1975,6 @@ export default function Game({ navigateTo }) {
                   </div>
                 </div>
               </div>
-
-              {isLocal && (
-                <div id="testModeContainer" className="test-mode-control mt-auto">
-                  <FlaskConical className="h-4 w-4" aria-hidden="true" />
-                  <input
-                    type="checkbox"
-                    id="testModeToggle"
-                    checked={!!gameState?.testMode}
-                    onChange={(e) => sendAction('TOGGLE_TEST_MODE', { enabled: e.target.checked })}
-                    style={{ cursor: 'pointer', width: '16px', height: '16px', margin: 0 }}
-                  />
-                  <label htmlFor="testModeToggle">Test mode</label>
-                </div>
-              )}
             </div>
 
             <div className="game-container">

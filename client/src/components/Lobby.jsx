@@ -185,62 +185,66 @@ export default function Lobby({ navigateTo, onWarm }) {
         const modesCards = getDomElements(modeCardsRef.current);
         const modesContent = modesOverlayRef.current?.querySelector?.('.modal-content');
         const modesHeader = modesContent?.querySelector?.('.text-center');
+        const modesFooter = modesContent?.querySelector?.('.modal-footer');
         const modesBack = modesBackRef.current?.nodeType === 1 ? modesBackRef.current : null;
+        const modesFoot = modesFooter?.nodeType === 1 ? modesFooter : modesBack;
 
         const mpCards = getDomElements(mpCardsRef.current);
         const mpContent = mpOverlayRef.current?.querySelector?.('.modal-content');
         const mpHeader = mpContent?.querySelector?.('.text-center');
+        const mpFooter = mpContent?.querySelector?.('.modal-footer');
         const mpBack = mpBackRef.current?.nodeType === 1 ? mpBackRef.current : null;
+        const mpFoot = mpFooter?.nodeType === 1 ? mpFooter : mpBack;
 
         if (modesOverlayRef.current?.nodeType === 1) gsap.set(modesOverlayRef.current, { opacity: 1 });
         if (mpOverlayRef.current?.nodeType === 1) gsap.set(mpOverlayRef.current, { opacity: 1 });
 
-        if (modesHeader?.nodeType === 1) gsap.set(modesHeader, { opacity: 0, y: -16 });
-        if (modesCards.length > 0) gsap.set(modesCards, { opacity: 0, y: -24, scale: 0.96 });
-        if (modesBack) gsap.set(modesBack, { opacity: 0, y: -12 });
+        if (modesHeader?.nodeType === 1) gsap.set(modesHeader, { opacity: 0, y: -14 });
+        if (modesCards.length > 0) gsap.set(modesCards, { opacity: 0, y: -18, scale: 0.98 });
+        if (modesFoot) gsap.set(modesFoot, { opacity: 0, y: -10 });
 
         const tl = gsap.timeline({
           onComplete: () => {
             setShowMultiplayer(false);
             setMpPanel(null);
             isTransitioningRef.current = false;
-            const clearTargets = getDomElements([...modesCards, modesHeader, modesBack]);
+            const clearTargets = getDomElements([...modesCards, modesHeader, modesFoot, modesBack]);
             if (clearTargets.length > 0) {
               gsap.set(clearTargets, { clearProps: 'transform' });
             }
           }
         });
 
-        // ── Exit animation of Multiplayer Hub ──
+        // ── Exit animation of Multiplayer Hub (finishes cleanly before Modes enter) ──
         if (mpCards.length > 0) {
           tl.to(mpCards, {
-            y: 24,
+            y: 18,
             opacity: 0,
-            scale: 0.96,
-            duration: 0.26,
-            stagger: 0.04,
+            scale: 0.98,
+            duration: 0.2,
+            stagger: 0.025,
             ease: 'power2.in'
           }, 0);
         }
 
-        const mpHeaderAndBack = getDomElements([mpHeader, mpBack]);
+        const mpHeaderAndBack = getDomElements([mpHeader, mpFoot]);
         if (mpHeaderAndBack.length > 0) {
           tl.to(mpHeaderAndBack, {
             y: 12,
             opacity: 0,
-            duration: 0.22,
+            duration: 0.18,
             ease: 'power2.in'
           }, 0);
         }
 
-        // ── Entry animation of Modes Screen (IN SYNC with Exit) ──
+        // ── Entry animation of Modes Screen (matched timing & travel, no overlapping titles) ──
         if (modesHeader?.nodeType === 1) {
           tl.to(modesHeader, {
             opacity: 1,
             y: 0,
-            duration: 0.38,
-            ease: 'expo.out'
-          }, 0.08);
+            duration: 0.32,
+            ease: 'power3.out'
+          }, 0.18);
         }
 
         if (modesCards.length > 0) {
@@ -248,19 +252,19 @@ export default function Lobby({ navigateTo, onWarm }) {
             opacity: 1,
             y: 0,
             scale: 1,
-            duration: 0.48,
-            stagger: 0.07,
-            ease: 'expo.out'
-          }, 0.1);
+            duration: 0.36,
+            stagger: 0.045,
+            ease: 'power3.out'
+          }, 0.2);
         }
 
-        if (modesBack) {
-          tl.to(modesBack, {
+        if (modesFoot) {
+          tl.to(modesFoot, {
             opacity: 1,
             y: 0,
-            duration: 0.35,
-            ease: 'expo.out'
-          }, 0.18);
+            duration: 0.3,
+            ease: 'power3.out'
+          }, 0.24);
         }
 
         const backArrow = modesBack?.querySelector?.('.back-arrow-icon');
@@ -434,61 +438,65 @@ export default function Lobby({ navigateTo, onWarm }) {
         const modesCards = getDomElements(modeCardsRef.current);
         const modesContent = modesOverlayRef.current?.querySelector?.('.modal-content');
         const modesHeader = modesContent?.querySelector?.('.text-center');
+        const modesFooter = modesContent?.querySelector?.('.modal-footer');
         const modesBack = modesBackRef.current?.nodeType === 1 ? modesBackRef.current : null;
+        const modesFoot = modesFooter?.nodeType === 1 ? modesFooter : modesBack;
 
         const mpCards = getDomElements(mpCardsRef.current);
         const mpContent = mpOverlayRef.current?.querySelector?.('.modal-content');
         const mpHeader = mpContent?.querySelector?.('.text-center');
+        const mpFooter = mpContent?.querySelector?.('.modal-footer');
         const mpBack = mpBackRef.current?.nodeType === 1 ? mpBackRef.current : null;
+        const mpFoot = mpFooter?.nodeType === 1 ? mpFooter : mpBack;
 
         if (modesOverlayRef.current?.nodeType === 1) gsap.set(modesOverlayRef.current, { opacity: 1 });
         if (mpOverlayRef.current?.nodeType === 1) gsap.set(mpOverlayRef.current, { opacity: 1 });
 
-        if (mpHeader?.nodeType === 1) gsap.set(mpHeader, { opacity: 0, y: 16 });
-        if (mpCards.length > 0) gsap.set(mpCards, { opacity: 0, y: 28, scale: 0.96 });
-        if (mpBack) gsap.set(mpBack, { opacity: 0, y: 12 });
+        if (mpHeader?.nodeType === 1) gsap.set(mpHeader, { opacity: 0, y: 14 });
+        if (mpCards.length > 0) gsap.set(mpCards, { opacity: 0, y: 18, scale: 0.98 });
+        if (mpFoot) gsap.set(mpFoot, { opacity: 0, y: 10 });
 
         const tl = gsap.timeline({
           onComplete: () => {
             setShowModes(false);
             isTransitioningRef.current = false;
-            const clearTargets = getDomElements([...mpCards, mpHeader, mpBack]);
+            const clearTargets = getDomElements([...mpCards, mpHeader, mpFoot, mpBack]);
             if (clearTargets.length > 0) {
               gsap.set(clearTargets, { clearProps: 'transform' });
             }
           }
         });
 
-        // ── Exit animation of Modes Screen (floating up) ──
+        // ── Exit animation of Modes Screen (finishes cleanly before Multiplayer enters) ──
         if (modesCards.length > 0) {
           tl.to(modesCards, {
-            y: -24,
+            y: -18,
             opacity: 0,
-            scale: 0.96,
-            duration: 0.26,
-            stagger: 0.04,
+            scale: 0.98,
+            duration: 0.2,
+            stagger: 0.025,
             ease: 'power2.in'
           }, 0);
         }
 
-        const modesHeaderAndBack = getDomElements([modesHeader, modesBack]);
+        const modesHeaderAndBack = getDomElements([modesHeader, modesFoot]);
         if (modesHeaderAndBack.length > 0) {
           tl.to(modesHeaderAndBack, {
             y: -12,
             opacity: 0,
-            duration: 0.22,
+            duration: 0.18,
             ease: 'power2.in'
           }, 0);
         }
 
-        // ── Entry animation of Multiplayer Lobby (IN SYNC with Exit) ──
+        // ── Entry animation of Multiplayer Lobby (matched timing & travel, no overlapping titles) ──
         if (mpHeader?.nodeType === 1) {
           tl.to(mpHeader, {
             opacity: 1,
             y: 0,
-            duration: 0.38,
-            ease: 'expo.out'
-          }, 0.08);
+            duration: 0.32,
+            ease: 'power3.out'
+          }, 0.18);
         }
 
         if (mpCards.length > 0) {
@@ -496,18 +504,19 @@ export default function Lobby({ navigateTo, onWarm }) {
             opacity: 1,
             y: 0,
             scale: 1,
-            duration: 0.48,
-            ease: 'expo.out'
-          }, 0.1);
+            duration: 0.36,
+            stagger: 0.045,
+            ease: 'power3.out'
+          }, 0.2);
         }
 
-        if (mpBack) {
-          tl.to(mpBack, {
+        if (mpFoot) {
+          tl.to(mpFoot, {
             opacity: 1,
             y: 0,
-            duration: 0.35,
-            ease: 'expo.out'
-          }, 0.18);
+            duration: 0.3,
+            ease: 'power3.out'
+          }, 0.24);
         }
 
         const backArrow = mpBack?.querySelector?.('.back-arrow-icon');

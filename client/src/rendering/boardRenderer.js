@@ -148,7 +148,7 @@ export function renderTerritoryLayer(bgCtx, currentGs, isAshLocal, arg4, arg5, a
       terrainKey += (ti > 0 ? ';' : '') + t.type + ':' + t.row + ',' + t.col;
     }
   }
-  const newKey = `${piecesKey}_${currentGs?.gameStarted ? 1 : 0}_${terrainKey}`;
+  const newKey = `${piecesKey}_${currentGs?.gameStarted ? 1 : 0}_${isAshLocal ? 1 : 0}_${terrainKey}`;
 
   if (newKey !== terrKeyRef.current || !terrCacheRef.current) {
     terrKeyRef.current = newKey;

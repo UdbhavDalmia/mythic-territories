@@ -53,20 +53,24 @@ export default function AiSetupOverlay({ visible, onBack, onStart, backLabel = '
         setExiting(false);
         setEntered(false);
         cb?.();
-      }, 240);
+      }, 320);
       return true;
     });
   }, []);
 
   useEffect(() => {
     if (!visible) return undefined;
-    const raf = requestAnimationFrame(() => setEntered(true));
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => setEntered(true));
+    });
     const handleKey = (e) => {
       if (e.key === 'Escape') triggerExit(onBack);
     };
     window.addEventListener('keydown', handleKey);
     return () => {
-      cancelAnimationFrame(raf);
+      cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
       window.removeEventListener('keydown', handleKey);
       if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
     };
@@ -95,8 +99,8 @@ export default function AiSetupOverlay({ visible, onBack, onStart, backLabel = '
       aria-modal="true"
       aria-labelledby="lobby-ai-setup-title"
       tabIndex={-1}
-      className={`fixed inset-0 z-50 flex flex-col overflow-y-auto overflow-x-hidden bg-void-black/90 backdrop-blur-md transition-opacity duration-300 ease-out ${
-        isShown ? 'opacity-100' : 'opacity-0'
+      className={`fixed inset-0 z-50 flex flex-col overflow-y-auto overflow-x-hidden bg-void-black/92 backdrop-blur-md transition-opacity ease-out ${
+        isShown ? 'opacity-100 duration-[420ms]' : 'opacity-0 duration-[300ms]'
       }`}
     >
       {/* Seamless full-screen ambient backdrop with smooth sway on faction change (zero hard seam lines) */}
@@ -126,13 +130,17 @@ export default function AiSetupOverlay({ visible, onBack, onStart, backLabel = '
       </div>
 
       {/* Open, borderless full-canvas layout (compact on mobile, airy on desktop) */}
-      <div
-        className={`relative z-10 mx-auto flex min-h-full w-full max-w-4xl flex-col justify-between px-5 py-5 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:px-10 sm:py-10 ${
-          isShown ? 'translate-y-0 opacity-100 scale-100' : 'translate-y-4 opacity-0 scale-[0.985]'
-        }`}
-      >
+      <div className="relative z-10 mx-auto flex min-h-full w-full max-w-4xl flex-col justify-between px-5 py-5 sm:px-10 sm:py-10">
         {/* Header */}
-        <div className="text-center">
+        <div
+          className={`text-center transition-[opacity,transform] ${
+            isShown
+              ? 'translate-y-0 opacity-100 duration-[460ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+              : exiting
+                ? 'translate-y-3 opacity-0 duration-[280ms] ease-in'
+                : 'translate-y-4 opacity-0 duration-0'
+          }`}
+        >
           <p className="font-label-caps text-[9px] tracking-[0.34em] text-ember-gold/80 uppercase sm:text-[10px]">
             Ancient Trials · vs AI
           </p>
@@ -148,7 +156,15 @@ export default function AiSetupOverlay({ visible, onBack, onStart, backLabel = '
         </div>
 
         {/* Open horizontal controls */}
-        <div className="my-5 space-y-5 sm:my-10 sm:space-y-11">
+        <div
+          className={`my-5 space-y-5 transition-[opacity,transform] sm:my-10 sm:space-y-11 ${
+            isShown
+              ? 'translate-y-0 opacity-100 duration-[520ms] delay-[70ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+              : exiting
+                ? 'translate-y-3.5 opacity-0 duration-[280ms] delay-0 ease-in'
+                : 'translate-y-5 opacity-0 duration-0'
+          }`}
+        >
           {/* Faction with sliding underline */}
           <div>
             <div className="mb-2.5 text-center font-label-caps text-[9px] tracking-[0.3em] text-on-surface-variant uppercase sm:mb-4 sm:text-[10px]">
@@ -288,7 +304,15 @@ export default function AiSetupOverlay({ visible, onBack, onStart, backLabel = '
         </div>
 
         {/* Bottom bar */}
-        <div className="flex flex-col-reverse items-center justify-between gap-3 border-t border-outline/20 pt-4 sm:flex-row sm:gap-4 sm:pt-6">
+        <div
+          className={`flex flex-col-reverse items-center justify-between gap-3 border-t border-outline/20 pt-4 transition-[opacity,transform] sm:flex-row sm:gap-4 sm:pt-6 ${
+            isShown
+              ? 'translate-y-0 opacity-100 duration-[440ms] delay-[140ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+              : exiting
+                ? 'translate-y-2.5 opacity-0 duration-[280ms] delay-0 ease-in'
+                : 'translate-y-3 opacity-0 duration-0'
+          }`}
+        >
           <button
             type="button"
             onClick={() => triggerExit(onBack)}

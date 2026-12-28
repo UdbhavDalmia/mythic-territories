@@ -88,20 +88,20 @@ export default function Settings({ navigateTo }) {
       {/* Viewport-fixed background rendered outside the page container to prevent any height shifting */}
       <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, width: '100vw', height: '100vh', zIndex: 0 }}>
         <img src="/images/menu-bg.webp" alt="" className="w-full h-full object-cover object-center pointer-events-none select-none opacity-25" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center' }} fetchPriority="high" decoding="async" />
-        <div className="absolute inset-0 bg-gradient-to-b from-slate-900/80 via-slate-900/60 to-slate-900/90" />
-        <div className="absolute inset-y-0 left-0 w-1/2 bg-[radial-gradient(circle_at_0%_50%,rgba(137,206,255,0.12),transparent_60%)]" />
-        <div className="absolute inset-y-0 right-0 w-1/2 bg-[radial-gradient(circle_at_100%_50%,rgba(239,68,68,0.10),transparent_60%)]" />
+        <div className="absolute inset-0 bg-void-black/82" />
+        <div className="absolute inset-y-0 left-0 w-1/2 bg-[radial-gradient(circle_at_0%_50%,rgba(56,189,248,0.14),transparent_62%)]" />
+        <div className="absolute inset-y-0 right-0 w-1/2 bg-[radial-gradient(circle_at_100%_50%,rgba(249,115,22,0.14),transparent_62%)]" />
       </div>
 
-      <div ref={pageRef} className="relative z-10 h-screen h-[100dvh] max-h-screen max-h-[100dvh] flex flex-col justify-between text-slate-100 select-none overflow-hidden font-sans" style={{ opacity: 0 }}>
+      <div ref={pageRef} className="relative z-10 h-screen h-[100dvh] max-h-screen max-h-[100dvh] flex flex-col justify-between text-pure-snow select-none overflow-hidden font-sans" style={{ opacity: 0 }}>
         {/* Top Header */}
-        <header className="w-full border-b border-slate-700/60 bg-slate-900/80 backdrop-blur-md sticky top-0 z-40 shrink-0">
+        <header className="w-full border-b border-outline/20 bg-void-black/72 backdrop-blur-md sticky top-0 z-40 shrink-0">
           <div className="max-w-2xl mx-auto px-6 py-4 flex items-center justify-between">
-            <button onClick={() => handleNavigate('LOBBY')} className="group flex items-center gap-2 text-sm text-slate-300 hover:text-white transition-colors cursor-pointer">
+            <button onClick={() => handleNavigate('LOBBY')} className="group flex items-center gap-2 font-label-caps text-xs tracking-[0.22em] uppercase text-on-surface-variant hover:text-ember-gold transition-colors cursor-pointer">
               <ArrowLeft className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-1" />
               <span>Back</span>
             </button>
-            <span className="text-xs uppercase tracking-widest text-slate-400 font-semibold">Preferences</span>
+            <span className="font-label-caps text-[10px] uppercase tracking-[0.3em] text-on-surface-variant/80">Preferences</span>
           </div>
         </header>
 
@@ -118,7 +118,7 @@ export default function Settings({ navigateTo }) {
           </div>
 
           {/* Clean, Line-Separated Options (No Heavy Boxes) */}
-          <div className="divide-y divide-slate-800">
+          <div className="divide-y divide-outline/20">
             {/* Row 1: Animations */}
             <div className="py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
@@ -127,12 +127,12 @@ export default function Settings({ navigateTo }) {
               </div>
 
               {/* Segmented Control with animated sliding pill (On on left, Reduced on right) */}
-              <div role="radiogroup" aria-labelledby="animations-label" className="relative inline-flex rounded-lg bg-slate-800/80 p-1 border border-slate-700/60 self-start sm:self-auto shrink-0 select-none">
+              <div role="radiogroup" aria-labelledby="animations-label" className="relative inline-flex rounded-full bg-white/[0.04] p-1 border border-outline/20 self-start sm:self-auto shrink-0 select-none">
                 {/* Sliding background indicator pill */}
-                <div className={`absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-md transition-all duration-300 ease-out pointer-events-none shadow-xs ${motionMode === 'reduced' ? 'left-[calc(50%)] bg-slate-200' : 'left-1 bg-amber-400'}`} />
+                <div className={`absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full transition-all duration-300 ease-out pointer-events-none shadow-xs ${motionMode === 'reduced' ? 'left-[calc(50%)] bg-slate-200' : 'left-1 bg-ember-gold'}`} />
 
-                <button type="button" role="radio" aria-checked={motionMode === 'full'} onClick={() => handleSelectMotion('full')} className={`relative z-10 min-h-8 w-20 py-1 text-xs font-semibold rounded-md transition-colors duration-200 cursor-pointer text-center ${motionMode === 'full' ? 'text-slate-950' : 'text-slate-300 hover:text-white'}`}>On</button>
-                <button type="button" role="radio" aria-checked={motionMode === 'reduced'} onClick={() => handleSelectMotion('reduced')} className={`relative z-10 min-h-8 w-20 py-1 text-xs font-semibold rounded-md transition-colors duration-200 cursor-pointer text-center ${motionMode === 'reduced' ? 'text-slate-950' : 'text-slate-300 hover:text-white'}`}>Reduced</button>
+                <button type="button" role="radio" aria-checked={motionMode === 'full'} onClick={() => handleSelectMotion('full')} className={`relative z-10 min-h-8 w-20 py-1 text-xs font-semibold rounded-full transition-colors duration-200 cursor-pointer text-center ${motionMode === 'full' ? 'text-slate-950' : 'text-slate-300 hover:text-white'}`}>On</button>
+                <button type="button" role="radio" aria-checked={motionMode === 'reduced'} onClick={() => handleSelectMotion('reduced')} className={`relative z-10 min-h-8 w-20 py-1 text-xs font-semibold rounded-full transition-colors duration-200 cursor-pointer text-center ${motionMode === 'reduced' ? 'text-slate-950' : 'text-slate-300 hover:text-white'}`}>Reduced</button>
               </div>
             </div>
 
@@ -162,7 +162,7 @@ export default function Settings({ navigateTo }) {
               </div>
 
               <div className="flex items-center gap-3 w-full sm:w-56 shrink-0">
-                <button type="button" onClick={() => { toggleBgmMute(); if (hapticsEnabled) triggerHaptic('light'); }} className={`min-h-11 min-w-11 p-2 rounded-lg border transition-colors cursor-pointer flex items-center justify-center ${bgmMuted || bgmVolume === 0 ? 'border-red-500/50 bg-red-950/30 text-red-400 hover:bg-red-900/40' : 'border-slate-700/60 bg-slate-800/80 text-amber-400 hover:text-amber-300 hover:border-amber-400/50'}`} title={bgmMuted ? 'Unmute music' : 'Mute music'} aria-label={bgmMuted ? 'Unmute music' : 'Mute music'}>
+                <button type="button" onClick={() => { toggleBgmMute(); if (hapticsEnabled) triggerHaptic('light'); }} className={`min-h-10 min-w-10 p-2 rounded-full border transition-colors cursor-pointer flex items-center justify-center ${bgmMuted || bgmVolume === 0 ? 'border-red-500/40 bg-red-950/30 text-red-400 hover:bg-red-900/40' : 'border-outline/20 bg-white/[0.04] text-ember-gold hover:border-ember-gold/50'}`} title={bgmMuted ? 'Unmute music' : 'Mute music'} aria-label={bgmMuted ? 'Unmute music' : 'Mute music'}>
                   {bgmMuted || bgmVolume === 0 ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
                 </button>
 
@@ -183,7 +183,7 @@ export default function Settings({ navigateTo }) {
               </div>
 
               <div className="flex items-center gap-3 w-full sm:w-56 shrink-0">
-                <button type="button" onClick={() => { toggleSfxMute(); if (hapticsEnabled) triggerHaptic('light'); }} className={`min-h-11 min-w-11 p-2 rounded-lg border transition-colors cursor-pointer flex items-center justify-center ${sfxMuted || sfxVolume === 0 ? 'border-red-500/50 bg-red-950/30 text-red-400 hover:bg-red-900/40' : 'border-slate-700/60 bg-slate-800/80 text-amber-400 hover:text-amber-300 hover:border-amber-400/50'}`} title={sfxMuted ? 'Unmute sound effects' : 'Mute sound effects'} aria-label={sfxMuted ? 'Unmute sound effects' : 'Mute sound effects'}>
+                <button type="button" onClick={() => { toggleSfxMute(); if (hapticsEnabled) triggerHaptic('light'); }} className={`min-h-10 min-w-10 p-2 rounded-full border transition-colors cursor-pointer flex items-center justify-center ${sfxMuted || sfxVolume === 0 ? 'border-red-500/40 bg-red-950/30 text-red-400 hover:bg-red-900/40' : 'border-outline/20 bg-white/[0.04] text-ember-gold hover:border-ember-gold/50'}`} title={sfxMuted ? 'Unmute sound effects' : 'Mute sound effects'} aria-label={sfxMuted ? 'Unmute sound effects' : 'Mute sound effects'}>
                   {sfxMuted || sfxVolume === 0 ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
                 </button>
 
@@ -196,13 +196,13 @@ export default function Settings({ navigateTo }) {
         </main>
 
         {/* Minimal Footer */}
-        <footer className="relative z-10 w-full border-t border-slate-800/80 bg-slate-900/60 backdrop-blur-xs py-4 sm:py-6 text-xs text-slate-400 shrink-0">
+        <footer className="relative z-10 w-full border-t border-outline/20 bg-void-black/60 backdrop-blur-xs py-4 sm:py-5 font-label-caps text-[11px] tracking-[0.18em] uppercase text-on-surface-variant shrink-0">
           <div className="max-w-2xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <span>Mythic Territories</span>
+            <span className="text-on-surface-variant/70">Mythic Territories</span>
             <div className="flex gap-6">
-              <button onClick={() => handleNavigate('GUIDE')} className="hover:text-slate-200 transition-colors cursor-pointer flex items-center gap-1.5"><BookOpen className="h-3.5 w-3.5" /><span>Rules</span></button>
-              <button onClick={() => handleNavigate('NOTES')} className="hover:text-slate-200 transition-colors cursor-pointer flex items-center gap-1.5"><ScrollText className="h-3.5 w-3.5" /><span>Updates</span></button>
-              <button onClick={() => handleNavigate('SETTINGS')} className="text-amber-400 transition-colors cursor-pointer flex items-center gap-1.5 font-medium"><SettingsIcon className="h-3.5 w-3.5" /><span>Settings</span></button>
+              <button onClick={() => handleNavigate('GUIDE')} className="hover:text-pure-snow transition-colors cursor-pointer flex items-center gap-1.5"><BookOpen className="h-3.5 w-3.5" /><span>Rules</span></button>
+              <button onClick={() => handleNavigate('NOTES')} className="hover:text-pure-snow transition-colors cursor-pointer flex items-center gap-1.5"><ScrollText className="h-3.5 w-3.5" /><span>Updates</span></button>
+              <button onClick={() => handleNavigate('SETTINGS')} className="text-ember-gold transition-colors cursor-pointer flex items-center gap-1.5 font-semibold"><SettingsIcon className="h-3.5 w-3.5" /><span>Settings</span></button>
             </div>
           </div>
         </footer>
