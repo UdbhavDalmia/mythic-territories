@@ -581,6 +581,8 @@ export function makePlainMove(gs, action) {
       p.turnsSinceAttack,
       p.coiledCharges,
       p.rootedFor,
+      p.dazedFor,
+      p.isDazed,
       p.stuck,
       p.heat,
       p.hasMoved
@@ -642,9 +644,11 @@ export function unmakePlainMove(gs, undo) {
     p.turnsSinceAttack = snap[2];
     p.coiledCharges = snap[3];
     p.rootedFor = snap[4];
-    p.stuck = snap[5];
-    p.heat = snap[6];
-    p.hasMoved = snap[7];
+    p.dazedFor = snap[5];
+    p.isDazed = snap[6];
+    p.stuck = snap[7];
+    p.heat = snap[8];
+    p.hasMoved = snap[9];
   }
   undo.piece.row = undo.prevRow;
   undo.piece.col = undo.prevCol;

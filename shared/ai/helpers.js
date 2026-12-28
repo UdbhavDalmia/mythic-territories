@@ -63,6 +63,81 @@ export function positionalKey(gs) {
   return s;
 }
 
+/**
+ * Paired 32-bit integer hash (pure Math.imul, zero string/array allocation).
+ * Returns a 52-bit safe integer key suitable for high-frequency TT/evalCache Maps.
+ */
+export function zobristStateKey(gs) {
+  if (!gs) return 0;
+  let h1 = 0x811c9dc5 | 0;
+  let h2 = 0x9e3779b9 | 0;
+  const mix = (v) => {
+    const x = v | 0;
+    h1 = Math.imul(h1 ^ x, 0x01000193);
+    h2 = Math.imul((h2 + x) ^ (h1 >>> 13), 0x85ebca6b);
+  };
+  mix(gs.currentTurn === 'ash' ? 1 : 2);
+  mix(gs.turnCount || 0);
+  mix(gs.gameOver ? 1 : 0);
+  mix(gs.shrineIsOverloaded ? 1 : 0);
+  mix(gs.shrineChargeLevel || 0);
+  if (gs.pendingAscension) {
+    mix(gs.pendingAscension.team === 'ash' ? 11 : 12);
+    mix((gs.pendingAscension.sacrificedPieceId | 0) + 17);
+  }
+  if (gs.pendingHitAndRun) {
+    mix((gs.pendingHitAndRun.pieceId | 0) + 31);
+    mix(Math.round((gs.pendingHitAndRun.maxDist || 0) * 10));
+  }
+  const pieces = gs.pieces || [];
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    if (!p) continue;
+    mix(p.id | 0);
+    mix(Math.round((p.row || 0) * 100));
+    mix(Math.round((p.col || 0) * 100));
+    mix(Math.round((p.currentHp ?? 0) * 10));
+    mix(Math.round((p.strength ?? 0) * 10));
+    mix(Math.round((p.def ?? 0) * 10));
+    mix(Math.round((p.agility ?? 0) * 10));
+    mix((p.ability?.cooldown || 0) | ((p.secondaryAbilityCooldown || 0) << 6));
+    mix((p.rootedFor || 0) | ((p.dazedFor || 0) << 4) | ((p.stuck || 0) << 8));
+    mix(
+      (p.isVeteran ? 1 : 0) |
+      (p.isCounterStance ? 2 : 0) |
+      (p.hasHelpFromAboveActive ? 4 : 0) |
+      (p.hasDeathMeteorInvincibility ? 8 : 0) |
+      (p.isTrapped ? 16 : 0) |
+      ((p.heat || 0) << 5) |
+      ((p.coiledCharges || 0) << 8)
+    );
+  }
+  const walls = gs.glacialWalls;
+  if (walls && walls.length > 0) {
+    mix(walls.length + 101);
+    for (let i = 0; i < walls.length; i++) {
+      const w = walls[i];
+      if (!w) continue;
+      mix(Math.round((w.row || 0) * 10));
+      mix(Math.round((w.col || 0) * 10));
+      mix(w.duration ?? 0);
+    }
+  }
+  const shields = gs.shields;
+  if (shields && shields.length > 0) {
+    mix(shields.length + 211);
+    for (let i = 0; i < shields.length; i++) {
+      const s = shields[i];
+      if (!s) continue;
+      mix(s.pieceId | 0);
+      mix(Math.round((s.hp || 0) * 10));
+      mix(s.duration || 0);
+    }
+  }
+  // Combine into a 52-bit safe non-negative integer
+  return (h1 >>> 0) * 0x100000 + ((h2 >>> 0) & 0xfffff);
+}
+
 export function fullStateKey(gs) {
   if (!gs) return '';
   // Collect segments in an array and join once so V8 emits a flat string instead

@@ -11,7 +11,7 @@
 import { cloneForSearch, legalActions, applyAction, isTerminal, canFastPlainMove, makePlainMove, unmakePlainMove } from './engine.js';
 import { candidates, actionSig } from './candidates.js';
 import { evaluate } from './evaluate.js';
-import { fullStateKey, positionalKey, nowMs, alive as alivePiece, isLeader as isLeaderPiece } from './helpers.js';
+import { fullStateKey, zobristStateKey, positionalKey, nowMs, alive as alivePiece, isLeader as isLeaderPiece } from './helpers.js';
 import { setActiveSharedMoveCache } from '../stateCache.js';
 import { runTacticalSearch } from './tacticalSearch.js';
 import { blendLearnedPriors } from './policyPrior.js';
@@ -32,6 +32,35 @@ function isEffectiveOnClone(gs, action) {
 function terminalValue(term, side) {
   if (!term.winner) return 0;
   return term.winner === side ? 1 : -1;
+}
+
+function applyFactoredUnitPriors(ranked) {
+  if (!Array.isArray(ranked) || ranked.length <= 2) return ranked;
+  const counts = new Map();
+  for (let i = 0; i < ranked.length; i++) {
+    const a = ranked[i].action;
+    const pid = a?.data?.pieceId ?? a?.pieceId;
+    if (pid === undefined || pid === null) continue;
+    counts.set(pid, (counts.get(pid) || 0) + 1);
+  }
+  if (counts.size <= 1) return ranked;
+  let sum = 0;
+  const out = new Array(ranked.length);
+  for (let i = 0; i < ranked.length; i++) {
+    const item = ranked[i];
+    const a = item.action;
+    const pid = a?.data?.pieceId ?? a?.pieceId;
+    const cnt = (pid !== undefined && pid !== null) ? (counts.get(pid) || 1) : 1;
+    // Blend flat prior (0.7) with sqrt(unitCount)-dampened unit-balanced prior (0.3)
+    // so high-AGI units with 20 moves don't drown out slower units' key abilities.
+    const damp = 1 / Math.sqrt(cnt);
+    const p = item.prior * (0.7 + 0.3 * damp * 2.0);
+    out[i] = { action: item.action, prior: p };
+    sum += p;
+  }
+  if (sum <= 0) return ranked;
+  for (let i = 0; i < out.length; i++) out[i].prior /= sum;
+  return out;
 }
 
 function normalizePriors(list) {
@@ -141,13 +170,15 @@ function isTacticalNode(node) {
   return false;
 }
 
-function createNode(state, action, prior, parent, profile) {
+function createNode(state, action, prior, parent, profile, arena = null) {
   const term = isTerminal(state);
+  const side = state.currentTurn;
+  const _aIdx = arena ? arenaAlloc(arena, parent ? parent._aIdx : -1, side, 0, 0, prior) : -1;
   return {
     state,
-    sig: boardSig(state),
+    sig: zobristStateKey(state),
     posSig: state ? positionalKey(state) : null,
-    side: state.currentTurn,
+    side,
     action,
     prior,
     parent,
@@ -158,7 +189,8 @@ function createNode(state, action, prior, parent, profile) {
     expandedCount: 0,
     terminal: term.over ? term : null,
     profile,
-    isTactical: computeIsTactical(state, action)
+    isTactical: computeIsTactical(state, action),
+    _aIdx
   };
 }
 
@@ -208,6 +240,76 @@ function tryReuseSubtree(prevTree, targetSig, rootSide, profile) {
 const MAX_TT_ENTRIES = 16384;
 const MAX_AMAF_ENTRIES = 8192;
 const AMAF_EQUIV = 18;
+
+// Reusable typed-array node arena (eliminates per-iteration numeric GC churn).
+const ARENA_INIT_CAP = 32768;
+const SEARCH_ARENA = {
+  cap: ARENA_INIT_CAP,
+  count: 0,
+  visits: new Int32Array(ARENA_INIT_CAP),
+  parent: new Int32Array(ARENA_INIT_CAP),
+  side: new Int8Array(ARENA_INIT_CAP), // 0 = snow, 1 = ash
+  valueSum: new Float64Array(ARENA_INIT_CAP),
+  prior: new Float32Array(ARENA_INIT_CAP)
+};
+
+function arenaEnsureCap(arena, needed) {
+  if (needed < arena.cap) return;
+  let newCap = arena.cap;
+  while (newCap <= needed) newCap *= 2;
+  const nv = new Int32Array(newCap); nv.set(arena.visits); arena.visits = nv;
+  const np = new Int32Array(newCap); np.set(arena.parent); arena.parent = np;
+  const ns = new Int8Array(newCap); ns.set(arena.side); arena.side = ns;
+  const nvs = new Float64Array(newCap); nvs.set(arena.valueSum); arena.valueSum = nvs;
+  const npr = new Float32Array(newCap); npr.set(arena.prior); arena.prior = npr;
+  arena.cap = newCap;
+}
+
+function arenaAlloc(arena, parentIdx, sideStr, v = 0, vs = 0, pr = 1) {
+  const idx = arena.count++;
+  if (idx >= arena.cap) arenaEnsureCap(arena, idx);
+  arena.visits[idx] = v;
+  arena.parent[idx] = parentIdx;
+  arena.side[idx] = sideStr === 'ash' ? 1 : 0;
+  arena.valueSum[idx] = vs;
+  arena.prior[idx] = pr;
+  return idx;
+}
+
+function importSubtreeToArena(root, arena) {
+  const stack = [[root, -1]];
+  while (stack.length > 0) {
+    const [node, pIdx] = stack.pop();
+    const idx = arenaAlloc(arena, pIdx, node.side, node.visits || 0, node.valueSum || 0, node.prior || 1);
+    node._aIdx = idx;
+    const chs = node.children;
+    if (chs && chs.length > 0) {
+      for (let i = 0; i < chs.length; i++) {
+        if (chs[i]) stack.push([chs[i], idx]);
+      }
+    }
+  }
+}
+
+function syncArenaToTree(root, arena) {
+  const av = arena.visits;
+  const avs = arena.valueSum;
+  const stack = [root];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    const idx = node._aIdx;
+    if (idx !== undefined && idx >= 0 && idx < arena.count) {
+      node.visits = av[idx];
+      node.valueSum = avs[idx];
+    }
+    const chs = node.children;
+    if (chs && chs.length > 0) {
+      for (let i = 0; i < chs.length; i++) {
+        if (chs[i]) stack.push(chs[i]);
+      }
+    }
+  }
+}
 
 function ttGet(tt, sig) {
   return tt ? tt.map.get(sig) : undefined;
@@ -338,9 +440,12 @@ function ensureRanked(node, contextPriors, depth = 0, selective = false, tt = nu
   return node.ranked;
 }
 
-function targetChildrenCount(node, w0, k, alpha, contextPriors, depth = 0, selective = false, tt = null, entropyWidening = true) {
+function targetChildrenCount(node, w0, k, alpha, contextPriors, depth = 0, selective = false, tt = null, entropyWidening = true, arena = null) {
   const ranked = ensureRanked(node, contextPriors, depth, selective, tt);
   if (ranked.length === 0) return 0;
+  const av = arena ? arena.visits : null;
+  const avs = arena ? arena.valueSum : null;
+  const nVisits = (av && node._aIdx >= 0) ? av[node._aIdx] : node.visits;
   let effW0 = w0;
   let effK = k;
   const effAlpha = alpha;
@@ -352,7 +457,7 @@ function targetChildrenCount(node, w0, k, alpha, contextPriors, depth = 0, selec
       effK = k * 0.7;
     }
   }
-  let limit = Math.max(effW0, Math.floor(effW0 + effK * Math.pow(node.visits, effAlpha)));
+  let limit = Math.max(effW0, Math.floor(effW0 + effK * Math.pow(nVisits, effAlpha)));
   // Entropy / tie-aware widening: widen by +1 when top-2 visited moves are close,
   // and tighten by -1 on quiet deep nodes when one move is clearly dominating.
   if (entropyWidening && node.children.length >= 2) {
@@ -360,13 +465,15 @@ function targetChildrenCount(node, w0, k, alpha, contextPriors, depth = 0, selec
     let v1 = 0, q1 = 0, v2 = 0, q2 = 0;
     for (let i = 0; i < chs.length; i++) {
       const ch = chs[i];
-      if (ch.visits < 2) continue;
-      const q = ch.side === node.side ? ch.valueSum / ch.visits : -ch.valueSum / ch.visits;
-      if (ch.visits >= v1) {
+      const chV = (av && ch._aIdx >= 0) ? av[ch._aIdx] : ch.visits;
+      if (chV < 2) continue;
+      const chVS = (avs && ch._aIdx >= 0) ? avs[ch._aIdx] : ch.valueSum;
+      const q = ch.side === node.side ? chVS / chV : -chVS / chV;
+      if (chV >= v1) {
         v2 = v1; q2 = q1;
-        v1 = ch.visits; q1 = q;
-      } else if (ch.visits > v2) {
-        v2 = ch.visits; q2 = q;
+        v1 = chV; q1 = q;
+      } else if (chV > v2) {
+        v2 = chV; q2 = q;
       }
     }
     if (v2 >= 2) {
@@ -396,19 +503,29 @@ function bestVisitedChildQ(node) {
   return found ? best : null;
 }
 
-function selectChild(node, cPuct, penaltyFn = null, tt = null, fpuReduction = 0, minimaxAlpha = 0, amaf = null) {
+function selectChild(node, cPuct, penaltyFn = null, tt = null, fpuReduction = 0, minimaxAlpha = 0, amaf = null, arena = null) {
   const children = node.children;
   let best = children[0];
   let bestScore = -Infinity;
-  const sqrtN = Math.sqrt(Math.max(1, node.visits));
-  const parentQ = (fpuReduction > 0 && node.visits > 0) ? (node.valueSum / node.visits) : 0;
+  const av = arena ? arena.visits : null;
+  const avs = arena ? arena.valueSum : null;
+  const apr = arena ? arena.prior : null;
+  const nIdx = node._aIdx;
+  const nVisits = (av && nIdx >= 0) ? av[nIdx] : node.visits;
+  const nValueSum = (avs && nIdx >= 0) ? avs[nIdx] : node.valueSum;
+  const sqrtN = Math.sqrt(Math.max(1, nVisits));
+  const parentQ = (fpuReduction > 0 && nVisits > 0) ? (nValueSum / nVisits) : 0;
   for (let i = 0; i < children.length; i++) {
     const ch = children[i];
+    const cIdx = ch._aIdx;
+    const chV = (av && cIdx >= 0) ? av[cIdx] : ch.visits;
+    const chVS = (avs && cIdx >= 0) ? avs[cIdx] : ch.valueSum;
+    const chP = (apr && cIdx >= 0) ? apr[cIdx] : ch.prior;
     let qRaw;
     let usedTt = false;
-    if (ch.visits > 0) {
-      qRaw = ch.valueSum / ch.visits;
-      if (minimaxAlpha > 0 && ch.visits >= 4) {
+    if (chV > 0) {
+      qRaw = chVS / chV;
+      if (minimaxAlpha > 0 && chV >= 4) {
         const bestCQ = bestVisitedChildQ(ch);
         if (bestCQ !== null) {
           qRaw = (1 - minimaxAlpha) * qRaw + minimaxAlpha * bestCQ;
@@ -420,22 +537,27 @@ function selectChild(node, cPuct, penaltyFn = null, tt = null, fpuReduction = 0,
     } else {
       qRaw = 0;
     }
-    if (tt && ch.visits < 4) {
+    if (tt && (chV < 4 || (chV & 7) === 0)) {
       const entry = tt.map.get(ch.sig);
-      if (entry && entry.visits > ch.visits) {
+      if (entry && chV < 4 && entry.visits > chV) {
         tt.hits++;
         usedTt = true;
         const ttQ = (entry.side === ch.side ? entry.valueSum : -entry.valueSum) / entry.visits;
-        qRaw = (ch.valueSum + ttQ) / (ch.visits + 1);
-      } else {
+        qRaw = (chVS + ttQ) / (chV + 1);
+      } else if (entry && chV >= 4 && entry.visits > chV * 1.5) {
+        // Sampled TT-backed value blending on mature nodes (1 in 8 visits to avoid hot-loop Map churn).
+        tt.hits++;
+        const ttQ = (entry.side === ch.side ? entry.valueSum : -entry.valueSum) / entry.visits;
+        qRaw = 0.8 * qRaw + 0.2 * ttQ;
+      } else if (chV < 4) {
         tt.misses++;
       }
     }
-    if (amaf && ch.visits >= 1 && ch.action) {
+    if (amaf && chV >= 1 && ch.action) {
       const aKey = ch._amafKey ??= orderingKey(node.side, ch.action);
       const aEntry = amaf.get(aKey);
       if (aEntry && aEntry.v >= 3) {
-        const beta = Math.min(0.3, Math.sqrt(AMAF_EQUIV / (3 * ch.visits + AMAF_EQUIV)));
+        const beta = Math.min(0.3, Math.sqrt(AMAF_EQUIV / (3 * chV + AMAF_EQUIV)));
         const aQ = aEntry.s / aEntry.v;
         const qOriented = ch.side === node.side ? qRaw : -qRaw;
         const blended = (1 - beta) * qOriented + beta * aQ;
@@ -443,7 +565,7 @@ function selectChild(node, cPuct, penaltyFn = null, tt = null, fpuReduction = 0,
       }
     }
     const q = (ch.side === node.side ? qRaw : -qRaw) - (penaltyFn ? penaltyFn(ch) : 0);
-    const u = cPuct * ch.prior * sqrtN / (1 + ch.visits);
+    const u = cPuct * chP * sqrtN / (1 + chV);
     const score = q + u;
     if (score > bestScore || (usedTt && score === bestScore)) {
       bestScore = score;
@@ -484,7 +606,7 @@ function promoteCandidate(node, ranked, depth, ordering) {
   }
 }
 
-function expandOne(node, profile, depth, contextPriors, ordering, selective = false, tt = null, fastLeafEval = null) {
+function expandOne(node, profile, depth, contextPriors, ordering, selective = false, tt = null, fastLeafEval = null, arena = null) {
   const ranked = ensureRanked(node, contextPriors, depth, selective, tt);
   if (node.expandedCount >= ranked.length) return null;
   const parentState = ensureNodeState(node);
@@ -498,7 +620,7 @@ function expandOne(node, profile, depth, contextPriors, ordering, selective = fa
       unmakePlainMove(parentState, undo);
       return null;
     }
-    const sig = boardSig(parentState);
+    const sig = zobristStateKey(parentState);
     const posSig = positionalKey(parentState);
     const side = parentState.currentTurn;
     const term = isTerminal(parentState);
@@ -507,11 +629,37 @@ function expandOne(node, profile, depth, contextPriors, ordering, selective = fa
       leafVal = terminalValue(term, side);
     } else if (fastLeafEval.cache.has(sig)) {
       leafVal = fastLeafEval.cache.get(sig);
+    } else if (typeof node._rawEvalForSide === 'number' && undo.piece) {
+      // Incremental delta evaluation on plain non-attacking move:
+      // only 1 piece moved (no HP/DEF/STR/shield/summon changed).
+      const movedPiece = undo.piece;
+      const pieces = parentState.pieces || [];
+      let oppLeader = null;
+      const oppSide = side === 'snow' ? 'ash' : 'snow';
+      for (let i = 0; i < pieces.length; i++) {
+        const p = pieces[i];
+        if (p && alivePiece(p) && p.team === oppSide && isLeaderPiece(p)) {
+          oppLeader = p;
+          break;
+        }
+      }
+      const pVal = node.side === side ? node._rawEvalForSide : -node._rawEvalForSide;
+      let delta = 0;
+      if (oppLeader) {
+        const oldD = Math.hypot(undo.prevRow - oppLeader.row, undo.prevCol - oppLeader.col);
+        const newD = Math.hypot(movedPiece.row - oppLeader.row, movedPiece.col - oppLeader.col);
+        const leaderScale = isLeaderPiece(movedPiece) ? -0.015 : 0.018;
+        delta += Math.max(-0.08, Math.min(0.08, (oldD - newD) * leaderScale));
+      }
+      const damp = Math.max(0.1, 1 - pVal * pVal);
+      leafVal = Math.max(-0.99, Math.min(0.99, pVal + delta * damp));
+      fastLeafEval.cache.set(sig, leafVal);
     } else {
       leafVal = evaluate(parentState, side, profile);
       fastLeafEval.cache.set(sig, leafVal);
     }
     unmakePlainMove(parentState, undo);
+    const _aIdx = arena ? arenaAlloc(arena, node._aIdx, side, 0, 0, item.prior) : -1;
     const child = {
       state: null,
       sig,
@@ -528,7 +676,8 @@ function expandOne(node, profile, depth, contextPriors, ordering, selective = fa
       terminal: term.over ? term : null,
       profile,
       isTactical: computeIsTactical(null, item.action),
-      _fastLeafVal: leafVal
+      _fastLeafVal: leafVal,
+      _aIdx
     };
     node.children.push(child);
     return child;
@@ -542,7 +691,7 @@ function expandOne(node, profile, depth, contextPriors, ordering, selective = fa
   } catch {
     return null;
   }
-  const child = createNode(nextState, item.action, item.prior, node, profile);
+  const child = createNode(nextState, item.action, item.prior, node, profile, arena);
   node.children.push(child);
   return child;
 }
@@ -558,11 +707,64 @@ function recordOrderingResult(parent, child, depth, value, ordering) {
   if (won) ordering.killers.set(depth + ':' + parent.side, key);
 }
 
-function backpropagate(node, leafSide, leafValue, tt = null, amaf = null) {
+function leafQuiescence(state, side, profile, baseVal, deadlineMs) {
+  if (!state || nowMs() >= deadlineMs) return baseVal;
+  const opp = side === 'snow' ? 'ash' : 'snow';
+  const pieces = state.pieces || [];
+  // Zero-legalActions tactical threat probe: only inspect enemy attackers that
+  // can directly hit our Leader, a Dazed ally, or a <=2.5 HP hanging ally.
+  const vulnerable = [];
+  const attackers = [];
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    if (!p || !alivePiece(p)) continue;
+    if (p.team === opp) {
+      if ((p.dazedFor || 0) <= 0 && (p.stuck || 0) <= 0) attackers.push(p);
+    } else if (isLeaderPiece(p) || (p.dazedFor || 0) > 0 || (p.currentHp ?? 9) <= 2.5) {
+      vulnerable.push(p);
+    }
+  }
+  if (vulnerable.length === 0 || attackers.length === 0) return baseVal;
+  let worstThreat = 0;
+  for (let i = 0; i < attackers.length; i++) {
+    const a = attackers[i];
+    const reach = Math.max(typeof a.range === 'number' ? a.range : 1.5, typeof a.agility === 'number' ? a.agility : 1.5) + 0.6;
+    const str = typeof a.strength === 'number' ? a.strength : 2;
+    for (let j = 0; j < vulnerable.length; j++) {
+      const v = vulnerable[j];
+      const dr = a.row - v.row;
+      const dc = a.col - v.col;
+      if (dr * dr + dc * dc <= reach * reach) {
+        const hp = v.currentHp ?? 5;
+        const tVal = isLeaderPiece(v) ? (hp <= str ? 0.6 : 0.25) : (hp <= str ? 0.22 : (v.dazedFor || 0) > 0 ? 0.16 : 0.1);
+        if (tVal > worstThreat) worstThreat = tVal;
+      }
+    }
+  }
+  if (worstThreat <= 0) return baseVal;
+  return Math.max(-0.99, baseVal - worstThreat * 0.45);
+}
+
+function backpropagate(node, leafSide, leafValue, tt = null, amaf = null, arena = null) {
+  const leafSideCode = leafSide === 'ash' ? 1 : 0;
+  if (arena && node._aIdx >= 0) {
+    const av = arena.visits;
+    const avs = arena.valueSum;
+    const ap = arena.parent;
+    const asd = arena.side;
+    let idx = node._aIdx;
+    while (idx >= 0) {
+      av[idx] += 1;
+      avs[idx] += asd[idx] === leafSideCode ? leafValue : -leafValue;
+      idx = ap[idx];
+    }
+  }
   let curr = node;
   while (curr !== null) {
-    curr.visits += 1;
-    curr.valueSum += curr.side === leafSide ? leafValue : -leafValue;
+    if (!arena || curr._aIdx < 0) {
+      curr.visits += 1;
+      curr.valueSum += curr.side === leafSide ? leafValue : -leafValue;
+    }
     ttUpdate(tt, curr, leafSide, leafValue);
     if (amaf && curr.parent && curr.action) {
       const pSide = curr.parent.side;
@@ -724,13 +926,16 @@ export function search(gs, opts = {}) {
     }
   }
 
-  const rootSig = boardSig(rootState);
+  const rootSig = zobristStateKey(rootState);
   const forcedDefense = rootCandidatesInput !== legalNonSwitch;
   const reused = (!forcedDefense && opts.prevTree?.contextPriors === contextPriors &&
     opts.prevTree?.moveOrdering === moveOrdering)
     ? tryReuseSubtree(opts.prevTree, rootSig, rootSide, profile)
     : null;
-  const root = reused || createNode(rootState, null, 1, null, profile);
+  const arena = opts.useArena !== false ? SEARCH_ARENA : null;
+  if (arena) arena.count = 0;
+  const root = reused || createNode(rootState, null, 1, null, profile, arena);
+  if (reused && arena) importSubtreeToArena(root, arena);
 
   // Always build the full root shortlist + tail, even on a reused root:
   // a reused root was an interior node in the previous search, so keeping its
@@ -771,6 +976,11 @@ export function search(gs, opts = {}) {
   // Opt-in learned policy prior hook (#5, OFF by default).
   if (opts.useLearnedPrior === true && rootRanked.length > 1) {
     rootRanked = blendLearnedPriors(rootState, rootSide, rootRanked, opts);
+  }
+
+  // Factored unit -> action prior balancing (prevents high-AGI units from crowding out slow specialists).
+  if (opts.useFactoredPriors !== false && rootRanked.length > 2) {
+    rootRanked = applyFactoredUnitPriors(rootRanked);
   }
 
   // Boost/insert tactical forced-win prior without disturbing expandedCount invariants.
@@ -876,7 +1086,11 @@ export function search(gs, opts = {}) {
 
   const childPenalty = (child) => {
     if (!hasHistory || rootLeaderThreatened) return 0;
-    const repeats = (child.posSig && historyCounts.get(child.posSig)) || historyCounts.get(child.sig) || 0;
+    let repeats = (child.posSig && historyCounts.get(child.posSig)) || historyCounts.get(child.sig) || 0;
+    if (!repeats && child.state) {
+      const fSig = child._fullSig ??= boardSig(child.state);
+      repeats = historyCounts.get(fSig) || 0;
+    }
     if (repeats === 0) return 0;
     if (isAttackOrKill(child)) return 0;
     return Math.min(0.3, repeats * 0.08);
@@ -894,26 +1108,81 @@ export function search(gs, opts = {}) {
 
   // Reserve a tiny 3% margin for post-loop sorting and effectiveness validation.
   const loopDeadlineMs = timeMs > 20 ? timeMs * 0.97 : timeMs;
+  const maxDynamicDeadlineMs = (opts.dynamicTime !== false && maxIterations === Infinity && timeMs >= 200)
+    ? timeMs * 1.09
+    : loopDeadlineMs;
+  const useQuiescence = opts.useQuiescence !== false && leafMode === 'static';
+  const useRootRecheck = opts.rootRecheck !== false;
+  let rootRechecked = false;
+  let qChecks = 0;
 
   while (iterations < maxIterations) {
-    if (iterations > 0 && (nowMs() - t0) >= loopDeadlineMs) {
-      break;
+    const now = nowMs();
+    if (iterations > 0 && (now - t0) >= loopDeadlineMs) {
+      // Dynamic extension (up to +12% over soft cap, staying under strict 15% ceiling)
+      // only when top-2 root moves are tightly contested on a tactical board.
+      if ((now - t0) >= maxDynamicDeadlineMs || root.children.length < 2) break;
+      let v1 = 0, v2 = 0;
+      const rc = root.children;
+      const av = arena ? arena.visits : null;
+      for (let i = 0; i < rc.length; i++) {
+        const ch = rc[i];
+        const v = (av && ch._aIdx >= 0) ? av[ch._aIdx] : ch.visits;
+        if (v >= v1) { v2 = v1; v1 = v; }
+        else if (v > v2) { v2 = v; }
+      }
+      if (v1 <= 0 || v2 < v1 * 0.85) break;
     }
     if (earlyStop && maxIterations === Infinity && iterations >= 200 && (iterations & 31) === 0 && root.children.length >= 2) {
-      let bestV = 0;
-      let secondV = 0;
+      let bestV = 0, secondV = 0, totalV = 0;
+      let bestQ = 0, secondQ = 0;
       const rc = root.children;
+      const av = arena ? arena.visits : null;
+      const avs = arena ? arena.valueSum : null;
       for (let i = 0; i < rc.length; i++) {
-        const v = rc[i].visits;
-        if (v >= bestV) { secondV = bestV; bestV = v; }
-        else if (v > secondV) { secondV = v; }
+        const ch = rc[i];
+        const v = (av && ch._aIdx >= 0) ? av[ch._aIdx] : ch.visits;
+        const vs = (avs && ch._aIdx >= 0) ? avs[ch._aIdx] : ch.valueSum;
+        const q = v > 0 ? (ch.side === root.side ? vs / v : -vs / v) : -1;
+        totalV += v;
+        if (v >= bestV) {
+          secondV = bestV; secondQ = bestQ;
+          bestV = v; bestQ = q;
+        } else if (v > secondV) {
+          secondV = v; secondQ = q;
+        }
       }
-      const elapsed = nowMs() - t0;
+      const elapsed = now - t0;
       const remainingMs = loopDeadlineMs - elapsed;
       if (remainingMs > 0 && elapsed > 0) {
         const estRemaining = Math.ceil((remainingMs / elapsed) * iterations);
         if (bestV > secondV + estRemaining * 1.15) {
           break;
+        }
+        // Dynamic obvious-turn exit: >65% of visits with a clear Q lead after 30% of budget
+        if (opts.dynamicTime !== false && iterations >= 256 && elapsed >= timeMs * 0.30 && totalV > 0 &&
+            (bestV / totalV) > 0.65 && (bestQ - secondQ) >= 0.08) {
+          break;
+        }
+        // Root-only re-check: if top-2 moves are close after 50% of budget, unprune up to 2 skipped
+        // candidates (preferring abilities) right to the front of the unexpanded queue.
+        if (useRootRecheck && !rootRechecked && elapsed >= timeMs * 0.50 &&
+            Math.abs(bestQ - secondQ) < 0.08 && root.expandedCount < root.ranked.length) {
+          rootRechecked = true;
+          const start = root.expandedCount;
+          let promoted = 0;
+          for (let ri = start; ri < root.ranked.length && promoted < 2; ri++) {
+            const act = root.ranked[ri].action;
+            if (act && (act.type === 'ABILITY' || act.type === 'COMPOSITE')) {
+              const [it] = root.ranked.splice(ri, 1);
+              it.prior = Math.max(it.prior, 0.04);
+              root.ranked.splice(start + promoted, 0, it);
+              promoted++;
+            }
+          }
+          if (promoted === 0 && start < root.ranked.length) {
+            root.ranked[start].prior = Math.max(root.ranked[start].prior, 0.04);
+          }
         }
       }
     }
@@ -923,13 +1192,13 @@ export function search(gs, opts = {}) {
 
     // Selection
     while (!node.terminal) {
-      const target = targetChildrenCount(node, w0, widenK, widenAlpha, contextPriors, depth, selectiveWidening, tt, entropyWidening);
+      const target = targetChildrenCount(node, w0, widenK, widenAlpha, contextPriors, depth, selectiveWidening, tt, entropyWidening, arena);
       if (node.children.length < target && node.expandedCount < node.ranked.length) {
         break;
       }
       if (node.children.length === 0) break;
       const effCPuct = (selectivePuct && depth >= 2 && !isTacticalNode(node)) ? cPuct * 0.85 : cPuct;
-      node = selectChild(node, effCPuct, node === root ? rootSelectPenalty : innerSelectPenalty, tt, fpuReduction, minimaxAlpha, amaf);
+      node = selectChild(node, effCPuct, node === root ? rootSelectPenalty : innerSelectPenalty, tt, fpuReduction, minimaxAlpha, amaf, arena);
       depth++;
     }
 
@@ -937,7 +1206,7 @@ export function search(gs, opts = {}) {
     let leaf = node;
     const fastLeafEval = (fastLeafMove && leafMode === 'static' && evalCache) ? { cache: evalCache } : null;
     if (!node.terminal && node.expandedCount < node.ranked.length) {
-      const child = expandOne(node, profile, depth, contextPriors, ordering, selectiveWidening, tt, fastLeafEval);
+      const child = expandOne(node, profile, depth, contextPriors, ordering, selectiveWidening, tt, fastLeafEval, arena);
       if (child) {
         nodes++;
         depth++;
@@ -961,8 +1230,14 @@ export function search(gs, opts = {}) {
       } else {
         const leafState = ensureNodeState(leaf);
         leafVal = leafState ? evaluate(leafState, leaf.side, profile) : 0;
+        // 1-ply leaf quiescence on noisy tactical states only (budget-bounded)
+        if (useQuiescence && leafState && depth >= 2 && depth <= 6 && leaf.isTactical && qChecks < 96 && (nowMs() - t0) < loopDeadlineMs * 0.9) {
+          qChecks++;
+          leafVal = leafQuiescence(leafState, leaf.side, profile, leafVal, t0 + loopDeadlineMs);
+        }
         evalCache.set(cacheKey, leafVal);
       }
+      leaf._rawEvalForSide = leafVal;
     }
 
     // Release cloned gameState + WeakMap caches on unexpanded leaves at depth >= 2;
@@ -972,10 +1247,12 @@ export function search(gs, opts = {}) {
     }
 
     if (ordering && leaf !== node) recordOrderingResult(node, leaf, depth - 1, leafVal, ordering);
-    backpropagate(leaf, leaf.side, leafVal, tt, amaf);
+    backpropagate(leaf, leaf.side, leafVal, tt, amaf, arena);
     iterations++;
     depthSum += depth;
   }
+
+  if (arena) syncArenaToTree(root, arena);
 
   const childAdjustedValue = (ch) => {
     const raw = ch.visits > 0 ? (ch.side === root.side ? ch.valueSum / ch.visits : -ch.valueSum / ch.visits) : -1;

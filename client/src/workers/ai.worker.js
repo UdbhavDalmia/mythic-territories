@@ -18,6 +18,27 @@ if (typeof self !== 'undefined') {
       self.postMessage({ requestId, ok: true });
       return;
     }
+    if (type === 'PONDER') {
+      // Low-duty background warm-up slice during the human's turn (strictly capped <= 400 ms).
+      if (gameState && Array.isArray(gameState.pieces)) {
+        const cfg = aiConfig || {};
+        const sliceMs = Math.min(400, Math.max(8, typeof cfg.timeMs === 'number' ? cfg.timeMs : 250));
+        try {
+          chooseAction(gameState, {
+            level: cfg.level || 'normal',
+            personality: cfg.personality || 'balanced',
+            timeMs: sliceMs,
+            seed: typeof cfg.seed === 'number' ? cfg.seed : (requestId || 1),
+            history: Array.isArray(cfg.history) ? cfg.history : undefined,
+            reuseTree: true
+          });
+        } catch {
+          // Ponder errors are non-fatal and must never interrupt play.
+        }
+      }
+      self.postMessage({ type: 'PONDER_DONE', requestId, ok: true });
+      return;
+    }
     if (!gameState || !Array.isArray(gameState.pieces)) {
       self.postMessage({
         requestId,
