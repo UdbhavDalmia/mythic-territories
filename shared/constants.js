@@ -817,7 +817,7 @@ export const ABILITY_DESCRIPTIONS = {
   GlacialWall: 'Select 3 connected points (each within 1.5 tiles of the caster or previous point) to raise an impassable 6-turn ice wall arc (8 turns when Veteran). Veteran Passive: +1 Defence while a Glacial Wall is active.',
   ObsidianPillar: 'Spawns an Obsidian Pillar (Range 2, 4 turns): deals 1 damage and pushback to enemies, works as cover, and grants a 2-HP (3-HP Veteran) Obsidian Shield to allies.',
   UnstableGround: 'Make an empty square within 4 squares hazardous.',
-  FrostfallBlessing: 'Blesses a target area (Range 2.5, Radius 1.8, Cooldown 13) for 3 pulses: deals 2 damage/turn to enemies, heals up to 3 injured non-Leader allies 0.5 HP/turn, and grants up to 3 injured allies a 1-HP Frost Shield (2 turns) on cast.',
+  FrostfallBlessing: 'Blesses a target area (Range 2.5, Radius 1.8, Cooldown 13) for 3 pulses: deals 2 damage/turn to enemies, heals up to 3 injured non-Leader allies 0.5 HP on Snow\'s turn, and grants up to 3 injured allies a 1-HP Frost Shield (2 turns) on cast.',
   ReignOfFire: 'Directional cone (Range 2.5) deals 3 damage to enemies and grants allies in the cone +2 Strength for 4 turns.',
   FateLink: 'Links an ally and an enemy (both within Range 3) for 4 turns: any damage the ally takes is also dealt directly to the enemy.',
   TheReapersToll: 'Steals 1 Defence and 0.4 Agility from an enemy (Range 3) for 4 turns, transferring the stats to self.',
@@ -834,11 +834,11 @@ export const ABILITY_DESCRIPTIONS = {
   HeavyPayload: 'Veteran Passive: Slag Mortar splash damage increases from 0.8 to 1.2 and minimum blind-spot range shrinks from 1.5 to 1.2 tiles.',
   ShadowProjection: 'Spawns an Ash Clone (3 HP, 1 Def, 3 turns; 4 HP, 1.5 Def, 4 turns Veteran) on an adjacent empty tile. The Clone marches 1 tile toward the nearest enemy each turn, dealing 0.5 (1.0 Veteran) burn when adjacent; if destroyed, the attacker is Dazed for 1 turn and takes 1.0 unavoidable burn damage (1.5 Veteran).',
   DoubleVision: 'Veteran Passive: Ash Clone has 4 HP, 1.5 Def, lasts 4 turns, and Backfire deals 1.5 damage.',
-  CinderSwarm: 'Fires a wide piercing wave of night-embers (Range 3.5, Cooldown 6), dealing 2.0 damage (2.5 Veteran) to every enemy hit and healing 1.0 HP (1.5 Veteran) per enemy hit.',
+  CinderSwarm: 'Fires a wide piercing wave of night-embers (Range 3.5, Cooldown 5), dealing 2.0 damage (2.5 Veteran) to every enemy hit and healing 1.0 HP (1.5 Veteran) per enemy hit.',
   CreepyHarvest: 'Veteran Passive: Cinder Swarm deals 2.5 damage and heals 1.5 HP per enemy hit.',
   Shatterstrike: 'Strikes an adjacent enemy, ignoring 100% of enemy Defence (+1 bonus damage when Veteran) and stealing 0.5 Strength for 2 turns.',
   AvalancheCharge: 'Charges in a straight line (up to Range 4), smashing Glacial Walls and Obsidian Pillars, dealing 2 damage (2.5 Veteran), and knocking enemies aside 1 tile.',
-  CounterStance: 'Toggle stance (Cooldown 4): levitates in place (cannot move or attack melee, can attack at Range 2.5), gaining +1 Defence and push immunity (Steadfast). Attackers take 1.0 unavoidable damage (1.5 Veteran) and are Rooted for 1 turn. Broken Focus: enemies within melee range suppress stance DEF/reflect. Cast again to exit.',
+  CounterStance: 'Toggle stance (Cooldown 5): levitates in place (cannot move or attack melee, can attack at Range 2.5), gaining +1 Defence and push immunity (Steadfast). Attackers take 1.0 unavoidable damage (1.5 Veteran) and are Rooted for 1 turn. Broken Focus: enemies within melee range suppress stance DEF/reflect. Cast again to exit.',
   PermafrostPlating: 'Veteran Passive: Yeti permanently gains +1 Defence.',
   WispEnhancement: 'Veteran Passive: Existing and summoned Ice Wisps gain +1 HP, +1 Defence, and 1 Strength (allowing attacks).',
   SoulAnchor: 'Veteran Passive: Fate Link lasts +1 turn (5 turns total) and Cold Snap heals +1 extra HP (3 HP total).',
@@ -847,7 +847,7 @@ export const ABILITY_DESCRIPTIONS = {
   HeartOfTheInferno: 'Veteran Passive: Fire Storm radius increases from 1.5 to 2.0 tiles, and Heat Wave aura burn increases from 0.5 to 1.0 damage.',
   WintersEdge: 'Veteran Passive: Shatterstrike deals +1 bonus damage and Hit and Run can step diagonally as well as orthogonally.',
   BloodlustFrenzy: 'Veteran Passive: Avalanche Charge deals 2.5 damage and grants +0.3 Agility per enemy hit for 2 turns; basic attacks deal +0.5 bonus damage against Defence-shredded targets.',
-  EnlightenedFocus: 'Veteran Passive: Counter-Stance reflects 1.5 unavoidable damage and heals Glacier Monk for 1.0 HP when activated.'
+  EnlightenedFocus: 'Veteran Passive: Counter-Stance reflects 1.5 unavoidable damage and heals Glacier Monk for 0.5 HP when activated.'
 };
 
 export const PASSIVE_DESCRIPTIONS = {

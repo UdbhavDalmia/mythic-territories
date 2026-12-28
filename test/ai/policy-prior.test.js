@@ -13,7 +13,7 @@ import { legalActions, cloneForSearch } from '../../shared/ai/engine.js';
 import { generatePositions } from '../../sim/lib/positions.mjs';
 
 describe('Policy prior (#5) feature schema, inference hook, and recorder', () => {
-  it('extracts bounded finite 16-float vectors with zero mutation', () => {
+  it('extracts bounded finite 22-float vectors with zero mutation', () => {
     const gs = generatePositions({ count: 1, seedStart: 50001, minTurn: 6, sampleEvery: 1 })[0].gs;
     const before = JSON.stringify(gs.pieces);
     const acts = legalActions(gs).filter((a) => a.type !== 'SWITCH_TURN');
@@ -22,7 +22,7 @@ describe('Policy prior (#5) feature schema, inference hook, and recorder', () =>
 
     for (let i = 0; i < acts.length; i++) {
       const f = extractActionFeatures(gs, gs.currentTurn, acts[i], 0.1, ctx, out);
-      assert.equal(f.length, 16);
+      assert.equal(f.length, 22);
       for (let j = 0; j < f.length; j++) {
         assert.ok(Number.isFinite(f[j]), `feature ${j} must be finite`);
         assert.ok(f[j] >= -1 && f[j] <= 1, `feature ${j} out of [-1,1]: ${f[j]}`);
@@ -60,7 +60,7 @@ describe('Policy prior (#5) feature schema, inference hook, and recorder', () =>
     const res = search(gs, { maxIterations: 60, seed: 9, team: gs.currentTurn });
     const sample = buildPolicySample(gs, gs.currentTurn, res, { maxActions: 8 });
     assert.ok(sample);
-    assert.equal(sample.v, 1);
+    assert.equal(sample.v, 2);
     assert.ok(sample.samples.length > 0 && sample.samples.length <= 8);
     assert.equal(sample.samples[0].f.length, NUM_FEATURES);
     const piSum = sample.samples.reduce((s, x) => s + x.pi, 0);

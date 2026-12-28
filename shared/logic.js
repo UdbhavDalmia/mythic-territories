@@ -2385,7 +2385,7 @@ function endOfTurnUpkeep(gs = gameState) {
                 creator.damageDealt = (creator.damageDealt || 0) + actualDmg;
                 if (!creator.isVeteran && creator.damageDealt >= (creator.maxHp || 5)) creator.readyForVeteranPromotion = true;
               }
-            } else if (!isLeader(p)) {
+            } else if (gs.currentTurn === s.team && !isLeader(p)) {
               const maxHp = p.maxHp || 5;
               if ((p.currentHp ?? maxHp) < maxHp) {
                 healCandidates.push({ p, ratio: (p.currentHp ?? maxHp) / maxHp });
@@ -2393,15 +2393,17 @@ function endOfTurnUpkeep(gs = gameState) {
             }
           }
         });
-        // Heal up to 3 most-injured non-Leader allies per pulse
-        const maxHealed = s.maxAllies || 3;
-        if (healCandidates.length > maxHealed) {
-          healCandidates.sort((a, b) => a.ratio - b.ratio);
-          healCandidates.length = maxHealed;
-        }
-        for (let hi = 0; hi < healCandidates.length; hi++) {
-          const hp = healCandidates[hi].p;
-          hp.currentHp = Math.min(hp.maxHp || 5, Math.round((hp.currentHp + s.heal) * 10) / 10);
+        // Heal up to 3 most-injured non-Leader allies on the owner's turn
+        if (gs.currentTurn === s.team && healCandidates.length > 0) {
+          const maxHealed = s.maxAllies || 3;
+          if (healCandidates.length > maxHealed) {
+            healCandidates.sort((a, b) => a.ratio - b.ratio);
+            healCandidates.length = maxHealed;
+          }
+          for (let hi = 0; hi < healCandidates.length; hi++) {
+            const hp = healCandidates[hi].p;
+            hp.currentHp = Math.min(hp.maxHp || 5, Math.round((hp.currentHp + s.heal) * 10) / 10);
+          }
         }
         resolveDeaths(gs, creator);
       }

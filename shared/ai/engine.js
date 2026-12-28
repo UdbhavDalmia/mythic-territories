@@ -550,15 +550,28 @@ export function canFastPlainMove(gs, action) {
   const pieces = gs.pieces;
   if (!pieces) return false;
   let mover = null;
+  let target = null;
   for (let i = 0; i < pieces.length; i++) {
     const p = pieces[i];
     if (!p || !alive(p)) continue;
     if (p.id === data.pieceId) mover = p;
-    else if (Math.hypot(p.col - data.c, p.row - data.r) < 0.7) return false;
+    else if (Math.hypot(p.col - data.c, p.row - data.r) < 0.7) {
+      if (target) return false;
+      target = p;
+    }
   }
   if (!mover || mover.rootedFor || mover.stuck || mover.isTrapped) return false;
   if (!Number.isInteger(data.r) || !Number.isInteger(data.c)) return false;
   if (data.r === 4 && (data.c === 4 || data.c === 5) || data.r === 5 && (data.c === 4 || data.c === 5)) return false;
+  if (target) {
+    // Allow zero-clone make/unmake for simple guaranteed non-lethal attacks.
+    if (target.team === mover.team) return false;
+    if (target.isCounterStance || target.isLeader || target.key === 'snowFrostLord' || target.key === 'ashAshTyrant') return false;
+    if (target.key === 'ashAshClone' || target.key === 'snowIceWisp' || mover.key === 'ashAshblade') return false;
+    const estStr = (mover.strength ?? 2) + 1.5;
+    if ((target.currentHp ?? target.maxHp ?? 0) <= estStr) return false;
+    if (gs.factionPassives?.ash?.ascension?.volatileAsh || gs.factionPassives?.ash?.ascension?.siphoningEmbers) return false;
+  }
   return true;
 }
 
@@ -585,7 +598,11 @@ export function makePlainMove(gs, action) {
       p.isDazed,
       p.stuck,
       p.heat,
-      p.hasMoved
+      p.hasMoved,
+      p.currentHp,
+      p.damageDealt,
+      p.readyForVeteranPromotion,
+      p.isEntrenched
     ];
   }
   const cache = getStateCache(gs);
@@ -649,6 +666,10 @@ export function unmakePlainMove(gs, undo) {
     p.stuck = snap[7];
     p.heat = snap[8];
     p.hasMoved = snap[9];
+    p.currentHp = snap[10];
+    p.damageDealt = snap[11];
+    p.readyForVeteranPromotion = snap[12];
+    p.isEntrenched = snap[13];
   }
   undo.piece.row = undo.prevRow;
   undo.piece.col = undo.prevCol;

@@ -23,7 +23,7 @@ export const UNIT_PROFILES = {
         {
           name: "Frostfall Blessing",
           type: "Active",
-          desc: "Blesses an area (Range 2.5, Radius 1.8, Cooldown 13) for 3 pulses. Each pulse deals 2 damage to enemies and heals up to 3 injured non-Leader allies for 0.5 HP. The cast shields up to 3 injured allies (1-HP Frost Shield, 2 turns)."
+          desc: "Blesses an area (Range 2.5, Radius 1.8, Cooldown 13) for 3 pulses. Each pulse deals 2 damage to enemies; on Snow's turn, it heals up to 3 injured non-Leader allies for 0.5 HP. The cast shields up to 3 injured allies (1-HP Frost Shield, 2 turns)."
         },
         {
           name: "Help From Above",
@@ -225,7 +225,7 @@ export const UNIT_PROFILES = {
         {
           name: "Counter-Stance",
           type: "Active",
-          desc: "Toggle stance (Cooldown 4): levitates in place (cannot move or attack melee; attacks become ranged at 2.5 range), gaining +1 Defence and push immunity (Steadfast). Attackers take 1.0 unavoidable damage and are Rooted for 1 turn. Broken Focus: enemies within melee range suppress stance DEF/reflect. Cast again to exit."
+          desc: "Toggle stance (Cooldown 5): levitates in place (cannot move or attack melee; attacks become ranged at 2.5 range), gaining +1 Defence and push immunity (Steadfast). Attackers take 1.0 unavoidable damage and are Rooted for 1 turn. Broken Focus: enemies within melee range suppress stance DEF/reflect. Cast again to exit."
         },
         {
           name: "Inner Chill",
@@ -235,7 +235,7 @@ export const UNIT_PROFILES = {
         {
           name: "Enlightened Focus",
           type: "Veteran",
-          desc: "Counter-Stance reflects 1.5 unavoidable damage and heals Glacier Monk for 1.0 HP when activated."
+          desc: "Counter-Stance reflects 1.5 unavoidable damage and heals Glacier Monk for 0.5 HP when activated."
         }
       ]
     },
@@ -450,7 +450,7 @@ export const UNIT_PROFILES = {
         {
           name: "Cinder Swarm",
           type: "Active",
-          desc: "Fires a wide piercing wave of night-embers (Range 3.5, Cooldown 6), dealing 2.0 damage (2.5 Veteran) to every enemy hit and healing 1.0 HP (1.5 Veteran) per enemy hit."
+          desc: "Fires a wide piercing wave of night-embers (Range 3.5, Cooldown 5), dealing 2.0 damage (2.5 Veteran) to every enemy hit and healing 1.0 HP (1.5 Veteran) per enemy hit."
         },
         {
           name: "Coiled Strike",

@@ -3,13 +3,13 @@ import { invalidateStatCache } from "../../stateCache.js";
 
 // SECTION: COUNTER-STANCE VALUES
 export const COUNTER_STANCE_VALUES = {
-  cooldown: 4,
+  cooldown: 5,
   duration: 999,
   defBoost: 1,
   rangedAttackRange: 2.5,
   reflectDamage: 1,
   veteranReflectDamage: 1.5,
-  veteranHeal: 1
+  veteranHeal: 0.5
 };
 
 // SECTION: COUNTER-STANCE ABILITY

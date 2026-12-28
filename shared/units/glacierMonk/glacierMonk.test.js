@@ -23,7 +23,7 @@ describe('Glacier Monk Unit (snowGlacierMonk)', () => {
   });
 
   // SECTION: COUNTER-STANCE TESTS
-  it('Counter-Stance grants +1.0 Defence, Steadfast, and Veteran heals 1 HP', () => {
+  it('Counter-Stance grants +1.0 Defence, Steadfast, and Veteran heals 0.5 HP', () => {
     const monk = {
       id: 'gm1',
       key: 'snowGlacierMonk',
@@ -43,7 +43,7 @@ describe('Glacier Monk Unit (snowGlacierMonk)', () => {
     assert.equal(monk.range, 2.5);
     assert.equal(isRangedAttacker(monk), true);
     assert.equal(getPieceAttackRadius(monk, gs), 2.5);
-    assert.equal(monk.currentHp, 6);
+    assert.equal(monk.currentHp, 5.5);
     assert.equal(gs.counterStances[0].reflectDamage, COUNTER_STANCE_VALUES.veteranReflectDamage);
 
     GlacierMonkUnit.abilities.CounterStance.effect(monk, null, gs);

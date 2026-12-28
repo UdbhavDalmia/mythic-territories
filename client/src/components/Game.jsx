@@ -671,6 +671,35 @@ export default function Game({ navigateTo }) {
           processLocalAction(bestAction.type, bestAction.data || {});
         }
       }
+      // Low-duty background ponder slice during the human's turn to warm tree reuse.
+      setTimeout(() => {
+        const gsNow = gameStateRef.current;
+        if (!gsNow || gsNow.gameOver || showAiSettingsRef.current || aiPendingRef.current) return;
+        if (gsNow.currentTurn !== myTeamRef.current) return;
+        const w = aiWorkerRef.current;
+        if (!w) return;
+        try {
+          const ponderState = stripStateForWorker(cloneState(gsNow));
+          w.postMessage({
+            type: 'PONDER',
+            requestId: aiRequestIdRef.current,
+            gameState: ponderState,
+            aiConfig: {
+              level: resolveEffectiveAiLevel(aiSetupRef.current.level, {
+                mode: aiMode,
+                fallenBack: aiFallbackTrackerRef.current.isFallbackActive()
+              }) || 'normal',
+              personality: AI_PERSONALITIES.includes(aiSetupRef.current.personality) ? aiSetupRef.current.personality : 'balanced',
+              timeMs: 250,
+              seed: aiGameSeedRef.current,
+              history: aiHistoryRef.current.slice(-24),
+              reuseTree: true
+            }
+          });
+        } catch {
+          // Non-fatal mobile safety guard
+        }
+      }, 180);
     };
     worker.onerror = () => {
       if (requestId === aiRequestIdRef.current) {

@@ -10,7 +10,7 @@
 import * as C from '../constants.js';
 import { alive, isLeader } from './helpers.js';
 
-export const POLICY_SCHEMA_VERSION = 1;
+export const POLICY_SCHEMA_VERSION = 2;
 
 export const FEATURE_NAMES = Object.freeze([
   'candPriorNorm',
@@ -28,7 +28,13 @@ export const FEATURE_NAMES = Object.freeze([
   'distMovedNorm',
   'turnProgress',
   'materialAdvantage',
-  'isAbilityReadyUrgent'
+  'isAbilityReadyUrgent',
+  'isTargetDazed',
+  'isCasterVeteran',
+  'isLowHpTarget',
+  'isCaptureOrFinish',
+  'isCasterDazed',
+  'hasEnemyOnAdjacent'
 ]);
 
 export const NUM_FEATURES = FEATURE_NAMES.length;
@@ -50,7 +56,13 @@ export const DEFAULT_LEARNED_WEIGHTS = new Float32Array([
   0.0, // distMovedNorm
   0.0, // turnProgress
   0.0, // materialAdvantage
-  0.0  // isAbilityReadyUrgent
+  0.0, // isAbilityReadyUrgent
+  0.0, // isTargetDazed
+  0.0, // isCasterVeteran
+  0.0, // isLowHpTarget
+  0.0, // isCaptureOrFinish
+  0.0, // isCasterDazed
+  0.0  // hasEnemyOnAdjacent
 ]);
 
 let activeWeights = DEFAULT_LEARNED_WEIGHTS;
@@ -152,10 +164,19 @@ export function extractActionFeatures(gs, side, action, basePrior = 0, ctx = nul
   let isAttack = 0;
   let isKill = 0;
   let hitsLeader = 0;
+  let isTargetDazed = 0;
+  let isLowHpTarget = 0;
+  let isCaptureOrFinish = 0;
+  let hasEnemyOnAdjacent = 0;
   const casterStr = caster ? (caster.strength ?? C.PIECE_TYPES[caster.key]?.stats?.strength ?? 2) : 0;
   let enemiesNearDest = 0;
   for (let i = 0; i < c.enemies.length; i++) {
     const e = c.enemies[i];
+    if (caster) {
+      const cdr = e.row - caster.row;
+      const cdc = e.col - caster.col;
+      if (cdr * cdr + cdc * cdc <= 2.25) hasEnemyOnAdjacent = 1;
+    }
     const dr = e.row - destR;
     const dc = e.col - destC;
     const dSq = dr * dr + dc * dc;
@@ -163,7 +184,11 @@ export function extractActionFeatures(gs, side, action, basePrior = 0, ctx = nul
     if (dSq < 0.49) {
       isAttack = 1;
       if (isLeader(e)) hitsLeader = 1;
+      if (e.isDazed || (e.dazedFor || 0) > 0) isTargetDazed = 1;
       const eHp = e.currentHp ?? e.maxHp ?? 5;
+      const eMaxHp = e.maxHp ?? C.PIECE_TYPES[e.key]?.stats?.hp ?? 5;
+      if (eHp / Math.max(1, eMaxHp) <= 0.45) isLowHpTarget = 1;
+      if (eHp <= 2.5) isCaptureOrFinish = 1;
       if (casterStr > 0 && eHp <= casterStr + (isAbility ? 0.5 : 0)) isKill = 1;
     }
   }
@@ -213,6 +238,12 @@ export function extractActionFeatures(gs, side, action, basePrior = 0, ctx = nul
   f[13] = c.turnProgress;
   f[14] = c.materialAdvantage;
   f[15] = isAbilityReadyUrgent;
+  f[16] = isTargetDazed;
+  f[17] = caster && caster.isVeteran ? 1 : 0;
+  f[18] = isLowHpTarget;
+  f[19] = isCaptureOrFinish;
+  f[20] = caster && (caster.isDazed || (caster.dazedFor || 0) > 0) ? 1 : 0;
+  f[21] = hasEnemyOnAdjacent;
   return f;
 }
 

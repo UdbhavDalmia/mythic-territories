@@ -1,6 +1,6 @@
 // SECTION: CINDER SWARM VALUES
 export const CINDER_SWARM_VALUES = {
-  cooldown: 6,
+  cooldown: 5,
   range: 3.5,
   halfWidth: 0.85,
   damage: 2.0,

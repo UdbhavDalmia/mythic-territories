@@ -237,9 +237,41 @@ function tryReuseSubtree(prevTree, targetSig, rootSide, profile) {
   return null;
 }
 
-const MAX_TT_ENTRIES = 16384;
+const TT_SIZE = 32768;
+const TT_MASK = TT_SIZE - 1;
 const MAX_AMAF_ENTRIES = 8192;
 const AMAF_EQUIV = 18;
+
+// Reusable direct-mapped typed-array transposition table (no Map/entry GC churn).
+const TT_ARENA = {
+  tag: new Float64Array(TT_SIZE),
+  visits: new Int32Array(TT_SIZE),
+  valueSum: new Float64Array(TT_SIZE),
+  side: new Uint8Array(TT_SIZE), // 0 = empty, 1 = snow, 2 = ash
+  bestActionSig: new Array(TT_SIZE),
+  ranked: new Array(TT_SIZE),
+  hits: 0,
+  misses: 0,
+  promoteHits: 0,
+  rankedHits: 0
+};
+
+function resetTT(tt) {
+  tt.tag.fill(0);
+  tt.visits.fill(0);
+  tt.valueSum.fill(0);
+  tt.side.fill(0);
+  tt.bestActionSig.fill(null);
+  tt.ranked.fill(null);
+  tt.hits = 0;
+  tt.misses = 0;
+  tt.promoteHits = 0;
+  tt.rankedHits = 0;
+}
+
+function sideCodeByte(side) {
+  return side === 'snow' ? 1 : 2;
+}
 
 // Reusable typed-array node arena (eliminates per-iteration numeric GC churn).
 const ARENA_INIT_CAP = 32768;
@@ -311,39 +343,44 @@ function syncArenaToTree(root, arena) {
   }
 }
 
-function ttGet(tt, sig) {
-  return tt ? tt.map.get(sig) : undefined;
+function ttFindIdx(tt, sig) {
+  if (!tt) return -1;
+  const idx = (sig & TT_MASK) >>> 0;
+  return (tt.side[idx] !== 0 && tt.tag[idx] === sig) ? idx : -1;
 }
 
 function ttUpdate(tt, node, leafSide, leafValue) {
   if (!tt) return;
-  let entry = tt.map.get(node.sig);
-  if (!entry) {
-    if (tt.map.size >= MAX_TT_ENTRIES) {
-      const oldest = tt.map.keys().next().value;
-      if (oldest !== undefined) tt.map.delete(oldest);
-    }
-    entry = { visits: 0, valueSum: 0, side: node.side, bestActionSig: null };
-    tt.map.set(node.sig, entry);
+  const sig = node.sig;
+  const idx = (sig & TT_MASK) >>> 0;
+  const nSide = sideCodeByte(node.side);
+  if (tt.side[idx] !== nSide || tt.tag[idx] !== sig) {
+    tt.tag[idx] = sig;
+    tt.side[idx] = nSide;
+    tt.visits[idx] = 0;
+    tt.valueSum[idx] = 0;
+    tt.bestActionSig[idx] = null;
+    tt.ranked[idx] = null;
   }
-  entry.visits += 1;
-  entry.valueSum += entry.side === leafSide ? leafValue : -leafValue;
+  tt.visits[idx] += 1;
+  tt.valueSum[idx] += (nSide === sideCodeByte(leafSide) ? leafValue : -leafValue);
   const chs = node.children;
   if (chs.length > 0) {
     let best = chs[0];
     for (let i = 1; i < chs.length; i++) {
       if (chs[i].visits > best.visits) best = chs[i];
     }
-    if (best && best.action) entry.bestActionSig = actionSig(best.action);
+    if (best && best.action) tt.bestActionSig[idx] = actionSig(best.action);
   }
 }
 
 function ensureRanked(node, contextPriors, depth = 0, selective = false, tt = null) {
   if (node.ranked !== null) return node.ranked;
-  const ttEntry = ttGet(tt, node.sig);
-  if (ttEntry && ttEntry.ranked && ttEntry.ranked.length > 0 && ttEntry.side === node.side) {
-    if (tt) tt.rankedHits = (tt.rankedHits || 0) + 1;
-    node.ranked = ttEntry.ranked.slice();
+  const ttIdx = ttFindIdx(tt, node.sig);
+  const nSide = sideCodeByte(node.side);
+  if (ttIdx >= 0 && tt.ranked[ttIdx] && tt.ranked[ttIdx].length > 0 && tt.side[ttIdx] === nSide) {
+    tt.rankedHits += 1;
+    node.ranked = tt.ranked[ttIdx].slice();
     return node.ranked;
   }
   const state = ensureNodeState(node);
@@ -415,9 +452,10 @@ function ensureRanked(node, contextPriors, depth = 0, selective = false, tt = nu
       }
     }
   }
-  if (ttEntry && ttEntry.bestActionSig && ranked.length > 1) {
+  const ttBestSig = ttIdx >= 0 ? tt.bestActionSig[ttIdx] : null;
+  if (ttBestSig && ranked.length > 1) {
     for (let i = 1; i < ranked.length; i++) {
-      if (actionSig(ranked[i].action) === ttEntry.bestActionSig) {
+      if (actionSig(ranked[i].action) === ttBestSig) {
         const [item] = ranked.splice(i, 1);
         ranked.unshift(item);
         tt.promoteHits++;
@@ -426,15 +464,15 @@ function ensureRanked(node, contextPriors, depth = 0, selective = false, tt = nu
     }
   }
   if (tt && ranked.length > 0) {
-    if (ttEntry) {
-      ttEntry.ranked = ranked.slice();
-    } else {
-      if (tt.map.size >= MAX_TT_ENTRIES) {
-        const oldest = tt.map.keys().next().value;
-        if (oldest !== undefined) tt.map.delete(oldest);
-      }
-      tt.map.set(node.sig, { visits: 0, valueSum: 0, side: node.side, bestActionSig: null, ranked: ranked.slice() });
+    const idx = (node.sig & TT_MASK) >>> 0;
+    if (tt.side[idx] !== nSide || tt.tag[idx] !== node.sig) {
+      tt.tag[idx] = node.sig;
+      tt.side[idx] = nSide;
+      tt.visits[idx] = 0;
+      tt.valueSum[idx] = 0;
+      tt.bestActionSig[idx] = null;
     }
+    tt.ranked[idx] = ranked.slice();
   }
   node.ranked = ranked;
   return node.ranked;
@@ -538,17 +576,22 @@ function selectChild(node, cPuct, penaltyFn = null, tt = null, fpuReduction = 0,
       qRaw = 0;
     }
     if (tt && (chV < 4 || (chV & 7) === 0)) {
-      const entry = tt.map.get(ch.sig);
-      if (entry && chV < 4 && entry.visits > chV) {
-        tt.hits++;
-        usedTt = true;
-        const ttQ = (entry.side === ch.side ? entry.valueSum : -entry.valueSum) / entry.visits;
-        qRaw = (chVS + ttQ) / (chV + 1);
-      } else if (entry && chV >= 4 && entry.visits > chV * 1.5) {
-        // Sampled TT-backed value blending on mature nodes (1 in 8 visits to avoid hot-loop Map churn).
-        tt.hits++;
-        const ttQ = (entry.side === ch.side ? entry.valueSum : -entry.valueSum) / entry.visits;
-        qRaw = 0.8 * qRaw + 0.2 * ttQ;
+      const tIdx = ttFindIdx(tt, ch.sig);
+      if (tIdx >= 0) {
+        const tVisits = tt.visits[tIdx];
+        const tSide = tt.side[tIdx];
+        const chSideB = sideCodeByte(ch.side);
+        if (chV < 4 && tVisits > chV) {
+          tt.hits++;
+          usedTt = true;
+          const ttQ = (tSide === chSideB ? tt.valueSum[tIdx] : -tt.valueSum[tIdx]) / tVisits;
+          qRaw = (chVS + ttQ) / (chV + 1);
+        } else if (chV >= 4 && tVisits > chV * 1.5) {
+          // Sampled TT-backed value blending on mature nodes (1 in 8 visits).
+          tt.hits++;
+          const ttQ = (tSide === chSideB ? tt.valueSum[tIdx] : -tt.valueSum[tIdx]) / tVisits;
+          qRaw = 0.8 * qRaw + 0.2 * ttQ;
+        }
       } else if (chV < 4) {
         tt.misses++;
       }
@@ -576,14 +619,30 @@ function selectChild(node, cPuct, penaltyFn = null, tt = null, fpuReduction = 0,
 }
 
 function orderingKey(side, action) {
-  return side + ':' + actionSig(action);
+  const sideBit = side === 'snow' ? 0 : 1;
+  const type = action?.type;
+  const typeCode = type === 'MOVE' ? 0 : (type === 'ABILITY' ? 1 : 2);
+  const data = action?.data;
+  const pid = (data?.pieceId ?? action?.pieceId ?? 0) & 0x3f;
+  const r = ((data?.r ?? data?.target?.r ?? data?.target?.row ?? 0) | 0) & 0xf;
+  const c = ((data?.c ?? data?.target?.c ?? data?.target?.col ?? 0) | 0) & 0xf;
+  const ab = data?.abilityKey;
+  let abHash = 0;
+  if (typeof ab === 'string' && ab.length > 0) {
+    abHash = ((ab.charCodeAt(0) * 31 + ab.charCodeAt(ab.length - 1)) | 0) & 0xf;
+  }
+  return (sideBit << 20) | (typeCode << 18) | (pid << 12) | (r << 8) | (c << 4) | abHash;
+}
+
+function killerSlot(depth, side) {
+  return ((depth & 31) << 1) | (side === 'snow' ? 0 : 1);
 }
 
 function promoteCandidate(node, ranked, depth, ordering) {
   const start = node.expandedCount;
   if (start === 0 || start === ranked.length - 1 ||
-      (!ordering.history.size && !ordering.killers.size)) return;
-  const killer = ordering.killers.get(depth + ':' + node.side);
+      (!ordering.history.size && !ordering.hasKillers)) return;
+  const killer = ordering.killers[killerSlot(depth, node.side)];
   const prior = ranked[start].prior;
   let best = start;
   let bestScore = prior;
@@ -704,7 +763,10 @@ function recordOrderingResult(parent, child, depth, value, ordering) {
   const key = orderingKey(parent.side, child.action);
   const previous = ordering.history.get(key) || 0;
   ordering.history.set(key, Math.min(0.6, previous + 0.15));
-  if (won) ordering.killers.set(depth + ':' + parent.side, key);
+  if (won) {
+    ordering.killers[killerSlot(depth, parent.side)] = key;
+    ordering.hasKillers = true;
+  }
 }
 
 function leafQuiescence(state, side, profile, baseVal, deadlineMs) {
@@ -789,7 +851,8 @@ function backpropagate(node, leafSide, leafValue, tt = null, amaf = null, arena 
 export function search(gs, opts = {}) {
   const sharedMoveCache = new Map();
   const prevSharedMoveCache = setActiveSharedMoveCache(sharedMoveCache);
-  const tt = opts.useTT !== false ? { map: new Map(), hits: 0, misses: 0, promoteHits: 0 } : null;
+  const tt = opts.useTT !== false ? TT_ARENA : null;
+  if (tt) resetTT(tt);
   try {
   const t0 = nowMs();
   const rootState = cloneForSearch(gs);
@@ -811,11 +874,19 @@ export function search(gs, opts = {}) {
   const fastLeafMove = opts.fastLeafMove !== false;
   const useTacticalSearch = opts.useTacticalSearch !== false;
   const fpuReduction = opts.relativeFpu === false ? 0 : (typeof opts.fpuReduction === 'number' ? opts.fpuReduction : 0.15);
+  let aliveCount = 0;
+  const rootPieces = rootState.pieces || [];
+  for (let i = 0; i < rootPieces.length; i++) {
+    if (rootPieces[i] && alivePiece(rootPieces[i])) aliveCount++;
+  }
+  // Phase-aware exploration: tighten FPU slightly in crowded midgames, loosen in endgames for conversion.
+  const phaseFpu = fpuReduction <= 0 ? 0 : (aliveCount <= 10 ? fpuReduction * 0.5 : (aliveCount >= 14 ? fpuReduction * 1.15 : fpuReduction));
+  const phaseCPuct = aliveCount <= 10 ? cPuct * 1.08 : cPuct;
   const minimaxAlpha = opts.minimaxBackup === true ? (typeof opts.minimaxBackupAlpha === 'number' ? opts.minimaxBackupAlpha : 0.25) : 0;
   const earlyStop = opts.earlyStop !== false;
   const entropyWidening = opts.entropyWidening !== false;
   const amaf = opts.useRave !== false ? new Map() : null;
-  const ordering = moveOrdering ? { history: new Map(), killers: new Map(), promotions: 0 } : null;
+  const ordering = moveOrdering ? { history: new Map(), killers: new Int32Array(64).fill(-1), hasKillers: false, promotions: 0 } : null;
 
   const rootTerm = isTerminal(rootState);
   if (rootTerm.over) {
@@ -1197,8 +1268,8 @@ export function search(gs, opts = {}) {
         break;
       }
       if (node.children.length === 0) break;
-      const effCPuct = (selectivePuct && depth >= 2 && !isTacticalNode(node)) ? cPuct * 0.85 : cPuct;
-      node = selectChild(node, effCPuct, node === root ? rootSelectPenalty : innerSelectPenalty, tt, fpuReduction, minimaxAlpha, amaf, arena);
+      const effCPuct = (selectivePuct && depth >= 2 && !isTacticalNode(node)) ? phaseCPuct * 0.85 : phaseCPuct;
+      node = selectChild(node, effCPuct, node === root ? rootSelectPenalty : innerSelectPenalty, tt, phaseFpu, minimaxAlpha, amaf, arena);
       depth++;
     }
 
@@ -1317,7 +1388,7 @@ export function search(gs, opts = {}) {
     }
   };
   } finally {
-    if (tt) tt.map.clear();
+    if (tt) resetTT(tt);
     sharedMoveCache.clear();
     setActiveSharedMoveCache(prevSharedMoveCache);
   }
