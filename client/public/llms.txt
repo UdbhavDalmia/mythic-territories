@@ -4,11 +4,11 @@
 
 ## About the Game
 
-Mythic Territories is a competitive, grid-based tactical strategy game built for the modern web (React 19, Vite, Firebase). Two commanders battle across an elemental board using distinct faction units, each possessing unique movement ranges, combat stats, and passive or active abilities. The game features an Ascension progression mechanic, local 2-player pass-and-play, real-time online multiplayer with room codes, and an upcoming Single-Player vs AI mode (Ancient Trials — coming soon).
+Mythic Territories is a competitive, grid-based tactical strategy game built for the modern web (React 19, Vite, Firebase). Two commanders battle across an elemental board using distinct faction units, each possessing unique movement ranges, combat stats, and passive or active abilities. The game features an Ascension progression mechanic, local 2-player pass-and-play, real-time online multiplayer with room codes, and Single-Player vs AI mode (Ancient Trials — Easy, Normal, and Hard difficulties).
 
 ## Key Pages
 
-- [Home / Lobby](https://mythic-territories.xyz/) — Start a local pass-and-play match or create/join an online multiplayer room (AI Ancient Trials coming soon)
+- [Home / Lobby](https://mythic-territories.xyz/) — Start a local pass-and-play match, challenge the Ancient Trials AI (Easy/Normal/Hard), or create/join an online multiplayer room
 - [Rulebook & Unit Stats](https://mythic-territories.xyz/rules) — Complete game rules, turn phases, combat formulas, unit stats, and strategy guide
 - [Patch Notes & Changelog](https://mythic-territories.xyz/notes) — Balance adjustments, unit reworks, and feature updates
 - [AI Resource Catalog](https://mythic-territories.xyz/.well-known/ai-catalog.json) — ARD capability manifest for AI agents
@@ -32,7 +32,7 @@ Mythic Territories is a competitive, grid-based tactical strategy game built for
 - **Game Modes:**
   - *Local 2-Player:* Pass-and-play on a shared screen.
   - *Online Multiplayer:* Low-latency serverless room matchmaking and real-time game state synchronization via Firebase Firestore.
-  - *Ancient Trials vs AI (Coming Soon):* Single-player AI mode currently disabled in the lobby while under development.
+  - *Ancient Trials vs AI:* Single-player tactical AI mode with Easy, Normal, and Hard difficulties and selectable personalities.
 
 ## Technical Architecture
 

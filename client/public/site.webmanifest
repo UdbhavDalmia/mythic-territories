@@ -4,7 +4,7 @@
   "description": "Command elemental factions in this free browser turn-based strategy game. Frost vs Ash — battle for dominion.",
   "start_url": "/",
   "display": "standalone",
-  "orientation": "landscape",
+  "orientation": "any",
   "theme_color": "#0a0a0c",
   "background_color": "#0a0a0c",
   "lang": "en",

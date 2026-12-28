@@ -102,7 +102,7 @@ export default function FrostLordCard({ unit }) {
         {/* ── FRONT FACE ── */}
         <div className="tcg-card-face rounded-2xl bg-slate-950 shadow-[0_18px_50px_rgba(0,0,0,0.65),0_0_28px_rgba(56,189,248,0.2)] flex flex-col justify-end">
           <img
-            src="/units/cards/frostLord-art.jpg"
+            src="/units/cards/frostLord-art.webp"
             alt="Frost Lord"
             className="absolute inset-0 w-full h-full object-cover object-top pointer-events-none"
             loading="lazy"
@@ -151,7 +151,7 @@ export default function FrostLordCard({ unit }) {
         {/* ── BACK FACE ── */}
         <div className="tcg-card-face tcg-card-face--back rounded-2xl bg-slate-950 shadow-[0_18px_50px_rgba(0,0,0,0.65),0_0_28px_rgba(56,189,248,0.2)] flex flex-col justify-between px-5 py-6">
           <img
-            src="/units/cards/frostLord-back.jpg"
+            src="/units/cards/frostLord-back.webp"
             alt=""
             aria-hidden="true"
             className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
