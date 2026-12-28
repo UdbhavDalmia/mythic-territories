@@ -76,11 +76,17 @@ export function zobristStateKey(gs) {
     h1 = Math.imul(h1 ^ x, 0x01000193);
     h2 = Math.imul((h2 + x) ^ (h1 >>> 13), 0x85ebca6b);
   };
+  const mixStr = (s) => {
+    if (!s) { mix(0); return; }
+    mix(s.length);
+    for (let i = 0; i < s.length; i++) mix(s.charCodeAt(i));
+  };
   mix(gs.currentTurn === 'ash' ? 1 : 2);
   mix(gs.turnCount || 0);
   mix(gs.gameOver ? 1 : 0);
   mix(gs.shrineIsOverloaded ? 1 : 0);
   mix(gs.shrineChargeLevel || 0);
+  mix(gs.trappedPiece !== null && gs.trappedPiece !== undefined ? (gs.trappedPiece | 0) + 503 : 0);
   if (gs.pendingAscension) {
     mix(gs.pendingAscension.team === 'ash' ? 11 : 12);
     mix((gs.pendingAscension.sacrificedPieceId | 0) + 17);
@@ -111,6 +117,8 @@ export function zobristStateKey(gs) {
       ((p.heat || 0) << 5) |
       ((p.coiledCharges || 0) << 8)
     );
+    mix(Math.round((p.shrineBoost || 0) * 10));
+    mix(Math.round((p.anchorBoost || 0) * 10));
   }
   const walls = gs.glacialWalls;
   if (walls && walls.length > 0) {
@@ -134,6 +142,66 @@ export function zobristStateKey(gs) {
       mix(s.duration || 0);
     }
   }
+  const debuffs = gs.debuffs;
+  if (debuffs && debuffs.length > 0) {
+    mix(debuffs.length + 307);
+    for (let i = 0; i < debuffs.length; i++) {
+      const d = debuffs[i];
+      if (!d) continue;
+      mix(d.pieceId | 0);
+      mixStr(d.name);
+      mix(d.duration ?? 0);
+    }
+  }
+  const boosts = gs.temporaryBoosts;
+  if (boosts && boosts.length > 0) {
+    mix(boosts.length + 401);
+    for (let i = 0; i < boosts.length; i++) {
+      const b = boosts[i];
+      if (!b) continue;
+      mix(b.pieceId | 0);
+      mixStr(b.name);
+      mix(b.duration ?? 0);
+    }
+  }
+  const tethers = gs.moltenTethers;
+  if (tethers && tethers.length > 0) {
+    mix(tethers.length + 509);
+    for (let i = 0; i < tethers.length; i++) {
+      const m = tethers[i];
+      if (!m) continue;
+      mix(m.unitAId | 0);
+      mix(m.unitBId | 0);
+      mix(m.duration ?? 0);
+    }
+  }
+  const links = gs.fateLinks;
+  if (links && links.length > 0) {
+    mix(links.length + 601);
+    for (let i = 0; i < links.length; i++) {
+      const f = links[i];
+      if (!f) continue;
+      mix(f.sourceId | 0);
+      mix(f.targetId | 0);
+      mix(f.duration ?? 0);
+    }
+  }
+  if (gs.unstableGrounds?.length) mix(gs.unstableGrounds.length + 701);
+  if (gs.specialTerrains?.length) mix(gs.specialTerrains.length + 809);
+  const snowA = gs.factionPassives?.snow?.ascension;
+  const ashA = gs.factionPassives?.ash?.ascension;
+  if (snowA?.isChosen) {
+    mix(907);
+    const sk = Object.keys(snowA).sort();
+    for (let i = 0; i < sk.length; i++) mixStr(sk[i]);
+  }
+  if (ashA?.isChosen) {
+    mix(919);
+    const ak = Object.keys(ashA).sort();
+    for (let i = 0; i < ak.length; i++) mixStr(ak[i]);
+  }
+  if (gs.factionPassives?.snow?.territory?.IcyHighways) mix(971);
+  if (gs.factionPassives?.ash?.territory?.ScorchedEarth) mix(977);
   // Combine into a 52-bit safe non-negative integer
   return (h1 >>> 0) * 0x100000 + ((h2 >>> 0) & 0xfffff);
 }
