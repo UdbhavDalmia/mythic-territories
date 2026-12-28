@@ -1,15 +1,48 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { applyShieldAbsorption } from '../../shared/combatHelpers.js';
 import {
   DEFAULT_MAX_PLIES,
   strengthJobs,
   evaluateStrengthGate,
   summarizeRows,
   wilson95,
-  computeTeamHp
+  computeTeamHp,
+  pillarTracker
 } from '../../sim/strength_run.mjs';
 
 describe('Strength runner metrics and gates', () => {
+  it('counts absorbed Pillar damage once and excludes expired or active HP', () => {
+    const tracker = pillarTracker();
+    const target = { id: 0, row: 1, col: 1 };
+    const shield = { pieceId: 0, name: 'ObsidianPillarShield', hp: 2, maxHp: 2 };
+    const gs = { shields: [{ ...shield }] };
+    tracker.observe(gs);
+    tracker.observe(gs);
+    applyShieldAbsorption(target, 0.5, gs);
+    gs.shields = [{ ...shield }]; // replacement discards 1.5 remaining HP
+    tracker.observe(gs);
+    applyShieldAbsorption(target, 3, gs);
+    gs.shields = [{ ...shield }, { ...shield, name: 'FrostShield' }];
+    tracker.observe(gs);
+    assert.deepEqual(tracker.summary(gs), {
+      shields: 3, issued: 6, absorbed: 2.5, hit: 2, broken: 1, active: 1
+    });
+  });
+
+  it('reports threshold conversion and limits shield totals to tracked games', () => {
+    const rows = [
+      { result: 'A', winningFaction: 'ash', plies: 80, hpThresholds: { snow: {25: 50}, ash: {25: null} },
+        pillar: { hit: 1, shields: 3, absorbed: 1.5, issued: 6 } },
+      { result: 'draw', winningFaction: 'draw', plies: 100, hpThresholds: { snow: {25: 65}, ash: {25: 70} } },
+      { result: 'draw', winningFaction: 'draw', plies: 100, hpThresholds: { snow: {25: 20}, ash: {25: 20} } }
+    ];
+    const summary = summarizeRows(rows, { pairName: 'hard-vs-hard', requestedGames: 3, maxPlies: 100 });
+    assert.match(summary, /ash wins after reducing opponent below 25% HP first \| 1 \/ 2/);
+    assert.match(summary, /ash mean plies to finish those wins \| 30.0/);
+    assert.match(summary, /Pillar HP absorbed \/ issued \| 1.5 \/ 6.0/);
+  });
+
   it('defaults maxPlies to 200', () => {
     assert.equal(DEFAULT_MAX_PLIES, 200);
   });

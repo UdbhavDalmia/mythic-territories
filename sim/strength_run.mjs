@@ -70,12 +70,37 @@ function snapshotUnits(gs) {
   const gsShields = gs?.shields || [];
   for (let i = 0; i < gsShields.length; i++) {
     const sh = gsShields[i];
-    if (!sh || !sh.pieceId) continue;
+    if (!sh || sh.pieceId === undefined || sh.pieceId === null) continue;
     const shHp = typeof sh.hp === 'number' ? Math.max(0, sh.hp) : 0;
     if (shHp <= 0) continue;
     shields.set(sh.pieceId, (shields.get(sh.pieceId) || 0) + shHp);
   }
   return { units, shields };
+}
+
+// Combat decrements the shield object before removal. Expiry, replacement
+// and death remove it without consuming the remaining HP. Track actual
+// shield instances on the played board only, never on search branches.
+export function pillarTracker() {
+  const casts = new Set();
+  return {
+    observe(gs) {
+      for (const shield of gs.shields || []) {
+        if (shield?.name === 'ObsidianPillarShield') casts.add(shield);
+      }
+    },
+    summary(gs) {
+      let issued = 0, absorbed = 0, hit = 0, broken = 0, active = 0;
+      for (const shield of casts) {
+        issued += shield.maxHp;
+        absorbed += shield.maxHp - shield.hp;
+        if (shield.hp < shield.maxHp) hit++;
+        if (shield.hp <= 0) broken++;
+        if (gs.shields?.includes(shield)) active++;
+      }
+      return { shields: casts.size, issued: round2(issued), absorbed: round2(absorbed), hit, broken, active };
+    }
+  };
 }
 
 function emptyTeamTelemetry() {
@@ -184,6 +209,25 @@ export function summarizeRows(selected, { pairName, requestedGames, maxPlies }) 
       const count = faction => games.filter(r => r.winningFaction === faction).length;
       lines.push(`| ${opener} opens (Snow wins / draws / Ash wins) | ${count('snow')} / ${count('draw')} / ${count('ash')} |`);
     }
+  }
+  const tracked = selected.filter(r => r.pillar);
+  if (tracked.length) {
+    const sum = key => tracked.reduce((total, row) => total + row.pillar[key], 0);
+    lines.push(`| Pillar shields hit / issued (${tracked.length} tracked games) | ${sum('hit')} / ${sum('shields')} |`);
+    lines.push(`| Pillar HP absorbed / issued | ${sum('absorbed').toFixed(1)} / ${sum('issued').toFixed(1)} |`);
+  }
+  for (const side of ['snow', 'ash']) {
+    const enemy = side === 'snow' ? 'ash' : 'snow';
+    const leads = selected.filter(r => {
+      const thresholds = r.hpThresholds;
+      const ply = thresholds?.[enemy]?.[25];
+      return Number.isFinite(ply) && ply < (thresholds[side]?.[25] ?? Infinity);
+    });
+    if (!leads.length) continue;
+    const converted = leads.filter(r => r.winningFaction === side);
+    const delay = converted.reduce((total, r) => total + r.plies - r.hpThresholds[enemy][25], 0);
+    lines.push(`| ${side} wins after reducing opponent below 25% HP first | ${converted.length} / ${leads.length} |`);
+    if (converted.length) lines.push(`| ${side} mean plies to finish those wins | ${(delay / converted.length).toFixed(1)} |`);
   }
   const levels = {};
   for (const r of selected) {
@@ -311,6 +355,7 @@ export async function play(job) {
   const seenPositions = new Set([positionalKey(gs)]);
   const overCapMoves = [];
   const telemetry = { snow: emptyTeamTelemetry(), ash: emptyTeamTelemetry() };
+  const pillar = pillarTracker();
   const recordPolicy = Boolean(job.recordPolicy);
   const policySamples = recordPolicy ? [] : null;
 
@@ -367,6 +412,7 @@ export async function play(job) {
     let preSwitchSnap = null;
     const snapHooks = {
       beforeSwitchTurn: (state) => {
+        pillar.observe(state);
         preSwitchSnap = snapshotUnits(state);
       }
     };
@@ -385,6 +431,7 @@ export async function play(job) {
         return result('draw', plyNum);
       }
     }
+    pillar.observe(gs);
     const afterSnap = snapshotUnits(gs);
     const actionSnap = preSwitchSnap || afterSnap;
     const abilityKey = executedAction?.type === 'ABILITY' ? executedAction?.data?.abilityKey : null;
@@ -511,6 +558,7 @@ export async function play(job) {
       hpThresholds,
       stagnationPly,
       repeatedPositions,
+      pillar: pillar.summary(gs),
       telemetry: roundTelemetry(telemetry),
       policySamples: recordPolicy ? labelPolicySamples(policySamples, winner || 'draw') : undefined,
       ms: totals,

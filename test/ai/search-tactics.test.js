@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { initGame, updateVoronoiState } from '../../shared/logic.js';
+import { fullStateKey, zobristStateKey } from '../../shared/ai/helpers.js';
+import { evaluate } from '../../shared/ai/evaluate.js';
+import { buildCtx } from '../../shared/ai/ctx.js';
+import { pillarValue } from '../../shared/ai/tactics.js';
+import { CompactBoard } from '../../shared/ai/compactBoard.js';
+import { candidates } from '../../shared/ai/candidates.js';
+import { legalActions } from '../../shared/ai/engine.js';
+
+function duel() {
+  const gs = initGame({ quiet: true, testMode: false });
+  gs.gameStarted = true;
+  gs.pieces = gs.pieces.filter(p => ['ashAshTyrant', 'snowFrostLord'].includes(p.key));
+  for (const p of gs.pieces) {
+    p.currentHp = 1;
+    p.row = 3;
+    p.col = p.team === 'ash' ? 4 : 3;
+    p.ability.cooldown = 9;
+  }
+  updateVoronoiState(gs, true);
+  return gs;
+}
+
+for (const [team, cooldown, turns] of [
+  ['snow', 'helpFromAboveCooldown', 'helpFromAboveActiveTurns'],
+  ['ash', 'deathMeteorCooldown', 'deathMeteorInvincibilityTurns']
+]) {
+  test(team + ' leader protection changes both cache keys and evaluation', () => {
+    const gs = duel();
+    const leader = gs.pieces.find(p => p.team === team);
+    const keys = () => [fullStateKey(gs), zobristStateKey(gs)];
+    const ready = keys();
+    const score = evaluate(gs, team);
+    leader[cooldown] = 9;
+    const waiting = keys();
+    assert.ok(score > evaluate(gs, team));
+    leader[turns] = 1;
+    keys().forEach((value, i) => {
+      assert.notEqual(ready[i], waiting[i]);
+      assert.notEqual(value, waiting[i]);
+    });
+  });
+}
+
+test('a safe Pillar adds no immediate material and an exposed target gets priority', () => {
+  const gs = initGame({ quiet: true, testMode: false });
+  gs.gameStarted = true;
+  gs.currentTurn = 'ash';
+  const action = legalActions(gs).find(a => a.data?.abilityKey === 'ObsidianPillar' &&
+    a.data.target.r === 0 && a.data.target.c === 7);
+  assert.ok(action);
+  const target = gs.pieces.find(p => p.row === 0 && p.col === 7);
+  const score = () => candidates(gs, [action], { raw: true })[0].score;
+  const ehp = () => buildCtx(gs).units.find(u => u.id === target.id).ehp;
+  const safe = score();
+  const base = ehp();
+  gs.shields = [{ name: 'ObsidianPillarShield', pieceId: target.id, duration: 1, hp: 2 }];
+  assert.equal(ehp(), base);
+  const enemy = gs.pieces.find(p => p.team === 'snow');
+  enemy.row = 1;
+  enemy.col = 7;
+  assert.equal(pillarValue(target, gs), 1);
+  const exposed = ehp();
+  gs.shields = [];
+  assert.ok(exposed > ehp());
+  assert.ok(score() > safe);
+});
+
+test('a leading side prefers closing on a vulnerable lone leader', () => {
+  const gs = duel();
+  const ash = gs.pieces.find(p => p.team === 'ash');
+  const snow = gs.pieces.find(p => p.team === 'snow');
+  snow.currentHp = snow.maxHp;
+  ash.deathMeteorCooldown = 10;
+  ash.col = 9;
+  const far = evaluate(gs, 'snow');
+  ash.col = 5;
+  assert.ok(evaluate(gs, 'snow') > far);
+  assert.ok(Math.abs(evaluate(gs, 'snow') + evaluate(gs, 'ash')) < 1e-9);
+});
+
+test('compact board preserves precision, sparse IDs and fractional occupancy fallback', () => {
+  const board = new CompactBoard();
+  board.reset();
+  board.place({row: 3, col: 4}, 0);
+  board.place({row: 3.2, col: 5}, 1);
+  assert.equal(board.occupancy[34], 0);
+  assert.equal(board.fractional, true);
+  for (const id of [0, '0', 90000]) board.hpMap.set(id, id === 0 ? 0.1 : 2.3);
+  assert.equal(board.hpMap.get(0), 0.1);
+  assert.equal(board.hpMap.get('0'), 2.3);
+  assert.equal(board.hpMap.get(90000), 2.3);
+  board.reset();
+  assert.equal(board.occupancy[34], -1);
+  assert.equal(board.fractional, false);
+  assert.equal(board.hpMap.get(90000), undefined);
+});

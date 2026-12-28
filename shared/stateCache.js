@@ -1,3 +1,5 @@
+import { allocateSimulationGrid } from './ai/compactBoard.js';
+
 // SECTION: RENDER STATE KEYS
 export const RENDER_STATE_KEYS = Object.freeze([
   'attackTexts',
@@ -127,26 +129,27 @@ export function stripRenderState(gs) {
 // SECTION: WEAKMAP STATE CACHE
 const STATE_CACHE_MAP = new WeakMap();
 
-function createEmptyCache() {
+function createEmptyCache(inheritedMoves) {
   return {
     boardVersion: 0,
     statVersion: 0,
     voronoiDirty: true,
     spatialSig: '',
-    occGrid: new Array(100).fill(null),
-    blockerGrid: new Uint8Array(100),
+    occGrid: null,
+    indexedPieces: null,
+    blockerGrid: null,
     obsCount: 0,
-    obsR: new Float64Array(128),
-    obsC: new Float64Array(128),
-    obsId: new Int32Array(128),
-    obsKind: new Uint8Array(128),
+    obsR: null,
+    obsC: null,
+    obsId: null,
+    obsKind: null,
     hasFractionalPiece: false,
     fractionalPieces: [],
     arcWalls: [],
     // getValidMoves compares this numeric feature bitmask before using entries.
     globalMoveSig: -1,
     losCache: new Map(),
-    moveCache: new Map(),
+    moveCache: new Map(inheritedMoves),
     moveSig: '',
     statSig: '',
     statCache: new Map()
@@ -189,15 +192,20 @@ export function sharedMoveCacheSet(cache, key, moves) {
 // Give simulation children a private Map seeded with immutable parent entries.
 // getValidMoves always returns a copy of cached.moves, so entries can be shared.
 export function inheritMoveCache(source, target) {
-  const sourceCache = getStateCache(source);
+  const sourceCache = STATE_CACHE_MAP.get(source);
   if (!sourceCache || (!sourceCache.sharedMoveCache && !sourceCache.moveCache.size)) return;
-  const targetCache = getStateCache(target);
+  let targetCache = STATE_CACHE_MAP.get(target);
+  if (targetCache) {
+    targetCache.moveCache = new Map(sourceCache.moveCache);
+  } else {
+    targetCache = createEmptyCache(sourceCache.moveCache);
+    STATE_CACHE_MAP.set(target, targetCache);
+  }
   if (sourceCache.sharedMoveCache) {
     targetCache.sharedMoveCache = sourceCache.sharedMoveCache;
   }
   if (!sourceCache.moveCache.size) return;
   targetCache.globalMoveSig = sourceCache.globalMoveSig;
-  targetCache.moveCache = new Map(sourceCache.moveCache);
 }
 
 export function bumpRev(gs) {
@@ -374,15 +382,30 @@ export function ensureSpatialGrid(gs) {
   }
 
   const sigKey = `${sig}`;
-  if (cache.spatialSig === sigKey) {
+  if (cache.spatialSig === sigKey && (gs.searchMode ? cache.indexedPieces === pieces : !cache.indexedPieces)) {
     return cache;
   }
 
+  // Many search leaves are evaluated and discarded without querying movement.
+  // Allocate their spatial buffers only on the first grid lookup.
+  if (gs.searchMode) {
+    const capacity = Math.min(128, pieces.length + walls.length + voids.length + terrains.length);
+    if (!cache.indexedPieces || cache.obsR.length < capacity) allocateSimulationGrid(cache, capacity);
+    cache.indexedPieces = pieces;
+  } else if (!cache.occGrid || cache.indexedPieces) {
+    cache.indexedPieces = null;
+    cache.occGrid = new Array(100).fill(null);
+    cache.blockerGrid = new Uint8Array(100);
+    cache.obsR = new Float64Array(128);
+    cache.obsC = new Float64Array(128);
+    cache.obsId = new Int32Array(128);
+    cache.obsKind = new Uint8Array(128);
+  }
   cache.spatialSig = sigKey;
   cache.losCache.clear();
   const occ = cache.occGrid;
   const blk = cache.blockerGrid;
-  occ.fill(null);
+  occ.fill(cache.indexedPieces ? 0 : null);
   blk.fill(0);
   let hasFrac = false;
   const fracPieces = cache.fractionalPieces;
@@ -404,7 +427,7 @@ export function ensureSpatialGrid(gs) {
       hasFrac = true;
       fracPieces.push(p);
     } else if (gr >= 0 && gr < 10 && gc >= 0 && gc < 10) {
-      occ[gr * 10 + gc] = p;
+      occ[gr * 10 + gc] = cache.indexedPieces ? i + 1 : p;
     }
     if (obsN < 128) {
       obsR[obsN] = p.row;

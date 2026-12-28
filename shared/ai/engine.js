@@ -1,3 +1,4 @@
+import { occupant } from './compactBoard.js';
 /**
  * Shared browser/Worker-safe AI engine layer built on top of `shared/actions.js`.
  * Pure ESM: no Node-only APIs, no Math.random, testMode always false for search.
@@ -18,7 +19,7 @@ import * as Logic from '../logic.js';
 import { getValidMoves } from '../utils.js';
 import { applyGameAction } from '../actions.js';
 import { cloneStateForSimulation } from '../stateClone.js';
-import { markVoronoiDirty, clearVoronoiDirty, bumpBoardVersion, invalidateStatCache, isVoronoiDirty, getStateCache, ensureSpatialGrid } from '../stateCache.js';
+import { markVoronoiDirty, clearVoronoiDirty, bumpBoardVersion, invalidateStatCache, isVoronoiDirty, ensureSpatialGrid } from '../stateCache.js';
 import { alive, isDazed, isLeader, isRooted, isStuck, pointToSegDist, segsIntersect, positionalKey } from './helpers.js';
 
 const ASCENSION_CHOICES = ['PathA', 'PathB'];
@@ -38,17 +39,9 @@ export function cloneForSearch(gs) {
   cloned.selectedPiece = null;
   if (Array.isArray(gs._rngQueue)) cloned._rngQueue = gs._rngQueue.slice();
 
-  for (let i = 0; i < cloned.pieces.length; i++) {
-    const p = cloned.pieces[i];
-    if (!p) continue;
-    if (p.overloadBoost && typeof p.overloadBoost === 'object') p.overloadBoost = { ...p.overloadBoost };
-  }
-
-  cloned.quiet = true;
   cloned.searchMode = true;
   cloned.gameStarted = true;
   cloned.testMode = false;
-  cloned.events = [];
   bumpBoardVersion(cloned);
   invalidateStatCache(cloned);
   if (gs.voronoiData && Array.isArray(gs.voronoiData.cells) && !isVoronoiDirty(gs)) {
@@ -418,6 +411,7 @@ export function legalActions(gs) {
 
   const pieces = gs.pieces || [];
   const spatial = ensureSpatialGrid(gs);
+  const moveOptions = { spatial };
   const occGrid = spatial && !spatial.hasFractionalPiece ? spatial.occGrid : null;
   const hasBlockers = Boolean(
     gs.glacialArc ||
@@ -429,13 +423,13 @@ export function legalActions(gs) {
     const p = pieces[i];
     if (!alive(p) || p.team !== side) continue;
 
-    const moves = getValidMoves(p, gs);
+    const moves = getValidMoves(p, gs, moveOptions);
     for (let j = 0; j < moves.length; j++) {
       const m = moves[j];
       const isHighway = Boolean(m.isIcyHighway);
       let targetPiece = null;
       if (occGrid && Number.isInteger(m.row) && Number.isInteger(m.col) && m.row >= 0 && m.row < C.ROWS && m.col >= 0 && m.col < C.COLS) {
-        const occ = occGrid[m.row * 10 + m.col];
+        const occ = occupant(spatial, m.row * 10 + m.col);
         if (occ && occ.id !== p.id && alive(occ)) targetPiece = occ;
       } else {
         for (let k = 0; k < pieces.length; k++) {
@@ -492,9 +486,11 @@ export function legalActions(gs) {
  * when you need immutability). Silences `emit`/`flash` via `gs.quiet = true` and
  * forces `gs.gameStarted = true`.
  *
- * @returns {{ turnEnded: boolean, ascensionPending: boolean, gameOver: boolean, applied: boolean, corrupt?: boolean }}
+ * Search expansion may pass the parent position key to reuse the resulting
+ * child key for ordinary actions. Composite actions verify their own steps.
+ * @returns {{ turnEnded: boolean, ascensionPending: boolean, gameOver: boolean, applied: boolean, corrupt?: boolean, posSig?: string }}
  */
-export function applyAction(gs, action, hooks = undefined) {
+export function applyAction(gs, action, hooks = undefined, parentKey = null) {
   if (!gs || !action) {
     return { turnEnded: false, ascensionPending: false, gameOver: Boolean(gs?.gameOver), applied: false };
   }
@@ -503,7 +499,7 @@ export function applyAction(gs, action, hooks = undefined) {
   gs.testMode = false;
   if (!gs.events) gs.events = [];
 
-  const beforeSig = boardSignature(gs);
+  const beforeSig = parentKey ?? boardSignature(gs);
   return Logic.withGameState(gs, () => {
     if (action.type === 'COMPOSITE' && Array.isArray(action.steps)) {
       let lastRes = { turnEnded: false, ascensionPending: false, gameOver: Boolean(gs.gameOver) };
@@ -519,8 +515,9 @@ export function applyAction(gs, action, hooks = undefined) {
       return applied ? { ...lastRes, applied: true } : { ...lastRes, applied: false, corrupt: true };
     }
     const res = applyGameAction(gs, action.type, action.data || {}, hooks);
-    const applied = boardSignature(gs) !== beforeSig;
-    return { ...res, applied };
+    const posSig = boardSignature(gs);
+    const applied = posSig !== beforeSig;
+    return parentKey === null ? { ...res, applied } : { ...res, applied, posSig };
   });
 }
 
@@ -564,7 +561,7 @@ export function canFastPlainMove(gs, action) {
   if (!Number.isInteger(data.r) || !Number.isInteger(data.c)) return false;
   if (data.r === 4 && (data.c === 4 || data.c === 5) || data.r === 5 && (data.c === 4 || data.c === 5)) return false;
   if (target) {
-    // Allow zero-clone make/unmake for simple guaranteed non-lethal attacks.
+    // Keep the existing fast evaluation eligibility for low-damage attacks.
     if (target.team === mover.team) return false;
     if (target.isCounterStance || target.isLeader || target.key === 'snowFrostLord' || target.key === 'ashAshTyrant') return false;
     if (target.key === 'ashAshClone' || target.key === 'snowIceWisp' || mover.key === 'ashAshblade') return false;
@@ -573,133 +570,4 @@ export function canFastPlainMove(gs, action) {
     if (gs.factionPassives?.ash?.ascension?.volatileAsh || gs.factionPassives?.ash?.ascension?.siphoningEmbers) return false;
   }
   return true;
-}
-
-/**
- * Applies a plain MOVE in place and returns a minimal undo snapshot for `unmakePlainMove`.
- * Caller must verify `canFastPlainMove(gs, action)` first.
- */
-export function makePlainMove(gs, action) {
-  const data = action.data;
-  const pieces = gs.pieces;
-  let piece = null;
-  const prevCooldowns = new Array(pieces.length);
-  for (let i = 0; i < pieces.length; i++) {
-    const p = pieces[i];
-    if (!p) continue;
-    if (p.id === data.pieceId) piece = p;
-    prevCooldowns[i] = [
-      p.ability ? p.ability.cooldown : undefined,
-      p.secondaryAbilityCooldown,
-      p.turnsSinceAttack,
-      p.coiledCharges,
-      p.rootedFor,
-      p.dazedFor,
-      p.isDazed,
-      p.stuck,
-      p.heat,
-      p.hasMoved,
-      p.currentHp,
-      p.damageDealt,
-      p.readyForVeteranPromotion,
-      p.isEntrenched
-    ];
-  }
-  const cache = getStateCache(gs);
-
-  const undo = {
-    piece,
-    prevRow: piece.row,
-    prevCol: piece.col,
-    prevCooldowns,
-    prevTurn: gs.currentTurn,
-    prevTurnCount: gs.turnCount,
-    prevMovesLeft: gs.movesLeft,
-    prevGameOver: gs.gameOver,
-    prevWinner: gs.winner,
-    prevShrineCharge: gs.shrineChargeLevel,
-    prevShrineOverloaded: gs.shrineIsOverloaded,
-    prevLastMovedId: gs.lastMovedPieceId,
-    prevBoardMap: gs.boardMap,
-    prevSnowTerritory: gs.snowTerritory ? new Set(gs.snowTerritory) : null,
-    prevAshTerritory: gs.ashTerritory ? new Set(gs.ashTerritory) : null,
-    prevTerritoryCaptureTurn: gs.territoryCaptureTurn ? { ...gs.territoryCaptureTurn } : null,
-    prevRev: gs._rev,
-    prevVoronoiKey: gs._voronoiKey,
-    prevPiecesKey: gs._piecesKey,
-    prevBoardVersion: cache ? cache.boardVersion : 0,
-    prevVoronoiDirty: cache ? cache.voronoiDirty : false,
-    prevVoronoiData: gs.voronoiData,
-    prevEventsLen: gs.events ? gs.events.length : 0,
-    prevPendingAscension: gs.pendingAscension,
-    prevPendingHitAndRun: gs.pendingHitAndRun,
-    prevPieceMoves: gs.pieceMoves
-  };
-
-  bumpBoardVersion(gs);
-  invalidateStatCache(gs);
-  const res = applyAction(gs, action);
-  invalidateStatCache(gs);
-  if (cache) {
-    cache.spatialSig = '';
-    cache.voronoiDirty = true;
-  }
-  undo.applied = res.applied;
-  undo.res = res;
-  return undo;
-}
-
-export function unmakePlainMove(gs, undo) {
-  if (!undo) return;
-  const pieces = gs.pieces;
-  for (let i = 0; i < pieces.length; i++) {
-    const p = pieces[i];
-    const snap = undo.prevCooldowns[i];
-    if (!p || !snap) continue;
-    if (p.ability && snap[0] !== undefined) p.ability.cooldown = snap[0];
-    p.secondaryAbilityCooldown = snap[1];
-    p.turnsSinceAttack = snap[2];
-    p.coiledCharges = snap[3];
-    p.rootedFor = snap[4];
-    p.dazedFor = snap[5];
-    p.isDazed = snap[6];
-    p.stuck = snap[7];
-    p.heat = snap[8];
-    p.hasMoved = snap[9];
-    p.currentHp = snap[10];
-    p.damageDealt = snap[11];
-    p.readyForVeteranPromotion = snap[12];
-    p.isEntrenched = snap[13];
-  }
-  undo.piece.row = undo.prevRow;
-  undo.piece.col = undo.prevCol;
-  gs.currentTurn = undo.prevTurn;
-  gs.turnCount = undo.prevTurnCount;
-  gs.movesLeft = undo.prevMovesLeft;
-  gs.gameOver = undo.prevGameOver;
-  gs.winner = undo.prevWinner;
-  gs.shrineChargeLevel = undo.prevShrineCharge;
-  gs.shrineIsOverloaded = undo.prevShrineOverloaded;
-  gs.lastMovedPieceId = undo.prevLastMovedId;
-  gs.boardMap = undo.prevBoardMap;
-  gs.pendingAscension = undo.prevPendingAscension;
-  gs.pendingHitAndRun = undo.prevPendingHitAndRun;
-  gs.pieceMoves = undo.prevPieceMoves;
-
-  if (undo.prevSnowTerritory) gs.snowTerritory = undo.prevSnowTerritory;
-  if (undo.prevAshTerritory) gs.ashTerritory = undo.prevAshTerritory;
-  if (undo.prevTerritoryCaptureTurn) gs.territoryCaptureTurn = undo.prevTerritoryCaptureTurn;
-  if (gs.events && gs.events.length > undo.prevEventsLen) gs.events.length = undo.prevEventsLen;
-
-  gs._rev = undo.prevRev;
-  gs._voronoiKey = undo.prevVoronoiKey;
-  gs._piecesKey = undo.prevPiecesKey;
-  gs.voronoiData = undo.prevVoronoiData;
-  const cache = getStateCache(gs);
-  if (cache) {
-    cache.boardVersion = undo.prevBoardVersion;
-    cache.voronoiDirty = undo.prevVoronoiDirty;
-    cache.spatialSig = '';
-    cache.statSig = '';
-  }
 }

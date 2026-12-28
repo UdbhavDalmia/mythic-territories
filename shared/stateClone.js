@@ -55,24 +55,23 @@ export function deepClone(obj) {
 
 // Helper: clone arrays of shallow objects without allocating closures on empty arrays.
 function cloneObjArr(arr) {
-  if (!arr || arr.length === 0) return [];
+  if (!(arr?.length > 0)) return [];
   const out = new Array(arr.length);
   for (let i = 0; i < arr.length; i++) out[i] = { ...arr[i] };
   return out;
 }
 
 // SECTION: SIMULATION CLONE (lightweight, no render state, quiet mode)
+// Most effects reference only one or two units. Scan the short cloned
+// roster backwards to preserve Map's last-ID-wins behavior without building it.
+function clonedPiece(pieces, id) {
+  for (let i = pieces.length - 1; i >= 0; i--) {
+    if (pieces[i] && pieces[i].id === id) return pieces[i];
+  }
+}
+
 export function cloneStateForSimulation(gameState, { cloneAll = true } = {}) {
   if (!gameState) return gameState;
-
-  const base = {};
-  const keys = Object.keys(gameState);
-  for (let i = 0; i < keys.length; i++) {
-    const key = keys[i];
-    if (isRenderStateKey(key)) continue;
-    if (key === 'voronoiData' || key === '_voronoiKey' || key === '_piecesKey') continue;
-    base[key] = gameState[key];
-  }
 
   const srcPieces = gameState.pieces;
   const pLen = srcPieces ? srcPieces.length : 0;
@@ -83,35 +82,13 @@ export function cloneStateForSimulation(gameState, { cloneAll = true } = {}) {
       ...p,
       ability: p.ability ? { ...p.ability } : undefined
     } : p;
-  }
-  base.pieces = pieces;
-  base.quiet = true;
-  base.events = [];
-  inheritMoveCache(gameState, base);
-
-  if (!cloneAll) return base;
-
-  const needsPieceMap =
-    (gameState.unstableGrounds?.length > 0) ||
-    (gameState.temporaryBoosts?.length > 0) ||
-    (gameState.debuffs?.length > 0) ||
-    (gameState.markedPieces?.length > 0) ||
-    (gameState.shields?.length > 0) ||
-    (gameState.selectedPiece !== null && gameState.selectedPiece !== undefined) ||
-    (gameState.abilityContext?.piece !== null && gameState.abilityContext?.piece !== undefined);
-
-  let pieceMap = null;
-  if (needsPieceMap) {
-    pieceMap = new Map();
-    for (let i = 0; i < pLen; i++) {
-      const p = pieces[i];
-      if (p) pieceMap.set(p.id, p);
+    if (p?.overloadBoost && typeof p.overloadBoost === 'object') {
+      pieces[i].overloadBoost = { ...p.overloadBoost };
     }
   }
+  if (!cloneAll) return finishSimulationClone(gameState, { pieces, quiet: true, events: [] });
 
-  base.snowTerritory = gameState.snowTerritory ? new Set(gameState.snowTerritory) : new Set();
-  base.ashTerritory = gameState.ashTerritory ? new Set(gameState.ashTerritory) : new Set();
-  base.specialTerrains = gameState.specialTerrains?.length > 0 ? cloneObjArr(gameState.specialTerrains) : [];
+  let glacialWalls = [];
   if (gameState.glacialWalls?.length > 0) {
     const gwSrc = gameState.glacialWalls;
     const gwOut = new Array(gwSrc.length);
@@ -119,40 +96,70 @@ export function cloneStateForSimulation(gameState, { cloneAll = true } = {}) {
       const w = gwSrc[i];
       gwOut[i] = w && Array.isArray(w.points) ? { ...w, points: cloneObjArr(w.points) } : { ...w };
     }
-    base.glacialWalls = gwOut;
-  } else {
-    base.glacialWalls = [];
+    glacialWalls = gwOut;
   }
-  base.fateLinks = gameState.fateLinks?.length > 0 ? cloneObjArr(gameState.fateLinks) : [];
-  base.moltenTethers = gameState.moltenTethers?.length > 0 ? cloneObjArr(gameState.moltenTethers) : [];
-  base.TheReapersTolls = gameState.TheReapersTolls?.length > 0 ? cloneObjArr(gameState.TheReapersTolls) : [];
-  base.reignOfFires = gameState.reignOfFires?.length > 0 ? cloneObjArr(gameState.reignOfFires) : [];
-  base.frostfallBlessings = gameState.frostfallBlessings?.length > 0 ? cloneObjArr(gameState.frostfallBlessings) : [];
-  base.glacialFractureZones = gameState.glacialFractureZones?.length > 0 ? cloneObjArr(gameState.glacialFractureZones) : [];
-  base.blizzardStorms = gameState.blizzardStorms?.length > 0 ? cloneObjArr(gameState.blizzardStorms) : [];
-  base.spikeRains = gameState.spikeRains?.length > 0 ? cloneObjArr(gameState.spikeRains) : [];
-  base.voidSquares = gameState.voidSquares?.length > 0 ? cloneObjArr(gameState.voidSquares) : [];
-  base.voidScarSquares = gameState.voidScarSquares?.length > 0 ? cloneObjArr(gameState.voidScarSquares) : [];
-  base.deathMeteors = gameState.deathMeteors?.length > 0 ? cloneObjArr(gameState.deathMeteors) : [];
-  base.shatterstrikeSteals = gameState.shatterstrikeSteals?.length > 0 ? cloneObjArr(gameState.shatterstrikeSteals) : [];
-  base.counterStances = gameState.counterStances?.length > 0 ? cloneObjArr(gameState.counterStances) : [];
-  base.pendingCaptures = gameState.pendingCaptures?.length > 0 ? cloneObjArr(gameState.pendingCaptures) : [];
-  base.wallPoints = gameState.wallPoints?.length > 0 ? cloneObjArr(gameState.wallPoints) : [];
-  base.elementalCores = gameState.elementalCores?.length > 0 ? cloneObjArr(gameState.elementalCores) : [];
-  base.territoryTrails = [];
-  base.territoryCaptureTurn = gameState.territoryCaptureTurn ? { ...gameState.territoryCaptureTurn } : {};
-  base.ascensionHolders = gameState.ascensionHolders ? { ...gameState.ascensionHolders } : {};
-  base.pendingAscension = gameState.pendingAscension ? { ...gameState.pendingAscension } : null;
-  base.pendingHitAndRun = gameState.pendingHitAndRun ? { ...gameState.pendingHitAndRun } : null;
-  base.selectedPiece = gameState.selectedPiece?.id !== null && gameState.selectedPiece?.id !== undefined ? (pieceMap.get(gameState.selectedPiece.id) || null) : null;
-  base.abilityContext = gameState.abilityContext
-    ? {
-        ...gameState.abilityContext,
-        piece: gameState.abilityContext.piece?.id !== null && gameState.abilityContext.piece?.id !== undefined
-          ? (pieceMap.get(gameState.abilityContext.piece.id) || null)
-          : gameState.abilityContext.piece
-      }
-    : null;
+
+  // Build the common simulation fields together rather than copying each
+  // mutable reference from the parent and then replacing it.
+  const base = {
+    pieces, quiet: true, events: [], glacialWalls,
+    snowTerritory: gameState.snowTerritory ? new Set(gameState.snowTerritory) : new Set(),
+    ashTerritory: gameState.ashTerritory ? new Set(gameState.ashTerritory) : new Set(),
+    specialTerrains: cloneObjArr(gameState.specialTerrains),
+    fateLinks: cloneObjArr(gameState.fateLinks),
+    moltenTethers: cloneObjArr(gameState.moltenTethers),
+    TheReapersTolls: cloneObjArr(gameState.TheReapersTolls),
+    reignOfFires: cloneObjArr(gameState.reignOfFires),
+    frostfallBlessings: cloneObjArr(gameState.frostfallBlessings),
+    glacialFractureZones: cloneObjArr(gameState.glacialFractureZones),
+    blizzardStorms: cloneObjArr(gameState.blizzardStorms),
+    spikeRains: cloneObjArr(gameState.spikeRains),
+    voidSquares: cloneObjArr(gameState.voidSquares),
+    voidScarSquares: cloneObjArr(gameState.voidScarSquares),
+    deathMeteors: cloneObjArr(gameState.deathMeteors),
+    shatterstrikeSteals: cloneObjArr(gameState.shatterstrikeSteals),
+    counterStances: cloneObjArr(gameState.counterStances),
+    pendingCaptures: cloneObjArr(gameState.pendingCaptures),
+    wallPoints: cloneObjArr(gameState.wallPoints),
+    elementalCores: cloneObjArr(gameState.elementalCores),
+    territoryTrails: [],
+    territoryCaptureTurn: gameState.territoryCaptureTurn ? { ...gameState.territoryCaptureTurn } : {},
+    ascensionHolders: gameState.ascensionHolders ? { ...gameState.ascensionHolders } : {},
+    pendingAscension: gameState.pendingAscension ? { ...gameState.pendingAscension } : null,
+    pendingHitAndRun: gameState.pendingHitAndRun ? { ...gameState.pendingHitAndRun } : null,
+    selectedPiece: gameState.selectedPiece?.id !== null && gameState.selectedPiece?.id !== undefined ? (clonedPiece(pieces, gameState.selectedPiece.id) || null) : null,
+    abilityContext: gameState.abilityContext
+      ? {
+          ...gameState.abilityContext,
+          piece: gameState.abilityContext.piece?.id !== null && gameState.abilityContext.piece?.id !== undefined
+            ? (clonedPiece(pieces, gameState.abilityContext.piece.id) || null)
+            : gameState.abilityContext.piece
+        }
+      : null,
+    unstableGrounds: gameState.unstableGrounds?.length > 0 ? gameState.unstableGrounds.map(g => {
+      const creatorId = (typeof g.creator === 'object' && g.creator !== null) ? g.creator.id : g.creator;
+      return {
+        ...g,
+        creator: (creatorId !== null && creatorId !== undefined) ? (clonedPiece(pieces, creatorId) ?? g.creator) : g.creator
+      };
+    }) : [],
+    temporaryBoosts: gameState.temporaryBoosts?.length > 0 ? gameState.temporaryBoosts.map(b => ({
+      ...b,
+      piece: b.pieceId !== null && b.pieceId !== undefined ? clonedPiece(pieces, b.pieceId) : b.piece
+    })) : [],
+    debuffs: gameState.debuffs?.length > 0 ? gameState.debuffs.map(d => ({
+      ...d,
+      piece: d.pieceId !== null && d.pieceId !== undefined ? clonedPiece(pieces, d.pieceId) : d.piece
+    })) : [],
+    markedPieces: gameState.markedPieces?.length > 0 ? gameState.markedPieces.map(m => ({
+      ...m,
+      target: m.targetId !== null && m.targetId !== undefined ? clonedPiece(pieces, m.targetId) : m.target
+    })) : [],
+    shields: gameState.shields?.length > 0 ? gameState.shields.map(s => ({
+      ...s,
+      piece: s.pieceId !== null && s.pieceId !== undefined ? clonedPiece(pieces, s.pieceId) : s.piece
+    })) : []
+  };
   if (gameState.factionPassives) {
     base.factionPassives = {
       snow: {
@@ -165,29 +172,17 @@ export function cloneStateForSimulation(gameState, { cloneAll = true } = {}) {
       }
     };
   }
-  base.unstableGrounds = gameState.unstableGrounds?.length > 0 ? gameState.unstableGrounds.map(g => {
-    const creatorId = (typeof g.creator === 'object' && g.creator !== null) ? g.creator.id : g.creator;
-    return {
-      ...g,
-      creator: (creatorId !== null && creatorId !== undefined && pieceMap.has(creatorId)) ? pieceMap.get(creatorId) : g.creator
-    };
-  }) : [];
-  base.temporaryBoosts = gameState.temporaryBoosts?.length > 0 ? gameState.temporaryBoosts.map(b => ({
-    ...b,
-    piece: b.pieceId !== null && b.pieceId !== undefined ? pieceMap.get(b.pieceId) : b.piece
-  })) : [];
-  base.debuffs = gameState.debuffs?.length > 0 ? gameState.debuffs.map(d => ({
-    ...d,
-    piece: d.pieceId !== null && d.pieceId !== undefined ? pieceMap.get(d.pieceId) : d.piece
-  })) : [];
-  base.markedPieces = gameState.markedPieces?.length > 0 ? gameState.markedPieces.map(m => ({
-    ...m,
-    target: m.targetId !== null && m.targetId !== undefined ? pieceMap.get(m.targetId) : m.target
-  })) : [];
-  base.shields = gameState.shields?.length > 0 ? gameState.shields.map(s => ({
-    ...s,
-    piece: s.pieceId !== null && s.pieceId !== undefined ? pieceMap.get(s.pieceId) : s.piece
-  })) : [];
+  return finishSimulationClone(gameState, base);
+}
 
+function finishSimulationClone(gameState, base) {
+  // Preserve custom rule fields, but omit derived geometry and rendering data.
+  for (const key in gameState) {
+    if (!Object.hasOwn(gameState, key)) continue;
+    if (Object.hasOwn(base, key) || isRenderStateKey(key)) continue;
+    if (key === 'voronoiData' || key === '_voronoiKey' || key === '_piecesKey') continue;
+    base[key] = gameState[key];
+  }
+  inheritMoveCache(gameState, base);
   return base;
 }

@@ -1,0 +1,55 @@
+# AI resource benchmark
+
+Run from the repository root with Node 24 or newer. Use the same machine,
+power source, runtime and background workload for both sides of a comparison.
+
+```sh
+npm run bench:resources
+npm run --silent bench:resources -- --json > /tmp/ai-hard.json
+npm run bench:resources -- --fresh
+npm run bench:resources -- --level=normal --timeMs=250 --cooldownMs=1000
+```
+
+One Node process runs one search at a time. The default is Hard with a 3,000 ms
+budget, early exits enabled and no dynamic overtime. The normal search loop
+reserves 3% for finalization. Check elapsed time for overhead. The benchmark
+does not change production budgets or run on players' devices.
+
+A seeded starting board and four fixed replies generated with 64 iterations
+form the five-position sequence. Each block starts fresh and passes the tree
+to the next position when available. A match requires the fixed action to
+have been explored. Use `--fresh` to disable inheritance while retaining
+the in-search transposition table (TT). Compare position signatures in JSON
+when testing different engine versions.
+
+| Lookups | Purpose |
+| --- | --- |
+| 1–5 | Warmup, excluded from measured totals |
+| 6–10 | Baseline |
+| 11–25 | Sustained workload |
+| 26–30 | Final comparison |
+
+## Reading the report
+
+- Elapsed time includes the search call through final action selection. Search
+  time ends at the loop exit. Iterations count new simulations. Root visits
+  also include inherited work. TT entries are not additional iterations.
+- CPU time includes user and system time across the process. GC and JIT threads
+  can push utilization above 100% even with one search worker.
+- Memory snapshots use bytes in JSON and MiB in the terminal. RSS covers
+  the whole Node process. Heap, external memory and array buffers overlap.
+  Do not sum them. Samples occur before and after search, every 256 iterations
+  and at loop exit. Brief peaks can be missed. The OS high-water mark includes setup.
+- Iterations per peak MiB divides average fresh iterations by the largest
+  sampled process RSS in the block. Compare with the same budget.
+- The TT byte count covers its fixed typed arrays. Variable JS rankings and
+  action keys contribute to heap usage. Estimated final tree heap is the
+  difference between collected heap sizes with and without the last tree.
+  Estimates can be noisy or negative. The retained delta compares collected
+  heap after cooldown (default 5 seconds) to the pre-warmup baseline.
+- GC counts and durations come from Node performance entries starting during
+  each lookup. They exclude explicit collection probes outside the search.
+- Final throughput change compares aggregate iterations per wall second in
+  the final and baseline blocks. A decline may reflect GC, CPU scheduling,
+  power management or temperature. This test cannot measure battery drain,
+  phone temperature or in-game FPS. Confirm thermal effects on target devices.

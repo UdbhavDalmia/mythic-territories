@@ -9,6 +9,7 @@
  *   - explain(gs, team, profile) -> per-term breakdown object
  */
 
+import { EvaluationBoard } from './compactBoard.js';
 import { buildCtx } from './ctx.js';
 import { PIECE_TYPES, SHAPES } from '../constants.js';
 import { isTerminal } from './engine.js';
@@ -78,35 +79,35 @@ function seededNoise(seed) {
   return seededRng(seed ?? 1)() * 2 - 1;
 }
 
-function applyConversionBonus(score, ctx, team, opp) {
-  // Symmetric endgame conversion nudge: when one side is clearly winning,
-  // gently reward closing distance to the opposing Leader so games finish cleanly.
-  if (score <= 0.25 && score >= -0.25) return score;
-  const winTeam = score > 0 ? team : opp;
-  const loseTeam = score > 0 ? opp : team;
-  const loseLeaderIdx = ctx.leaders?.[loseTeam];
-  const loseLeader = (loseLeaderIdx !== undefined && loseLeaderIdx >= 0) ? ctx.units[loseLeaderIdx] : null;
-  const winIdxs = ctx.byTeam?.[winTeam];
-  if (!loseLeader || !winIdxs || winIdxs.length === 0) return score;
-  let distSum = 0;
-  let count = 0;
-  for (let i = 0; i < winIdxs.length; i++) {
-    const p = ctx.units[winIdxs[i]];
-    if (!p) continue;
-    const dr = p.row - loseLeader.row;
-    const dc = p.col - loseLeader.col;
-    distSum += Math.sqrt(dr * dr + dc * dc);
-    count++;
-  }
-  if (count === 0) return score;
-  const avgDist = distSum / count;
-  const closeness = Math.max(0, Math.min(1, 1 - avgDist / 10));
-  const bonus = closeness * 0.06 * Math.min(1, Math.abs(score));
-  const next = score + (score > 0 ? bonus : -bonus);
-  if (next > 1) return 1;
-  if (next < -1) return -1;
-  return next;
+function leaderReserve(ctx, side) {
+  const leader = ctx.units[ctx.leaders[side]];
+  if (!leader) return 0;
+  const vulnerability = 1 - Math.min(1, leader.hp / Math.max(1, leader.maxHp));
+  return (leader.protected ? 0.11 : leader.saveReady ? 0.075 : 0) * vulnerability;
 }
+
+function applyConversionBonus(score, ctx, team, opp) {
+  const adjusted = score + leaderReserve(ctx, team) - leaderReserve(ctx, opp);
+  const ahead = adjusted > 0 ? team : opp;
+  const behind = adjusted > 0 ? opp : team;
+  const target = ctx.units[ctx.leaders[behind]];
+  let bonus = 0;
+  if (target && !target.protected && ctx.byTeam[behind].length <= 3 && Math.abs(adjusted) > 0.08) {
+    // Reward bringing a finisher into range. A ready save can punish
+    // an exposed leader, especially inside Death Meteor's blast radius.
+    let best = 0;
+    for (const i of ctx.byTeam[ahead]) {
+      const unit = ctx.units[i];
+      if (unit.isLeader && target.saveReady && !unit.saveReady && !unit.protected) continue;
+      const gap = Math.max(0, ctx.dist(i, ctx.leaders[behind]) - unit.reach);
+      best = Math.max(best, 1 / (1 + gap));
+    }
+    bonus = Math.sign(adjusted) * best * Math.min(0.065, Math.abs(adjusted) * 0.25);
+  }
+  return Math.max(-0.99, Math.min(0.99, adjusted + bonus));
+}
+
+const scratch = new EvaluationBoard();
 
 export function evaluate(gs, team = gs?.currentTurn || 'snow', profile = 'balanced', opts = null) {
   const term = isTerminal(gs);
@@ -117,7 +118,7 @@ export function evaluate(gs, team = gs?.currentTurn || 'snow', profile = 'balanc
 
   const prof = resolveProfile(profile);
   const opp = team === 'snow' ? 'ash' : 'snow';
-  const ctx = buildCtx(gs);
+  const ctx = buildCtx(gs, scratch);
   const w = weightsFor(ctx, prof);
 
   let diff = 0;

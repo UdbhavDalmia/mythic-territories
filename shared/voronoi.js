@@ -1,5 +1,6 @@
 // SECTION: IMPORTS
-import { getFormationSynergy, getEffectiveControl, getEffectiveStrength } from "./utils.js";
+import { getUnitDynamicStats } from "./units/registry.js";
+import { getFormationSynergy, boardFormationBonuses, getEffectiveControl, getEffectiveStrength } from "./utils.js";
 
 // SECTION: CONSTANTS
 export const MAP_BOUNDS = {
@@ -24,12 +25,16 @@ for (let i = 0; i < 24; i++) {
 // SECTION: INFLUENCE RADIUS
 export function getPieceInfluenceRadius(piece, synergy = null, gameState = null) {
   if (!piece) return 1.4;
-  const rawStr = Number(piece.strength ?? piece.stats?.strength);
-  const strength = Number.isFinite(rawStr) ? rawStr : 2;
   const rawCtrl = Number(piece.stats?.control ?? piece.control);
   const control = gameState
     ? getEffectiveControl(piece, gameState)
     : (Number.isFinite(rawCtrl) ? rawCtrl : 0.1);
+  return influenceRadius(piece, synergy, control);
+}
+
+function influenceRadius(piece, synergy, control) {
+  const rawStr = Number(piece.strength ?? piece.stats?.strength);
+  const strength = Number.isFinite(rawStr) ? rawStr : 2;
   const isLeader = piece.isLeader === true || (piece.key && (piece.key.includes('Lord') || piece.key.includes('Tyrant')));
 
   let r = 1.0 + (strength * 0.22) + (control * 0.4);
@@ -67,6 +72,10 @@ export function getPieceTerritoryWeight(piece, synergy = null, gameState = null)
   const strength = gameState
     ? getEffectiveStrength(piece, gameState)
     : (Number.isFinite(rawStr) ? rawStr : 2);
+  return territoryWeight(piece, synergy, control, strength);
+}
+
+function territoryWeight(piece, synergy, control, strength) {
   const isLeader = piece.isLeader === true || (piece.key && (piece.key.includes('Lord') || piece.key.includes('Tyrant')));
 
   const base = (strength * 2.2) + (control * 4.0);
@@ -593,12 +602,22 @@ let _dirHpA = new Float64Array(0);
 let _dirHpB = new Float64Array(0);
 let _dirHpC = new Float64Array(0);
 const _dirActivePieces = [];
-const _dirCtxObj = { pieces: _dirActivePieces };
+let previousSiteCount = -1;
+// Beyond a few edits, rebuilding costs less than testing every old/new pair.
+const MAX_SITE_EDITS = 4;
+const editedSites = new Uint32Array(MAX_SITE_EDITS);
+const oldSites = new Float64Array(MAX_SITE_EDITS * 3);
+// A site's surviving tile centers before resolving overlapping claims.
+// Store its independent claims, including those beaten by another site.
+let claimCount, claimTiles, claimPower;
 
 function ensureDirBuffers(n) {
   if (n <= _dirCap) return;
   const next = Math.max(32, n);
   _dirCap = next;
+  claimCount = new Uint8Array(next);
+  claimTiles = new Uint8Array(next * 100);
+  claimPower = new Float64Array(next * 100);
   _dirSx = new Float64Array(next);
   _dirSy = new Float64Array(next);
   _dirSw = new Float64Array(next);
@@ -623,19 +642,77 @@ export function syncTerritorySetsDirect(gameState) {
   }
   const activeLen = _dirActivePieces.length;
   ensureDirBuffers(activeLen);
+  const formations = boardFormationBonuses(_dirActivePieces);
+  // Compare actual geometry, including bonuses, rather than move types. The
+  // last result may belong to an unrelated branch or a different match.
+  let changes = previousSiteCount === activeLen ? 0 : MAX_SITE_EDITS + 1;
+  previousSiteCount = -1;
 
   for (let i = 0; i < activeLen; i++) {
     const p = _dirActivePieces[i];
-    _dirSx[i] = p.col + 0.5;
-    _dirSy[i] = p.row + 0.5;
-    const synergy = getFormationSynergy(p, _dirCtxObj);
-    _dirSw[i] = getPieceTerritoryWeight(p, synergy, gameState);
-    const rad = getPieceInfluenceRadius(p, synergy, gameState);
+    const x = p.col + 0.5;
+    const y = p.row + 0.5;
+    const synergy = formations[i];
+    // The same formation and control apply to both calculations on this board.
+    const stats = getUnitDynamicStats(p, gameState);
+    const control = getEffectiveControl(p, gameState, synergy, stats);
+    const strength = getEffectiveStrength(p, gameState, null, synergy, stats);
+    const weight = territoryWeight(p, synergy, control, strength);
+    const rad = influenceRadius(p, synergy, control);
+    const team = p.team === 'snow' ? 1 : p.team === 'ash' ? 2 : 0;
+    if (x !== _dirSx[i] || y !== _dirSy[i] || weight !== _dirSw[i] ||
+        rad !== _dirSr[i] || team !== _dirSt[i]) {
+      if (changes < MAX_SITE_EDITS) {
+        editedSites[changes] = i;
+        oldSites[3 * changes] = _dirSx[i];
+        oldSites[3 * changes + 1] = _dirSy[i];
+        oldSites[3 * changes + 2] = _dirSr[i];
+      }
+      changes++;
+    }
+    _dirSx[i] = x;
+    _dirSy[i] = y;
+    _dirSw[i] = weight;
     _dirSr[i] = rad;
     _dirSrSq[i] = rad * rad;
-    _dirSt[i] = p.team === 'snow' ? 1 : p.team === 'ash' ? 2 : 0;
+    _dirSt[i] = team;
   }
 
+  if (changes) computeDirectTiles(activeLen, changes);
+  previousSiteCount = activeLen;
+
+  // Always restore the sets. Abilities may have changed them independently.
+  if (!(gameState.snowTerritory instanceof Set)) {
+    gameState.snowTerritory = new Set(Array.isArray(gameState.snowTerritory) ? gameState.snowTerritory : []);
+  }
+  if (!(gameState.ashTerritory instanceof Set)) {
+    gameState.ashTerritory = new Set(Array.isArray(gameState.ashTerritory) ? gameState.ashTerritory : []);
+  }
+  gameState.snowTerritory.clear();
+  gameState.ashTerritory.clear();
+
+  for (let idx = 0; idx < 100; idx++) {
+    const t = _dirBestTeam[idx];
+    if (t === 1) gameState.snowTerritory.add(DIRECT_TILE_KEYS[idx]);
+    else if (t === 2) gameState.ashTerritory.add(DIRECT_TILE_KEYS[idx]);
+  }
+}
+
+function canReplayClaims(i, changes) {
+  if (changes > MAX_SITE_EDITS) return false;
+  for (let k = 0; k < changes; k++) {
+    const j = editedSites[k];
+    if (i === j) return false;
+    const oldLimit = _dirSr[i] + oldSites[3 * k + 2] + 1.2;
+    const newLimit = _dirSr[i] + _dirSr[j] + 1.2;
+    const ox = oldSites[3 * k] - _dirSx[i], oy = oldSites[3 * k + 1] - _dirSy[i];
+    const dx = _dirSx[j] - _dirSx[i], dy = _dirSy[j] - _dirSy[i];
+    if (ox * ox + oy * oy <= oldLimit * oldLimit || dx * dx + dy * dy <= newLimit * newLimit) return false;
+  }
+  return true;
+}
+
+function computeDirectTiles(activeLen, changes) {
   _dirMinPow.fill(Infinity);
   _dirBestTeam.fill(0);
 
@@ -648,6 +725,19 @@ export function syncTerritorySetsDirect(gameState) {
     const s1rSq = _dirSrSq[i];
     const team = _dirSt[i];
 
+    const start = i * 100;
+    // Replay unaffected claims in the original tie-breaking order.
+    if (canReplayClaims(i, changes)) {
+      for (let k = start; k < start + claimCount[i]; k++) {
+        const idx = claimTiles[k];
+        if (claimPower[k] < _dirMinPow[idx]) {
+          _dirMinPow[idx] = claimPower[k];
+          _dirBestTeam[idx] = team;
+        }
+      }
+      continue;
+    }
+    claimCount[i] = 0;
     let hpCount = 0;
     let alwaysOutside = false;
     for (let j = 0; j < activeLen; j++) {
@@ -672,10 +762,12 @@ export function syncTerritorySetsDirect(gameState) {
     }
     if (alwaysOutside) continue;
 
-    let minR = Math.floor(s1y - s1r - 0.5);
-    let maxR = Math.ceil(s1y + s1r - 0.5);
-    let minC = Math.floor(s1x - s1r - 0.5);
-    let maxC = Math.ceil(s1x + s1r - 0.5);
+    // Only visit tile centers inside the bounding box. Pad for roundoff
+    // at exact boundaries, then use the original squared-distance test.
+    let minR = Math.ceil(s1y - s1r - 0.5 - 1e-9);
+    let maxR = Math.floor(s1y + s1r - 0.5 + 1e-9);
+    let minC = Math.ceil(s1x - s1r - 0.5 - 1e-9);
+    let maxC = Math.floor(s1x + s1r - 0.5 + 1e-9);
     if (minR < 0) minR = 0;
     if (maxR > 9) maxR = 9;
     if (minC < 0) minC = 0;
@@ -693,7 +785,6 @@ export function syncTerritorySetsDirect(gameState) {
         if (dpSq > s1rSq) continue;
         const pow = dpSq - s1w;
         const idx = rowOff + c;
-        if (pow >= _dirMinPow[idx]) continue;
 
         let inside = true;
         for (let k = 0; k < hpCount; k++) {
@@ -703,25 +794,14 @@ export function syncTerritorySetsDirect(gameState) {
           }
         }
         if (inside) {
+          const slot = start + claimCount[i]++;
+          claimTiles[slot] = idx;
+          claimPower[slot] = pow;
+          if (pow >= _dirMinPow[idx]) continue;
           _dirMinPow[idx] = pow;
           _dirBestTeam[idx] = team;
         }
       }
     }
-  }
-
-  if (!(gameState.snowTerritory instanceof Set)) {
-    gameState.snowTerritory = new Set(Array.isArray(gameState.snowTerritory) ? gameState.snowTerritory : []);
-  }
-  if (!(gameState.ashTerritory instanceof Set)) {
-    gameState.ashTerritory = new Set(Array.isArray(gameState.ashTerritory) ? gameState.ashTerritory : []);
-  }
-  gameState.snowTerritory.clear();
-  gameState.ashTerritory.clear();
-
-  for (let idx = 0; idx < 100; idx++) {
-    const t = _dirBestTeam[idx];
-    if (t === 1) gameState.snowTerritory.add(DIRECT_TILE_KEYS[idx]);
-    else if (t === 2) gameState.ashTerritory.add(DIRECT_TILE_KEYS[idx]);
   }
 }

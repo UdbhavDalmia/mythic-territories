@@ -120,6 +120,22 @@ describe('Unit: Rules State Optimizations', () => {
     }
   });
 
+  test('simulation clones isolate mutable effects and preserve extra rule fields', () => {
+    const gs = Logic.initGame({});
+    const piece = gs.pieces[0];
+    piece.overloadBoost = { duration: 2 };
+    gs.customRule = 17;
+    gs.temporaryBoosts = [{ piece, pieceId: piece.id, amount: 1 }];
+    gs.glacialWalls = [{ points: [{ row: 1, col: 3 }] }];
+    const clone = cloneStateForSimulation(gs);
+    assert.equal(clone.customRule, 17);
+    assert.equal(clone.temporaryBoosts[0].piece, clone.pieces[0]);
+    clone.temporaryBoosts[0].piece.overloadBoost.duration--;
+    clone.glacialWalls[0].points[0].row++;
+    assert.equal(piece.overloadBoost.duration, 2);
+    assert.equal(gs.glacialWalls[0].points[0].row, 1);
+  });
+
   test('cloned state plays identically to the original state', () => {
     const original = Logic.initGame({});
     const cloned = cloneStateForSimulation(original);
@@ -271,4 +287,17 @@ describe('Unit: Rules State Optimizations', () => {
       }
     }
   });
+});
+
+test('simulation effects reference cloned units even with sparse IDs', () => {
+  const unit = { id: 8001 };
+  const gs = { pieces: [null, unit], selectedPiece: unit, abilityContext: { piece: unit },
+    unstableGrounds: [{ creator: unit }], shields: [{ pieceId: unit.id }],
+    markedPieces: [{ targetId: unit.id }], debuffs: [{ pieceId: unit.id }] };
+  const c = cloneStateForSimulation(gs);
+  assert.notEqual(c.pieces[1], unit);
+  for (const ref of [c.selectedPiece, c.abilityContext.piece, c.unstableGrounds[0].creator,
+    c.shields[0].piece, c.markedPieces[0].target, c.debuffs[0].piece]) {
+    assert.equal(ref, c.pieces[1]);
+  }
 });

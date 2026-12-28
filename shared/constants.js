@@ -1,3 +1,4 @@
+import { occupant } from './ai/compactBoard.js';
 // SECTION: IMPORTS
 import { UNIT_REGISTRY } from './units/registry.js';
 import { ensureSpatialGrid, invalidateStatCache } from './stateCache.js';
@@ -165,7 +166,6 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
     const maxR = Math.min(ROWS - 1, Math.max(fromR, toR) + 1);
     const minC = Math.max(0, Math.min(fromC, toC) - 1);
     const maxC = Math.min(COLS - 1, Math.max(fromC, toC) + 1);
-    const occ = spatial.occGrid;
     const blk = spatial.blockerGrid;
     const radSq = 0.48 * 0.48;
     const maxT = totalDist - 0.1;
@@ -175,7 +175,7 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
       const wR = r - fromR;
       for (let c = minC; c <= maxC; c++) {
         const idx = rowOffset + c;
-        const p = occ[idx];
+        const p = occupant(spatial, idx);
         const b = blk[idx];
         if (!p && !b) continue;
 

@@ -8,7 +8,7 @@
  *   search(gs, opts) -> { action, stats: { iterations, nodes, depthAvg, rootValue, top } }
  */
 
-import { cloneForSearch, legalActions, applyAction, isTerminal, canFastPlainMove, makePlainMove, unmakePlainMove } from './engine.js';
+import { cloneForSearch, legalActions, applyAction, isTerminal, canFastPlainMove } from './engine.js';
 import { candidates, actionSig } from './candidates.js';
 import { evaluate } from './evaluate.js';
 import { fullStateKey, zobristStateKey, positionalKey, nowMs, alive as alivePiece, isLeader as isLeaderPiece } from './helpers.js';
@@ -170,14 +170,14 @@ function isTacticalNode(node) {
   return false;
 }
 
-function createNode(state, action, prior, parent, profile, arena = null) {
+function createNode(state, action, prior, parent, profile, arena = null, posSig = null) {
   const term = isTerminal(state);
   const side = state.currentTurn;
   const _aIdx = arena ? arenaAlloc(arena, parent ? parent._aIdx : -1, side, 0, 0, prior) : -1;
   return {
     state,
     sig: zobristStateKey(state),
-    posSig: state ? positionalKey(state) : null,
+    posSig: posSig ?? (state ? positionalKey(state) : null),
     side,
     action,
     prior,
@@ -256,6 +256,13 @@ const TT_ARENA = {
   rankedHits: 0
 };
 
+// Numeric storage only. JS arrays and their contents live on the heap.
+export const ttStorage = {
+  slots: TT_SIZE,
+  typedBytes: TT_ARENA.tag.byteLength + TT_ARENA.visits.byteLength +
+    TT_ARENA.valueSum.byteLength + TT_ARENA.side.byteLength
+};
+
 function resetTT(tt) {
   tt.tag.fill(0);
   tt.visits.fill(0);
@@ -308,12 +315,26 @@ function arenaAlloc(arena, parentIdx, sideStr, v = 0, vs = 0, pr = 1) {
   return idx;
 }
 
-function importSubtreeToArena(root, arena) {
+function importSubtreeToArena(root, arena, tt) {
+  let restored = 0;
   const stack = [[root, -1]];
   while (stack.length > 0) {
     const [node, pIdx] = stack.pop();
     const idx = arenaAlloc(arena, pIdx, node.side, node.visits || 0, node.valueSum || 0, node.prior || 1);
     node._aIdx = idx;
+    // Restore only values from the accepted subtree. Keep the strongest
+    // sample per slot, never sum overlapping ancestor and descendant visits.
+    // Rankings and best moves remain local to the current search.
+    if (tt && node.visits > 0) {
+      const slot = node.sig & TT_MASK;
+      if (node.visits > tt.visits[slot]) {
+        if (!tt.side[slot]) restored++;
+        tt.side[slot] = sideCodeByte(node.side);
+        tt.tag[slot] = node.sig;
+        tt.visits[slot] = node.visits;
+        tt.valueSum[slot] = node.valueSum;
+      }
+    }
     const chs = node.children;
     if (chs && chs.length > 0) {
       for (let i = 0; i < chs.length; i++) {
@@ -321,6 +342,7 @@ function importSubtreeToArena(root, arena) {
       }
     }
   }
+  return restored;
 }
 
 function syncArenaToTree(root, arena) {
@@ -478,12 +500,13 @@ function ensureRanked(node, contextPriors, depth = 0, selective = false, tt = nu
   return node.ranked;
 }
 
-function targetChildrenCount(node, w0, k, alpha, contextPriors, depth = 0, selective = false, tt = null, entropyWidening = true, arena = null) {
+function targetChildrenCount(node, widening, contextPriors, depth = 0, selective = false, tt = null, entropyWidening = true, arena = null) {
   const ranked = ensureRanked(node, contextPriors, depth, selective, tt);
   if (ranked.length === 0) return 0;
   const av = arena ? arena.visits : null;
   const avs = arena ? arena.valueSum : null;
   const nVisits = (av && node._aIdx >= 0) ? av[node._aIdx] : node.visits;
+  const { w0, k, alpha, quietK } = widening;
   let effW0 = w0;
   let effK = k;
   const effAlpha = alpha;
@@ -492,7 +515,7 @@ function targetChildrenCount(node, w0, k, alpha, contextPriors, depth = 0, selec
       if (depth <= 2) effW0 = w0 + 1;
     } else if (depth >= 2) {
       effW0 = Math.max(2, w0 - 1);
-      effK = k * 0.7;
+      effK = quietK;
     }
   }
   let limit = Math.max(effW0, Math.floor(effW0 + effK * Math.pow(nVisits, effAlpha)));
@@ -672,27 +695,31 @@ function expandOne(node, profile, depth, contextPriors, ordering, selective = fa
   if (!parentState) return null;
   if (ordering) promoteCandidate(node, ranked, depth, ordering);
   const item = ranked[node.expandedCount++];
-  if (fastLeafEval && depth >= 1 && canFastPlainMove(parentState, item.action)) {
-    const undo = makePlainMove(parentState, item.action);
-    const res = undo.res;
+  // Turn upkeep can change other units, faction bonuses and effects even for
+  // a quiet move. Evaluate on the same isolated board as other expansions.
+  const nextState = cloneForSearch(parentState);
+  let res;
+  try {
+    res = applyAction(nextState, item.action, undefined, node.posSig);
     if (!res || res.corrupt || (!res.applied && !res.turnEnded && !res.ascensionPending && !res.gameOver)) {
-      unmakePlainMove(parentState, undo);
       return null;
     }
-    const sig = zobristStateKey(parentState);
-    const posSig = positionalKey(parentState);
-    const side = parentState.currentTurn;
-    const term = isTerminal(parentState);
+  } catch {
+    return null;
+  }
+  const child = createNode(nextState, item.action, item.prior, node, profile, arena, res.posSig);
+  if (fastLeafEval && depth >= 1 && parentState.pieces.length > 6 && canFastPlainMove(parentState, item.action)) {
+    const { sig, side } = child;
+    const prevPiece = parentState.pieces.find(p => p?.id === item.action.data.pieceId);
+    const movedPiece = nextState.pieces.find(p => p?.id === item.action.data.pieceId);
     let leafVal;
-    if (term.over) {
-      leafVal = terminalValue(term, side);
-    } else if (fastLeafEval.cache.has(sig)) {
-      leafVal = fastLeafEval.cache.get(sig);
-    } else if (typeof node._rawEvalForSide === 'number' && undo.piece) {
-      // Incremental delta evaluation on plain non-attacking move:
-      // only 1 piece moved (no HP/DEF/STR/shield/summon changed).
-      const movedPiece = undo.piece;
-      const pieces = parentState.pieces || [];
+    if (child.terminal) {
+      leafVal = terminalValue(child.terminal, side);
+    } else if (fastLeafEval.has(sig)) {
+      leafVal = fastLeafEval.get(sig);
+    } else if (typeof node._rawEvalForSide === 'number' && prevPiece && movedPiece) {
+      // Approximate the leaf value from the change in leader distance.
+      const pieces = nextState.pieces || [];
       let oppLeader = null;
       const oppSide = side === 'snow' ? 'ash' : 'snow';
       for (let i = 0; i < pieces.length; i++) {
@@ -705,52 +732,21 @@ function expandOne(node, profile, depth, contextPriors, ordering, selective = fa
       const pVal = node.side === side ? node._rawEvalForSide : -node._rawEvalForSide;
       let delta = 0;
       if (oppLeader) {
-        const oldD = Math.hypot(undo.prevRow - oppLeader.row, undo.prevCol - oppLeader.col);
+        const oldD = Math.hypot(prevPiece.row - oppLeader.row, prevPiece.col - oppLeader.col);
         const newD = Math.hypot(movedPiece.row - oppLeader.row, movedPiece.col - oppLeader.col);
         const leaderScale = isLeaderPiece(movedPiece) ? -0.015 : 0.018;
         delta += Math.max(-0.08, Math.min(0.08, (oldD - newD) * leaderScale));
       }
       const damp = Math.max(0.1, 1 - pVal * pVal);
       leafVal = Math.max(-0.99, Math.min(0.99, pVal + delta * damp));
-      fastLeafEval.cache.set(sig, leafVal);
+      fastLeafEval.set(sig, leafVal);
     } else {
-      leafVal = evaluate(parentState, side, profile);
-      fastLeafEval.cache.set(sig, leafVal);
+      leafVal = evaluate(nextState, side, profile);
+      fastLeafEval.set(sig, leafVal);
     }
-    unmakePlainMove(parentState, undo);
-    const _aIdx = arena ? arenaAlloc(arena, node._aIdx, side, 0, 0, item.prior) : -1;
-    const child = {
-      state: null,
-      sig,
-      posSig,
-      side,
-      action: item.action,
-      prior: item.prior,
-      parent: node,
-      visits: 0,
-      valueSum: 0,
-      children: [],
-      ranked: null,
-      expandedCount: 0,
-      terminal: term.over ? term : null,
-      profile,
-      isTactical: computeIsTactical(null, item.action),
-      _fastLeafVal: leafVal,
-      _aIdx
-    };
-    node.children.push(child);
-    return child;
+    child._fastLeafVal = leafVal;
+    child.isTactical = computeIsTactical(null, item.action);
   }
-  const nextState = cloneForSearch(parentState);
-  try {
-    const res = applyAction(nextState, item.action);
-    if (!res || res.corrupt || (!res.applied && !res.turnEnded && !res.ascensionPending && !res.gameOver)) {
-      return null;
-    }
-  } catch {
-    return null;
-  }
-  const child = createNode(nextState, item.action, item.prior, node, profile, arena);
   node.children.push(child);
   return child;
 }
@@ -865,6 +861,10 @@ export function search(gs, opts = {}) {
   const w0 = typeof widening.w0 === 'number' ? widening.w0 : 4;
   const widenK = typeof widening.k === 'number' ? widening.k : 2;
   const widenAlpha = typeof widening.alpha === 'number' ? widening.alpha : 0.5;
+  const width = {
+    w0, k: widenK, alpha: widenAlpha,
+    quietK: widening.quietK ?? widenK * 0.7
+  };
   const leafMode = opts.leafMode || 'static';
   const rolloutFn = typeof opts.rollout === 'function' ? opts.rollout : null;
   const contextPriors = opts.contextPriors === true;
@@ -1006,7 +1006,10 @@ export function search(gs, opts = {}) {
   const arena = opts.useArena !== false ? SEARCH_ARENA : null;
   if (arena) arena.count = 0;
   const root = reused || createNode(rootState, null, 1, null, profile, arena);
-  if (reused && arena) importSubtreeToArena(root, arena);
+  const reusedVisits = reused?.visits ?? 0;
+  const ttRestored = reused && arena
+    ? importSubtreeToArena(root, arena, opts.reuseTT === false ? null : tt)
+    : 0;
 
   // Always build the full root shortlist + tail, even on a reused root:
   // a reused root was an interior node in the previous search, so keeping its
@@ -1172,27 +1175,37 @@ export function search(gs, opts = {}) {
     return repeats > 0 ? Math.min(0.3, repeats * 0.08) * 0.2 : 0;
   } : null;
   const evalCache = leafMode === 'static' ? new Map() : null;
+  const fastLeafEval = fastLeafMove ? evalCache : null;
 
   let nodes = reused ? Math.max(1, reused.visits) : 1;
   let iterations = 0;
+  const sample = opts.resourceSample;
+  let exitReason = 'iterations';
   let depthSum = 0;
 
   // Reserve a tiny 3% margin for post-loop sorting and effectiveness validation.
   const loopDeadlineMs = timeMs > 20 ? timeMs * 0.97 : timeMs;
   const maxDynamicDeadlineMs = (opts.dynamicTime !== false && maxIterations === Infinity && timeMs >= 200)
-    ? timeMs * 1.09
+    ? timeMs * (opts.strictBudget ? 1 : 1.09)
     : loopDeadlineMs;
   const useQuiescence = opts.useQuiescence !== false && leafMode === 'static';
   const useRootRecheck = opts.rootRecheck !== false;
   let rootRechecked = false;
   let qChecks = 0;
 
+  // A newly expanded position is often selected again almost immediately.
+  // Retain a bounded window, then drop unexpanded boards as before.
+  const recentLeaves = new Array(32);
+  let nextLeaf = 0;
   while (iterations < maxIterations) {
     const now = nowMs();
     if (iterations > 0 && (now - t0) >= loopDeadlineMs) {
       // Dynamic extension (up to +12% over soft cap, staying under strict 15% ceiling)
       // only when top-2 root moves are tightly contested on a tactical board.
-      if ((now - t0) >= maxDynamicDeadlineMs || root.children.length < 2) break;
+      if ((now - t0) >= maxDynamicDeadlineMs || root.children.length < 2) {
+        exitReason = 'deadline';
+        break;
+      }
       let v1 = 0, v2 = 0;
       const rc = root.children;
       const av = arena ? arena.visits : null;
@@ -1202,7 +1215,10 @@ export function search(gs, opts = {}) {
         if (v >= v1) { v2 = v1; v1 = v; }
         else if (v > v2) { v2 = v; }
       }
-      if (v1 <= 0 || v2 < v1 * 0.85) break;
+      if (v1 <= 0 || v2 < v1 * 0.85) {
+        exitReason = 'deadline';
+        break;
+      }
     }
     if (earlyStop && maxIterations === Infinity && iterations >= 200 && (iterations & 31) === 0 && root.children.length >= 2) {
       let bestV = 0, secondV = 0, totalV = 0;
@@ -1228,11 +1244,13 @@ export function search(gs, opts = {}) {
       if (remainingMs > 0 && elapsed > 0) {
         const estRemaining = Math.ceil((remainingMs / elapsed) * iterations);
         if (bestV > secondV + estRemaining * 1.15) {
+          exitReason = 'lead';
           break;
         }
         // Dynamic obvious-turn exit: >65% of visits with a clear Q lead after 30% of budget
         if (opts.dynamicTime !== false && iterations >= 256 && elapsed >= timeMs * 0.30 && totalV > 0 &&
             (bestV / totalV) > 0.65 && (bestQ - secondQ) >= 0.08) {
+          exitReason = 'obvious';
           break;
         }
         // Root-only re-check: if top-2 moves are close after 50% of budget, unprune up to 2 skipped
@@ -1263,7 +1281,7 @@ export function search(gs, opts = {}) {
 
     // Selection
     while (!node.terminal) {
-      const target = targetChildrenCount(node, w0, widenK, widenAlpha, contextPriors, depth, selectiveWidening, tt, entropyWidening, arena);
+      const target = targetChildrenCount(node, width, contextPriors, depth, selectiveWidening, tt, entropyWidening, arena);
       if (node.children.length < target && node.expandedCount < node.ranked.length) {
         break;
       }
@@ -1275,7 +1293,6 @@ export function search(gs, opts = {}) {
 
     // Expansion + Evaluation
     let leaf = node;
-    const fastLeafEval = (fastLeafMove && leafMode === 'static' && evalCache) ? { cache: evalCache } : null;
     if (!node.terminal && node.expandedCount < node.ranked.length) {
       const child = expandOne(node, profile, depth, contextPriors, ordering, selectiveWidening, tt, fastLeafEval, arena);
       if (child) {
@@ -1311,18 +1328,29 @@ export function search(gs, opts = {}) {
       leaf._rawEvalForSide = leafVal;
     }
 
-    // Release cloned gameState + WeakMap caches on unexpanded leaves at depth >= 2;
-    // reconstructed lazily via ensureNodeState() only if re-selected.
-    if (leaf !== root && leaf.parent && leaf.parent !== root && leaf.children.length === 0) {
-      leaf.state = null;
+    if (leaf.parent && leaf.parent !== root && leaf.children.length === 0) {
+      if (leaf.terminal || leaf === node) {
+        leaf.state = null;
+      } else {
+        const oldest = recentLeaves[nextLeaf];
+        if (oldest && !oldest.children.length) oldest.state = null;
+        recentLeaves[nextLeaf] = leaf;
+        nextLeaf = (nextLeaf + 1) % recentLeaves.length;
+      }
     }
 
     if (ordering && leaf !== node) recordOrderingResult(node, leaf, depth - 1, leafVal, ordering);
     backpropagate(leaf, leaf.side, leafVal, tt, amaf, arena);
     iterations++;
+    if (sample && (iterations & 255) === 0) sample();
     depthSum += depth;
   }
+  const searchMs = nowMs() - t0;
+  if (sample) sample();
 
+  for (const recent of recentLeaves) {
+    if (recent && !recent.children.length) recent.state = null;
+  }
   if (arena) syncArenaToTree(root, arena);
 
   const childAdjustedValue = (ch) => {
@@ -1377,8 +1405,11 @@ export function search(gs, opts = {}) {
       nodes,
       depthAvg: iterations > 0 ? depthSum / iterations : 0,
       rootValue,
+      exitReason,
+      searchMs,
       reused: Boolean(reused),
-      reusedVisits: reused ? reused.visits : 0,
+      reusedVisits,
+      ttRestored,
       ttHits: tt?.hits ?? 0,
       ttMisses: tt?.misses ?? 0,
       ttPromoteHits: tt?.promoteHits ?? 0,

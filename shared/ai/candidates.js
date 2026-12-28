@@ -18,6 +18,8 @@
  * actions, kept, mustKeep, ms }) for callers that want per-call telemetry.
  */
 
+import { pillarValue, saveReady } from './tactics.js';
+import { CompactBoard } from './compactBoard.js';
 import * as C from '../constants.js';
 import {
   computeCombatDamage,
@@ -84,23 +86,74 @@ const isUnitInvulnerable = (p) =>
   Boolean(p && ((p.key === 'snowFrostLord' && p.hasHelpFromAboveActive) || (p.key === 'ashAshTyrant' && p.hasDeathMeteorInvincibility)));
 
 // SECTION: REACH / THREAT GEOMETRY
+// Candidate scoring never recurses or returns the scratch board to callers.
+const board = new CompactBoard();
+
 // Trust legalActions() for line of sight; do not re-run C.hasLineOfSight inside scoring.
+// Only enemy geometry affects nearest distance, exposure and the closest
+// kiteable melee target. Cache those facts per destination, never a final
+// score. Attacker stats, leader safety and damage are still checked live.
+function destinationCache() {
+  return { count: -1, geometry: new Float64Array(32 * 5),
+    valid: new Uint8Array(100), nearest: new Float64Array(100),
+    kite: new Float64Array(100), reach: new Uint32Array(100) };
+}
+const destinations = { ash: destinationCache(), snow: destinationCache() };
+
+function prepareDestinations(side, enemies, board) {
+  const cache = side === 'ash' ? destinations.ash : destinations.snow;
+  let changed = cache.count !== enemies.length;
+  if (cache.geometry.length < enemies.length * 5) cache.geometry = new Float64Array(enemies.length * 5);
+  const g = cache.geometry;
+  for (let i = 0; i < enemies.length; i++) {
+    const e = enemies[i], k = i * 5;
+    const move = board.moveRad.get(e.id) || 0;
+    const attack = board.atkRad.get(e.id) || 0;
+    const ranged = Number(Boolean(board.ranged.get(e.id)));
+    if (g[k] === e.row && g[k+1] === e.col && g[k+2] === move &&
+        g[k+3] === attack && g[k+4] === ranged) continue;
+    changed = true;
+    g[k] = e.row;
+    g[k+1] = e.col;
+    g[k+2] = move;
+    g[k+3] = attack;
+    g[k+4] = ranged;
+  }
+  if (changed) cache.valid.fill(0);
+  cache.count = enemies.length;
+  return cache;
+}
+
 function buildScoringContext(gs, side, contextPriors) {
   const pieces = gs.pieces || [];
   const alivePieces = [];
   const allies = [];
   const enemies = [];
   const pieceById = new Map();
-  const moveRad = new Map();
-  const atkRad = new Map();
-  const ranged = new Map();
-  const effDef = new Map();
-  const effStr = new Map();
+  board.reset();
+  const { moveRad, atkRad, ranged, hpMap } = board;
+  // Most pieces are never targeted. Cache only stats actually requested
+  // while scoring this one immutable position.
+  const defenses = new Map();
+  const strengths = new Map();
+  const defense = piece => {
+    let value = defenses.get(piece);
+    if (value === undefined) {
+      value = getEffectiveDefense(piece, gs);
+      defenses.set(piece, value);
+    }
+    return value;
+  };
+  const strength = piece => {
+    let value = strengths.get(piece);
+    if (value === undefined) {
+      value = getEffectiveStrength(piece, gs);
+      strengths.set(piece, value);
+    }
+    return value;
+  };
   const invuln = new Set();
   const shieldHp = new Map();
-  const hpMap = new Map();
-  const posGrid = new Array(100); // integer key r*10+c -> alive piece
-
   // Sum shield HP per piece once.
   const shields = gs.shields || [];
   for (let i = 0; i < shields.length; i++) {
@@ -121,12 +174,8 @@ function buildScoringContext(gs, side, contextPriors) {
     const isRng = C.isRangedAttacker(p);
     ranged.set(p.id, isRng);
     atkRad.set(p.id, isRng ? getPieceAttackRadius(p, gs) : moveRad.get(p.id));
-    effDef.set(p.id, getEffectiveDefense(p, gs));
-    effStr.set(p.id, getEffectiveStrength(p, gs));
     if (isUnitInvulnerable(p, gs)) invuln.add(p.id);
-    if (Number.isInteger(p.row) && Number.isInteger(p.col) && p.row >= 0 && p.row < 10 && p.col >= 0 && p.col < 10) {
-      posGrid[p.row * 10 + p.col] = p;
-    }
+    board.place(p, alivePieces.length - 1);
     if (p.team === side) {
       allies.push(p);
       if (isLeader(p)) leader = p;
@@ -155,7 +204,7 @@ function buildScoringContext(gs, side, contextPriors) {
     const raw = computeCombatDamage(atk, def, gs);
     const { remainingDmg } = applyShieldAbsorption(def, raw, gs, { mutate: false });
     const dHp = hpMap.get(defId);
-    const entry = { dmg: remainingDmg, isFatal: remainingDmg >= dHp };
+    const entry = { dmg: remainingDmg, isFatal: remainingDmg >= dHp && !saveReady(def) };
     dmgTable.set(k, entry);
     return entry;
   };
@@ -198,18 +247,19 @@ function buildScoringContext(gs, side, contextPriors) {
   return {
     side,
     alivePieces,
+    destinations: prepareDestinations(side, enemies, board),
     allies,
     enemies,
     pieceById,
     moveRad,
     atkRad,
     ranged,
-    effDef,
-    effStr,
+    defense,
+    strength,
     invuln,
     shieldHp,
     hpMap,
-    posGrid,
+    board,
     getDmg,
     canReach,
     enemyCanKillAt,
@@ -230,8 +280,9 @@ function buildScoringContext(gs, side, contextPriors) {
 
 function getPieceAtFast(r, c, ctx) {
   if (Number.isInteger(r) && Number.isInteger(c) && r >= 0 && r < 10 && c >= 0 && c < 10) {
-    const exact = ctx.posGrid[r * 10 + c];
-    if (exact) return exact;
+    const index = ctx.board.occupancy[r * 10 + c];
+    if (index >= 0) return ctx.alivePieces[index];
+    if (!ctx.board.fractional) return null;
   }
   const pieces = ctx.alivePieces;
   let best = null;
@@ -318,7 +369,7 @@ function scoreAbility(gs, side, action, ctx) {
     const shield = ctx.shieldHp.get(e.id) || 0;
     const actualDmg = Math.max(0, rawDmg - shield);
     const before = ctx.hpMap.get(e.id) || 1;
-    const eDef = ctx.effDef.get(e.id) || 0;
+    const eDef = ctx.defense(e) || 0;
     const capped = Math.min(actualDmg, before);
     const ehpLoss = capped * (eDef + 6) / 6 + (isLeader(e) ? capped : 0);
     hits++;
@@ -326,7 +377,7 @@ function scoreAbility(gs, side, action, ctx) {
       dmgFrac += ehpLoss;
       hitList.push(`${e.id}:${Math.round(actualDmg * 10) / 10}`);
       if (isLeader(e)) leaderHit = true;
-      if (actualDmg >= before) {
+      if (actualDmg >= before && !saveReady(e)) {
         if (!killedIds) killedIds = new Set();
         killedIds.add(e.id);
         if (isLeader(e)) leaderKilled = true;
@@ -342,26 +393,13 @@ function scoreAbility(gs, side, action, ctx) {
     } else if (tp.team !== side) {
       applyHit(tp, (model.flatDamage || 1) + wildfireBonus);
     } else {
-      const shieldHp = 2 + (isVet ? 1 : 0);
-      const curShield = ctx.shieldHp.get(tp.id) || 0;
-      if (curShield < shieldHp) {
-        allyBuffs = 1;
-        const tDef = ctx.effDef.get(tp.id) || 0;
+      const shieldHp = 2 + (isVet || cp.isVeteranVolcanicBastion ? 1 : 0);
+      const curShield = gs.shields?.find(s => s.pieceId === tp.id && s.name === 'ObsidianPillarShield')?.hp ?? 0;
+      const threatScale = pillarValue(tp, gs);
+      if (curShield < shieldHp && threatScale > 0) {
+        allyBuffs = threatScale;
+        const tDef = ctx.defense(tp) || 0;
         const gainShield = shieldHp - curShield;
-        // Scale ally shield value by immediate enemy threat and missing HP so
-        // low-HP / threatened allies and Leaders get prioritized over full-HP backliners.
-        let threatScale = 0.25;
-        const enemies = ctx.enemies;
-        for (let i = 0; i < enemies.length; i++) {
-          const e = enemies[i];
-          if (ctx.canReach(e, tp.row, tp.col)) {
-            threatScale = 1.0;
-            break;
-          }
-          if (dist(tp.row, tp.col, e.row, e.col) <= 4.5) {
-            threatScale = 0.6;
-          }
-        }
         const curHp = ctx.hpMap.get(tp.id) ?? tp.currentHp ?? 1;
         const maxHp = (typeof tp.maxHp === 'number' && tp.maxHp > 0) ? tp.maxHp : Math.max(curHp, 1);
         const hpFrac = Math.max(0, Math.min(1, curHp / maxHp));
@@ -374,7 +412,7 @@ function scoreAbility(gs, side, action, ctx) {
     const tp = getPieceAtFast(tr, tc, ctx);
     if (tp && tp.team !== side) {
       if (model.usesCasterStr) {
-        const base = (ctx.effStr.get(cp.id) || 1) + (isVet ? (model.veteranBonusDamage || 0) : 0);
+        const base = (ctx.strength(cp) || 1) + (isVet ? (model.veteranBonusDamage || 0) : 0);
         applyHit(tp, base + wildfireBonus);
       } else if (model.flatDamage) {
         const flat = isVet && model.veteranFlatDamage !== null && model.veteranFlatDamage !== undefined ? model.veteranFlatDamage : model.flatDamage;
@@ -387,7 +425,7 @@ function scoreAbility(gs, side, action, ctx) {
       if (model.debuffPerTarget && hits === 0) enemyDebuffs++;
       // Target-aware intelligence for stat-steal / tether / defense-ignoring abilities
       if (abKey === 'TheReapersToll') {
-        const tDef = Math.max(0, ctx.effDef.get(tp.id) || 0);
+        const tDef = Math.max(0, ctx.defense(tp) || 0);
         const tHp = ctx.hpMap.get(tp.id) ?? 0;
         if (tHp > 0) {
           enemyDebuffs += Math.min(2.5, tDef * 0.65) + (isLeader(tp) ? 0.9 : 0) + Math.min(0.8, tHp / 10);
@@ -455,7 +493,7 @@ function scoreAbility(gs, side, action, ctx) {
         while (diff < -Math.PI) diff += Math.PI * 2;
         if (Math.abs(diff) > arcSpread) continue;
         if (model.allyDamage > 0 && !ctx.invuln.has(fr.id)) {
-          const fDef = ctx.effDef.get(fr.id) || 0;
+          const fDef = ctx.defense(fr) || 0;
           const fCapped = Math.min(model.allyDamage, ctx.hpMap.get(fr.id) || 1);
           dmgFrac -= fCapped * (fDef + 6) / 6 + (isLeader(fr) ? fCapped : 0);
         }
@@ -484,7 +522,7 @@ function scoreAbility(gs, side, action, ctx) {
       if (dr * dr + dc * dc > radSq) continue;
       let rawDmg = 0;
       if (model.flatDamage) {
-        rawDmg = model.usesDef ? Math.max(0, model.flatDamage - (ctx.effDef.get(e.id) || 0)) : model.flatDamage;
+        rawDmg = model.usesDef ? Math.max(0, model.flatDamage - (ctx.defense(e) || 0)) : model.flatDamage;
         rawDmg += wildfireBonus;
       } else if (model.damageMult > 0) {
         rawDmg = ctx.getDmg(cp.id, e.id).dmg * model.damageMult;
@@ -492,7 +530,7 @@ function scoreAbility(gs, side, action, ctx) {
       applyHit(e, rawDmg);
       if (abKey === 'FireStorm') {
         // Extra credit for shredding high-DEF targets so follow-up attacks hit harder.
-        const eDef = ctx.effDef.get(e.id) || 0;
+        const eDef = ctx.defense(e) || 0;
         if (eDef >= 1.5) enemyDebuffs += Math.min(1.0, eDef * 0.25);
       }
     }
@@ -505,7 +543,7 @@ function scoreAbility(gs, side, action, ctx) {
         const dr = fr.row - tr;
         const dc = fr.col - tc;
         if (dr * dr + dc * dc > radSq) continue;
-        const fDef = ctx.effDef.get(fr.id) || 0;
+        const fDef = ctx.defense(fr) || 0;
         const fCapped = Math.min(model.allyDamage, ctx.hpMap.get(fr.id) || 1);
         dmgFrac -= fCapped * (fDef + 6) / 6 + (isLeader(fr) ? fCapped : 0);
       }
@@ -525,7 +563,7 @@ function scoreAbility(gs, side, action, ctx) {
         for (let i = 0; i < enemies.length; i++) {
           const e = enemies[i];
           if (pointToSegmentDist(e.row, e.col, cp.row, cp.col, endR, endC) <= rad) {
-            const def = Math.max(0, ctx.effDef.get(e.id) || 0);
+            const def = Math.max(0, ctx.defense(e) || 0);
             const beamDmg = Math.max(model.minDamage || 0.5, Math.round(rawBeam * (6 / (def + 6)) * 10) / 10);
             applyHit(e, beamDmg);
             beamHits++;
@@ -566,7 +604,7 @@ function scoreAbility(gs, side, action, ctx) {
           const curHp = ctx.hpMap.get(cp.id) ?? maxHp;
           const actualHeal = Math.min(maxHp - curHp, lineHits * healPerHit);
           if (actualHeal > 0) {
-            const cpDef = ctx.effDef.get(cp.id) || 0;
+            const cpDef = ctx.defense(cp) || 0;
             dmgFrac += actualHeal * (cpDef + 6) / 6;
           }
         }
@@ -593,7 +631,7 @@ function scoreAbility(gs, side, action, ctx) {
         const curHp = ctx.hpMap.get(cp.id) ?? maxHp;
         const actualHeal = Math.min(maxHp - curHp, lineHits * healPerHit);
         if (actualHeal > 0) {
-          const cpDef = ctx.effDef.get(cp.id) || 0;
+          const cpDef = ctx.defense(cp) || 0;
           dmgFrac += actualHeal * (cpDef + 6) / 6;
         }
       }
@@ -622,7 +660,7 @@ function scoreAbility(gs, side, action, ctx) {
 
   // Protection value: injured allies within reach of target for blessings/shields.
   let allyProtection = 0;
-  if (model.allyProtection && !(abKey === 'ObsidianPillar' && getPieceAtFast(tr, tc, ctx)?.team !== side)) {
+  if (model.allyProtection && abKey !== 'ObsidianPillar') {
     const ourAlive = ctx.allies.length;
     for (let i = 0; i < ourAlive; i++) {
       const fr = ctx.allies[i];
@@ -708,6 +746,8 @@ function scoreAbility(gs, side, action, ctx) {
     score += Math.min(prox, 1) * 0.15;
   }
 
+  if (abKey === 'ObsidianPillar' && !newWalls && !hits && !allyBuffs) score = -0.45;
+
   const signature =
     `${abKey}|${targetType}|${hitList.sort().join(',')}|${allyBuffs}|${enemyDebuffs}|${newWalls}|${newTethers}|${newGrounds}`;
 
@@ -770,7 +810,7 @@ function scoreMove(gs, side, action, ctx) {
   if (isAttack) {
     const { dmg, isFatal } = ctx.getDmg(p.id, defender.id);
     const dHp = ctx.hpMap.get(defender.id) || 1;
-    const dDef = ctx.effDef.get(defender.id) || 0;
+    const dDef = ctx.defense(defender) || 0;
     const capped = Math.min(dmg, dHp);
     const gainEhp = capped * (dDef + 6) / 6 + (isLeader(defender) ? capped : 0);
     score += gainEhp * W.damageFrac;
@@ -790,7 +830,7 @@ function scoreMove(gs, side, action, ctx) {
     }
     // Reply term: enemy's best EHP gain against us after this attack
     let bestReply = 0;
-    const pDef = ctx.effDef.get(p.id) || 0;
+    const pDef = ctx.defense(p) || 0;
     const pHp = ctx.hpMap.get(p.id) || 1;
     const replyR = C.isRangedAttacker(p) ? p.row : r;
     const replyC = C.isRangedAttacker(p) ? p.col : c;
@@ -825,42 +865,50 @@ function scoreMove(gs, side, action, ctx) {
     score += W.shrine * ctx.shrineScale;
   }
 
-  let attackNext = false;
-  let bestDistSq = Infinity;
-  let kite = false;
+  const enemies = ctx.enemies;
+  const cache = ctx.destinations;
+  const tile = Number.isInteger(r) && Number.isInteger(c) && r >= 0 && r < 10 && c >= 0 && c < 10
+    ? r * 10 + c : -1;
+  let bestDistSq = Infinity, kiteDistSq = Infinity, reach = 0;
+  if (cache.valid[tile]) {
+    bestDistSq = cache.nearest[tile];
+    kiteDistSq = cache.kite[tile];
+    reach = cache.reach[tile];
+  } else {
+    const g = cache.geometry;
+    for (let k = 0; k < enemies.length * 5; k += 5) {
+      const dr = r - g[k], dc = c - g[k+1];
+      const dSq = dr * dr + dc * dc;
+      const move = g[k+2], attack = g[k+3], ranged = g[k+4];
+      if (dSq < bestDistSq) bestDistSq = dSq;
+      if (!ranged && dSq > (move + 0.4) ** 2 && dSq < kiteDistSq) kiteDistSq = dSq;
+      if (dSq <= (move + 0.01) ** 2 || (ranged && dSq <= attack * attack)) reach++;
+    }
+    if (tile >= 0) {
+      cache.valid[tile] = 1;
+      cache.nearest[tile] = bestDistSq;
+      cache.kite[tile] = kiteDistSq;
+      cache.reach[tile] = reach;
+    }
+  }
   const pMove = ctx.moveRad.get(p.id) || 0;
-  const pMoveThreshSq = (pMove + 0.01) * (pMove + 0.01);
   const pRng = ctx.ranged.get(p.id);
   const pAtk = ctx.atkRad.get(p.id) || pMove;
-  const pAtkSq = pAtk * pAtk;
-  const enemies = ctx.enemies;
-  let reach = 0;
-
-  for (let i = 0; i < enemies.length; i++) {
-    const e = enemies[i];
-    const dr = r - e.row;
-    const dc = c - e.col;
-    const dSq = dr * dr + dc * dc;
-    if (dSq < bestDistSq) bestDistSq = dSq;
-    if (dSq <= pMoveThreshSq || (pRng && dSq <= pAtkSq)) attackNext = true;
-    const eMove = ctx.moveRad.get(e.id) || 0;
-    const eReach = eMove + 0.4;
-    if (pRng && !ctx.ranged.get(e.id) && dSq <= pAtkSq && dSq > eReach * eReach) kite = true;
-    const eMoveT = eMove + 0.01;
-    const eAtk = ctx.atkRad.get(e.id) || 0;
-    if (dSq <= eMoveT * eMoveT || (ctx.ranged.get(e.id) && dSq <= eAtk * eAtk)) reach++;
-  }
+  const attackNext = bestDistSq <= (pMove + 0.01) ** 2 || (pRng && bestDistSq <= pAtk * pAtk);
+  const kite = pRng && kiteDistSq <= pAtk * pAtk;
   if (attackNext) {
     const bestDist = Math.sqrt(bestDistSq);
     score += W.attackNext * (0.5 + 0.5 * Math.max(0, 1 - Math.min(bestDist, 4) / 4));
   }
   // Reward non-Leader units for closing distance to the enemy Leader (breaks endgame chasing stalls).
-  if (!isLeaderPiece && ctx.enemyLeader) {
+  const finish = ctx.enemyLeader && enemies.length <= 3 && !saveReady(ctx.enemyLeader) &&
+    !ctx.invuln.has(ctx.enemyLeader.id) && ctx.allies.length >= enemies.length;
+  if (ctx.enemyLeader && (!isLeaderPiece || (finish && (!reach || saveReady(p))))) {
     const dBefore = dist(p.row, p.col, ctx.enemyLeader.row, ctx.enemyLeader.col);
     const dAfter = dist(r, c, ctx.enemyLeader.row, ctx.enemyLeader.col);
     const gain = dBefore - dAfter;
     if (gain > 0) {
-      score += Math.min(gain, 4) * 0.06 * ctx.chaseScale;
+      score += Math.min(gain, 4) * (finish ? 0.18 : 0.06) * ctx.chaseScale;
     }
   }
   if (kite) score += W.kite;

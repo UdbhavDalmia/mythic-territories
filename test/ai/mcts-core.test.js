@@ -127,3 +127,20 @@ describe('MCTS search core', () => {
     assert.equal(search(gs, { ...experimental, prevTree: fresh.tree }).stats.reused, true);
   });
 });
+
+it('restores bounded TT values only for compatible reuse and counts inherited visits once', () => {
+  const gs = baseState();
+  const opts = { timeMs: 1000, maxIterations: 96, seed: 7, profile: 'balanced' };
+  const first = search(gs, opts);
+  const visits = first.tree.root.visits;
+  const second = search(gs, { ...opts, prevTree: first.tree });
+  assert.equal(second.stats.reusedVisits, visits);
+  assert.equal(second.tree.root.visits, visits + second.stats.iterations);
+  assert.ok(second.stats.ttRestored > 0 && second.stats.ttRestored <= 32768);
+  const disabled = search(gs, { ...opts, prevTree: second.tree, reuseTT: false });
+  assert.equal(disabled.stats.ttRestored, 0);
+  assert.equal(disabled.stats.reused, true);
+  const different = search(gs, { ...opts, prevTree: disabled.tree, profile: 'turtle' });
+  assert.equal(different.stats.ttRestored, 0);
+  assert.equal(different.stats.reused, false);
+});

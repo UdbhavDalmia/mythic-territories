@@ -100,6 +100,12 @@ export function zobristStateKey(gs) {
     const p = pieces[i];
     if (!p) continue;
     mix(p.id | 0);
+    if (p.key === 'snowFrostLord' || p.key === 'ashAshTyrant') {
+      mix(p.helpFromAboveCooldown || 0);
+      mix(p.helpFromAboveActiveTurns || 0);
+      mix(p.deathMeteorCooldown || 0);
+      mix(p.deathMeteorInvincibilityTurns || 0);
+    }
     mix(Math.round((p.row || 0) * 100));
     mix(Math.round((p.col || 0) * 100));
     mix(Math.round((p.currentHp ?? 0) * 10));
@@ -140,6 +146,7 @@ export function zobristStateKey(gs) {
       mix(s.pieceId | 0);
       mix(Math.round((s.hp || 0) * 10));
       mix(s.duration || 0);
+      mixStr(s.name);
     }
   }
   const debuffs = gs.debuffs;
@@ -229,6 +236,8 @@ export function fullStateKey(gs) {
       p.isVeteran ? 1 : 0, ',', p.isCounterStance ? 1 : 0, ',',
       p.heat || 0, ',', p.hasHelpFromAboveActive ? 1 : 0, ',',
       p.hasDeathMeteorInvincibility ? 1 : 0, ',',
+      p.helpFromAboveCooldown || 0, ',', p.helpFromAboveActiveTurns || 0, ',',
+      p.deathMeteorCooldown || 0, ',', p.deathMeteorInvincibilityTurns || 0, ',',
       p.isTrapped ? 1 : 0, ',', p.coiledCharges || 0, ',',
       p.shrineBoost || 0, ',', p.anchorBoost || 0
     );
@@ -246,7 +255,7 @@ export function fullStateKey(gs) {
     for (let i = 0; i < gs.shields.length; i++) {
       const sh = gs.shields[i];
       if (i > 0) parts.push(',');
-      parts.push(sh.pieceId, ':', sh.hp ?? 1, ':', sh.duration ?? '');
+      parts.push(sh.pieceId, ':', sh.hp ?? 1, ':', sh.duration ?? '', ':', sh.name ?? '');
     }
   }
   if (gs.debuffs?.length) {

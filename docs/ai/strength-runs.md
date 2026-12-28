@@ -44,3 +44,11 @@ Earlier `strength-state.json` files (such as the 200-game `hard-vs-normal` run w
 
 ## GitHub Actions
 Open **Actions → AI strength run → Run workflow**, choose a pair, `games`, and `maxPlies`. Cache keys and artifact names include `-p<maxPlies>` so `maxPlies=200` and `maxPlies=600` runs do not overwrite each other. Partial results are saved even on failure or timeout (`if: always()`), and the summary table is written to `$GITHUB_STEP_SUMMARY`.
+
+## Pillar utilization and conversion
+
+New game rows include `pillar` with shield count, HP issued, HP absorbed, shields hit, broken and still active. The runner tracks shield instances, so expiration and replacement do not count as absorbed damage. The summary counts only rows with this data for Pillar metrics. Legacy rows may also undercount shields on piece ID zero. Use fresh state files for comparisons.
+
+The conversion summary counts a side as ahead when its opponent first drops below 25% of initial team HP before it does. Simultaneous crossings are excluded. Average finish time counts only wins from those leads. See the [Hard balance check](reports/hard-balance-check.md) for the controlled comparison and limitations.
+
+See the [AI resource benchmark](resources.md) for local CPU, memory and sustained throughput measurements.

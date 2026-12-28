@@ -57,8 +57,9 @@ export const LEVELS = Object.freeze({
     maxIterations: Infinity,
     // Tighter exploitation for strongest play
     cPuct: 1.2,
-    // Tighter progressive widening pushes Hard cleanly past 4–5+ plies
-    widening: Object.freeze({ w0: 3, k: 1.0, alpha: 0.45 }),
+    // Expand quiet branches more slowly after the first reply. Root and
+    // tactical positions retain the standard widening rate.
+    widening: Object.freeze({ w0: 3, k: 1.0, alpha: 0.45, quietK: 0.5 }),
     // Static evaluate() is ~21x faster than depth-3 rollouts, giving much deeper trees
     leafMode: 'static',
     // Plies simulated per rollout when leafMode === 'rollout'

@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import * as Logic from '../../shared/logic.js';
 import * as C from '../../shared/constants.js';
-import { getFormationSynergy } from '../../shared/utils.js';
+import { boardFormationBonuses, getFormationSynergyBonuses, getFormationSynergy, getEffectiveStrength, getEffectiveDefense, getEffectiveControl } from '../../shared/utils.js';
 import { legalActions, applyAction } from '../../shared/ai/engine.js';
 import { buildCtx } from '../../shared/ai/ctx.js';
 import { PROFILES } from '../../shared/ai/profiles.js';
@@ -54,6 +54,25 @@ function collectRealPositions(count, seed = 42) {
 
 describe('EvalCtx (buildCtx) and PROFILES', () => {
   const positions = collectRealPositions(200, 1337);
+
+  it('matches single-piece formation bonuses across movement, casualties and summons', () => {
+    const pieces = ['snowYeti', 'snowFrostLord', 'snowGlacierMonk', 'snowGlacierMonk',
+      'snowIceWisp', 'ashAshblade', 'snowYeti'].map((key, id) => ({
+      key, id, team: key.startsWith('snow') ? 'snow' : 'ash',
+      row: 2 + (id % 3), col: 2 + Math.floor(id / 3), currentHp: 5
+    }));
+    const check = () => assert.deepEqual(boardFormationBonuses(pieces),
+      pieces.map(p => getFormationSynergyBonuses(p, { pieces })));
+    check();
+    pieces[1].col = 4.5;
+    check();
+    pieces.reverse();
+    check();
+    pieces[2].currentHp = 0;
+    check();
+    pieces.push(null);
+    check();
+  });
 
   it('validates PROFILES shape and weights', () => {
     for (const key of ['balanced', 'aggressor', 'turtle']) {
@@ -131,7 +150,7 @@ describe('EvalCtx (buildCtx) and PROFILES', () => {
     }
   });
 
-  it('proves synergyActive matches getFormationSynergy on 200 real positions', () => {
+  it('matches independently computed formation and stats on real positions', () => {
     for (let pi = 0; pi < positions.length; pi++) {
       const gs = positions[pi];
       const ctx = buildCtx(gs);
@@ -139,6 +158,10 @@ describe('EvalCtx (buildCtx) and PROFILES', () => {
         const u = ctx.units[i];
         const p = gs.pieces.find((x) => x.id === u.id);
         const syn = getFormationSynergy(p, gs);
+        assert.equal(u.str, getEffectiveStrength(p, gs));
+        assert.equal(u.def, getEffectiveDefense(p, gs));
+        assert.equal(getEffectiveControl(p, gs, syn), getEffectiveControl(p, gs));
+        assert.equal(getEffectiveStrength(p, gs, null, syn), u.str);
         const expected = Boolean(syn && (syn.strBonus > 0 || syn.defBonus > 0 || syn.ctrlBonus > 0));
         assert.equal(u.synergyActive, expected, `synergy mismatch for ${u.key} on pos ${pi}`);
       }

@@ -398,3 +398,23 @@ describe('Benchmark: candidates vs 2-ply reference search', () => {
     assert.ok(hitPct >= 90, `reference best kept only ${hitPct.toFixed(1)}% of the time (< 90%), ${misses.length} misses`);
   });
 });
+
+test('destination scoring invalidates enemy reach across sibling positions', () => {
+  const rank = (col, agility) => {
+    const gs = baseState();
+    gs.currentTurn = 'snow';
+    gs.pieces = [
+      piece(1, 'snowFrostLord', 'snow', 9, 0, 9),
+      piece(2, 'snowYeti', 'snow', 5, 3, 6),
+      piece(3, 'ashBloodWing', 'ash', 5, col, 5, { agility }),
+      piece(4, 'ashAshTyrant', 'ash', 0, 9, 9)
+    ];
+    return candidates(gs, legalActions(gs));
+  };
+  const original = rank(7, 1);
+  const extended = rank(7, 3);
+  assert.notDeepEqual(original, extended);
+  rank(8.5, 3);
+  assert.deepEqual(rank(7, 3), extended);
+  assert.deepEqual(rank(7, 1), original);
+});

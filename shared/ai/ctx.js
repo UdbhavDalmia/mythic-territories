@@ -9,13 +9,15 @@
  *   buildCtx(gs) -> EvalCtx
  */
 
+import { EvaluationBoard } from './compactBoard.js';
+import { pillarValue, saveReady } from './tactics.js';
 import * as C from '../constants.js';
-import { UNIT_REGISTRY } from '../units/registry.js';
+import { UNIT_REGISTRY, getUnitDynamicStats } from '../units/registry.js';
 import {
   getEffectiveStrength,
+  boardFormationBonuses,
   getEffectiveDefense,
-  getEffectiveAgility,
-  getSynergyTier
+  getEffectiveAgility
 } from '../utils.js';
 
 import { alive, isLeaderKey } from './helpers.js';
@@ -55,46 +57,6 @@ const SHRINE_CENTER = Array.isArray(SHRINE_AREA) && SHRINE_AREA.length > 0
     })
   : null;
 
-function computeTeamSynergy(idxs, units, tiers) {
-  const len = idxs.length;
-  for (let a = 0; a < len; a++) {
-    const i = idxs[a];
-    const tier = tiers[i];
-    if (tier === 'apex' || tier === 'summon') continue;
-    const u = units[i];
-    const pr = u.row;
-    const pc = u.col;
-    if (typeof pr !== 'number' || typeof pc !== 'number') continue;
-    let apexCount = 0;
-    let vanguardCount = 0;
-    let lightCount = 0;
-    for (let b = 0; b < len; b++) {
-      if (a === b) continue;
-      const j = idxs[b];
-      const allyTier = tiers[j];
-      if (allyTier === 'summon') continue;
-      const o = units[j];
-      if (typeof o.row !== 'number' || typeof o.col !== 'number') continue;
-      const dr = o.row - pr;
-      if (dr > 2.5 || dr < -2.5) continue;
-      const dc = o.col - pc;
-      if (dc > 2.5 || dc < -2.5) continue;
-      const dSq = dr * dr + dc * dc;
-      if (dSq <= 0.0001 || dSq > 6.25) continue;
-      if (allyTier === 'apex') apexCount++;
-      else if (allyTier === 'vanguard') vanguardCount++;
-      else if (allyTier === 'light') lightCount++;
-    }
-    if (tier === 'vanguard') {
-      u.synergyActive = apexCount >= 1 || vanguardCount >= 2;
-    } else {
-      u.synergyActive = (apexCount >= 1 && vanguardCount >= 1 && lightCount >= 1)
-        || (vanguardCount >= 1 && lightCount >= 1)
-        || lightCount >= 2;
-    }
-  }
-}
-
 function hasActiveAbility(p) {
   if (!p) return false;
   if (p.ability && p.ability.key && p.ability.key !== 'None') return true;
@@ -103,21 +65,28 @@ function hasActiveAbility(p) {
   return Boolean(regAb && regAb.key && regAb.key !== 'None');
 }
 
-export function buildCtx(gs) {
+export function buildCtx(gs, board = new EvaluationBoard()) {
   const rawPieces = gs?.pieces || [];
+  board.reset(rawPieces.length);
   const shieldHpByPiece = new Map();
   const rawShields = gs?.shields;
   if (Array.isArray(rawShields)) {
     for (let i = 0; i < rawShields.length; i++) {
       const sh = rawShields[i];
       if (!sh || sh.pieceId === null || sh.pieceId === undefined) continue;
-      shieldHpByPiece.set(sh.pieceId, (shieldHpByPiece.get(sh.pieceId) || 0) + (sh.hp ?? 1));
+      let value = sh.hp ?? 1;
+      if (sh.name === 'ObsidianPillarShield') {
+        const target = rawPieces.find(p => p?.id === sh.pieceId);
+        if (!target) continue;
+        value *= pillarValue(target, gs, sh.duration);
+      }
+      shieldHpByPiece.set(sh.pieceId, (shieldHpByPiece.get(sh.pieceId) || 0) + value);
     }
   }
   const units = [];
+  const formations = boardFormationBonuses(rawPieces);
   const byTeam = { snow: [], ash: [] };
   const leaders = { snow: -1, ash: -1 };
-  const tiers = [];
 
   for (let i = 0; i < rawPieces.length; i++) {
     const p = rawPieces[i];
@@ -128,9 +97,11 @@ export function buildCtx(gs) {
 
     const maxHp = p.maxHp ?? regStats?.hp ?? 5;
     const hp = typeof p.currentHp === 'number' ? p.currentHp : maxHp;
-    const str = getEffectiveStrength(p, gs);
-    const def = getEffectiveDefense(p, gs);
-    const agi = getEffectiveAgility(p, gs);
+    const formation = formations[i];
+    const stats = getUnitDynamicStats(p, gs);
+    const str = getEffectiveStrength(p, gs, null, formation, stats);
+    const def = getEffectiveDefense(p, gs, formation);
+    const agi = getEffectiveAgility(p, gs, stats);
     const rng = typeof p.range === 'number' ? p.range : (regStats?.range ?? 1.5);
     const isRanged = rng >= 2.5;
     const isLeader = Boolean(p.isLeader === true || isLeaderKey(key));
@@ -140,6 +111,7 @@ export function buildCtx(gs) {
 
     const idx = units.length;
     const shieldHp = shieldHpByPiece.get(p.id) || 0;
+    board.write(idx, p, hp, str, def);
     units.push({
       id: p.id,
       team,
@@ -157,37 +129,31 @@ export function buildCtx(gs) {
       reach: isRanged ? rng : agi,
       isRanged,
       isLeader,
+      saveReady: isLeader && saveReady(p),
+      protected: Boolean(p.hasHelpFromAboveActive || p.hasDeathMeteorInvincibility),
       value: UNIT_VALUE[key] ?? 0,
       hasActive,
       activeReady,
       heat,
-      synergyActive: false
+      // Every active formation grants control, including Light Pack.
+      synergyActive: formation.ctrlBonus > 0
     });
     byTeam[team].push(idx);
     if (isLeader) leaders[team] = idx;
-    tiers.push(getSynergyTier(p));
   }
 
-  // Compute synergyActive per unit from precomputed tiers (exact match with getFormationSynergy).
-  computeTeamSynergy(byTeam.snow, units, tiers);
-  computeTeamSynergy(byTeam.ash, units, tiers);
-
-  // Direct inline dist(i, j) and dmgFrac(i, j) — avoids allocating 2x Float64Array(n*n) per call.
   const n = units.length;
+  const data = board.data;
   const dist = (i, j) => {
     if (i === j) return 0;
-    const a = units[i];
-    const b = units[j];
-    const dr = a.row - b.row;
-    const dc = a.col - b.col;
+    const dr = data[i * 5] - data[j * 5];
+    const dc = data[i * 5 + 1] - data[j * 5 + 1];
     return Math.sqrt(dr * dr + dc * dc);
   };
 
   const dmgFrac = (i, j) => {
-    const a = units[i];
-    const b = units[j];
-    const hp = b.hp > 0 ? b.hp : 1;
-    const raw = (a.str * 6 / (b.def + 6)) / hp;
+    const hp = data[j * 5 + 2];
+    const raw = (data[i * 5 + 3] * 6 / (data[j * 5 + 4] + 6)) / (hp > 0 ? hp : 1);
     return raw <= 0 ? 0 : raw >= 1 ? 1 : raw;
   };
 
@@ -229,9 +195,7 @@ export function buildCtx(gs) {
 
   const isTileOpen = (r, c) => {
     if (r < 0 || r >= C.ROWS || c < 0 || c >= C.COLS) return false;
-    for (let i = 0; i < n; i++) {
-      if (Math.round(units[i].row) === r && Math.round(units[i].col) === c) return false;
-    }
+    if (Number.isInteger(r) && Number.isInteger(c) && board.occupied[r * 10 + c]) return false;
     const walls = gs?.glacialWalls;
     if (Array.isArray(walls)) {
       for (let i = 0; i < walls.length; i++) {
