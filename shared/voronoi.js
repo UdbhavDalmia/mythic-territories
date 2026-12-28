@@ -579,37 +579,135 @@ export function estimateTerritoryScores(gameState) {
 // SECTION: DIRECT EXACT TERRITORY SYNC (searchMode fast path — zero polygons)
 // Matches computePowerDiagram + syncTerritorySetsFromVoronoi half-plane rules
 // without allocating 16-24-sided Sutherland-Hodgman polygons or ray-casting.
+const DIRECT_TILE_KEYS = Array.from({ length: 100 }, (_, idx) => `${(idx / 10) | 0},${idx % 10}`);
+const _dirMinPow = new Float64Array(100);
+const _dirBestTeam = new Uint8Array(100);
+let _dirCap = 0;
+let _dirSx = new Float64Array(0);
+let _dirSy = new Float64Array(0);
+let _dirSw = new Float64Array(0);
+let _dirSr = new Float64Array(0);
+let _dirSrSq = new Float64Array(0);
+let _dirSt = new Uint8Array(0);
+let _dirHpA = new Float64Array(0);
+let _dirHpB = new Float64Array(0);
+let _dirHpC = new Float64Array(0);
+const _dirActivePieces = [];
+const _dirCtxObj = { pieces: _dirActivePieces };
+
+function ensureDirBuffers(n) {
+  if (n <= _dirCap) return;
+  const next = Math.max(32, n);
+  _dirCap = next;
+  _dirSx = new Float64Array(next);
+  _dirSy = new Float64Array(next);
+  _dirSw = new Float64Array(next);
+  _dirSr = new Float64Array(next);
+  _dirSrSq = new Float64Array(next);
+  _dirSt = new Uint8Array(next);
+  _dirHpA = new Float64Array(next);
+  _dirHpB = new Float64Array(next);
+  _dirHpC = new Float64Array(next);
+}
+
 export function syncTerritorySetsDirect(gameState) {
   if (!gameState || !Array.isArray(gameState.pieces)) return;
   const pieces = gameState.pieces;
 
-  const activePieces = [];
+  _dirActivePieces.length = 0;
   for (let i = 0; i < pieces.length; i++) {
     const p = pieces[i];
     if (p && typeof p.col === 'number' && typeof p.row === 'number' && (p.currentHp === undefined || p.currentHp > 0)) {
-      activePieces.push(p);
+      _dirActivePieces.push(p);
     }
   }
-  const activeLen = activePieces.length;
-  const ctxObj = { pieces: activePieces };
-
-  const sx = new Float64Array(activeLen);
-  const sy = new Float64Array(activeLen);
-  const sw = new Float64Array(activeLen);
-  const sr = new Float64Array(activeLen);
-  const srSq = new Float64Array(activeLen);
-  const st = new Uint8Array(activeLen); // 1 = snow, 2 = ash, 0 = other
+  const activeLen = _dirActivePieces.length;
+  ensureDirBuffers(activeLen);
 
   for (let i = 0; i < activeLen; i++) {
-    const p = activePieces[i];
-    sx[i] = p.col + 0.5;
-    sy[i] = p.row + 0.5;
-    const synergy = getFormationSynergy(p, ctxObj);
-    sw[i] = getPieceTerritoryWeight(p, synergy, gameState);
+    const p = _dirActivePieces[i];
+    _dirSx[i] = p.col + 0.5;
+    _dirSy[i] = p.row + 0.5;
+    const synergy = getFormationSynergy(p, _dirCtxObj);
+    _dirSw[i] = getPieceTerritoryWeight(p, synergy, gameState);
     const rad = getPieceInfluenceRadius(p, synergy, gameState);
-    sr[i] = rad;
-    srSq[i] = rad * rad;
-    st[i] = p.team === 'snow' ? 1 : p.team === 'ash' ? 2 : 0;
+    _dirSr[i] = rad;
+    _dirSrSq[i] = rad * rad;
+    _dirSt[i] = p.team === 'snow' ? 1 : p.team === 'ash' ? 2 : 0;
+  }
+
+  _dirMinPow.fill(Infinity);
+  _dirBestTeam.fill(0);
+
+  // Piece-outer bounding-box loop: precompute neighbor half-planes once per piece
+  for (let i = 0; i < activeLen; i++) {
+    const s1x = _dirSx[i];
+    const s1y = _dirSy[i];
+    const s1w = _dirSw[i];
+    const s1r = _dirSr[i];
+    const s1rSq = _dirSrSq[i];
+    const team = _dirSt[i];
+
+    let hpCount = 0;
+    let alwaysOutside = false;
+    for (let j = 0; j < activeLen; j++) {
+      if (i === j) continue;
+      const dx = _dirSx[j] - s1x;
+      const dy = _dirSy[j] - s1y;
+      const distSq = dx * dx + dy * dy;
+      const maxR = s1r + _dirSr[j] + 1.2;
+      if (distSq > maxR * maxR) continue;
+      if (distSq < 1e-9) {
+        if (s1w < _dirSw[j]) { alwaysOutside = true; break; }
+        continue;
+      }
+      const maxWeightDiff = distSq * 0.75;
+      let effWeightDiff = s1w - _dirSw[j];
+      if (effWeightDiff < -maxWeightDiff) effWeightDiff = -maxWeightDiff;
+      else if (effWeightDiff > maxWeightDiff) effWeightDiff = maxWeightDiff;
+      _dirHpA[hpCount] = 2 * dx;
+      _dirHpB[hpCount] = 2 * dy;
+      _dirHpC[hpCount] = distSq + effWeightDiff;
+      hpCount++;
+    }
+    if (alwaysOutside) continue;
+
+    let minR = Math.floor(s1y - s1r - 0.5);
+    let maxR = Math.ceil(s1y + s1r - 0.5);
+    let minC = Math.floor(s1x - s1r - 0.5);
+    let maxC = Math.ceil(s1x + s1r - 0.5);
+    if (minR < 0) minR = 0;
+    if (maxR > 9) maxR = 9;
+    if (minC < 0) minC = 0;
+    if (maxC > 9) maxC = 9;
+
+    for (let r = minR; r <= maxR; r++) {
+      const py = r + 0.5;
+      const dyp = py - s1y;
+      const dypSq = dyp * dyp;
+      const rowOff = r * 10;
+      for (let c = minC; c <= maxC; c++) {
+        const px = c + 0.5;
+        const dxp = px - s1x;
+        const dpSq = dxp * dxp + dypSq;
+        if (dpSq > s1rSq) continue;
+        const pow = dpSq - s1w;
+        const idx = rowOff + c;
+        if (pow >= _dirMinPow[idx]) continue;
+
+        let inside = true;
+        for (let k = 0; k < hpCount; k++) {
+          if (_dirHpA[k] * dxp + _dirHpB[k] * dyp - _dirHpC[k] > 1e-7) {
+            inside = false;
+            break;
+          }
+        }
+        if (inside) {
+          _dirMinPow[idx] = pow;
+          _dirBestTeam[idx] = team;
+        }
+      }
+    }
   }
 
   if (!(gameState.snowTerritory instanceof Set)) {
@@ -621,54 +719,9 @@ export function syncTerritorySetsDirect(gameState) {
   gameState.snowTerritory.clear();
   gameState.ashTerritory.clear();
 
-  // Reuse cached tile key strings ('r,c') to avoid 100 string allocations per sync
-  for (let r = 0; r < 10; r++) {
-    const py = r + 0.5;
-    for (let c = 0; c < 10; c++) {
-      const px = c + 0.5;
-      let bestTeam = 0;
-      let minPow = Infinity;
-
-      for (let i = 0; i < activeLen; i++) {
-        const s1x = sx[i];
-        const s1y = sy[i];
-        const dxp = px - s1x;
-        const dyp = py - s1y;
-        const dpSq = dxp * dxp + dyp * dyp;
-        if (dpSq > srSq[i]) continue;
-
-        const s1w = sw[i];
-        const s1r = sr[i];
-        let inside = true;
-        for (let j = 0; j < activeLen; j++) {
-          if (i === j) continue;
-          const dx = sx[j] - s1x;
-          const dy = sy[j] - s1y;
-          const distSq = dx * dx + dy * dy;
-          const maxR = s1r + sr[j] + 1.2;
-          if (distSq > maxR * maxR) continue;
-          if (distSq < 1e-9) {
-            if (s1w < sw[j]) { inside = false; break; }
-            continue;
-          }
-          const maxWeightDiff = distSq * 0.75;
-          let effWeightDiff = s1w - sw[j];
-          if (effWeightDiff < -maxWeightDiff) effWeightDiff = -maxWeightDiff;
-          else if (effWeightDiff > maxWeightDiff) effWeightDiff = maxWeightDiff;
-          const val = 2 * dx * (px - s1x) + 2 * dy * (py - s1y) - distSq - effWeightDiff;
-          if (val > 1e-7) { inside = false; break; }
-        }
-        if (!inside) continue;
-
-        const pow = dpSq - s1w;
-        if (pow < minPow) {
-          minPow = pow;
-          bestTeam = st[i];
-        }
-      }
-
-      if (bestTeam === 1) gameState.snowTerritory.add(`${r},${c}`);
-      else if (bestTeam === 2) gameState.ashTerritory.add(`${r},${c}`);
-    }
+  for (let idx = 0; idx < 100; idx++) {
+    const t = _dirBestTeam[idx];
+    if (t === 1) gameState.snowTerritory.add(DIRECT_TILE_KEYS[idx]);
+    else if (t === 2) gameState.ashTerritory.add(DIRECT_TILE_KEYS[idx]);
   }
 }

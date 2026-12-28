@@ -494,7 +494,7 @@ export function legalActions(gs) {
  *
  * @returns {{ turnEnded: boolean, ascensionPending: boolean, gameOver: boolean, applied: boolean, corrupt?: boolean }}
  */
-export function applyAction(gs, action) {
+export function applyAction(gs, action, hooks = undefined) {
   if (!gs || !action) {
     return { turnEnded: false, ascensionPending: false, gameOver: Boolean(gs?.gameOver), applied: false };
   }
@@ -508,7 +508,7 @@ export function applyAction(gs, action) {
     if (action.type === 'COMPOSITE' && Array.isArray(action.steps)) {
       let lastRes = { turnEnded: false, ascensionPending: false, gameOver: Boolean(gs.gameOver) };
       for (const step of action.steps) {
-        const res = applyGameAction(gs, step.type, step.data || {});
+        const res = applyGameAction(gs, step.type, step.data || {}, hooks);
         if (!res) {
           return { ...lastRes, applied: false, corrupt: true };
         }
@@ -518,7 +518,7 @@ export function applyAction(gs, action) {
       const applied = boardSignature(gs) !== beforeSig;
       return applied ? { ...lastRes, applied: true } : { ...lastRes, applied: false, corrupt: true };
     }
-    const res = applyGameAction(gs, action.type, action.data || {});
+    const res = applyGameAction(gs, action.type, action.data || {}, hooks);
     const applied = boardSignature(gs) !== beforeSig;
     return { ...res, applied };
   });

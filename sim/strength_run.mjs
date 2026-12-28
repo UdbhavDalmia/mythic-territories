@@ -79,7 +79,7 @@ function snapshotUnits(gs) {
 }
 
 function emptyTeamTelemetry() {
-  return { dmgDealt: 0, selfDmg: 0, healDone: 0, shieldGained: 0, shieldLost: 0, kills: 0, abilities: {} };
+  return { dmgDealt: 0, tickDmg: 0, selfDmg: 0, healDone: 0, tickHeal: 0, shieldGained: 0, shieldLost: 0, kills: 0, tickKills: 0, abilities: {} };
 }
 
 function roundTelemetry(telemetry) {
@@ -98,11 +98,14 @@ function roundTelemetry(telemetry) {
     }
     out[team] = {
       dmgDealt: round2(t.dmgDealt),
+      tickDmg: round2(t.tickDmg),
       selfDmg: round2(t.selfDmg),
       healDone: round2(t.healDone),
+      tickHeal: round2(t.tickHeal),
       shieldGained: round2(t.shieldGained),
       shieldLost: round2(t.shieldLost),
       kills: t.kills,
+      tickKills: t.tickKills,
       abilities
     };
   }
@@ -211,13 +214,22 @@ export function summarizeRows(selected, { pairName, requestedGames, maxPlies }) 
   const avgDmgAsh = avgField((r) => r.telemetry?.ash?.dmgDealt);
   const avgHealSnow = avgField((r) => r.telemetry?.snow?.healDone);
   const avgHealAsh = avgField((r) => r.telemetry?.ash?.healDone);
+  const avgTickDmgSnow = avgField((r) => r.telemetry?.snow?.tickDmg);
+  const avgTickDmgAsh = avgField((r) => r.telemetry?.ash?.tickDmg);
+  const avgTickHealSnow = avgField((r) => r.telemetry?.snow?.tickHeal);
+  const avgTickHealAsh = avgField((r) => r.telemetry?.ash?.tickHeal);
+  const avgSelfDmgSnow = avgField((r) => r.telemetry?.snow?.selfDmg);
+  const avgSelfDmgAsh = avgField((r) => r.telemetry?.ash?.selfDmg);
   const avgShGainSnow = avgField((r) => r.telemetry?.snow?.shieldGained);
   const avgShGainAsh = avgField((r) => r.telemetry?.ash?.shieldGained);
   const avgShLostSnow = avgField((r) => r.telemetry?.snow?.shieldLost);
   const avgShLostAsh = avgField((r) => r.telemetry?.ash?.shieldLost);
   if (avgDmgSnow !== null || avgDmgAsh !== null) {
     lines.push(`| Avg damage dealt (snow / ash) | ${fmtAvg(avgDmgSnow)} / ${fmtAvg(avgDmgAsh)} |`);
+    lines.push(`| Avg tick/zone damage (snow / ash) | ${fmtAvg(avgTickDmgSnow)} / ${fmtAvg(avgTickDmgAsh)} |`);
+    lines.push(`| Avg self damage (snow / ash) | ${fmtAvg(avgSelfDmgSnow)} / ${fmtAvg(avgSelfDmgAsh)} |`);
     lines.push(`| Avg heal done (snow / ash) | ${fmtAvg(avgHealSnow)} / ${fmtAvg(avgHealAsh)} |`);
+    lines.push(`| Avg tick/zone heal (snow / ash) | ${fmtAvg(avgTickHealSnow)} / ${fmtAvg(avgTickHealAsh)} |`);
     lines.push(`| Avg shield gained (snow / ash) | ${fmtAvg(avgShGainSnow)} / ${fmtAvg(avgShGainAsh)} |`);
     lines.push(`| Avg shield lost (snow / ash) | ${fmtAvg(avgShLostSnow)} / ${fmtAvg(avgShLostAsh)} |`);
     for (const faction of ['snow', 'ash']) {
@@ -352,21 +364,29 @@ export async function play(job) {
     }
     const actorTeam = gs.currentTurn === 'ash' ? 'ash' : 'snow';
     const beforeSnap = snapshotUnits(gs);
+    let preSwitchSnap = null;
+    const snapHooks = {
+      beforeSwitchTurn: (state) => {
+        preSwitchSnap = snapshotUnits(state);
+      }
+    };
     let executedAction = picked;
     try {
-      Logic.withGameState(gs, () => applyAction(gs, picked));
+      Logic.withGameState(gs, () => applyAction(gs, picked, snapHooks));
     } catch {
       illegal++;
+      preSwitchSnap = null;
       const fallback = actions[0];
       executedAction = fallback;
       try {
-        Logic.withGameState(gs, () => applyAction(gs, fallback));
+        Logic.withGameState(gs, () => applyAction(gs, fallback, snapHooks));
       } catch {
         emptyPool++;
         return result('draw', plyNum);
       }
     }
     const afterSnap = snapshotUnits(gs);
+    const actionSnap = preSwitchSnap || afterSnap;
     const abilityKey = executedAction?.type === 'ABILITY' ? executedAction?.data?.abilityKey : null;
     const teamTel = telemetry[actorTeam];
     let abTel = null;
@@ -374,8 +394,9 @@ export async function play(job) {
       abTel = (teamTel.abilities[abilityKey] ||= { uses: 0, dmgDealt: 0, healDone: 0, shieldGained: 0, kills: 0 });
       abTel.uses++;
     }
+    // Phase 1: direct action/ability effects (before switchTurn zone ticks)
     for (const [id, pre] of beforeSnap.units.entries()) {
-      const post = afterSnap.units.get(id);
+      const post = actionSnap.units.get(id);
       const afterHp = post ? post.hp : 0;
       const delta = afterHp - pre.hp;
       if (delta < 0) {
@@ -395,19 +416,54 @@ export async function play(job) {
         if (abTel) abTel.kills++;
       }
     }
-    const shieldIds = new Set([...beforeSnap.shields.keys(), ...afterSnap.shields.keys()]);
-    for (const id of shieldIds) {
+    const actionShieldIds = new Set([...beforeSnap.shields.keys(), ...actionSnap.shields.keys()]);
+    for (const id of actionShieldIds) {
       const preSh = beforeSnap.shields.get(id) || 0;
-      const postSh = afterSnap.shields.get(id) || 0;
+      const postSh = actionSnap.shields.get(id) || 0;
       const shDelta = postSh - preSh;
       if (shDelta === 0) continue;
-      const ownerTeam = afterSnap.units.get(id)?.team || beforeSnap.units.get(id)?.team;
+      const ownerTeam = actionSnap.units.get(id)?.team || beforeSnap.units.get(id)?.team;
       if (!ownerTeam) continue;
       if (shDelta > 0) {
         telemetry[ownerTeam].shieldGained += shDelta;
         if (abTel && ownerTeam === actorTeam) abTel.shieldGained += shDelta;
       } else {
         telemetry[ownerTeam].shieldLost += -shDelta;
+      }
+    }
+    // Phase 2: turn-transition zone/upkeep ticks (never credited to ability or selfDmg)
+    if (preSwitchSnap) {
+      for (const [id, pre] of preSwitchSnap.units.entries()) {
+        const post = afterSnap.units.get(id);
+        const afterHp = post ? post.hp : 0;
+        const delta = afterHp - pre.hp;
+        const opponent = pre.team === 'snow' ? 'ash' : 'snow';
+        if (delta < 0) {
+          const amt = -delta;
+          telemetry[opponent].dmgDealt += amt;
+          telemetry[opponent].tickDmg += amt;
+        } else if (delta > 0) {
+          telemetry[pre.team].healDone += delta;
+          telemetry[pre.team].tickHeal += delta;
+        }
+        if (pre.hp > 0 && !post) {
+          telemetry[opponent].kills++;
+          telemetry[opponent].tickKills++;
+        }
+      }
+      const tickShieldIds = new Set([...preSwitchSnap.shields.keys(), ...afterSnap.shields.keys()]);
+      for (const id of tickShieldIds) {
+        const preSh = preSwitchSnap.shields.get(id) || 0;
+        const postSh = afterSnap.shields.get(id) || 0;
+        const shDelta = postSh - preSh;
+        if (shDelta === 0) continue;
+        const ownerTeam = afterSnap.units.get(id)?.team || preSwitchSnap.units.get(id)?.team;
+        if (!ownerTeam) continue;
+        if (shDelta > 0) {
+          telemetry[ownerTeam].shieldGained += shDelta;
+        } else {
+          telemetry[ownerTeam].shieldLost += -shDelta;
+        }
       }
     }
 

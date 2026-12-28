@@ -183,26 +183,65 @@ export function isWeakerPiece(piece) {
 }
 
 // SECTION: FORMATION SYNERGY
+const ZERO_SYNERGY_BONUS = Object.freeze({ strBonus: 0, defBonus: 0, ctrlBonus: 0 });
+const SYNERGY_BONUS_VANGUARD = Object.freeze({ strBonus: 1, defBonus: 1, ctrlBonus: 0.1 });
+const SYNERGY_BONUS_COMBINED = Object.freeze({ strBonus: 1, defBonus: 1, ctrlBonus: 0.3 });
+const SYNERGY_BONUS_SUPPORT = Object.freeze({ strBonus: 0, defBonus: 1, ctrlBonus: 0.2 });
+const SYNERGY_BONUS_LIGHT_PACK = Object.freeze({ strBonus: 0, defBonus: 0, ctrlBonus: 0.2 });
+
+// Zero-allocation bonus lookup for hot stat getters (strength / defense / control).
+function getFormationSynergyBonuses(piece, gameState) {
+  if (!piece) return ZERO_SYNERGY_BONUS;
+  const tier = getSynergyTier(piece);
+  if (tier === "apex" || tier === "summon") return ZERO_SYNERGY_BONUS;
+  const pieces = gameState?.pieces;
+  if (!pieces || !Array.isArray(pieces)) return ZERO_SYNERGY_BONUS;
+
+  const pCol = typeof piece.col === "number" ? piece.col : 0;
+  const pRow = typeof piece.row === "number" ? piece.row : 0;
+  let apexCount = 0;
+  let vanguardCount = 0;
+  let lightCount = 0;
+  const selfId = piece.id;
+  const selfTeam = piece.team;
+  for (let i = 0; i < pieces.length; i++) {
+    const other = pieces[i];
+    if (!other || other.id === selfId || other.team !== selfTeam) continue;
+    if (typeof other.row !== "number" || typeof other.col !== "number") continue;
+    if (other.currentHp !== undefined && other.currentHp <= 0) continue;
+    const dr = other.row - pRow;
+    if (dr > 2.5 || dr < -2.5) continue;
+    const dc = other.col - pCol;
+    if (dc > 2.5 || dc < -2.5) continue;
+    const dSq = dr * dr + dc * dc;
+    if (dSq <= 0.0001 || dSq > 6.25) continue;
+    const allyTier = getSynergyTier(other);
+    if (allyTier === "summon") continue;
+    if (allyTier === "apex") apexCount++;
+    else if (allyTier === "vanguard") vanguardCount++;
+    else if (allyTier === "light") lightCount++;
+  }
+  if (tier === "vanguard") {
+    return (apexCount >= 1 || vanguardCount >= 2) ? SYNERGY_BONUS_VANGUARD : ZERO_SYNERGY_BONUS;
+  }
+  if (apexCount >= 1 && vanguardCount >= 1 && lightCount >= 1) return SYNERGY_BONUS_COMBINED;
+  if (vanguardCount >= 1 && lightCount >= 1) return SYNERGY_BONUS_SUPPORT;
+  if (lightCount >= 2) return SYNERGY_BONUS_LIGHT_PACK;
+  return ZERO_SYNERGY_BONUS;
+}
+
+const NEUTRAL_SYNERGY_BY_TIER = {
+  apex: Object.freeze({ tier: "apex", strBonus: 0, defBonus: 0, ctrlBonus: 0, weightMult: 1.0, radiusBonus: 0.0, allyCount: 0, hasStrongAlly: false, isWeaker: false, label: null }),
+  summon: Object.freeze({ tier: "summon", strBonus: 0, defBonus: 0, ctrlBonus: 0, weightMult: 1.0, radiusBonus: 0.0, allyCount: 0, hasStrongAlly: false, isWeaker: false, label: null }),
+  vanguard: Object.freeze({ tier: "vanguard", strBonus: 0, defBonus: 0, ctrlBonus: 0, weightMult: 1.0, radiusBonus: 0.0, allyCount: 0, hasStrongAlly: false, isWeaker: true, label: null }),
+  light: Object.freeze({ tier: "light", strBonus: 0, defBonus: 0, ctrlBonus: 0, weightMult: 1.0, radiusBonus: 0.0, allyCount: 0, hasStrongAlly: false, isWeaker: true, label: null })
+};
+
 export function getFormationSynergy(piece, gameState) {
   const tier = getSynergyTier(piece);
-  const neutral = {
-    tier,
-    strBonus: 0,
-    defBonus: 0,
-    ctrlBonus: 0,
-    weightMult: 1.0,
-    radiusBonus: 0.0,
-    allyCount: 0,
-    hasStrongAlly: false,
-    isWeaker: tier === "vanguard" || tier === "light",
-    label: null
-  };
+  const neutral = NEUTRAL_SYNERGY_BY_TIER[tier] || NEUTRAL_SYNERGY_BY_TIER.light;
 
-  if (!piece || !gameState?.pieces || !Array.isArray(gameState.pieces)) {
-    return neutral;
-  }
-
-  if (tier === "apex" || tier === "summon") {
+  if (!piece || tier === "apex" || tier === "summon" || !gameState?.pieces || !Array.isArray(gameState.pieces)) {
     return neutral;
   }
 
@@ -328,7 +367,7 @@ export function getEffectiveStrength(piece, gameState, opponent = null) {
   }
 
   if (gameState) {
-    const synergy = getFormationSynergy(piece, gameState);
+    const synergy = getFormationSynergyBonuses(piece, gameState);
     if (synergy?.strBonus) {
       str += synergy.strBonus;
     }
@@ -400,7 +439,7 @@ export function getEffectiveDefense(piece, gameState) {
   let def = safe(piece.def, 0);
 
   if (gameState) {
-    const synergy = getFormationSynergy(piece, gameState);
+    const synergy = getFormationSynergyBonuses(piece, gameState);
     if (synergy?.defBonus) {
       def += synergy.defBonus;
     }
@@ -532,7 +571,7 @@ export function getEffectiveControl(piece, gameState) {
   }
 
   if (gameState) {
-    const synergy = getFormationSynergy(piece, gameState);
+    const synergy = getFormationSynergyBonuses(piece, gameState);
     if (synergy?.ctrlBonus) {
       ctrl += synergy.ctrlBonus;
     }

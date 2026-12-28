@@ -105,6 +105,7 @@ export function applyGameAction(state, type, data = {}, hooks = {}) {
   if (turnEnded && !state.gameOver) {
     ascensionPending = Boolean(Logic.checkAscensionReady(state));
     if (!ascensionPending) {
+      if (typeof hooks.beforeSwitchTurn === 'function') hooks.beforeSwitchTurn(state);
       Logic.switchTurn(state);
     }
   } else if (state.pendingAscension) {
