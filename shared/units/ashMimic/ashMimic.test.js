@@ -78,8 +78,8 @@ describe('Ash Mimic Unit (ashAshMimic)', () => {
 
     handlePieceCapture(clone, attacker, gs);
     assert.equal(attacker.currentHp, 6);
-    assert.equal(attacker.isRooted, true);
-    assert.equal(attacker.rootedFor, 1);
+    assert.equal(attacker.isDazed, true);
+    assert.equal(attacker.dazedFor, 1);
   });
 
   // SECTION: ASCENSION TESTS

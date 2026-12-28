@@ -94,6 +94,8 @@ function PieceTooltip({ hoveredPiece, gameState, initialMousePos }) {
     piece.stuck > 0 && `Stuck (${piece.stuck} turns)`,
     (piece.rootedFor ?? 0) > 0 && `Rooted (${piece.rootedFor} turns)`,
     piece.isRooted && piece.rootedFor === undefined && 'Rooted',
+    (piece.dazedFor ?? 0) > 0 && `Dazed (${piece.dazedFor} turns)`,
+    piece.isDazed && piece.dazedFor === undefined && 'Dazed',
     (piece.hasPriestsWard || piece.hasDefensiveWard) && "Priest's Ward",
     piece.hasPermanentAegis && 'Permanent Aegis',
     piece.isTrapped && 'Trapped by Shrine',

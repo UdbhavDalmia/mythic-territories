@@ -175,6 +175,11 @@ export function applyDebuffToPiece(target, sourceTeam, debuffSpec = {}, gs) {
     isRefresh = Boolean(target.isRooted && (target.rootedFor || 0) > 0);
     target.isRooted = true;
     target.rootedFor = Math.max(target.rootedFor || 0, debuffSpec.duration || 1);
+  } else if (kind === "dazed") {
+    if (target.isSteadfast || target.hasPermanentSteadfast || target.key === "snowYeti") return false;
+    isRefresh = Boolean(target.isDazed && (target.dazedFor || 0) > 0);
+    target.isDazed = true;
+    target.dazedFor = Math.max(target.dazedFor || 0, debuffSpec.duration || 1);
   } else if (kind === "stuck") {
     if (target.isSteadfast || target.hasPermanentSteadfast || target.key === "snowYeti") return false;
     isRefresh = (target.stuck || 0) > 0;

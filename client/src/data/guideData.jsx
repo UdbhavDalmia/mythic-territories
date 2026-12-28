@@ -23,7 +23,7 @@ export const UNIT_PROFILES = {
         {
           name: "Frostfall Blessing",
           type: "Active",
-          desc: "Blesses an area (Range 2.5, Radius 2) for 3 pulses. Each pulse deals 2 damage to enemies and heals non-Leader allies for 0.5 HP. The cast shields allies (1-HP Frost Shield, 2 turns)."
+          desc: "Blesses an area (Range 2.5, Radius 1.8, Cooldown 13) for 3 pulses. Each pulse deals 2 damage to enemies and heals up to 3 injured non-Leader allies for 0.5 HP. The cast shields up to 3 injured allies (1-HP Frost Shield, 2 turns)."
         },
         {
           name: "Help From Above",
@@ -450,7 +450,7 @@ export const UNIT_PROFILES = {
         {
           name: "Cinder Swarm",
           type: "Active",
-          desc: "Sends a wave of night-embers in a line (Range 2.5, Cooldown 3), dealing 1.5 damage (2.0 Veteran) to enemies hit and healing 1.0 HP (1.3 Veteran) per enemy hit."
+          desc: "Fires a wide piercing wave of night-embers (Range 3.5, Cooldown 6), dealing 2.0 damage (2.5 Veteran) to every enemy hit and healing 1.0 HP (1.5 Veteran) per enemy hit."
         },
         {
           name: "Coiled Strike",
@@ -460,7 +460,7 @@ export const UNIT_PROFILES = {
         {
           name: "Creepy Harvest",
           type: "Veteran",
-          desc: "Cinder Swarm deals 2.0 damage and heals 1.3 HP per enemy hit."
+          desc: "Cinder Swarm deals 2.5 damage and heals 1.5 HP per enemy hit."
         }
       ]
     }
@@ -824,6 +824,7 @@ export const STATUS_RULES = [
 export const BADGE_LEGEND = [
   { name: 'Stuck', icon: 'lock', cls: 'bg-sky-950/90 border-sky-400/90 text-sky-200', description: 'Cannot move until cleared.' },
   { name: 'Rooted', icon: 'zapOff', cls: 'bg-amber-950/90 border-amber-400/90 text-amber-200', description: 'Cannot move; can range-attack and cast.' },
+  { name: 'Dazed', icon: 'zapOff', cls: 'bg-yellow-950/90 border-yellow-400/90 text-yellow-200', description: 'Unconscious for 1+ turns; cannot move, attack, or cast abilities.' },
   { name: 'Shield', icon: 'shield', label: '★', cls: 'bg-sky-950/95 border-sky-400/90 text-sky-200', description: 'Blocks damage; number is shield health.' },
   { name: 'Counter-Stance', icon: 'swords', cls: 'bg-cyan-950/95 border-cyan-300/90 text-cyan-200', description: 'Counters incoming attacks while active.' },
   { name: 'Soul Linked', icon: 'tether', cls: 'bg-indigo-950/90 border-indigo-300/90 text-indigo-200', description: 'Shares incoming damage with linked ally.' },

@@ -3,10 +3,11 @@ export const GROUND_STOMP_VALUES = {
   cooldown: 6,
   range: 1.5,
   radius: 1.5,
-  damage: 2,
+  damage: 1.5,
   strDebuff: 0.5,
   agiDebuff: 0.3,
-  duration: 2
+  duration: 2,
+  dazeDuration: 1
 };
 
 // SECTION: IMPORTS
@@ -59,6 +60,7 @@ export const GroundStompAbility = {
         },
         gs
       );
+      applyDebuffToPiece(u, p.team, { type: "dazed", duration: GROUND_STOMP_VALUES.dazeDuration }, gs);
     }
   }
 };

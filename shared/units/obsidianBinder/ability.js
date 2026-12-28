@@ -1,10 +1,10 @@
 // SECTION: IMPORTS
-import { applyDebuffToPiece } from "../../combatHelpers.js";
+import { applyAbilityDamage, applyDebuffToPiece } from "../../combatHelpers.js";
 import { bumpBoardVersion, invalidateStatCache, markVoronoiDirty } from "../../stateCache.js";
 
 // SECTION: MOLTEN TETHER VALUES
 export const MOLTEN_TETHER_VALUES = {
-  cooldown: 5,
+  cooldown: 7,
   range: 3,
   linkRadius: 2.55,
   maxApart: 2.1,
@@ -14,6 +14,10 @@ export const MOLTEN_TETHER_VALUES = {
   veteranEchoRatio: 0.65,
   agiDebuff: 0.5,
   veteranAgiDebuff: 0.8,
+  collisionDamage: 1.5,
+  veteranCollisionDamage: 2.0,
+  dazeDuration: 1,
+  veteranDazeDuration: 2,
   snapDamage: 2.0,
   snapRootTurns: 1
 };
@@ -53,26 +57,45 @@ export const MoltenTetherAbility = {
     }
     if (!target2) target2 = p;
 
+    const isVet = Boolean(p.isVeteran || p.isVeteranSoulforgedLinks);
     if (target2.id !== p.id) {
-      const dr = Math.sign(target1.row - target2.row);
-      const dc = Math.sign(target1.col - target2.col);
-      const pullR = target2.row + dr;
-      const pullC = target2.col + dc;
       const rows = gs?.boardRows || 10;
       const cols = gs?.boardCols || 10;
-      let occupied = false;
-      for (let i = 0; i < pieces.length; i++) {
-        const u = pieces[i];
-        if (!u) continue;
-        if (Math.round(u.row) === pullR && Math.round(u.col) === pullC && (u.currentHp === undefined || u.currentHp > 0)) { occupied = true; break; }
-      }
-      if (pullR >= 0 && pullR < rows && pullC >= 0 && pullC < cols && !occupied && !(pullR === target1.row && pullC === target1.col)) {
-        target2.row = pullR;
-        target2.col = pullC;
+      const midR = (target1.row + target2.row) / 2;
+      const midC = (target1.col + target2.col) / 2;
+      const pullTowardMid = (unit, other) => {
+        const dr = Math.sign(midR - unit.row);
+        const dc = Math.sign(midC - unit.col);
+        if (dr === 0 && dc === 0) return;
+        const pullR = unit.row + dr;
+        const pullC = unit.col + dc;
+        if (pullR < 0 || pullR >= rows || pullC < 0 || pullC >= cols) return;
+        if (pullR === other.row && pullC === other.col) return;
+        for (let i = 0; i < pieces.length; i++) {
+          const u = pieces[i];
+          if (!u || u.id === unit.id) continue;
+          if (Math.round(u.row) === pullR && Math.round(u.col) === pullC && (u.currentHp === undefined || u.currentHp > 0)) {
+            return;
+          }
+        }
+        unit.row = pullR;
+        unit.col = pullC;
+      };
+      // Pull BOTH enemies 1 tile toward their midpoint
+      pullTowardMid(target1, target2);
+      pullTowardMid(target2, target1);
+
+      // Collision check: slam damage + Dazed if pulled adjacent
+      if (Math.hypot(target1.row - target2.row, target1.col - target2.col) <= 1.55) {
+        const colDmg = isVet ? MOLTEN_TETHER_VALUES.veteranCollisionDamage : MOLTEN_TETHER_VALUES.collisionDamage;
+        const dazeTurns = isVet ? MOLTEN_TETHER_VALUES.veteranDazeDuration : MOLTEN_TETHER_VALUES.dazeDuration;
+        applyAbilityDamage(target1, colDmg, gs);
+        applyAbilityDamage(target2, colDmg, gs);
+        applyDebuffToPiece(target1, p.team, { type: "dazed", duration: dazeTurns }, gs);
+        applyDebuffToPiece(target2, p.team, { type: "dazed", duration: dazeTurns }, gs);
       }
     }
 
-    const isVet = Boolean(p.isVeteran || p.isVeteranSoulforgedLinks);
     const duration = isVet ? MOLTEN_TETHER_VALUES.veteranDuration : MOLTEN_TETHER_VALUES.duration;
     const echoRatio = isVet ? MOLTEN_TETHER_VALUES.veteranEchoRatio : MOLTEN_TETHER_VALUES.echoRatio;
     const agiDebuff = isVet ? MOLTEN_TETHER_VALUES.veteranAgiDebuff : MOLTEN_TETHER_VALUES.agiDebuff;

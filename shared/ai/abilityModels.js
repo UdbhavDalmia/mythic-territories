@@ -146,14 +146,14 @@ export const ABILITY_MODELS = Object.freeze({
   },
   CinderSwarm: {
     shape: 'line',
-    radius: 0,
-    gridStepLine: true,
-    range: CINDER_SWARM_VALUES.range, // 2.5
+    radius: CINDER_SWARM_VALUES.halfWidth, // 0.85 wide piercing wave
+    gridStepLine: false,
+    range: CINDER_SWARM_VALUES.range, // 3.5
     damageMult: 0,
-    flatDamage: CINDER_SWARM_VALUES.damage, // 1.5
-    veteranFlatDamage: CINDER_SWARM_VALUES.veteranDamage,
-    healPerHit: CINDER_SWARM_VALUES.healPerHit, // 0.5
-    veteranHealPerHit: CINDER_SWARM_VALUES.veteranHealPerHit, // 0.8
+    flatDamage: CINDER_SWARM_VALUES.damage, // 2.0
+    veteranFlatDamage: CINDER_SWARM_VALUES.veteranDamage, // 2.5
+    healPerHit: CINDER_SWARM_VALUES.healPerHit, // 1.0
+    veteranHealPerHit: CINDER_SWARM_VALUES.veteranHealPerHit, // 1.3
     hitsAllies: false,
     effectValue: 0
   },
@@ -183,9 +183,11 @@ export const ABILITY_MODELS = Object.freeze({
     shape: 'single',
     radius: MOLTEN_TETHER_VALUES.linkRadius, // 2.55 for secondary link
     damageMult: 0,
+    collisionDamage: MOLTEN_TETHER_VALUES.collisionDamage, // 1.5 on pull-collide
+    veteranCollisionDamage: MOLTEN_TETHER_VALUES.veteranCollisionDamage, // 2.0 Vet
     hitsAllies: false,
     tetherValue: true,
-    effectValue: 0.2, // creates tether + agi debuff
+    effectValue: 0.2, // creates tether + agi debuff + Daze on collide
     debuffPerTarget: 0.15
   },
   TheReapersToll: {

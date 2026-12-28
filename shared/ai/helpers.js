@@ -10,6 +10,9 @@ export const isLeader = (p) =>
 export const isRooted = (p) =>
   Boolean(p && ((p.rootedFor ?? 0) > 0 || (p.isRooted && p.rootedFor === undefined)));
 
+export const isDazed = (p) =>
+  Boolean(p && ((p.dazedFor ?? 0) > 0 || (p.isDazed && p.dazedFor === undefined)));
+
 export const isStuck = (p) => Boolean(p && (p.stuck || 0) > 0);
 
 // SECTION: PRNG (deterministic Mulberry32)
@@ -79,7 +82,7 @@ export function fullStateKey(gs) {
       ';', p.id, ':', p.row, ',', p.col, ',', p.currentHp, ',',
       p.strength ?? '', ',', p.def ?? '', ',', p.agility ?? '', ',',
       p.ability?.cooldown || 0, ',', p.secondaryAbilityCooldown || 0, ',',
-      p.rootedFor || 0, ',', p.stuck || 0, ',',
+      p.rootedFor || 0, ',', p.dazedFor || 0, ',', p.stuck || 0, ',',
       p.isVeteran ? 1 : 0, ',', p.isCounterStance ? 1 : 0, ',',
       p.heat || 0, ',', p.hasHelpFromAboveActive ? 1 : 0, ',',
       p.hasDeathMeteorInvincibility ? 1 : 0, ',',

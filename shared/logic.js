@@ -323,8 +323,8 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
     if (attacker && attacker.team !== capturedPiece.team && (attacker.currentHp === undefined || attacker.currentHp > 0)) {
       const burnDmg = capturedPiece.backfireDamage ?? 1.0;
       applyAbilityDamage(attacker, burnDmg, gs, { bypassShields: true });
-      applyDebuffToPiece(attacker, capturedPiece.team, { type: "root", duration: 1 }, gs);
-      flash(`Backfire! ${C.PIECE_TYPES[attacker.key]?.name || 'Enemy'} is Rooted and takes ${burnDmg} burn damage!`, capturedPiece.team, gs);
+      applyDebuffToPiece(attacker, capturedPiece.team, { type: "dazed", duration: 1 }, gs);
+      flash(`Backfire! ${C.PIECE_TYPES[attacker.key]?.name || 'Enemy'} is Dazed and takes ${burnDmg} burn damage!`, capturedPiece.team, gs);
     }
   }
 
@@ -411,6 +411,11 @@ export function activateAbility(piece, unleashCostOrKey = 0, gs = gameState) {
       piece.team,
       gs
     );
+    return false;
+  }
+  const isPieceDazed = (piece.dazedFor ?? 0) > 0 || (piece.isDazed && piece.dazedFor === undefined);
+  if (isPieceDazed) {
+    flash(`${C.PIECE_TYPES[piece.key]?.name || "Unit"} is Dazed and cannot act!`, "neutral", gs);
     return false;
   }
   const MOVEMENT_ABILITIES = new Set(["AvalancheCharge"]);
@@ -855,6 +860,8 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
     !piece ||
     (piece.rootedFor ?? 0) > 0 ||
     (piece.isRooted && piece.rootedFor === undefined) ||
+    (piece.dazedFor ?? 0) > 0 ||
+    (piece.isDazed && piece.dazedFor === undefined) ||
     (piece.stuck || 0) > 0 ||
     piece.isTrapped ||
     piece.team !== gs.currentTurn
@@ -1920,6 +1927,12 @@ function syncRootedFlag(p) {
   p.isRooted = p.rootedFor > 0;
 }
 
+function syncDazedFlag(p) {
+  if (!p) return;
+  p.dazedFor = Math.max(0, Number(p.dazedFor) || 0);
+  p.isDazed = p.dazedFor > 0;
+}
+
 export function cancelHitAndRun(gs = gameState) {
   if (!gs || !gs.pendingHitAndRun) return false;
   gs.pendingHitAndRun = null;
@@ -1935,6 +1948,7 @@ function startOfTurnUpkeep(team, gs = gameState) {
   if (!gs || !gs.pieces) return;
   gs.pieces.forEach((p) => {
     syncRootedFlag(p);
+    syncDazedFlag(p);
     if (p.isSteadfast && !p.hasPermanentSteadfast && !p.isCounterStance) {
       p.isSteadfast = false;
     }
@@ -2057,6 +2071,7 @@ function endOfTurnUpkeep(gs = gameState) {
         if (p.overloadBoost.duration === 0) markVoronoiDirty(gs);
       }
       if (p.rootedFor > 0) p.rootedFor--;
+      if (p.dazedFor > 0) p.dazedFor--;
       if (p.helpFromAboveActiveTurns > 0) {
         p.helpFromAboveActiveTurns--;
         if (p.helpFromAboveActiveTurns <= 0) {
@@ -2098,6 +2113,7 @@ function endOfTurnUpkeep(gs = gameState) {
 
   gs.pieces.forEach((p) => {
     syncRootedFlag(p);
+    syncDazedFlag(p);
   });
 
   const aliveIds = new Set(gs.pieces.map((p) => p.id));
@@ -2359,6 +2375,7 @@ function endOfTurnUpkeep(gs = gameState) {
       s.duration -= 1;
       if (s.duration > 0) {
         const creator = gs.pieces.find(c => c.id === s.creatorId) || { id: 'frost', team: s.team };
+        const healCandidates = [];
         gs.pieces.forEach(p => {
           if (typeof p.currentHp === "number" && p.currentHp <= 0) return;
           if (C.cellIntersectsCircle(p.row, p.col, s.r, s.c, s.radius)) {
@@ -2368,13 +2385,24 @@ function endOfTurnUpkeep(gs = gameState) {
                 creator.damageDealt = (creator.damageDealt || 0) + actualDmg;
                 if (!creator.isVeteran && creator.damageDealt >= (creator.maxHp || 5)) creator.readyForVeteranPromotion = true;
               }
-            } else {
-              if (!isLeader(p)) {
-                p.currentHp = Math.min(p.maxHp || 5, Math.round((p.currentHp + s.heal) * 10) / 10);
+            } else if (!isLeader(p)) {
+              const maxHp = p.maxHp || 5;
+              if ((p.currentHp ?? maxHp) < maxHp) {
+                healCandidates.push({ p, ratio: (p.currentHp ?? maxHp) / maxHp });
               }
             }
           }
         });
+        // Heal up to 3 most-injured non-Leader allies per pulse
+        const maxHealed = s.maxAllies || 3;
+        if (healCandidates.length > maxHealed) {
+          healCandidates.sort((a, b) => a.ratio - b.ratio);
+          healCandidates.length = maxHealed;
+        }
+        for (let hi = 0; hi < healCandidates.length; hi++) {
+          const hp = healCandidates[hi].p;
+          hp.currentHp = Math.min(hp.maxHp || 5, Math.round((hp.currentHp + s.heal) * 10) / 10);
+        }
         resolveDeaths(gs, creator);
       }
       return s.duration > 0;

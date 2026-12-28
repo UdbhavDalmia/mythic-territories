@@ -19,7 +19,7 @@ import { getValidMoves } from '../utils.js';
 import { applyGameAction } from '../actions.js';
 import { cloneStateForSimulation } from '../stateClone.js';
 import { markVoronoiDirty, clearVoronoiDirty, bumpBoardVersion, invalidateStatCache, isVoronoiDirty, getStateCache, ensureSpatialGrid } from '../stateCache.js';
-import { alive, isLeader, isRooted, isStuck, pointToSegDist, segsIntersect, positionalKey } from './helpers.js';
+import { alive, isDazed, isLeader, isRooted, isStuck, pointToSegDist, segsIntersect, positionalKey } from './helpers.js';
 
 const ASCENSION_CHOICES = ['PathA', 'PathB'];
 
@@ -159,7 +159,7 @@ function isEmptyMoveBlocked(piece, targetRow, targetCol, isHighway, gs, spatial 
 }
 
 function pushAbilityActions(piece, gs, actions, spatial = null) {
-  if (!piece || isStuck(piece)) return;
+  if (!piece || isStuck(piece) || isDazed(piece)) return;
   const rooted = isRooted(piece);
 
   if (piece.ability?.key && (piece.ability.cooldown || 0) <= 0) {

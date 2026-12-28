@@ -1,11 +1,12 @@
 // SECTION: FROSTFALL BLESSING VALUES
 export const FROSTFALL_BLESSING_VALUES = {
-  cooldown: 11,
+  cooldown: 13,
   duration: 4, // The zone ticks after decrement, giving three pulses.
   range: 2.5,
-  radius: 2,
+  radius: 1.8,
   damage: 2,
-  heal: 0.5
+  heal: 0.5,
+  maxAllies: 3
 };
 
 // SECTION: HELP FROM ABOVE VALUES
@@ -47,18 +48,31 @@ export const FrostfallBlessingAbility = {
       duration: FROSTFALL_BLESSING_VALUES.duration,
       radius,
       damage: FROSTFALL_BLESSING_VALUES.damage,
-      heal: FROSTFALL_BLESSING_VALUES.heal
+      heal: FROSTFALL_BLESSING_VALUES.heal,
+      maxAllies: FROSTFALL_BLESSING_VALUES.maxAllies
     });
 
     gs.shields = gs.shields || [];
     const pieces = gs.pieces;
     if (pieces) {
+      const shieldCandidates = [];
       const piecesLen = pieces.length;
       for (let i = 0; i < piecesLen; i++) {
         const ally = pieces[i];
         if (!ally || ally.team !== p.team) continue;
+        if (typeof ally.currentHp === "number" && ally.currentHp <= 0) continue;
         if (!cellIntersectsCircle(ally.row, ally.col, t.r, t.c, radius)) continue;
-
+        const maxHp = ally.maxHp || 5;
+        shieldCandidates.push({ ally, ratio: (ally.currentHp ?? maxHp) / maxHp });
+      }
+      // Shield up to 3 most-injured allies in the circle
+      const maxShielded = FROSTFALL_BLESSING_VALUES.maxAllies || 3;
+      if (shieldCandidates.length > maxShielded) {
+        shieldCandidates.sort((a, b) => a.ratio - b.ratio);
+        shieldCandidates.length = maxShielded;
+      }
+      for (let i = 0; i < shieldCandidates.length; i++) {
+        const ally = shieldCandidates[i].ally;
         const sid = ally.id;
         let existing = null;
         for (let j = 0; j < gs.shields.length; j++) {

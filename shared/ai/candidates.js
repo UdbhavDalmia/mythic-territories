@@ -395,6 +395,7 @@ function scoreAbility(gs, side, action, ctx) {
       } else if (abKey === 'MoltenTether') {
         const linkRadSq = (model.radius || 2.55) * (model.radius || 2.55);
         let bestPartner = 0;
+        let bestPartnerPiece = null;
         const enemies = ctx.enemies;
         for (let i = 0; i < enemies.length; i++) {
           const e2 = enemies[i];
@@ -403,10 +404,17 @@ function scoreAbility(gs, side, action, ctx) {
           const dc2 = e2.col - tp.col;
           if (dr2 * dr2 + dc2 * dc2 <= linkRadSq) {
             const pVal = 0.8 + (isLeader(e2) ? 0.9 : 0) + Math.min(0.6, (ctx.hpMap.get(e2.id) || 0) / 10);
-            if (pVal > bestPartner) bestPartner = pVal;
+            if (pVal > bestPartner) { bestPartner = pVal; bestPartnerPiece = e2; }
           }
         }
         newTethers = bestPartner > 0 ? (1 + bestPartner) : 0.4;
+        // Credit pull-collision damage + Daze stun when both enemies link and collide
+        if (bestPartnerPiece) {
+          const colDmg = isVet && model.veteranCollisionDamage !== undefined ? model.veteranCollisionDamage : (model.collisionDamage || 1.5);
+          applyHit(tp, colDmg);
+          applyHit(bestPartnerPiece, colDmg);
+          enemyDebuffs += isVet ? 2.4 : 1.6;
+        }
       } else if (abKey === 'Shatterstrike') {
         const tStr = Math.max(0, tp.strength || 0);
         if (tStr >= 3) enemyDebuffs += Math.min(1.0, (tStr - 2) * 0.35);
@@ -565,16 +573,28 @@ function scoreAbility(gs, side, action, ctx) {
       }
     } else {
       const flat = isVet && model.veteranFlatDamage !== null && model.veteranFlatDamage !== undefined ? model.veteranFlatDamage : (model.flatDamage || 0);
+      const healPerHit = isVet && model.veteranHealPerHit !== null && model.veteranHealPerHit !== undefined ? model.veteranHealPerHit : (model.healPerHit || 0);
       const dR = tr - cp.row;
       const dC = tc - cp.col;
       const segLen = Math.hypot(dR, dC);
-      const rayLen = 2.6;
+      const rayLen = model.range || 2.6;
       const endR = segLen > 1e-6 ? cp.row + (dR / segLen) * rayLen : tr;
       const endC = segLen > 1e-6 ? cp.col + (dC / segLen) * rayLen : tc;
+      let lineHits = 0;
       for (let i = 0; i < enemies.length; i++) {
         const e = enemies[i];
         if (pointToSegmentDist(e.row, e.col, cp.row, cp.col, endR, endC) <= rad) {
           applyHit(e, flat + wildfireBonus);
+          lineHits++;
+        }
+      }
+      if (lineHits > 0 && healPerHit > 0) {
+        const maxHp = cp.maxHp ?? 8.5;
+        const curHp = ctx.hpMap.get(cp.id) ?? maxHp;
+        const actualHeal = Math.min(maxHp - curHp, lineHits * healPerHit);
+        if (actualHeal > 0) {
+          const cpDef = ctx.effDef.get(cp.id) || 0;
+          dmgFrac += actualHeal * (cpDef + 6) / 6;
         }
       }
     }

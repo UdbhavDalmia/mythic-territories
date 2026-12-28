@@ -198,15 +198,15 @@ export const ObsidianPillarAbility = {
           type: 'obsidianPillar'
         });
       } else {
-        applyDebuffToPiece(tp, p.team, { type: "root", duration: 2 }, gs);
+        applyDebuffToPiece(tp, p.team, { type: "dazed", duration: 1 }, gs);
 
         const blocker = getPieceAt(destR, destC, gs.pieces);
         if (blocker) {
           if (blocker.team !== p.team) {
-            applyDebuffToPiece(blocker, p.team, { type: "root", duration: 2 }, gs);
+            applyDebuffToPiece(blocker, p.team, { type: "dazed", duration: 1 }, gs);
           } else if (!blocker.isSteadfast) {
-            blocker.isRooted = true;
-            blocker.rootedFor = Math.max(blocker.rootedFor || 0, 2);
+            blocker.isDazed = true;
+            blocker.dazedFor = Math.max(blocker.dazedFor || 0, 1);
           }
         }
 

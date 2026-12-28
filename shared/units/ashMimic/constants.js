@@ -24,4 +24,4 @@ export const ASH_MIMIC_IMAGE = "units/ashMimic.webp";
 export const ASH_MIMIC_VALUE = 150;
 export const ASH_MIMIC_ROLE = "Shaper";
 export const ASH_MIMIC_PASSIVE_DESCRIPTION =
-  "Backfire — Any enemy that destroys Ash Mimic's Clone is Rooted for 1 turn and takes 1.0 unavoidable burn damage (1.5 if Veteran).";
+  "Backfire — Any enemy that destroys Ash Mimic's Clone is Dazed for 1 turn and takes 1.0 unavoidable burn damage (1.5 if Veteran).";

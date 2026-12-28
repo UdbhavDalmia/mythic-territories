@@ -26,7 +26,7 @@ describe('Obsidian Binder Unit (ashObsidianBinder)', () => {
   });
 
   // SECTION: MOLTEN TETHER TESTS
-  it('Molten Tether links two enemies, yanks the second 1 tile closer, and slows Agility', () => {
+  it('Molten Tether pulls both enemies toward midpoint, collides them for damage + Daze, and slows Agility', () => {
     const ob = { id: 'ob1', key: 'ashObsidianBinder', team: 'ash', row: 2, col: 2, isVeteran: false };
     const e1 = { id: 'e1', key: 'snowYeti', team: 'snow', row: 4, col: 2, agility: 1.5, currentHp: 11, maxHp: 11 };
     const e2 = { id: 'e2', key: 'snowFrostArcher', team: 'snow', row: 4, col: 4, agility: 1.5, currentHp: 7, maxHp: 7 };
@@ -36,7 +36,13 @@ describe('Obsidian Binder Unit (ashObsidianBinder)', () => {
     assert.ok(res);
     assert.equal(res.unitAId, 'e1');
     assert.equal(res.unitBId, 'e2');
-    assert.equal(e2.col, 3);
+    assert.equal(e1.col, 3);
+    assert.equal(e2.col, 4);
+    assert.equal(e1.currentHp, 9.5);
+    assert.equal(e2.currentHp, 5.5);
+    assert.equal(e2.isDazed, true);
+    assert.equal(e2.dazedFor, 1);
+    assert.equal(Boolean(e1.isDazed), false); // Yeti is immune to Daze
     assert.equal(gs.moltenTethers.length, 1);
     assert.equal(gs.moltenTethers[0].echoRatio, MOLTEN_TETHER_VALUES.echoRatio);
     assert.equal(getEffectiveAgility(e1, gs), 1.0);

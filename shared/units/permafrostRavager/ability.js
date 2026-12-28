@@ -1,5 +1,5 @@
 // SECTION: IMPORTS
-import { applyAbilityDamage, getPushbackDistance } from "../../combatHelpers.js";
+import { applyAbilityDamage, applyDebuffToPiece, getPushbackDistance } from "../../combatHelpers.js";
 import { bumpBoardVersion, invalidateStatCache, markVoronoiDirty } from "../../stateCache.js";
 
 // SECTION: AVALANCHE CHARGE VALUES
@@ -124,6 +124,7 @@ export const AvalancheChargeAbility = {
     for (let i = 0; i < hitLen; i++) {
       const enemy = hitEnemies[i];
       applyAbilityDamage(enemy, dmg, gs, { sourcePiece: p });
+      applyDebuffToPiece(enemy, p.team, { type: "dazed", duration: 1 }, gs);
 
       const pushDist = getPushbackDistance(enemy, 1, gs);
       if (pushDist <= 0) continue;

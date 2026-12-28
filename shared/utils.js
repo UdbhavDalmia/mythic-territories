@@ -900,7 +900,7 @@ const _mvLocKind = new Uint8Array(128);
 // SECTION: GET VALID MOVES
 export function getValidMoves(piece, gameState, options = {}) {
   const bypassMoveCache = Boolean(options?.bypassMoveCache);
-  if (!piece || piece.stuck > 0 || (piece.rootedFor ?? 0) > 0 || (piece.isRooted && piece.rootedFor === undefined) || piece.isTrapped) return [];
+  if (!piece || piece.stuck > 0 || (piece.rootedFor ?? 0) > 0 || (piece.isRooted && piece.rootedFor === undefined) || (piece.dazedFor ?? 0) > 0 || (piece.isDazed && piece.dazedFor === undefined) || piece.isTrapped) return [];
   const moves = [],
     boardMap = gameState.pieces || [],
     debuffs = gameState.debuffs || [];

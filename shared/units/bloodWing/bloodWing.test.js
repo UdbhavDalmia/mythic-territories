@@ -45,17 +45,17 @@ describe('Blood Wing Unit (ashBloodWing)', () => {
   });
 
   // SECTION: CINDER SWARM TESTS
-  it('Cinder Swarm damages enemies in a 2.5-tile line and heals per enemy hit', () => {
-    const reaver = { id: 'ar1', key: 'ashBloodWing', team: 'ash', row: 3, col: 3, currentHp: 4, maxHp: 6, isVeteran: true };
+  it('Cinder Swarm fires a wide piercing wave, dealing Veteran 2.5 dmg and healing per hit', () => {
+    const reaver = { id: 'ar1', key: 'ashBloodWing', team: 'ash', row: 3, col: 3, currentHp: 4, maxHp: 8.5, isVeteran: true };
     const e1 = { id: 'e1', key: 'snowYeti', team: 'snow', row: 3, col: 4, currentHp: 11, maxHp: 11 };
     const e2 = { id: 'e2', key: 'snowFrostArcher', team: 'snow', row: 3, col: 5, currentHp: 7, maxHp: 7 };
     const gs = { pieces: [reaver, e1, e2], boardRows: 10, boardCols: 10 };
 
     const res = BloodWingUnit.abilities.CinderSwarm.effect(reaver, { r: 3, c: 5 }, gs);
     assert.equal(res.hits, 2);
-    assert.equal(e1.currentHp, 9);
-    assert.equal(e2.currentHp, 5);
-    assert.equal(reaver.currentHp, 6);
+    assert.equal(e1.currentHp, 8.5);
+    assert.equal(e2.currentHp, 4.5);
+    assert.equal(reaver.currentHp, 7);
   });
 
   // SECTION: ASCENSION TESTS
