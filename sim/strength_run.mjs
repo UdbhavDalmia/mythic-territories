@@ -7,6 +7,7 @@ import * as Logic from '../shared/logic.js';
 import { legalActions, applyAction, isTerminal } from '../shared/ai/engine.js';
 import { actionSig } from '../shared/ai/candidates.js';
 import { alive, isLeader, positionalKey, seededRng } from '../shared/ai/helpers.js';
+import { buildPolicySample, labelPolicySamples } from '../shared/ai/policyRecorder.js';
 import { parseCliArgs, intArg } from './lib/args.mjs';
 import { eloDiff } from './lib/stats.mjs';
 
@@ -298,6 +299,8 @@ export async function play(job) {
   const seenPositions = new Set([positionalKey(gs)]);
   const overCapMoves = [];
   const telemetry = { snow: emptyTeamTelemetry(), ash: emptyTeamTelemetry() };
+  const recordPolicy = Boolean(job.recordPolicy);
+  const policySamples = recordPolicy ? [] : null;
 
   let illegal = 0;
   let overCap = 0;
@@ -327,6 +330,10 @@ export async function play(job) {
         ? modules[botIndex].chooseAction(gs, { timeMs: budget, seed: (job.seed * 10007 + plies) >>> 0, rng: rand, history: recentHistory })
         : await (await import('../shared/ai/bot.js')).chooseAction(gs, { level: spec.level, personality: spec.personality, timeMs: budget, seed: (job.seed * 10007 + plies) >>> 0, rng: rand, history: recentHistory });
       picked = out?.action ?? out;
+      if (recordPolicy && out?.tree?.root?.children?.length) {
+        const sample = buildPolicySample(gs, gs.currentTurn, out);
+        if (sample) policySamples.push(sample);
+      }
     } catch {
       picked = null;
     }
@@ -449,6 +456,7 @@ export async function play(job) {
       stagnationPly,
       repeatedPositions,
       telemetry: roundTelemetry(telemetry),
+      policySamples: recordPolicy ? labelPolicySamples(policySamples, winner || 'draw') : undefined,
       ms: totals,
       illegal,
       overCap,
@@ -458,12 +466,13 @@ export async function play(job) {
   }
 }
 
-export function strengthJobs(pairName, games, maxPlies) {
+export function strengthJobs(pairName, games, maxPlies, recordPolicy = false) {
   return Array.from({ length: games }, (_, i) => ({
     pair: pairName,
     seed: 42000 + (Object.hasOwn(mirrors, pairName) ? Math.floor(i / 2) : i),
     snowIsA: i % 2 === 0,
     maxPlies,
+    recordPolicy,
     spec: PAIRS[pairName]
   }));
 }
@@ -479,21 +488,23 @@ if (!isMainThread) {
     games: { type: 'string' },
     workers: { type: 'string' },
     state: { type: 'string' },
-    maxPlies: { type: 'string' }
+    maxPlies: { type: 'string' },
+    recordPolicy: { type: 'string' }
   });
   const pairName = cli.pair;
   const games = intArg(cli.games, NaN, { min: 1, name: 'games' });
   const workers = intArg(cli.workers, 1, { min: 1, name: 'workers' });
   const maxPlies = intArg(cli.maxPlies, DEFAULT_MAX_PLIES, { min: 1, name: 'maxPlies' });
   const statePath = path.resolve(cli.state || 'strength-state.json');
+  const policyPath = cli.recordPolicy ? path.resolve(cli.recordPolicy) : null;
   if (!PAIRS[pairName] || !Number.isInteger(games) || games < 1) {
-    throw new Error('Use --pair=<supported pair> --games=N [--maxPlies=200] [--workers=K] --state=path.json');
+    throw new Error('Use --pair=<supported pair> --games=N [--maxPlies=200] [--workers=K] --state=path.json [--recordPolicy=path.jsonl]');
   }
   const rows = fs.existsSync(statePath) ? JSON.parse(fs.readFileSync(statePath, 'utf8')) : [];
   if (!Array.isArray(rows)) throw new Error('State file must contain a JSON array');
   const rowMaxPlies = (r) => r.maxPlies ?? DEFAULT_MAX_PLIES;
   const existing = new Set(rows.filter((r) => r.pair === pairName && rowMaxPlies(r) === maxPlies).map((r) => `${r.seed}:${r.snowIsA}`));
-  const jobs = strengthJobs(pairName, games, maxPlies);
+  const jobs = strengthJobs(pairName, games, maxPlies, Boolean(policyPath));
   const requested = new Set(jobs.map(j => `${j.seed}:${j.snowIsA}`));
   const pending = jobs.filter(j => !existing.has(`${j.seed}:${j.snowIsA}`));
   fs.mkdirSync(path.dirname(statePath), { recursive: true });
@@ -511,6 +522,12 @@ if (!isMainThread) {
         active++;
         const w = new Worker(__filename, { workerData: j, execArgv: ['--import', REGISTER_HOOKS_PATH] });
         w.once('message', (r) => {
+          if (policyPath && Array.isArray(r.policySamples) && r.policySamples.length > 0) {
+            fs.mkdirSync(path.dirname(policyPath), { recursive: true });
+            const lines = r.policySamples.map((s) => JSON.stringify(s)).join('\n') + '\n';
+            fs.appendFileSync(policyPath, lines);
+          }
+          delete r.policySamples;
           rows.push(r);
           try {
             saveState();

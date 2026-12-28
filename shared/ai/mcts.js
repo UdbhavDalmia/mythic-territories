@@ -14,6 +14,7 @@ import { evaluate } from './evaluate.js';
 import { fullStateKey, positionalKey, nowMs, alive as alivePiece, isLeader as isLeaderPiece } from './helpers.js';
 import { setActiveSharedMoveCache } from '../stateCache.js';
 import { runTacticalSearch } from './tacticalSearch.js';
+import { blendLearnedPriors } from './policyPrior.js';
 
 export const boardSig = fullStateKey;
 
@@ -765,6 +766,11 @@ export function search(gs, opts = {}) {
       rootRanked.push({ action: a, prior: tailPrior });
     }
     rootRanked = normalizePriors(rootRanked);
+  }
+
+  // Opt-in learned policy prior hook (#5, OFF by default).
+  if (opts.useLearnedPrior === true && rootRanked.length > 1) {
+    rootRanked = blendLearnedPriors(rootState, rootSide, rootRanked, opts);
   }
 
   // Boost/insert tactical forced-win prior without disturbing expandedCount invariants.
