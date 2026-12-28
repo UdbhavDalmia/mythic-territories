@@ -8,7 +8,7 @@ export const GLACIAL_FRACTURE_VALUES = {
   radius: 2,
   damage: 2,
   wispCap: 2,
-  remnantDuration: 2
+  remnantDuration: 1
 };
 
 export const WISP_ENHANCEMENT_VALUES = {

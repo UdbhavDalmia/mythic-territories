@@ -4,9 +4,9 @@ import { applyAbilityDamage } from "../../combatHelpers.js";
 // SECTION: VALUES
 export const A_COLD_FAREWELL_VALUES = {
   radius: 1.5,
-  duration: 4,
+  duration: 3,
   damage: 2,
-  heal: 1,
+  heal: 0.5,
   strengthBoost: 1,
   agilityDebuff: 0.4
 };

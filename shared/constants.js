@@ -716,7 +716,7 @@ export const ASCENSION_CHOICES = {
     },
     B: {
       name: "Siphoning Embers",
-      passive: "Faction Passive: Ash units heal 0.5 HP whenever they score a kill.",
+      passive: "Faction Passive: Ash units heal 1 HP whenever they score a kill.",
       key: "SiphoningEmbers"
     }
   },
@@ -817,11 +817,11 @@ export const ABILITY_DESCRIPTIONS = {
   GlacialWall: 'Select 3 connected points (each within 1.5 tiles of the caster or previous point) to raise an impassable 6-turn ice wall arc (8 turns when Veteran). Veteran Passive: +1 Defence while a Glacial Wall is active.',
   ObsidianPillar: 'Spawns an Obsidian Pillar (Range 2, 4 turns): deals 1 damage and pushback to enemies (collisions Daze for 1 turn), works as cover, and grants a 2-HP (3-HP Veteran) Obsidian Shield to allies.',
   UnstableGround: 'Make an empty square within 4 squares hazardous.',
-  FrostfallBlessing: 'Blesses a target area (Range 2.5, Radius 1.8, Cooldown 13) for 3 pulses: deals 2 damage/turn to enemies, heals up to 3 injured non-Leader allies 0.5 HP on Snow\'s turn, and grants up to 3 injured allies a 1-HP Frost Shield (2 turns) on cast.',
+  FrostfallBlessing: 'Blesses a target area (Range 2.5, Radius 1.8, Cooldown 13) for 3 pulses: deals 1.5 damage/turn to enemies, heals up to 3 injured non-Leader allies 0.5 HP on Snow\'s turn, and grants up to 3 injured allies a 1-HP Frost Shield (2 turns) on cast.',
   ReignOfFire: 'Directional cone (Range 2.5) deals 3 damage to enemies and grants allies in the cone +2 Strength for 4 turns.',
   FateLink: 'Links an ally and an enemy (both within Range 3) for 4 turns: any damage the ally takes is also dealt directly to the enemy.',
   TheReapersToll: 'Steals 1 Defence and 0.4 Agility from an enemy (Range 3) for 4 turns, transferring the stats to self.',
-  GlacialFracture: 'Blasts a target area (Range 2.5, Radius 2) for 2 damage, leaves a 2-turn frost zone (1 damage/turn to enemies), and summons 1 Ice Wisp away from hit enemies only if it hits an enemy (max 2 Wisps).',
+  GlacialFracture: 'Blasts a target area (Range 2.5, Radius 2) for 2 damage, leaves a 1-turn frost zone (1 damage/turn to enemies), and summons 1 Ice Wisp away from hit enemies only if it hits an enemy (max 2 Wisps).',
   GroundStomp: 'Stomps an enemy target area (Range 1.5, Radius 1.5), dealing 1.5 damage to enemies caught inside, Dazing them for 1 turn, and applying Frostbite (-0.5 Strength, -0.3 Agility for 2 turns).',
   ChainOfDeath: 'Hurls a chained ice hook (Range 3.5), pulling the enemy adjacent to Glacial Brute, dealing 1 damage (1.5 Veteran), and Rooting them for 1 turn.',
   FrostShower: 'Rains ice arrows (Range 3.2, Radius 1.5; Radius 2.0 Veteran), dealing 4 base damage minus target Defence (min 0) and claiming the center tile for Frost.',
@@ -841,7 +841,7 @@ export const ABILITY_DESCRIPTIONS = {
   CounterStance: 'Toggle stance (Cooldown 5): levitates in place (cannot move or attack melee, can attack at Range 2.5), gaining +1 Defence and push immunity (Steadfast). Attackers take 1.0 unavoidable damage (1.5 Veteran) and are Rooted for 1 turn. Broken Focus: enemies within melee range suppress stance DEF/reflect. Cast again to exit.',
   PermafrostPlating: 'Veteran Passive: Yeti permanently gains +1 Defence.',
   WispEnhancement: 'Veteran Passive: Existing and summoned Ice Wisps gain +1 HP, +1 Defence, and 1 Strength (allowing attacks).',
-  SoulAnchor: 'Veteran Passive: Fate Link lasts +1 turn (5 turns total) and Cold Snap heals +1 extra HP (3 HP total).',
+  SoulAnchor: 'Veteran Passive: Fate Link lasts +1 turn (5 turns total) and Cold Snap heals +0.5 extra HP (1.5 HP total).',
   ExecutionersChill: 'Veteran Passive: Predator\'s Instinct bonus damage increases to +1.5 and Chain of Death deals 1.5 damage.',
   EyeOfTheBlizzard: 'Veteran Passive: Frost Shower radius increases from 1.5 to 2.0 tiles.',
   HeartOfTheInferno: 'Veteran Passive: Fire Storm radius increases from 1.5 to 2.0 tiles, and Heat Wave aura burn increases from 0.5 to 1.0 damage.',

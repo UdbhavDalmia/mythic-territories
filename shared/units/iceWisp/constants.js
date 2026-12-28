@@ -10,4 +10,4 @@ export const ICE_WISP_STATS = {
 export const ICE_WISP_IMAGE = "units/wisp.webp";
 export const ICE_WISP_VALUE = 50;
 export const ICE_WISP_PASSIVE_DESCRIPTION =
-  'A Cold Farewell — On death, blasts nearby enemies (Radius 1.5) for 2 damage and leaves a 4-turn storm (allies heal 1 HP/turn & gain +1 Strength; enemies lose 0.4 Agility and drop to 0 Control).';
+  'A Cold Farewell — On death, blasts nearby enemies (Radius 1.5) for 2 damage and leaves a 3-turn storm (allies heal 0.5 HP/turn & gain +1 Strength; enemies lose 0.4 Agility and drop to 0 Control).';

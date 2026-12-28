@@ -23,7 +23,7 @@ export const UNIT_PROFILES = {
         {
           name: "Frostfall Blessing",
           type: "Active",
-          desc: "Blesses an area (Range 2.5, Radius 1.8, Cooldown 13) for 3 pulses. Each pulse deals 2 damage to enemies; on Snow's turn, it heals up to 3 injured non-Leader allies for 0.5 HP. The cast shields up to 3 injured allies (1-HP Frost Shield, 2 turns)."
+          desc: "Blesses an area (Range 2.5, Radius 1.8, Cooldown 13) for 3 pulses. Each pulse deals 1.5 damage to enemies; on Snow's turn, it heals up to 3 injured non-Leader allies for 0.5 HP. The cast shields up to 3 injured allies (1-HP Frost Shield, 2 turns)."
         },
         {
           name: "Help From Above",
@@ -46,12 +46,12 @@ export const UNIT_PROFILES = {
         {
           name: "Cold Snap",
           type: "Passive",
-          desc: "When the linked enemy dies, Soul Linker heals 2 HP (excess healing becomes a 1-HP Frost Shield)."
+          desc: "When the linked enemy dies, Soul Linker heals 1 HP (excess healing becomes a 1-HP Frost Shield)."
         },
         {
           name: "Soul Anchor",
           type: "Veteran",
-          desc: "Fate Link lasts +1 turn (5 turns) and Cold Snap heals +1 extra Health (3 HP)."
+          desc: "Fate Link lasts +1 turn (5 turns) and Cold Snap heals +0.5 extra Health (1.5 HP)."
         }
       ]
     },
@@ -110,7 +110,7 @@ export const UNIT_PROFILES = {
         {
           name: "Glacial Fracture",
           type: "Active",
-          desc: "Blasts an area (Range 2.5, Radius 2) for 2 damage, leaves a frost zone that deals 1 more damage to enemies on the next tick, and summons 1 Ice Wisp away from hit enemies if it hits an enemy (max 2 Wisps)."
+          desc: "Blasts an area (Range 2.5, Radius 2) for 2 damage, leaves a 1-turn frost zone that deals 1 damage to enemies, and summons 1 Ice Wisp away from hit enemies if it hits an enemy (max 2 Wisps)."
         },
         {
           name: "Frost Duo",
@@ -248,7 +248,7 @@ export const UNIT_PROFILES = {
         {
           name: "A Cold Farewell",
           type: "Passive",
-          desc: "On death, blasts nearby enemies (Radius 1.5) for 2 damage and leaves a 4-turn storm (allies heal 1 HP/turn & gain +1 Strength; enemies lose 0.4 Agility and drop to 0 Control)."
+          desc: "On death, blasts nearby enemies (Radius 1.5) for 2 damage and leaves a 3-turn storm (allies heal 0.5 HP/turn & gain +1 Strength; enemies lose 0.4 Agility and drop to 0 Control)."
         }
       ]
     }
@@ -690,7 +690,7 @@ export const ASCENSION_ROLES = [
     },
     B: {
       name: "Siphoning Embers",
-      desc: "Faction Passive: Ash units heal 0.5 HP whenever they score a kill."
+      desc: "Faction Passive: Ash units heal 1 HP whenever they score a kill."
     }
   },
   {

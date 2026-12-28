@@ -34,7 +34,7 @@ describe('Glacial Mage Unit Domain Tests', () => {
     GlacialFractureAbility.effect(mage, { r: 3, c: 4 }, gs, createPiece);
 
     assert.equal(enemy.currentHp, 2);
-    assert.equal(gs.glacialFractureZones[0].duration, 2);
+    assert.equal(gs.glacialFractureZones[0].duration, 1);
     assert.equal(createdPieces.length, 1);
     assert.equal(createdPieces[0].key, 'snowIceWisp');
   });

@@ -4,7 +4,7 @@ export const FROSTFALL_BLESSING_VALUES = {
   duration: 4, // The zone ticks after decrement, giving three pulses.
   range: 2.5,
   radius: 1.8,
-  damage: 2,
+  damage: 1.5,
   heal: 0.5,
   maxAllies: 3
 };

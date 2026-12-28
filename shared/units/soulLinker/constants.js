@@ -16,4 +16,4 @@ export const SOUL_LINKER_STATS = {
 export const SOUL_LINKER_IMAGE = "units/soulLinker.webp";
 export const SOUL_LINKER_VALUE = 700;
 export const SOUL_LINKER_PASSIVE_DESCRIPTION =
-  'Cold Snap — When the linked enemy dies, Soul Linker heals 2 HP (excess healing becomes a 1-HP Frost Shield).';
+  'Cold Snap — When the linked enemy dies, Soul Linker heals 1 HP (excess healing becomes a 1-HP Frost Shield).';

@@ -224,7 +224,7 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
         const soulLinker = pieceMap.get(casterId);
         if (soulLinker && (soulLinker.currentHp === undefined || soulLinker.currentHp > 0)) {
           const maxHp = soulLinker.maxHp || C.PIECE_TYPES[soulLinker.key]?.stats?.hp || 9;
-          const healAmt = (soulLinker.isVeteran || soulLinker.isVeteranSoulAnchor) ? 3 : 2;
+          const healAmt = (soulLinker.isVeteran || soulLinker.isVeteranSoulAnchor) ? 1.5 : 1;
           const missingHp = maxHp - soulLinker.currentHp;
           if (missingHp >= healAmt) {
             soulLinker.currentHp = Math.min(maxHp, soulLinker.currentHp + healAmt);
@@ -297,7 +297,7 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
     flash(`Volatile Ash! ${C.PIECE_TYPES[attacker.key]?.name || 'Attacker'} takes 1.0 unavoidable damage!`, "ash", gs);
   }
 
-  // Ash Ascension: Siphoning Embers (heal 0.5 HP on kill)
+  // Ash Ascension: Siphoning Embers (heal 1 HP on kill)
   if (
     attacker &&
     attacker.team === "ash" &&
@@ -305,7 +305,7 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
     (attacker.currentHp === undefined || attacker.currentHp > 0)
   ) {
     const maxHp = attacker.maxHp ?? C.PIECE_TYPES[attacker.key]?.stats?.hp ?? 6;
-    attacker.currentHp = Math.min(maxHp, Math.round(((attacker.currentHp ?? maxHp) + 0.5) * 10) / 10);
+    attacker.currentHp = Math.min(maxHp, Math.round(((attacker.currentHp ?? maxHp) + 1) * 10) / 10);
   }
 
   handleUnitDeath(capturedPiece, attacker, gs, {
@@ -2308,7 +2308,7 @@ function endOfTurnUpkeep(gs = gameState) {
               const maxHp = p.maxHp || C.PIECE_TYPES[p.key]?.stats?.hp || 5;
               if (p.currentHp < maxHp) {
                 const prevHp = p.currentHp;
-                p.currentHp = Math.min(maxHp, Math.round((p.currentHp + (C.ABILITY_VALUES.AColdFarewell?.heal || 1)) * 10) / 10);
+                p.currentHp = Math.min(maxHp, Math.round((p.currentHp + (C.ABILITY_VALUES.AColdFarewell?.heal ?? 0.5)) * 10) / 10);
                 if (p.currentHp > prevHp) {
                   healedThisTurn.add(p.id);
                   flash(`${C.PIECE_TYPES[p.key]?.name} healed by Blizzard Storm!`, p.team, gs);
