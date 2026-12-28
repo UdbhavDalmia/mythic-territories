@@ -932,7 +932,7 @@ body::before {
    margin-top: 0;
    padding: 8px 0 0 0;
    box-sizing: border-box;
-   height: 981px;
+   height: var(--arena-height, 992px);
    width: 1536px;
    margin: 0 auto;
 }
@@ -942,7 +942,7 @@ body::before {
    flex-direction: column;
    align-items: center;
    position: relative;
-   height: 981px;
+   height: var(--arena-height, 992px);
    width: 932px;
    flex-shrink: 0;
 }
@@ -950,13 +950,13 @@ body::before {
 #game-wrapper {
    position: relative;
    width: 1536px;
-   height: 981px;
+   height: var(--arena-height, 992px);
    margin: 0 auto;
 }
 
 #left-column {
    width: 286px;
-   height: 981px;
+   height: var(--arena-height, 992px);
    display: flex;
    flex-direction: column;
    padding: 18px 14px;
@@ -973,7 +973,7 @@ body::before {
 
 #right-column {
    width: 286px;
-   height: 981px;
+   height: var(--arena-height, 992px);
    display: flex;
    flex-direction: column;
    padding: 18px 14px;

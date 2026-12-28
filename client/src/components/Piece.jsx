@@ -546,8 +546,19 @@ function Piece({
   const effStr = getEffectiveStrength(piece, gameState) ?? baseStr;
   const isStuck = (piece.stuck || 0) > 0 || piece.isStuck;
   const isRooted = (piece.rootedFor ?? 0) > 0 || (piece.isRooted && piece.rootedFor === undefined);
+  const isDazed = (piece.dazedFor ?? 0) > 0 || (piece.isDazed && piece.dazedFor === undefined);
 
   const statusBadges = [];
+  if (isDazed) {
+    statusBadges.push({
+      key: 'dazed',
+      title: (piece.dazedFor ?? 0) > 0
+        ? `Dazed (${piece.dazedFor} turn${piece.dazedFor === 1 ? '' : 's'})`
+        : 'Dazed',
+      cls: 'bg-yellow-950/90 border-yellow-400/90 text-yellow-200',
+      Icon: ZapOff
+    });
+  }
   if (isStuck) {
     statusBadges.push({
       key: 'stuck',
@@ -951,6 +962,8 @@ export default React.memo(Piece, (prev, next) => {
       p1.stuck !== p2.stuck ||
       p1.isRooted !== p2.isRooted ||
       p1.rootedFor !== p2.rootedFor ||
+      p1.isDazed !== p2.isDazed ||
+      p1.dazedFor !== p2.dazedFor ||
       p1.isTrapped !== p2.isTrapped ||
       p1.isCounterStance !== p2.isCounterStance ||
       p1.heat !== p2.heat ||

@@ -64,9 +64,12 @@ describe('Slag Mortar Unit (ashSlagMortar)', () => {
     gs.board[3][6] = e1;
     gs.board[4][6] = e2;
 
+    gs.events = [];
     movePiece(mortar, 3, 6, false, gs);
     assert.equal(e1.currentHp, 4);
     assert.equal(e2.currentHp, 6.2);
+    assert.ok(gs.events.some((ev) => ev.type === 'ANIMATION' && ev.name === 'MagmaBoltAttack' && ev.pieceId === mortar.id));
+    assert.ok(!gs.events.some((ev) => ev.type === 'ANIMATION' && ev.name === 'MeleeAttack' && ev.pieceId === mortar.id));
   });
 
   // SECTION: ASCENSION TESTS

@@ -855,16 +855,22 @@ export function isTargetValid(piece, target, ability, gameStateLocal = gameState
 // SECTION: MOVE PIECE (OPTIMIZED)
 export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs = gameState) {
   if (!gs.gameStarted) return false;
+  if (gs.gameOver || !piece || piece.team !== gs.currentTurn) return false;
+  const isPieceDazed = (piece.dazedFor ?? 0) > 0 || (piece.isDazed && piece.dazedFor === undefined);
+  if (isPieceDazed) {
+    if (!gs.quiet) {
+      emit(gs, {
+        type: "TOAST_ERROR",
+        message: `${C.PIECE_TYPES[piece.key]?.name || "Unit"} is Dazed and cannot move or attack!`
+      });
+    }
+    return false;
+  }
   if (
-    gs.gameOver ||
-    !piece ||
     (piece.rootedFor ?? 0) > 0 ||
     (piece.isRooted && piece.rootedFor === undefined) ||
-    (piece.dazedFor ?? 0) > 0 ||
-    (piece.isDazed && piece.dazedFor === undefined) ||
     (piece.stuck || 0) > 0 ||
-    piece.isTrapped ||
-    piece.team !== gs.currentTurn
+    piece.isTrapped
   )
     return false;
 
@@ -1037,6 +1043,28 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
       rangedAttackEvent = {
         type: "ANIMATION",
         name: "FireOrbAttack",
+        pieceId: piece.id,
+        sourceR: startRow,
+        sourceC: startCol,
+        targetR: defender.row,
+        targetC: defender.col
+      };
+      emit(gs, rangedAttackEvent);
+    } else if (piece.key === "ashSlagMortar") {
+      rangedAttackEvent = {
+        type: "ANIMATION",
+        name: "MagmaBoltAttack",
+        pieceId: piece.id,
+        sourceR: startRow,
+        sourceC: startCol,
+        targetR: defender.row,
+        targetC: defender.col
+      };
+      emit(gs, rangedAttackEvent);
+    } else if (piece.key === "ashObsidianBinder") {
+      rangedAttackEvent = {
+        type: "ANIMATION",
+        name: "MagmaBoltAttack",
         pieceId: piece.id,
         sourceR: startRow,
         sourceC: startCol,
@@ -1538,6 +1566,13 @@ export function selectPiece(piece, gs = gameState) {
   gs.invalidAbilityAttempts = 0;
   setCurrentState(GameState.PIECE_SELECTED, gs);
   emit(gs, { type: "SHOW_ABILITY_PANEL", pieceId: piece.id });
+  const isPieceDazed = (piece.dazedFor ?? 0) > 0 || (piece.isDazed && piece.dazedFor === undefined);
+  if (isPieceDazed && !gs.quiet) {
+    emit(gs, {
+      type: "TOAST_ERROR",
+      message: `${C.PIECE_TYPES[piece.key]?.name || "Unit"} is Dazed and cannot move, attack, or cast abilities!`
+    });
+  }
 }
 
 export function deselectPiece(gs = gameState) {

@@ -22,6 +22,7 @@ import { X } from "lucide-react";
 import { Crosshair } from "lucide-react";
 import { AlertCircle } from "lucide-react";
 import Board from './Board.jsx';
+import EvalBar from './game/EvalBar.jsx';
 const AscensionModal = lazy(() => import('./AscensionModal.jsx'));
 const VictoryScreen = lazy(() => import('./VictoryScreen.jsx'));
 import PieceTooltip from './game/PieceTooltip.jsx';
@@ -263,25 +264,6 @@ export default function Game({ navigateTo }) {
     return () => clearInterval(interval);
   }, [gameState?.gameStarted, gameState?.battleStartTime, gameState?.gameOver]);
 
-  useEffect(() => {
-    const handleResize = () => {
-      const compact = window.innerWidth <= 1180 || window.innerHeight <= 700;
-      setIsCompactLayout(compact);
-      if (!compact) {
-        const availableH = window.innerHeight - 8;
-        const availableW = window.innerWidth - 8;
-        const sY = availableH / 985;
-        const sX = availableW / 1536;
-        setArenaScale(Math.min(sY, sX, 1));
-      } else {
-        setArenaScale(1);
-      }
-    };
-    handleResize();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
   const preloadedImagesRef = useRef({});
   const renderStateRef = useRef(Logic.createRenderState());
   const aiWorkerRef = useRef(null);
@@ -309,6 +291,35 @@ export default function Game({ navigateTo }) {
   const gameMode = params.get('mode');
   const isLocal = gameMode === 'local';
   const vsAI = isLocal && !roomId && params.get('ai') === '1';
+
+  const showEvalBar = Boolean(isLocal || gameState?.gameOver);
+  const arenaHeight = showEvalBar ? 1028 : 992;
+
+  useEffect(() => {
+    const handleResize = () => {
+      const vv = window.visualViewport;
+      const vw = vv ? vv.width : window.innerWidth;
+      const vh = vv ? vv.height : window.innerHeight;
+      const compact = vw <= 1180 || vh <= 640;
+      setIsCompactLayout(compact);
+      if (!compact) {
+        const availableH = Math.max(320, vh - 12);
+        const availableW = Math.max(320, vw - 12);
+        const sY = availableH / arenaHeight;
+        const sX = availableW / 1536;
+        setArenaScale(Math.min(sY, sX, 1));
+      } else {
+        setArenaScale(1);
+      }
+    };
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    window.visualViewport?.addEventListener('resize', handleResize);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      window.visualViewport?.removeEventListener('resize', handleResize);
+    };
+  }, [arenaHeight]);
 
   // Toast/Flash messages
   const showFlash = useCallback((msg, type = 'neutral') => {
@@ -1654,10 +1665,11 @@ export default function Game({ navigateTo }) {
         className="arena-scale-container"
         style={isCompactLayout ? { width: '100%' } : {
           width: `${1536 * arenaScale}px`,
-          height: `${981 * arenaScale}px`,
+          height: `${arenaHeight * arenaScale}px`,
           margin: '0 auto',
           position: 'relative',
           flexShrink: 0,
+          '--arena-height': `${arenaHeight}px`,
         }}
       >
         <div
@@ -1667,7 +1679,7 @@ export default function Game({ navigateTo }) {
             transform: `scale(${arenaScale})`,
             transformOrigin: 'top left',
             width: '1536px',
-            height: '981px',
+            height: `${arenaHeight}px`,
             position: 'absolute',
             top: 0,
             left: 0,
@@ -1978,6 +1990,7 @@ export default function Game({ navigateTo }) {
             </div>
 
             <div className="game-container">
+              {showEvalBar && <EvalBar gameState={gameState} />}
               <Board
                 gameState={gameState}
                 myTeam={myTeam}
