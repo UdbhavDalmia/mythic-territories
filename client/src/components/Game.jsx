@@ -30,6 +30,13 @@ import GameActionDrawer from './game/GameActionDrawer.jsx';
 import AiSetupOverlay from './lobby/AiSetupOverlay.jsx';
 import { triggerHaptic } from '../services/haptics.js';
 import {
+  getSaveId,
+  loadLocalSave,
+  parseSavedGameState,
+  saveLocalGame,
+  deleteLocalSave
+} from '../services/localSaves.js';
+import {
   resolveAiMode,
   resolveEffectiveAiLevel,
   createAiFallbackTracker,
@@ -291,6 +298,17 @@ export default function Game({ navigateTo }) {
   const gameMode = params.get('mode');
   const isLocal = gameMode === 'local';
   const vsAI = isLocal && !roomId && params.get('ai') === '1';
+  const resumeSaveId = isLocal ? params.get('resume') : null;
+  const activeSaveIdRef = useRef(null);
+  const getActiveSaveId = useCallback(() => {
+    if (vsAI) {
+      return getSaveId({ vsAI: true, aiLevel: aiSetupRef.current?.level || params.get('level') || 'normal' });
+    }
+    if (!activeSaveIdRef.current) {
+      activeSaveIdRef.current = getSaveId({ vsAI: false, resumeId: resumeSaveId });
+    }
+    return activeSaveIdRef.current;
+  }, [vsAI, resumeSaveId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const showEvalBar = Boolean(isLocal || gameState?.gameOver);
   const arenaHeight = showEvalBar ? 1028 : 992;
@@ -412,11 +430,64 @@ export default function Game({ navigateTo }) {
   useEffect(() => {
     if (!imagesLoaded || !isLocal) return;
 
-    // Local Play Setup
+    // Local Play Setup (or resume from localStorage save)
+    let gs = null;
+    if (resumeSaveId) {
+      const savedRecord = loadLocalSave(resumeSaveId);
+      const rehydrated = parseSavedGameState(savedRecord);
+      if (rehydrated) {
+        gs = rehydrated;
+        if (vsAI) {
+          const savedSide = savedRecord.playerTeam === 'ash' ? 'ash' : 'snow';
+          const savedLevel = savedRecord.aiLevel && AI_LEVEL_TIME_MS[savedRecord.aiLevel]
+            ? savedRecord.aiLevel
+            : aiSetup.level;
+          const savedPersonality = savedRecord.aiPersonality && AI_PERSONALITIES.includes(savedRecord.aiPersonality)
+            ? savedRecord.aiPersonality
+            : aiSetup.personality;
+          myTeamRef.current = savedSide;
+          // eslint-disable-next-line react-hooks/set-state-in-effect
+          setMyTeam(savedSide);
+          setAiSetup((prev) => {
+            const next = { ...prev, side: savedSide, level: savedLevel, personality: savedPersonality };
+            aiSetupRef.current = next;
+            saveAiConfig(next);
+            return next;
+          });
+        } else {
+          setMyTeam('snow');
+        }
+        renderStateRef.current = Logic.createRenderState();
+        Object.assign(gs, renderStateRef.current);
+        gs.images = preloadedImagesRef.current;
+        gs.boardImgs = {
+          gameBackgroundSnow: preloadedImagesRef.current.gameBackgroundSnow,
+          gameBackgroundAsh: preloadedImagesRef.current.gameBackgroundAsh
+        };
+        gs.timers = gs.timers || { snow: 600, ash: 600 };
+        setTimers({ snow: gs.timers.snow ?? 600, ash: gs.timers.ash ?? 600 });
+        Logic.updateVoronoiState(gs);
+        E.updateBoardMap(gs);
+        const resumedClone = cloneState(gs);
+        gameStateRef.current = resumedClone;
+        setGameState(resumedClone);
+        if (vsAI) {
+          // eslint-disable-next-line react-hooks/immutability
+          aiHistoryRef.current = [aiBoardSig(resumedClone)];
+          if (resumedClone.currentTurn !== myTeamRef.current && !resumedClone.gameOver) {
+            setTimeout(() => checkAITurnRef.current?.(), 350);
+          }
+        }
+        showFlash('Saved battle resumed.', 'neutral');
+        return;
+      }
+      showFlash('Saved battle unavailable. Starting a new match.', 'neutral');
+    }
+
     const initialGs = {};
     Logic.initGameState(initialGs);
     Logic.initGame(initialGs);
-    const gs = Logic.getGameState(initialGs);
+    gs = Logic.getGameState(initialGs);
 
     // Client owns UI-only render state separately from rules state
     renderStateRef.current = Logic.createRenderState();
@@ -431,7 +502,6 @@ export default function Game({ navigateTo }) {
 
     gs.timers = { snow: 600, ash: 600 };
     if (!vsAI) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setMyTeam('snow');
       gs.gameStarted = false;
     } else {
@@ -847,6 +917,19 @@ export default function Game({ navigateTo }) {
     const committedState = cloneState(finalState);
     gameStateRef.current = committedState;
     setGameState(committedState);
+    if (isLocal) {
+      const saveId = getActiveSaveId();
+      if (committedState.gameOver) {
+        deleteLocalSave(saveId);
+      } else if (committedState.gameStarted) {
+        saveLocalGame(saveId, committedState, {
+          mode: vsAI ? 'ai' : 'local',
+          playerTeam: myTeamRef.current || committedState.playerTeam || 'snow',
+          aiLevel: aiSetupRef.current?.level,
+          aiPersonality: aiSetupRef.current?.personality
+        });
+      }
+    }
 
     if (vsAI && committedState.gameStarted && !committedState.gameOver) {
       const nextHistory = aiHistoryRef.current.slice(-23);
@@ -974,6 +1057,29 @@ export default function Game({ navigateTo }) {
   }, [imagesLoaded, isLocal, roomId, vsAI, gameState?.gameStarted, gameState?.gameOver, gameState?.currentTurn, myTeam, showAiSettings]);
 
   useEffect(() => {
+    if (!isLocal) return undefined;
+    const flushSave = () => {
+      const gs = gameStateRef.current;
+      if (!gs || gs.gameOver || !gs.gameStarted) return;
+      saveLocalGame(getActiveSaveId(), gs, {
+        mode: vsAI ? 'ai' : 'local',
+        playerTeam: myTeamRef.current || gs.playerTeam || 'snow',
+        aiLevel: aiSetupRef.current?.level,
+        aiPersonality: aiSetupRef.current?.personality
+      });
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flushSave();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', flushSave);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', flushSave);
+    };
+  }, [isLocal, vsAI, getActiveSaveId]);
+
+  useEffect(() => {
     return () => {
       soundEngine.stopAllLoopingSfx(0.25);
     };
@@ -1091,6 +1197,8 @@ export default function Game({ navigateTo }) {
       Effects.initParticles(nextGs);
       resetTerritoryCache();
       E.updateBoardMap(nextGs);
+      deleteLocalSave(getActiveSaveId());
+      if (!vsAI) activeSaveIdRef.current = getSaveId({ vsAI: false });
       setEventLog([]);
       const committed = cloneState(nextGs);
       gameStateRef.current = committed;

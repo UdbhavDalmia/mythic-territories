@@ -3,6 +3,8 @@ import { soundEngine } from '@sounds';
 import LobbyHero from './lobby/LobbyHero.jsx';
 import LobbyFooter from './lobby/LobbyFooter.jsx';
 import LobbyModals from './lobby/LobbyModals.jsx';
+import SavedGamesModal from './lobby/SavedGamesModal.jsx';
+import { listLocalSaves, deleteLocalSave } from '../services/localSaves.js';
 import { useLobbyMatchmaking } from '../hooks/useLobbyMatchmaking.js';
 import '@/styles/menu.css';
 import { triggerHaptic } from '../services/haptics.js';
@@ -23,6 +25,37 @@ export default function Lobby({ navigateTo, onWarm }) {
   const [showMultiplayer, setShowMultiplayer] = useState(false);
   const [showFactionSelection, setShowFactionSelection] = useState(false);
   const [showAiSetup, setShowAiSetup] = useState(false);
+  const [showSavedGames, setShowSavedGames] = useState(false);
+  const [localSaves, setLocalSaves] = useState(() => listLocalSaves());
+
+  useEffect(() => {
+    const syncSaves = () => setLocalSaves(listLocalSaves());
+    syncSaves();
+    window.addEventListener('focus', syncSaves);
+    window.addEventListener('storage', syncSaves);
+    return () => {
+      window.removeEventListener('focus', syncSaves);
+      window.removeEventListener('storage', syncSaves);
+    };
+  }, []);
+
+  const handleResumeLocalSave = (save) => {
+    if (!save) return;
+    setShowSavedGames(false);
+    const params = { mode: 'local', resume: save.id };
+    if (save.mode === 'ai') {
+      params.ai = '1';
+      params.team = save.playerTeam || 'snow';
+      params.level = save.aiLevel || 'normal';
+      params.personality = save.aiPersonality || 'balanced';
+    }
+    navigateTo('GAME', params);
+  };
+
+  const handleDiscardLocalSave = (id) => {
+    deleteLocalSave(id);
+    setLocalSaves(listLocalSaves());
+  };
   const [hoveredFaction, setHoveredFaction] = useState(null);
 
   const {
@@ -745,13 +778,17 @@ export default function Lobby({ navigateTo, onWarm }) {
       {/* ── SCREEN 1: MAIN MENU HERO & FOOTER ── */}
       <div
         className="relative z-10 flex min-h-0 flex-1 flex-col"
-        aria-hidden={showModes || showMultiplayer || showFactionSelection || showAiSetup}
-        inert={showModes || showMultiplayer || showFactionSelection || showAiSetup ? true : undefined}
+        aria-hidden={showModes || showMultiplayer || showFactionSelection || showAiSetup || showSavedGames}
+        inert={showModes || showMultiplayer || showFactionSelection || showAiSetup || showSavedGames ? true : undefined}
       >
       <LobbyHero
         recoverableSession={recoverableSession}
         handleResumeSession={handleResumeSession}
         handleAbandonSession={handleAbandonSession}
+        localSaves={localSaves}
+        onResumeLocalSave={handleResumeLocalSave}
+        onDiscardLocalSave={handleDiscardLocalSave}
+        onOpenSavedGames={() => setShowSavedGames(true)}
         titleRef={titleRef}
         subtitleRef={subtitleRef}
         playBtnRef={playBtnRef}
@@ -765,6 +802,14 @@ export default function Lobby({ navigateTo, onWarm }) {
         onWarm={onWarm}
       />
       </div>
+
+      <SavedGamesModal
+        open={showSavedGames}
+        saves={localSaves}
+        onClose={() => setShowSavedGames(false)}
+        onResume={handleResumeLocalSave}
+        onDelete={handleDiscardLocalSave}
+      />
 
       <LobbyModals
         showModes={showModes}

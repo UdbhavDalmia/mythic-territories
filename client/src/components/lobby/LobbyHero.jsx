@@ -1,5 +1,5 @@
 // SECTION: IMPORTS
-import React from 'react';
+import React, { useState } from 'react';
 import { Swords } from "lucide-react";
 import { ChevronRight } from "lucide-react";
 import { triggerHaptic } from '../../services/haptics.js';
@@ -10,12 +10,18 @@ function LobbyHero({
   recoverableSession,
   handleResumeSession,
   handleAbandonSession,
+  localSaves = [],
+  onResumeLocalSave,
+  onDiscardLocalSave,
+  onOpenSavedGames,
   titleRef,
   subtitleRef,
   playBtnRef,
   onWarm,
   setShowModes
 }) {
+  const [discardingLastSave, setDiscardingLastSave] = useState(false);
+
   const prewarmLobbyFlow = () => {
     onWarm?.('GAME');
     import('gsap');
@@ -27,6 +33,11 @@ function LobbyHero({
         recoverableSession={recoverableSession}
         handleResumeSession={handleResumeSession}
         handleAbandonSession={handleAbandonSession}
+        localSaves={localSaves}
+        onResumeLocalSave={onResumeLocalSave}
+        onDiscardLocalSave={onDiscardLocalSave}
+        onOpenSavedGames={onOpenSavedGames}
+        onDiscardStateChange={setDiscardingLastSave}
       />
 
       <div className="flex flex-col items-center mb-5 sm:mb-9 text-center">
@@ -80,8 +91,27 @@ function LobbyHero({
           </span>
           <ChevronRight className="h-5 w-5 transition-transform duration-300 group-hover:translate-x-1" aria-hidden="true" />
         </button>
+        {localSaves.length > 0 && (
+          <div
+            className={`overflow-hidden transition-[opacity,transform,max-height,margin] duration-[280ms] ease-[cubic-bezier(0.4,0,0.2,1)] ${
+              discardingLastSave
+                ? 'opacity-0 -translate-y-1.5 scale-95 max-h-0 mt-0 pointer-events-none'
+                : 'opacity-100 translate-y-0 scale-100 max-h-14 mt-3.5'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => { triggerHaptic('light'); onOpenSavedGames?.(); }}
+              disabled={discardingLastSave}
+              className="inline-flex items-center justify-center rounded-full bg-void-black/65 backdrop-blur-sm border border-ice-light/35 hover:border-ember-gold/60 px-5 py-1.5 font-label-caps text-[10px] sm:text-[11px] font-bold tracking-[0.24em] text-pure-snow hover:text-ember-gold uppercase shadow-[0_4px_16px_rgba(0,0,0,0.45)] transition-all duration-200 hover:bg-void-black/80 active:scale-[0.98] cursor-pointer disabled:pointer-events-none"
+              style={{ textShadow: '0 1px 3px rgba(0,0,0,0.9)' }}
+            >
+              Saved Battles ({localSaves.length})
+            </button>
+          </div>
+        )}
         <p
-          className="mt-3 sm:mt-4 font-label-caps text-[11px] sm:text-xs font-bold tracking-[0.26em] uppercase"
+          className="mt-2.5 sm:mt-3 font-label-caps text-[11px] sm:text-xs font-bold tracking-[0.26em] uppercase"
           style={{
             color: '#fff4d6',
             textShadow: '0 1px 3px rgba(0,0,0,0.98), 0 0 10px rgba(0,0,0,0.9), 0 2px 14px rgba(0,0,0,0.85)'
