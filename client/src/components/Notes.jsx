@@ -7,13 +7,11 @@ import { BookOpen } from "lucide-react";
 import { ChevronDown } from "lucide-react";
 import { ScrollText } from "lucide-react";
 import { Settings as SettingsIcon } from "lucide-react";
-import { Sparkles } from "lucide-react";
 
 import {
   PATCHES,
   HISTORICAL_PATCHES,
   versionId,
-  ChangeRow,
   ReleaseCard
 } from '../data/patchNotes.jsx';
 import { markPatchNotesAsViewed } from '../services/patchTracking.js';
@@ -51,13 +49,11 @@ const resolveTargetPatch = () => {
 export default function Notes({ navigateTo }) {
   const initialTarget = resolveTargetPatch();
   const archivedVersionRequested = initialTarget ? HISTORICAL_PATCHES.some((patch) => patch.version === initialTarget.version) : false;
-  const initialVersion = initialTarget ? initialTarget.version : PATCHES[1]?.version;
+  const initialVersion = initialTarget ? initialTarget.version : PATCHES[0]?.version;
   const [showArchive, setShowArchive] = useState(archivedVersionRequested);
   const [expandedVersions, setExpandedVersions] = useState(() => new Set(initialVersion ? [initialVersion] : []));
   const [targetedVersion, setTargetedVersion] = useState(initialTarget ? initialTarget.version : null);
   const pageRef = useRef(null);
-  const upcomingPatch = PATCHES[0];
-  const releasedPatches = PATCHES.slice(1);
 
   const scrollToVersion = (version) => {
     if (!version) return () => {};
@@ -234,56 +230,12 @@ export default function Notes({ navigateTo }) {
           <h1 className="font-almendra text-3xl sm:text-4xl lg:text-5xl font-bold text-white tracking-wide">
             Patch Notes & Updates
           </h1>
-          <p className="text-sm text-slate-300 mt-2 max-w-2xl leading-relaxed">
-            Trace the evolution of the battlefield — engine rewrites, tactical balances, faction overhauls, and upcoming sagas.
-          </p>
         </div>
-
-        {/* Roadmap Preview - Cinematic Featured Banner */}
-        {upcomingPatch && (
-          <div
-            id={versionId(upcomingPatch.version)}
-            className={`mb-10 pb-8 border-b border-slate-800/80 relative scroll-mt-24 transition-all duration-300 ${
-              targetedVersion === upcomingPatch.version ? 'ring-1 ring-inset ring-amber-400/50 rounded-xl px-4 pt-4 -mx-4 bg-amber-400/5 shadow-[0_0_20px_rgba(245,158,11,0.1)]' : ''
-            }`}
-          >
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-[0.2em] px-2 py-0.5 rounded bg-amber-400/10 text-amber-300 border border-amber-400/30">
-                    Roadmap
-                  </span>
-                  <span className="text-xs text-slate-400 font-mono">v{upcomingPatch.version}</span>
-                </div>
-                <h2 className="font-almendra text-2xl font-bold text-white mt-1.5 tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-300 to-amber-500">
-                  {upcomingPatch.title}
-                </h2>
-              </div>
-                <button
-                  type="button"
-                  className="text-xs font-semibold text-amber-400 hover:text-amber-300 transition-colors cursor-pointer shrink-0"
-                  onClick={() => openVersion(upcomingPatch.version)}
-                  aria-expanded={expandedVersions.has(upcomingPatch.version)}
-                >
-                {expandedVersions.has(upcomingPatch.version) ? 'Hide details' : 'View details'}
-              </button>
-            </div>
-            <div className={`note-accordion-wrapper ${expandedVersions.has(upcomingPatch.version) ? 'open' : ''}`}>
-              <div className="note-accordion-inner">
-                <div className="note-accordion-content pt-5">
-                  <ul className="space-y-3 border-l-2 border-amber-400/50 pl-4 ml-1 text-xs text-slate-200">
-                    {upcomingPatch.highlights.map((change, index) => <ChangeRow key={`roadmap-${index}`} text={change.text} type={change.type} />)}
-                  </ul>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
 
         {/* Released Updates List: Minimal Line-Separated Entries */}
         <section aria-label="Released updates">
           <div className="divide-y divide-slate-800">
-            {releasedPatches.map((patch, index) => (
+            {PATCHES.map((patch, index) => (
               <ReleaseCard
                 key={patch.version}
                 patch={patch}

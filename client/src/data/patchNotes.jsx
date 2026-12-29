@@ -11,23 +11,26 @@ import { BookOpen } from "lucide-react";
 
 export const PATCHES = [
   {
-    version: "2.0 (UPCOMING)",
+    version: "2.0",
     title: "Dawn of the Ascendants",
-    date: "TBD",
-    tags: ["Upcoming", "Major Overhaul"],
+    date: "29/12/2026",
+    tags: ["Latest", "Major Release"],
     colorTheme: "ice",
+    summary: "Mythic Territories v2.0 is live! Challenge a new AI opponent, command reworked Frost and Ash armies, and pick up unfinished battles right where you left off.",
     highlights: [
-      { text: "Combat Engine: Reworked core tactical combat flow and turn mechanics.", type: "Reworked", icon: "grid_view", color: "text-ice-light font-bold" },
-      { text: "Faction Rosters: Reworked Frost and Ash unit stats, abilities, and synergies.", type: "Reworked", icon: "military_tech", color: "text-ember-gold font-bold" },
-      { text: "Board Mechanics: Reworked tile interactions and positioning rules.", type: "Reworked", icon: "grid_on", color: "text-secondary font-bold" },
-      { text: "Visual Effects: Reworked animations, particles, and impact feedback.", type: "Reworked", icon: "auto_awesome", color: "text-magma-core font-bold" }
+      { text: "Solo vs AI: Choose Easy, Normal or Hard, then face a Balanced commander, an Aggressor who hunts your leader or a Turtle who plays for defense.", type: "Added" },
+      { text: "Saved Battles: Save a local match and resume it from the lobby on the same device.", type: "Added" },
+      { text: "Live evaluation: In local battles, watch the balance of power shift as each side moves. Online matches reveal the evaluation after the game ends.", type: "Added" },
+      { text: "Frost and Ash: Both armies have updated stats, abilities and formation bonuses. Open the Rulebook to check your favorite units before you deploy.", type: "Reworked" },
+      { text: "Territory control: Unit placement and formation bonuses shape how much ground your army controls.", type: "Reworked" },
+      { text: "Battlefield visuals: Updated the interface, unit portraits and combat effects across the game.", type: "Reworked" }
     ]
   },
   {
     version: "1.9",
     title: "The Royal Primal Overhaul",
     date: "12/05/2026",
-    tags: ["Latest", "Update"],
+    tags: ["Update"],
     colorTheme: "ice",
     highlights: [
       { text: "3D Clash Arena: Added a new 3D perspective arena intro for matches.", type: "Added", icon: "celebration", color: "text-ice-light" },
@@ -219,7 +222,7 @@ export function ChangeRow({ text, type }) {
 
 export function ReleaseCard({ patch, expanded, onToggle, onViewRules, featured = false, archived = false, targeted = false }) {
   const changes = patch.highlights?.map((item) => ({ text: item.text, type: item.type })) || patch.bullets?.map((item) => ({ text: item.prefix, type: item.type })) || [];
-  const summary = changes.length ? splitChange(changes[0].text).description : '';
+  const summary = patch.summary || (changes.length ? splitChange(changes[0].text).description : '');
 
   return (
     <article
@@ -255,8 +258,8 @@ export function ReleaseCard({ patch, expanded, onToggle, onViewRules, featured =
             {patch.title}
           </h3>
 
-          {!expanded && summary && (
-            <p className="mt-1.5 text-xs text-slate-300/90 line-clamp-1 leading-relaxed max-w-xl lg:max-w-3xl">
+          {(patch.summary || !expanded) && summary && (
+            <p className={`mt-1.5 text-slate-300/90 leading-relaxed max-w-xl lg:max-w-3xl ${patch.summary ? 'text-sm' : 'text-xs line-clamp-1'}`}>
               {summary}
             </p>
           )}

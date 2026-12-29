@@ -4,14 +4,10 @@ import { getSetting, setSetting } from './cookies.js';
 // SECTION: STATE
 const STORAGE_KEY = 'mt_last_viewed_patch';
 let cachedLastViewed = null;
-let cachedLatestReleased = null;
 
 // SECTION: LATEST VERSION
 export function getLatestReleasedVersion() {
-  if (cachedLatestReleased) return cachedLatestReleased;
-  const released = PATCHES.find(p => !p.version.includes('UPCOMING'));
-  cachedLatestReleased = released ? released.version : '1.9';
-  return cachedLatestReleased;
+  return PATCHES[0].version;
 }
 
 // SECTION: UNREAD CHECK

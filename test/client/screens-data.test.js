@@ -78,7 +78,9 @@ describe('Static Screens & Documentation Integrity', () => {
 
       assert.ok(content.includes('export const PATCHES ='));
       assert.ok(content.includes('Dawn of the Ascendants'));
-      assert.ok(content.includes('2.0 (UPCOMING)'));
+      assert.match(content, /export const PATCHES = \[\s*\{\s*version: "2\.0"/);
+      assert.ok(content.includes('Mythic Territories v2.0 is live!'));
+      assert.ok(!content.includes('2.0 (UPCOMING)'));
       assert.ok(content.includes('1.9'));
       assert.ok(content.includes('The Royal Primal Overhaul'));
       assert.ok(content.includes('Realms United: Online Multiplayer'));
@@ -98,7 +100,8 @@ describe('Static Screens & Documentation Integrity', () => {
       const jsx = fs.readFileSync(notesJsxPath, 'utf8');
 
       assert.ok(jsx.includes('Chronicles of the Realm') || jsx.includes('Notes'));
-      assert.ok(jsx.includes('PATCHES.map') || jsx.includes('upcomingPatches'));
+      assert.ok(jsx.includes('PATCHES.map'));
+      assert.ok(jsx.includes('PATCHES[0]?.version'));
     });
   });
 
