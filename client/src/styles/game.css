@@ -1261,11 +1261,98 @@ body::before {
    animation: tutorialTurnPulse 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes tutorialFeedbackNudge {
+   0%, 100% {
+      transform: translateX(0);
+   }
+   20% {
+      transform: translateX(-4px);
+   }
+   45% {
+      transform: translateX(4px);
+   }
+   70% {
+      transform: translateX(-2px);
+   }
+}
+
+@keyframes tutorialHintReveal {
+   from {
+      opacity: 0;
+      transform: translateY(3px);
+   }
+   to {
+      opacity: 1;
+      transform: translateY(0);
+   }
+}
+
+@keyframes tutorialCheckPop {
+   0% {
+      opacity: 0;
+      transform: scale(0.6);
+   }
+   65% {
+      opacity: 1;
+      transform: scale(1.14);
+   }
+   100% {
+      opacity: 1;
+      transform: scale(1);
+   }
+}
+
+@keyframes tutorialItemEnter {
+   from {
+      opacity: 0;
+      transform: translateY(8px);
+   }
+   to {
+      opacity: 1;
+      transform: translateY(0);
+   }
+}
+
+@keyframes tutorialReplyPulse {
+   0%, 100% {
+      box-shadow: 0 0 0 0 rgba(251, 146, 60, 0);
+   }
+   50% {
+      box-shadow: 0 0 0 4px rgba(251, 146, 60, 0.35);
+   }
+}
+
+.tutorial-feedback-nudge {
+   animation: tutorialFeedbackNudge 280ms ease-out both;
+}
+
+.tutorial-hint-reveal {
+   animation: tutorialHintReveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tutorial-check-pop {
+   animation: tutorialCheckPop 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tutorial-item-enter {
+   animation: tutorialItemEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tutorial-reply-pulse #gameBoard {
+   animation: tutorialReplyPulse 650ms ease-in-out infinite;
+   border-color: rgba(251, 146, 60, 0.55) !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
    .tutorial-enter,
    .tutorial-exit,
    .tutorial-deck-swap,
-   .tutorial-turn-pulse {
+   .tutorial-turn-pulse,
+   .tutorial-feedback-nudge,
+   .tutorial-hint-reveal,
+   .tutorial-check-pop,
+   .tutorial-item-enter,
+   .tutorial-reply-pulse #gameBoard {
       animation: none;
    }
 }

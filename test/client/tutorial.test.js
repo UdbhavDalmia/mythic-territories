@@ -223,7 +223,7 @@ describe('tutorial vertical slice', () => {
       assert.equal(sa.gameState.currentTurn, 'snow');
 
       // basics-attack hint coordinates match 8x8 Quick display
-      assert.match(sa.step.hints[1], /row 3, column 4/);
+      assert.match(sa.step.hints[1], /marked Ashblade/);
 
       // basics-practice: targeted ability enters targeting and cancels cleanly
       let sp = createLessonSession('basics-practice');

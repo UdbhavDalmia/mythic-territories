@@ -408,7 +408,8 @@ export default function TutorialScreen({ navigateTo }) {
                           key={lesson.id}
                           type="button"
                           onClick={() => startLesson(lesson.id)}
-                          className="group w-full text-left py-4 sm:py-5 px-2 -mx-2 rounded-lg bg-transparent hover:bg-white/[0.035] transition-colors cursor-pointer flex items-center justify-between gap-4"
+                          style={{ animationDelay: `${Math.min(idx, 10) * 28}ms` }}
+                          className="tutorial-item-enter group w-full text-left py-4 sm:py-5 px-2 -mx-2 rounded-lg bg-transparent hover:bg-white/[0.035] transition-colors cursor-pointer flex items-center justify-between gap-4"
                         >
                           <div className="min-w-0">
                             <div className="text-[10px] font-label-caps uppercase tracking-[0.22em] text-ember-gold/80">
@@ -543,7 +544,7 @@ export default function TutorialScreen({ navigateTo }) {
         }`}
       >
         <div
-          className="tutorial-board-host relative aspect-square"
+          className={`tutorial-board-host relative aspect-square ${session.status === 'replying' ? 'tutorial-reply-pulse' : ''}`}
           style={{
             width: 'min(94vw, calc(100dvh - 205px), 650px)',
             maxWidth: '100%'
@@ -563,8 +564,8 @@ export default function TutorialScreen({ navigateTo }) {
       <footer className="relative z-10 w-full shrink-0 border-t border-outline/25 bg-void-black/80 backdrop-blur-md px-3 sm:px-5 py-2.5 sm:py-3">
         {session.status === 'active' || session.status === 'replying' ? (
           <div
-            key={`${session.step.id}:${session.status}:${session.feedback}`}
-            className="tutorial-deck-swap max-w-4xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+            key={`${session.step.id}:${session.status}:${session.feedback}:${session.attempts}`}
+            className={`${session.attempts > 0 && session.feedback ? 'tutorial-feedback-nudge' : 'tutorial-deck-swap'} max-w-4xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2`}
             role="status"
             aria-live="polite"
           >
@@ -575,10 +576,16 @@ export default function TutorialScreen({ navigateTo }) {
               <div className="text-[11px] text-slate-300/80 leading-snug">
                 {session.feedback ? (
                   <span className="text-ember-gold">{session.feedback}</span>
-                ) : activeHint ? (
-                  <span className="text-sky-300">Hint: {activeHint}</span>
-                ) : (
+                ) : !activeHint ? (
                   session.step.subtext
+                ) : null}
+                {activeHint && (
+                  <span
+                    key={`hint-${session.hintLevel}`}
+                    className={`tutorial-hint-reveal inline-block text-sky-300 ${session.feedback ? 'ml-2' : ''}`}
+                  >
+                    Hint: {activeHint}
+                  </span>
                 )}
               </div>
             </div>
@@ -601,7 +608,11 @@ export default function TutorialScreen({ navigateTo }) {
                   >
                     Cancel
                   </button>
-                ) : selectedPiece.ability?.key && (
+                ) : (
+                  selectedPiece.team === session.lesson.learnerSide &&
+                  ['ability', 'free'].includes(session.step.kind) &&
+                  selectedPiece.ability?.key
+                ) && (
                   <button
                     type="button"
                     onClick={handleUseAbility}
@@ -619,7 +630,7 @@ export default function TutorialScreen({ navigateTo }) {
           <div className="max-w-4xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3 tutorial-enter" role="status" aria-live="polite">
             <div className="min-w-0 flex items-start gap-2.5">
               <CheckCircle2
-                className={`h-5 w-5 shrink-0 mt-0.5 ${session.status === 'lesson_complete' ? 'text-emerald-400' : 'text-on-surface-variant'}`}
+                className={`h-5 w-5 shrink-0 mt-0.5 ${session.status === 'lesson_complete' ? 'text-emerald-400 tutorial-check-pop' : 'text-on-surface-variant'}`}
                 aria-hidden="true"
               />
               <div>

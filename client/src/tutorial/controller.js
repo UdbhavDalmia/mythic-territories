@@ -248,6 +248,15 @@ export function dispatchLessonAction(session, type, data = {}, options = {}) {
   }
 
   if (step.kind === 'win' || step.kind === 'attack' || step.kind === 'free') {
+    if (step.kind === 'attack' && type === 'MOVE' && step.requiredPieceId && data.pieceId !== step.requiredPieceId) {
+      const attempts = session.attempts + 1;
+      return {
+        ...session,
+        attempts,
+        hintLevel: attempts >= 2 ? Math.max(session.hintLevel, 1) : session.hintLevel,
+        feedback: 'Select the highlighted unit for this step.'
+      };
+    }
     const normalizedData =
       type === 'MOVE'
         ? { ...data, r: normalizeCoord(data.r), c: normalizeCoord(data.c) }
@@ -327,6 +336,7 @@ export function requestHint(session) {
   if (maxHints === 0) return session;
   return {
     ...session,
+    feedback: '',
     hintLevel: Math.min(maxHints, session.hintLevel + 1)
   };
 }

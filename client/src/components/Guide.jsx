@@ -53,6 +53,14 @@ export default function Guide({ navigateTo }) {
   const [activeFaction, setActiveFaction] = useState('snow');
   const [ascFaction, setAscFaction] = useState('snow');
   const [searchQuery, setSearchQuery] = useState('');
+  const [isScrolled, setIsScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   const [pendingSearchTarget, setPendingSearchTarget] = useState(null);
   const pageRef = useRef(null);
   const tabNavRef = useRef(null);
@@ -180,10 +188,10 @@ export default function Guide({ navigateTo }) {
         <div className="absolute inset-y-0 right-0 w-1/2 bg-[radial-gradient(circle_at_100%_50%,rgba(249,115,22,0.14),transparent_62%)]" />
       </div>
 
-      <div ref={pageRef} className="relative z-10 min-h-screen flex flex-col text-pure-snow select-text font-sans overflow-y-auto" style={{ opacity: 0 }}>
-        {/* Navigation */}
-        <header className="sticky top-0 w-full z-50 bg-void-black/78 backdrop-blur-md border-b border-outline/20">
-          <div className="flex justify-between items-center w-full px-4 md:px-12 py-3.5 max-w-6xl mx-auto">
+      <div ref={pageRef} className="relative z-10 min-h-screen flex flex-col text-pure-snow select-text font-sans" style={{ opacity: 0 }}>
+        {/* Pinned Navigation, Search & Tabs */}
+        <header className={`fixed top-0 inset-x-0 w-full z-50 border-b transition-colors duration-300 backdrop-blur-md ${isScrolled ? 'bg-void-black/48 border-outline/15' : 'bg-void-black/90 border-outline/20'}`}>
+          <div className="flex justify-between items-center w-full px-4 md:px-12 py-2.5 max-w-6xl mx-auto">
             <a
               href="/"
               onClick={(e) => { e.preventDefault(); handleNavigate('LOBBY'); }}
@@ -195,8 +203,8 @@ export default function Guide({ navigateTo }) {
             <span className="font-label-caps text-[10px] uppercase tracking-[0.3em] text-on-surface-variant/80">Rulebook</span>
           </div>
 
-          {/* Search Bar shifted directly beneath the top bar */}
-          <div className="w-full border-t border-outline/15 bg-void-black/55 backdrop-blur-md px-4 md:px-12 py-2.5">
+          {/* Search Bar */}
+          <div className={`w-full border-t border-outline/10 px-4 md:px-12 py-1.5 transition-colors duration-300 ${isScrolled ? 'bg-void-black/30' : 'bg-void-black/55'}`}>
             <div className="max-w-4xl mx-auto relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-on-surface-variant" aria-hidden="true" />
               <input
@@ -204,7 +212,7 @@ export default function Guide({ navigateTo }) {
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder="Search rules, statuses, units, or abilities…"
-                className="h-10 w-full bg-transparent border-b border-outline/30 py-2 pl-10 pr-20 text-xs sm:text-sm text-pure-snow outline-hidden transition-colors placeholder:text-on-surface-variant/60 focus:border-ember-gold"
+                className="h-9 w-full bg-transparent border-b border-outline/25 py-1.5 pl-10 pr-20 text-xs sm:text-sm text-pure-snow outline-hidden transition-colors placeholder:text-on-surface-variant/60 focus:border-ember-gold"
                 aria-label="Search rules, statuses, units, or abilities"
               />
               {searchQuery && (
@@ -253,21 +261,18 @@ export default function Guide({ navigateTo }) {
               )}
             </div>
           </div>
-        </header>
 
-        {/* Main Content */}
-        <main className="relative z-10 grow pt-8 pb-20 px-4 md:px-8 max-w-5xl mx-auto w-full">
-          {/* Horizontal Slider Tab Navigation (No Line Wrapping) */}
-          <div className="mb-8 w-full border-b border-slate-700/60 pb-3">
+          {/* Pinned Horizontal Slider Tab Navigation */}
+          <div className={`w-full border-t border-outline/10 px-4 md:px-12 py-1.5 transition-colors duration-300 ${isScrolled ? 'bg-void-black/25' : 'bg-transparent'}`}>
             <nav
               ref={tabNavRef}
               aria-label="Rulebook sections"
-              className="relative flex items-center gap-2 overflow-x-auto scrollbar-hide py-1 px-1 sm:justify-center scroll-smooth"
+              className="relative max-w-5xl mx-auto flex items-center gap-2 overflow-x-auto scrollbar-hide py-0.5 px-1 sm:justify-center scroll-smooth"
             >
               {tabPillStyle.ready && (
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-1 bottom-1 rounded-lg bg-amber-400/10 border border-amber-400/30 shadow-xs transition-[left,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  className="pointer-events-none absolute top-0.5 bottom-0.5 rounded-lg bg-amber-400/10 border border-amber-400/30 shadow-xs transition-[left,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                   style={{ left: tabPillStyle.left, width: tabPillStyle.width }}
                 />
               )}
@@ -278,7 +283,7 @@ export default function Guide({ navigateTo }) {
                   <button
                     key={tab.id}
                     ref={(element) => { tabRefs.current[tab.id] = element; }}
-                    className={`relative z-10 shrink-0 whitespace-nowrap flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-medium transition-colors duration-200 cursor-pointer rounded-lg ${selected
+                    className={`relative z-10 shrink-0 whitespace-nowrap flex items-center gap-2 px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors duration-200 cursor-pointer rounded-lg ${selected
                       ? 'text-amber-400 font-semibold'
                       : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
                       }`}
@@ -288,13 +293,17 @@ export default function Guide({ navigateTo }) {
                     }}
                     aria-pressed={selected}
                   >
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>{tab.label}</span>
                   </button>
                 );
               })}
             </nav>
           </div>
+        </header>
+
+        {/* Main Content */}
+        <main className="relative z-10 grow pt-[162px] pb-20 px-4 md:px-8 max-w-5xl mx-auto w-full">
 
           {/* ═══════════════════════════ QUICK READ TAB ═══════════════════════════ */}
           {activeTab === 'QUICK' && (

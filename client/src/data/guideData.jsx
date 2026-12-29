@@ -16,7 +16,7 @@ export const UNIT_PROFILES = {
   snow: [
     {
       name: "Frost Lord",
-      title: "King of absolute order and cold geometry",
+      title: "Frost leader · Team heal, shield & revive",
       portrait: "/units/frostLord.webp",
       stats: { HP: 12.5, DEF: 3, STR: 4.5, RNG: 1.5, AGI: 1.8 },
       abilities: [
@@ -34,7 +34,7 @@ export const UNIT_PROFILES = {
     },
     {
       name: "Soul Linker",
-      title: "Weaver of fate between ally and enemy",
+      title: "Support · Links ally damage onto an enemy",
       portrait: "/units/soulLinker.webp",
       stats: { HP: 9, DEF: 2, STR: 3, RNG: 1.4, AGI: 1.8 },
       abilities: [
@@ -57,7 +57,7 @@ export const UNIT_PROFILES = {
     },
     {
       name: "Yeti",
-      title: "Bastion of permafrost and crushing resolve",
+      title: "Frontline tank · AoE slow & anti-ranged",
       portrait: "/units/yeti.webp",
       stats: { HP: 10, DEF: 2.5, STR: 3, RNG: 1.5, AGI: 1.3 },
       abilities: [
@@ -80,7 +80,7 @@ export const UNIT_PROFILES = {
     },
     {
       name: "Glacial Brute",
-      title: "Relentless hunter of the frozen vanguard",
+      title: "Bruiser · Hook pull & executes low-HP foes",
       portrait: "/units/glacialBrute.webp",
       stats: { HP: 9, DEF: 2, STR: 3, RNG: 1.5, AGI: 1.5 },
       abilities: [
@@ -103,7 +103,7 @@ export const UNIT_PROFILES = {
     },
     {
       name: "Glacial Mage",
-      title: "Conduit of glacial fractures and frost storms",
+      title: "Ranged mage · AoE blast & Wisp summoner",
       portrait: "/units/glacialMage.webp",
       stats: { HP: 7, DEF: 1.5, STR: 2.5, RNG: 3.5, AGI: 1.4 },
       abilities: [
@@ -126,7 +126,7 @@ export const UNIT_PROFILES = {
     },
     {
       name: "Frost Archer",
-      title: "Huntress of the biting crosswind",
+      title: "Ranged attacker · AoE arrows & slow",
       portrait: "/units/frostArcher.webp",
       stats: { HP: 7, DEF: 1, STR: 2.5, RNG: 3.2, AGI: 2 },
       abilities: [
@@ -149,7 +149,7 @@ export const UNIT_PROFILES = {
     },
     {
       name: "Ice Weaver",
-      title: "Architect of living crystalline barriers",
+      title: "Controller · Builds ice walls & boosts Defence",
       portrait: "/units/iceWeaver.webp",
       stats: { HP: 7.5, DEF: 1, STR: 2, RNG: 3, AGI: 1.9 },
       abilities: [
@@ -172,7 +172,7 @@ export const UNIT_PROFILES = {
     },
     {
       name: "Iceblade Duelist",
-      title: "Phantom blade of the frost vanguard",
+      title: "Fast melee · Ignores Defence & hit-and-run",
       portrait: "/units/icebladeDuelist.webp",
       stats: { HP: 7, DEF: 1, STR: 2.5, RNG: 1.5, AGI: 2.3 },
       abilities: [
@@ -195,7 +195,7 @@ export const UNIT_PROFILES = {
     },
     {
       name: "Permafrost Ravager",
-      title: "Ferocious beast shattering steel and stone",
+      title: "Wall breaker · Line charge & Defence shred",
       portrait: "/units/permafrostRavager.webp",
       stats: { HP: 8, DEF: 2, STR: 3, RNG: 1.5, AGI: 1.4 },
       abilities: [
@@ -218,7 +218,7 @@ export const UNIT_PROFILES = {
     },
     {
       name: "Glacier Monk",
-      title: "Calm center of the levitating tempest",
+      title: "Stance fighter · Reflects hits & Roots foes",
       portrait: "/units/sprites/glacierMonk/idle.webp",
       stats: { HP: 6.5, DEF: 1.5, STR: 2, RNG: 1.5, AGI: 1.3 },
       abilities: [
@@ -241,7 +241,7 @@ export const UNIT_PROFILES = {
     },
     {
       name: "Ice Wisp",
-      title: "Ethereal spirit of frost and sacrifice",
+      title: "Summoned unit · Explodes into a buff storm on death",
       portrait: "/units/wisp.webp",
       stats: { HP: 2, DEF: 1, STR: 0, RNG: 1, AGI: 2 },
       abilities: [
@@ -256,7 +256,7 @@ export const UNIT_PROFILES = {
   ash: [
     {
       name: "Ash Tyrant",
-      title: "Lord of molten steel and volcanic fury",
+      title: "Ash leader · Cone buff/damage & death blast",
       portrait: "/units/ashTyrant.webp",
       stats: { HP: 12, DEF: 3, STR: 5, RNG: 1.5, AGI: 1.8 },
       abilities: [
@@ -274,7 +274,7 @@ export const UNIT_PROFILES = {
     },
     {
       name: "Ash Reaper",
-      title: "Thief of life and stolen strength",
+      title: "Skirmisher · Steals Defence & Agility",
       portrait: "/units/ashReaper.webp",
       stats: { HP: 9.5, DEF: 2, STR: 3.5, RNG: 1.4, AGI: 1.8 },
       abilities: [
@@ -297,7 +297,7 @@ export const UNIT_PROFILES = {
     },
     {
       name: "Magma Shaper",
-      title: "Architect of igneous structures and impact",
+      title: "Support · Creates cover pillars & ally shields",
       portrait: "/units/magmaShaper.webp",
       stats: { HP: 7.5, DEF: 1, STR: 2.5, RNG: 3, AGI: 1.9 },
       abilities: [
@@ -320,7 +320,7 @@ export const UNIT_PROFILES = {
     },
     {
       name: "Scorch Priest",
-      title: "Pyromancer hierophant of the Cinder Choir",
+      title: "Ranged attacker · AoE burn & Defence shred",
       portrait: "/units/scorchPriest.webp",
       stats: { HP: 7, DEF: 1, STR: 2.5, RNG: 3.2, AGI: 2 },
       abilities: [
@@ -343,7 +343,7 @@ export const UNIT_PROFILES = {
     },
     {
       name: "Furnace Golem",
-      title: "Living forge of pressurized ash and slag",
+      title: "Heavy tank · Builds Heat for line beam",
       portrait: "/units/furnaceGolem.webp",
       stats: { HP: 10.5, DEF: 2.5, STR: 2, RNG: 1.5, AGI: 1.5 },
       abilities: [
@@ -366,7 +366,7 @@ export const UNIT_PROFILES = {
     },
     {
       name: "Obsidian Binder",
-      title: "Warden of molten chains and shared torment",
+      title: "Controller · Tethers enemies & echoes damage",
       portrait: "/units/obsidianBinder.webp",
       stats: { HP: 8.5, DEF: 2, STR: 2.5, RNG: 2.5, AGI: 1.5 },
       abilities: [
@@ -384,7 +384,7 @@ export const UNIT_PROFILES = {
     },
     {
       name: "Slag Mortar",
-      title: "Arcing siege artillery of molten stone",
+      title: "Long-range siege · Arcs over walls with splash",
       portrait: "/units/slagMortar.webp",
       stats: { HP: 7.5, DEF: 1.5, STR: 3, RNG: 3.5, AGI: 1.2 },
       abilities: [
@@ -402,7 +402,7 @@ export const UNIT_PROFILES = {
     },
     {
       name: "Ashblade",
-      title: "Swift phantom of the scorched vanguard",
+      title: "Fast melee · Finishes weak foes & steps back",
       portrait: "/units/ashblade.webp",
       stats: { HP: 7, DEF: 1, STR: 2.5, RNG: 1.5, AGI: 2.5 },
       abilities: [
@@ -420,7 +420,7 @@ export const UNIT_PROFILES = {
     },
     {
       name: "Ash Mimic",
-      title: "Deceiver weaving cinder doubles",
+      title: "Trickster · Spawns decoy clones that explode",
       portrait: "/units/ashMimic.webp",
       stats: { HP: 7, DEF: 1.5, STR: 2.5, RNG: 1.5, AGI: 2.4 },
       abilities: [
@@ -443,7 +443,7 @@ export const UNIT_PROFILES = {
     },
     {
       name: "Blood Wing",
-      title: "Night-ember stalker of the ash wastes",
+      title: "Mobile fighter · Piercing wave heal & lunge",
       portrait: "/units/bloodWing.webp",
       stats: { HP: 8.5, DEF: 1.5, STR: 2.5, RNG: 1.5, AGI: 2.6 },
       abilities: [
@@ -726,36 +726,43 @@ export const ASCENSION_ROLES = [
 export const QUICK_STEPS = [
   {
     number: '01',
-    title: 'Defeat the Leader',
-    description: 'Kill the enemy Leader (Frost Lord or Ash Tyrant) to win the game.',
+    title: 'Pick a Battle Format',
+    description: 'Quick (8×8, 6 units per side) is the fastest way to learn and plays without shrine overload traps. Classic (9×9, 8 units per side) adds the full shrine, trap, and territory game.',
+    icon: Map,
+    accent: 'text-ice-light border-ice-light/25 bg-ice-light/10'
+  },
+  {
+    number: '02',
+    title: 'Defeat the Enemy Leader',
+    description: 'Knock out the opposing Leader (Frost Lord or Ash Tyrant) to win the match. If both Leaders fall at the same time, it is a draw.',
     icon: Target,
     accent: 'text-ember-gold border-ember-gold/25 bg-ember-gold/10'
   },
   {
-    number: '02',
-    title: 'Take Turns',
-    description: 'Players take turns. Each turn, pick one unit to move, attack, or use a skill.',
+    number: '03',
+    title: 'One Unit Per Turn',
+    description: 'Players alternate turns. On your turn, select one unit and either move it, attack an enemy, or use its active ability.',
     icon: Users,
     accent: 'text-ice-light border-ice-light/25 bg-ice-light/10'
   },
   {
-    number: '03',
-    title: 'Move and Claim',
-    description: 'Move up to your unit’s Agility. Walking onto an empty tile claims it for your team.',
+    number: '04',
+    title: 'Move and Claim Tiles',
+    description: 'A unit can move up to its Agility in tiles. Stepping onto an empty tile claims it for your team.',
     icon: Footprints,
     accent: 'text-ice-light border-ice-light/25 bg-ice-light/10'
   },
   {
-    number: '04',
-    title: 'Attack and Damage',
-    description: 'Attack an enemy within range to deal damage based on your Strength against the target’s Defense, with modifiers for melee momentum (+15%), point-blank ranged (-15%), and glancing agility (-15%).',
+    number: '05',
+    title: 'Preview Before You Attack',
+    description: 'Select an attacker, then hover or tap an enemy in range to preview projected damage, shield absorption, and remaining HP before you commit.',
     icon: Swords,
     accent: 'text-magma-core border-magma-core/25 bg-magma-core/10'
   },
   {
-    number: '05',
-    title: 'Sacred Shrine & Ascension',
-    description: 'Slay enemies on the center Shrine to build sacrificial charges, overload the altar, and sacrifice for permanent Ascension upgrades.',
+    number: '06',
+    title: 'Center Shrine & Ascension (Classic)',
+    description: 'Defeating enemies on the center Shrine charges it until it overloads. You can then choose to Release a trapped unit safely, or Sacrifice it for a permanent team upgrade.',
     icon: Landmark,
     accent: 'text-ember-gold border-ember-gold/25 bg-ember-gold/10'
   }
@@ -770,55 +777,62 @@ export const RULEBOOK_TABS = [
 
 export const COMMON_RULES = [
   {
-    title: 'Turn Sequence',
-    description: 'Take turns one after another. On your turn, pick one unit to move, attack, or use an ability.',
+    title: 'Battle Formats (Quick vs. Classic)',
+    description: 'Quick uses an 8×8 board with 6 units per side and skips shrine overload traps for faster games. Classic uses a 9×9 board with 8 units per side, a 5-tile center shrine cross, and a 25-tile territory threshold for faction passives. Older 10×10 saves keep their original rules.',
+    icon: Map,
+    accent: 'text-ember-gold border-ember-gold/25 bg-ember-gold/10'
+  },
+  {
+    title: 'Turn Sequence & Cancelling',
+    description: 'You move one unit per turn: move, attack, or cast an ability. If you select a unit or start targeting an ability by mistake, press Escape or Cancel to step back without spending your turn.',
     icon: Users,
     accent: 'text-ice-light border-ice-light/25 bg-ice-light/10'
   },
   {
     title: 'Movement',
-    description: 'Agility is your move distance. Hamstrung units cannot move diagonally. Stuck units cannot move at all.',
+    description: 'A unit’s Agility sets how far it can move. Rooted and Stuck units cannot move. Walls and pillars block walking paths unless a unit’s ability says otherwise.',
     icon: Footprints,
     accent: 'text-ice-light border-ice-light/25 bg-ice-light/10'
   },
   {
     title: 'Territory',
-    description: 'Stepping on empty tiles claims them for your team, coloring the board and giving you map control.',
+    description: 'Walking onto empty tiles claims them for your team. Holding enough tiles unlocks your faction’s territory passive in Classic and legacy matches.',
     icon: Map,
     accent: 'text-ember-gold border-ember-gold/25 bg-ember-gold/10'
   },
   {
-    title: 'Combat',
-    description: 'Attack enemies within range to deal damage mitigated by Defense against your Strength, modified by melee momentum (+15%), point-blank penalty (-15%), and glancing agility (-15%). At 0 HP, the unit is removed.',
+    title: 'Combat & Damage',
+    description: 'Damage is based on your Strength versus the target’s Defense. Three simple modifiers can adjust a hit: melee momentum (+15%), ranged attacks fired at point-blank (-15%), and glancing hits against fast targets (-15%). Units defeated at 0 HP are removed.',
     icon: Swords,
     accent: 'text-magma-core border-magma-core/25 bg-magma-core/10'
   },
   {
     title: 'Melee vs. Ranged',
-    description: 'Melee units lunge into an adjacent enemy tile to strike. Ranged units attack from afar without moving onto the target tile, though they still require clear line of sight.',
+    description: 'Melee units move next to an enemy to hit it. Ranged units attack from a distance without stepping onto the target tile, and most need a clear line of sight past walls and pillars.',
     icon: Crosshair,
     accent: 'text-ice-light border-ice-light/25 bg-ice-light/10'
   },
   {
-    title: '3-Tier Formation Synergy',
-    description: 'Units within 2.5 tiles form tactical synergies (Ice Wisps excluded): Top 3 Apex units gain no grouping buffs; Middle 4 Vanguards gain +1 Strength, +1 Defense, and +0.1 Control near an Apex or 2 other Vanguards; Bottom 3 Light units gain +0.2 Control together, +1 Defense and +0.2 Control with another Light + Vanguard, or +1 Strength, +1 Defense, and +0.3 Control in Combined Arms (Apex + Vanguard + another Light).',
+    title: 'Formation Synergy (2.5 Tiles)',
+    description: 'Allies within 2.5 tiles support each other (Ice Wisps excluded). Top-tier Apex units gain no grouping bonus. Vanguards gain +1 STR, +1 DEF, and +0.1 Control near an Apex or 2 other Vanguards. Light units gain +0.2 Control paired with another Light, +1 DEF and +0.2 Control with a Light + Vanguard, or +1 STR, +1 DEF, and +0.3 Control when all three tiers stand together.',
     icon: Sparkles,
     accent: 'text-ember-gold border-ember-gold/25 bg-ember-gold/10'
   }
 ];
 
 export const TERRAIN_RULES = [
-  { name: 'Unstable Ground', color: 'text-red-400', description: 'Enemies take 1 damage when stepping here. Lasts 2 turns.' },
-  { name: 'Glacial Wall', color: 'text-slate-300', description: 'Ice wall that blocks movement and vision for 6 turns.' },
-  { name: 'Obsidian Pillar', color: 'text-orange-400', description: 'Solid rock that blocks attacks.' }
+  { name: 'Unstable Ground', color: 'text-red-400', description: 'Deals 1 damage to enemies that step onto it. Lasts 2 turns.' },
+  { name: 'Glacial Wall', color: 'text-slate-300', description: 'Ice barrier that blocks movement and line of sight for 6 turns (8 with Ice Weaver’s Veteran upgrade).' },
+  { name: 'Obsidian Pillar', color: 'text-orange-400', description: 'Rock cover that blocks movement and standard ranged attacks. Can be smashed by wall-breaking abilities.' }
 ];
 
 export const STATUS_RULES = [
-  { name: 'Rooted', color: 'text-yellow-400', description: 'Cannot move, but can perform ranged attacks and use non-moving abilities.' },
-  { name: 'Stuck', color: 'text-red-400', description: 'Trapped in place. Cannot move until this wears off.' },
-  { name: 'Steadfast', color: 'text-blue-300', description: 'Immune to being frozen, trapped, or pushed around.' },
-  { name: 'Frostbite', color: 'text-sky-300', description: 'Reduces Strength (-0.5) and Agility (-0.3) for 2 turns.' },
-  { name: 'Chilled', color: 'text-cyan-300', description: 'Reduces Agility via Freezing Gale or Biting Crosswind.' }
+  { name: 'Rooted', color: 'text-yellow-400', description: 'Cannot move. Can still attack from range and use non-moving abilities.' },
+  { name: 'Stuck', color: 'text-red-400', description: 'Held in place by a trap or effect. Cannot move until cleared.' },
+  { name: 'Dazed', color: 'text-yellow-200', description: 'Cannot move, attack, or use abilities until it wears off.' },
+  { name: 'Steadfast', color: 'text-blue-300', description: 'Immune to pushes, displacement, and being knocked around.' },
+  { name: 'Frostbite', color: 'text-sky-300', description: 'Lowers Strength (-0.5) and Agility (-0.3) for 2 turns.' },
+  { name: 'Chilled', color: 'text-cyan-300', description: 'Lowers Agility (from Freezing Gale or Biting Crosswind).' }
 ];
 
 export const BADGE_LEGEND = [
@@ -827,7 +841,7 @@ export const BADGE_LEGEND = [
   { name: 'Dazed', icon: 'zapOff', cls: 'bg-yellow-950/90 border-yellow-400/90 text-yellow-200', description: 'Unconscious for 1+ turns; cannot move, attack, or cast abilities.' },
   { name: 'Shield', icon: 'shield', label: '★', cls: 'bg-sky-950/95 border-sky-400/90 text-sky-200', description: 'Blocks damage; number is shield health.' },
   { name: 'Counter-Stance', icon: 'swords', cls: 'bg-cyan-950/95 border-cyan-300/90 text-cyan-200', description: 'Counters incoming attacks while active.' },
-  { name: 'Soul Linked', icon: 'tether', cls: 'bg-indigo-950/90 border-indigo-300/90 text-indigo-200', description: 'Shares incoming damage with linked ally.' },
+  { name: 'Soul Linked', icon: 'tether', cls: 'bg-indigo-950/90 border-indigo-300/90 text-indigo-200', description: 'Links an ally and an enemy; damage taken by the ally also hits the enemy.' },
   { name: 'Buffed', icon: 'up', cls: 'bg-emerald-950/90 border-emerald-400/90 text-emerald-200', description: 'Active stat boost or positive effect.' },
   { name: 'Weakened / Debuffed', icon: 'down', cls: 'bg-rose-950/90 border-rose-400/90 text-rose-200', description: 'Reduced stats or negative effect.' },
   { name: 'Veteran', icon: 'award', cls: 'bg-yellow-950/90 border-yellow-400/90 text-yellow-200', description: 'Upgraded unit with enhanced passive.' }

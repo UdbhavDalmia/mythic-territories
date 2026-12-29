@@ -197,7 +197,7 @@ export const TUTORIAL_LESSONS = Object.freeze([
         requiredPieceId: 'snow-archer',
         hints: [
           'Select your Frost Archer first.',
-          'Attack the Ashblade standing at row 3, column 4.'
+          'Attack the marked Ashblade directly ahead of Frost Archer.'
         ],
         verify: (nextState, prevState) => {
           const before = prevState.pieces.find((p) => p.id === 'ash-target');
@@ -399,11 +399,11 @@ export const TUTORIAL_LESSONS = Object.freeze([
         id: 'capture-on-shrine',
         kind: 'attack',
         prompt: 'Capture the enemy on the shrine.',
-        subtext: 'Capturing an enemy on a shrine grants a power boost. Quick grants the boost without overload.',
+        subtext: 'Capturing an enemy on a shrine grants a power boost. In Classic, overloading a shrine can trap a unit — Quick skips overload.',
         requiredPieceId: 'snow-yeti',
         hints: [
           'Select the Frost Yeti.',
-          'Attack the weakened Ashblade on the center shrine tile (row 5, col 5).'
+          'Attack the weakened Ashblade on the center shrine tile.'
         ],
         verify: (nextState, prevState) => {
           const before = prevState.pieces.find((p) => p.id === 'ash-shrine-foe');

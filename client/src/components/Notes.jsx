@@ -52,6 +52,14 @@ export default function Notes({ navigateTo }) {
   const archivedVersionRequested = initialTarget ? HISTORICAL_PATCHES.some((patch) => patch.version === initialTarget.version) : false;
   const initialVersion = initialTarget ? initialTarget.version : PATCHES[0]?.version;
   const [showArchive, setShowArchive] = useState(archivedVersionRequested);
+  const [isScrolled, setIsScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   const [expandedVersions, setExpandedVersions] = useState(() => new Set(initialVersion ? [initialVersion] : []));
   const [targetedVersion, setTargetedVersion] = useState(initialTarget ? initialTarget.version : null);
   const pageRef = useRef(null);
@@ -202,12 +210,12 @@ export default function Notes({ navigateTo }) {
 
       <div
         ref={pageRef}
-        className="relative z-10 min-h-screen flex flex-col justify-between text-pure-snow select-text overflow-x-hidden font-sans"
+        className="relative z-10 min-h-screen flex flex-col justify-between text-pure-snow select-text font-sans"
         style={{ opacity: 0 }}
       >
         {/* Top Header */}
-        <header className="w-full border-b border-outline/20 bg-void-black/72 backdrop-blur-md sticky top-0 z-40">
-          <div className="max-w-2xl lg:max-w-4xl xl:max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
+        <header className={`w-full h-[52px] flex items-center border-b backdrop-blur-md fixed top-0 inset-x-0 z-40 transition-colors duration-300 ${isScrolled ? 'bg-void-black/48 border-outline/15' : 'bg-void-black/90 border-outline/20'}`}>
+          <div className="w-full max-w-2xl lg:max-w-4xl xl:max-w-5xl mx-auto px-6 flex items-center justify-between">
             <a
               href="/"
               onClick={(e) => { e.preventDefault(); handleNavigate('LOBBY'); }}
@@ -221,26 +229,26 @@ export default function Notes({ navigateTo }) {
         </header>
 
       {/* Main Content Area */}
-      <main className="relative z-10 flex-1 max-w-2xl lg:max-w-4xl xl:max-w-5xl w-full mx-auto px-6 py-12 flex flex-col justify-center">
+      <main className="relative z-10 flex-1 max-w-2xl lg:max-w-4xl xl:max-w-5xl w-full mx-auto px-6 sm:px-8 pt-[100px] pb-16 flex flex-col">
         {/* Cinematic Page Heading */}
-        <div className="mb-10 relative">
-          <div className="flex items-center gap-2 mb-2">
+        <div className="mb-14 relative">
+          <div className="flex items-center gap-2 mb-3">
             <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
             <span className="text-[10px] uppercase font-bold tracking-[0.25em] text-amber-400">Chronicles of the Realm</span>
           </div>
           <h1 className="font-almendra text-3xl sm:text-4xl lg:text-5xl font-bold text-white tracking-wide">
-            Patch Notes & Updates
+            Patch Notes &amp; Updates
           </h1>
         </div>
 
         {/* Released Updates List: Minimal Line-Separated Entries */}
         <section aria-label="Released updates">
-          <div className="divide-y divide-slate-800">
-            {UPCOMING_PATCHES.length > 0 && (
-              <section className="mb-8 pb-4 border-b border-outline/20">
-                <div className="mb-2 font-label-caps text-[10px] tracking-[0.26em] uppercase text-sky-300/85">
-                  Upcoming
-                </div>
+          {UPCOMING_PATCHES.length > 0 && (
+            <section className="mb-14 pb-8 border-b border-outline/25">
+              <div className="mb-4 font-label-caps text-[10px] tracking-[0.28em] uppercase text-sky-300/90">
+                Upcoming
+              </div>
+              <div className="divide-y divide-slate-800/80">
                 {UPCOMING_PATCHES.map((patch) => (
                   <ReleaseCard
                     key={patch.version}
@@ -252,8 +260,13 @@ export default function Notes({ navigateTo }) {
                     onViewRules={() => handleNavigate('GUIDE')}
                   />
                 ))}
-              </section>
-            )}
+              </div>
+            </section>
+          )}
+          <div className="mb-4 font-label-caps text-[10px] tracking-[0.28em] uppercase text-on-surface-variant/80">
+            Releases
+          </div>
+          <div className="divide-y divide-slate-800/90">
             {PATCHES.map((patch, index) => (
               <ReleaseCard
                 key={patch.version}
@@ -269,7 +282,7 @@ export default function Notes({ navigateTo }) {
         </section>
 
         {/* Historical Archive */}
-        <section className="mt-10 pt-8 border-t border-slate-800" aria-label="Historical release archive">
+        <section className="mt-14 pt-10 border-t border-slate-800/90" aria-label="Historical release archive">
           <div className="flex items-center justify-between">
             <span className="text-sm text-slate-300">Earlier releases</span>
             <button
