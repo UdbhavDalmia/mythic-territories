@@ -442,7 +442,7 @@ export function ReleaseCard({ patch, expanded, onToggle, onViewRules, featured =
       if (!el) return;
       const rect = el.getBoundingClientRect();
       const h = headerRef.current ? headerRef.current.offsetHeight : 96;
-      const shouldPin = rect.top < 52 && rect.bottom > 52 + h + 24;
+      const shouldPin = rect.top < 52 && rect.bottom > 52 + h + 40;
       const edge = rect.top >= 52 ? 'top' : 'bottom';
       setPinState((prev) =>
         prev.pinned === shouldPin && prev.height === h && prev.edge === edge

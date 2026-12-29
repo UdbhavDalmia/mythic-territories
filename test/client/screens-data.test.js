@@ -124,7 +124,7 @@ describe('Static Screens & Documentation Integrity', () => {
       assert.ok(content.includes('transition-all duration-300 ease-out'));
       assert.ok(content.includes("motionMode === 'reduced'"));
       assert.ok(content.includes("'left-[calc(50%)] bg-slate-200'"));
-      assert.ok(content.includes("'left-1 bg-amber-400'"));
+      assert.ok(content.includes("'left-1 bg-ember-gold'"));
     });
 
     test('motionPreference.js functions operate safely in all environments', async () => {

@@ -54,12 +54,28 @@ export default function Guide({ navigateTo }) {
   const [ascFaction, setAscFaction] = useState('snow');
   const [searchQuery, setSearchQuery] = useState('');
   const [isScrolled, setIsScrolled] = useState(false);
+  const headerRef = useRef(null);
+  const [headerHeight, setHeaderHeight] = useState(146);
 
   useEffect(() => {
     const onScroll = () => setIsScrolled(window.scrollY > 24);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return undefined;
+    const measure = () => setHeaderHeight(Math.ceil(el.getBoundingClientRect().height));
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure, { passive: true });
+      return () => window.removeEventListener('resize', measure);
+    }
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, []);
   const [pendingSearchTarget, setPendingSearchTarget] = useState(null);
   const pageRef = useRef(null);
@@ -190,7 +206,7 @@ export default function Guide({ navigateTo }) {
 
       <div ref={pageRef} className="relative z-10 min-h-screen flex flex-col text-pure-snow select-text font-sans" style={{ opacity: 0 }}>
         {/* Pinned Navigation, Search & Tabs */}
-        <header className={`fixed top-0 inset-x-0 w-full z-50 border-b transition-colors duration-300 backdrop-blur-md ${isScrolled ? 'bg-void-black/48 border-outline/15' : 'bg-void-black/90 border-outline/20'}`}>
+        <header ref={headerRef} className={`fixed top-0 inset-x-0 w-full z-50 border-b transition-colors duration-300 backdrop-blur-md ${isScrolled ? 'bg-void-black/48 border-outline/15' : 'bg-void-black/90 border-outline/20'}`}>
           <div className="flex justify-between items-center w-full px-4 md:px-12 py-2.5 max-w-6xl mx-auto">
             <a
               href="/"
@@ -303,7 +319,10 @@ export default function Guide({ navigateTo }) {
         </header>
 
         {/* Main Content */}
-        <main className="relative z-10 grow pt-[162px] pb-20 px-4 md:px-8 max-w-5xl mx-auto w-full">
+        <main
+          style={{ paddingTop: `${headerHeight + 16}px` }}
+          className="relative z-10 grow pb-20 px-4 md:px-8 max-w-5xl mx-auto w-full"
+        >
 
           {/* ═══════════════════════════ QUICK READ TAB ═══════════════════════════ */}
           {activeTab === 'QUICK' && (

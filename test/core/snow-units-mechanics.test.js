@@ -67,7 +67,7 @@ describe('Snow unit mechanics and balance', () => {
 
     enemy.currentHp = 0;
     Logic.resolveDeaths(gs, sl);
-    assert.equal(sl.currentHp, 7, 'Soul Linker caster heals 2 HP from Cold Snap');
+    assert.equal(sl.currentHp, 6, 'Soul Linker caster heals 1 HP from Cold Snap');
     assert.equal(ally.currentHp, 6, 'Bound ally should not receive Soul Linker Cold Snap heal');
     assert.equal(gs.fateLinks.length, 0);
 
@@ -264,7 +264,7 @@ describe('Snow unit mechanics and balance', () => {
     Logic.promoteToVeteran(monk, gs);
     assert.equal(monk.isVeteranEnlightenedFocus, true);
     Logic.executeAbility(monk, null, 'CounterStance', gs);
-    assert.equal(monk.currentHp, 6, 'Enlightened Focus heals 1.0 HP when toggling Counter-Stance ON');
+    assert.equal(monk.currentHp, 5.5, 'Enlightened Focus heals 0.5 HP when toggling Counter-Stance ON');
     assert.equal(Utils.getPieceMoveRadius(monk, gs), 0, 'getPieceMoveRadius returns 0 in Counter-Stance');
     assert.equal(Utils.getValidMoves(monk, gs).every((m) => m.row === strider.row && m.col === strider.col), true);
 

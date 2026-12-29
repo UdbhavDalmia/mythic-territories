@@ -12,6 +12,15 @@ on:
           - hard-vs-hard
           - hard-vs-normal
           - normal-vs-greedy1ply
+      format:
+        description: Board format (quick=8x8, classic9=9x9, original=10x10)
+        required: true
+        default: 'quick'
+        type: choice
+        options:
+          - quick
+          - classic9
+          - original
       games:
         description: Total games (use even counts for both opening orders in self-play)
         required: true
@@ -21,6 +30,11 @@ on:
         description: Ply cap before declaring a draw (default 500)
         required: true
         default: '500'
+        type: number
+      seedStart:
+        description: Starting seed (use disjoint ranges for parallel runs, e.g. 42000, 42050)
+        required: true
+        default: '42000'
         type: number
 
 permissions:
@@ -39,32 +53,34 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: strength-state.json
-          key: strength-${{ github.sha }}-${{ inputs.pair }}-p${{ inputs.maxPlies }}-${{ github.run_id }}
-          restore-keys: strength-${{ github.sha }}-${{ inputs.pair }}-p${{ inputs.maxPlies }}-
+          key: strength-${{ github.sha }}-${{ inputs.pair }}-${{ inputs.format }}-p${{ inputs.maxPlies }}-s${{ inputs.seedStart }}-${{ github.run_id }}
+          restore-keys: strength-${{ github.sha }}-${{ inputs.pair }}-${{ inputs.format }}-p${{ inputs.maxPlies }}-s${{ inputs.seedStart }}-
       - name: Restore prior state
         uses: actions/download-artifact@v4
         continue-on-error: true
         with:
-          name: strength-state-${{ github.sha }}-${{ inputs.pair }}-p${{ inputs.maxPlies }}
+          name: strength-state-${{ github.sha }}-${{ inputs.pair }}-${{ inputs.format }}-p${{ inputs.maxPlies }}-s${{ inputs.seedStart }}
           path: strength-artifact
       - name: Run strength matchup
         continue-on-error: false
         env:
           INPUT_PAIR: ${{ inputs.pair }}
+          INPUT_FORMAT: ${{ inputs.format }}
           INPUT_GAMES: ${{ inputs.games }}
           INPUT_MAX_PLIES: ${{ inputs.maxPlies }}
+          INPUT_SEED_START: ${{ inputs.seedStart }}
         run: |
           set -euo pipefail
           STATE=strength-state.json
           if [ -f strength-artifact/strength-state.json ]; then cp strength-artifact/strength-state.json "$STATE"; fi
           OUT=$(mktemp)
-          trap 'if [ -s "$OUT" ]; then { echo "### AI strength run: ${INPUT_PAIR} (${INPUT_GAMES} games, maxPlies=${INPUT_MAX_PLIES})"; echo; cat "$OUT"; } >> "$GITHUB_STEP_SUMMARY"; fi; rm -f "$OUT"' EXIT
-          node sim/strength_run.mjs --pair="$INPUT_PAIR" --games="$INPUT_GAMES" --maxPlies="$INPUT_MAX_PLIES" --workers="$(nproc)" --state="$STATE" | tee "$OUT"
+          trap 'if [ -s "$OUT" ]; then { echo "### AI strength run: ${INPUT_PAIR} (${INPUT_FORMAT}, ${INPUT_GAMES} games, maxPlies=${INPUT_MAX_PLIES}, seedStart=${INPUT_SEED_START})"; echo; cat "$OUT"; } >> "$GITHUB_STEP_SUMMARY"; fi; rm -f "$OUT"' EXIT
+          node sim/strength_run.mjs --pair="$INPUT_PAIR" --format="$INPUT_FORMAT" --games="$INPUT_GAMES" --maxPlies="$INPUT_MAX_PLIES" --seedStart="$INPUT_SEED_START" --workers="$(nproc)" --state="$STATE" | tee "$OUT"
       - name: Upload resumable state
         if: always() && hashFiles('strength-state.json') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: strength-state-${{ github.sha }}-${{ inputs.pair }}-p${{ inputs.maxPlies }}
+          name: strength-state-${{ github.sha }}-${{ inputs.pair }}-${{ inputs.format }}-p${{ inputs.maxPlies }}-s${{ inputs.seedStart }}
           path: strength-state.json
           retention-days: 90
       - name: Cache state for the next run
@@ -72,4 +88,4 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: strength-state.json
-          key: strength-${{ github.sha }}-${{ inputs.pair }}-p${{ inputs.maxPlies }}-${{ github.run_id }}
+          key: strength-${{ github.sha }}-${{ inputs.pair }}-${{ inputs.format }}-p${{ inputs.maxPlies }}-s${{ inputs.seedStart }}-${{ github.run_id }}

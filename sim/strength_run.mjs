@@ -29,6 +29,8 @@ export const PAIRS = {
 };
 export const BUDGET = { normal: 1500, hard: 3000, module: 1000 };
 export const DEFAULT_MAX_PLIES = 200;
+export const DEFAULT_SEED_START = 42000;
+export const SUPPORTED_FORMATS = new Set(['quick', 'classic9', 'original']);
 const THRESHOLDS = [75, 50, 25];
 const MIN_DECISIVE_GAMES = 30;
 const MAX_DRAW_RATE = 0.30;
@@ -174,7 +176,7 @@ export function evaluateStrengthGate({ pairName, wins, draws, losses }) {
   return { total, decisive, drawRate, score, scoreCI, sufficient, gateLabel, target, status };
 }
 
-export function summarizeRows(selected, { pairName, requestedGames, maxPlies }) {
+export function summarizeRows(selected, { pairName, requestedGames, maxPlies, format = 'original' }) {
   const wins = selected.filter((r) => r.result === 'A').length;
   const losses = selected.filter((r) => r.result === 'B').length;
   const draws = selected.filter((r) => r.result === 'draw').length;
@@ -191,7 +193,7 @@ export function summarizeRows(selected, { pairName, requestedGames, maxPlies }) 
   lines.push('| Metric | Value |');
   lines.push('|---|---|');
   if (Object.hasOwn(mirrors, pairName)) {
-    lines.push(`| ${pairName} (maxPlies=${maxPlies}) opener wins / draws / losses | ${wins} / ${draws} / ${losses} |`);
+    lines.push(`| ${pairName} (format=${format}, maxPlies=${maxPlies}) opener wins / draws / losses | ${wins} / ${draws} / ${losses} |`);
   } else {
     lines.push(`| ${pairName} (maxPlies=${maxPlies}) W / D / L (Elo) | ${wins} / ${draws} / ${losses} (${eloDiff(wins, losses, draws) >= 0 ? '+' : ''}${eloDiff(wins, losses, draws)}) |`);
     lines.push(`| Bot A score (W + 0.5*D)/N (Wilson 95%) | ${(gate.score * 100).toFixed(1)}% [${(gate.scoreCI[0] * 100).toFixed(1)}%, ${(gate.scoreCI[1] * 100).toFixed(1)}%] |`);
@@ -330,8 +332,9 @@ export async function play(job) {
   const [a, b] = job.spec;
   const maxPlies = Number.isInteger(job.maxPlies) && job.maxPlies >= 1 ? job.maxPlies : DEFAULT_MAX_PLIES;
   const modules = await Promise.all([a, b].map(async (s) => s.kind === 'module' ? import(pathToFileURL(path.join(HERE, s.file)).href) : null));
+  const format = SUPPORTED_FORMATS.has(job.format) ? job.format : 'original';
   const gs = { testMode: false, quiet: true };
-  Logic.initGame(gs);
+  Logic.initGame(gs, format === 'original' ? undefined : format);
   // In self-play bot A opens both games of each seed, switching factions.
   if (Object.hasOwn(mirrors, job.pair) && !job.snowIsA) gs.currentTurn = 'ash';
   const firstFaction = gs.currentTurn;
@@ -544,6 +547,7 @@ export async function play(job) {
     const finalSnap = computeTeamHp(gs);
     return {
       pair: job.pair,
+      format,
       seed: job.seed,
       snowIsA: job.snowIsA,
       firstFaction,
@@ -570,10 +574,11 @@ export async function play(job) {
   }
 }
 
-export function strengthJobs(pairName, games, maxPlies, recordPolicy = false) {
+export function strengthJobs(pairName, games, maxPlies, recordPolicy = false, seedStart = DEFAULT_SEED_START, format = 'original') {
   return Array.from({ length: games }, (_, i) => ({
     pair: pairName,
-    seed: 42000 + (Object.hasOwn(mirrors, pairName) ? Math.floor(i / 2) : i),
+    format,
+    seed: seedStart + (Object.hasOwn(mirrors, pairName) ? Math.floor(i / 2) : i),
     snowIsA: i % 2 === 0,
     maxPlies,
     recordPolicy,
@@ -589,26 +594,31 @@ if (!isMainThread) {
 } else if (isDirectRun) {
   const { values: cli } = parseCliArgs({
     pair: { type: 'string' },
+    format: { type: 'string' },
     games: { type: 'string' },
     workers: { type: 'string' },
     state: { type: 'string' },
     maxPlies: { type: 'string' },
+    seedStart: { type: 'string' },
     recordPolicy: { type: 'string' }
   });
   const pairName = cli.pair;
+  const format = cli.format || 'original';
   const games = intArg(cli.games, NaN, { min: 1, name: 'games' });
   const workers = intArg(cli.workers, 1, { min: 1, name: 'workers' });
   const maxPlies = intArg(cli.maxPlies, DEFAULT_MAX_PLIES, { min: 1, name: 'maxPlies' });
+  const seedStart = intArg(cli.seedStart, DEFAULT_SEED_START, { min: 0, name: 'seedStart' });
   const statePath = path.resolve(cli.state || 'strength-state.json');
   const policyPath = cli.recordPolicy ? path.resolve(cli.recordPolicy) : null;
-  if (!PAIRS[pairName] || !Number.isInteger(games) || games < 1) {
-    throw new Error('Use --pair=<supported pair> --games=N [--maxPlies=200] [--workers=K] --state=path.json [--recordPolicy=path.jsonl]');
+  if (!PAIRS[pairName] || !SUPPORTED_FORMATS.has(format) || !Number.isInteger(games) || games < 1) {
+    throw new Error('Use --pair=<supported pair> --games=N [--format=quick|classic9|original] [--seedStart=42000] [--maxPlies=200] [--workers=K] --state=path.json [--recordPolicy=path.jsonl]');
   }
   const rows = fs.existsSync(statePath) ? JSON.parse(fs.readFileSync(statePath, 'utf8')) : [];
   if (!Array.isArray(rows)) throw new Error('State file must contain a JSON array');
   const rowMaxPlies = (r) => r.maxPlies ?? DEFAULT_MAX_PLIES;
-  const existing = new Set(rows.filter((r) => r.pair === pairName && rowMaxPlies(r) === maxPlies).map((r) => `${r.seed}:${r.snowIsA}`));
-  const jobs = strengthJobs(pairName, games, maxPlies, Boolean(policyPath));
+  const rowFormat = (r) => r.format ?? 'original';
+  const existing = new Set(rows.filter((r) => r.pair === pairName && rowFormat(r) === format && rowMaxPlies(r) === maxPlies).map((r) => `${r.seed}:${r.snowIsA}`));
+  const jobs = strengthJobs(pairName, games, maxPlies, Boolean(policyPath), seedStart, format);
   const requested = new Set(jobs.map(j => `${j.seed}:${j.snowIsA}`));
   const pending = jobs.filter(j => !existing.has(`${j.seed}:${j.snowIsA}`));
   fs.mkdirSync(path.dirname(statePath), { recursive: true });
@@ -653,7 +663,7 @@ if (!isMainThread) {
     launch();
   });
   const selected = rows
-    .filter((r) => r.pair === pairName && rowMaxPlies(r) === maxPlies && requested.has(`${r.seed}:${r.snowIsA}`))
+    .filter((r) => r.pair === pairName && rowFormat(r) === format && rowMaxPlies(r) === maxPlies && requested.has(`${r.seed}:${r.snowIsA}`))
     .sort((x, y) => x.seed - y.seed);
-  console.log(summarizeRows(selected, { pairName, requestedGames: games, maxPlies }));
+  console.log(summarizeRows(selected, { pairName, requestedGames: games, maxPlies, format }));
 }
