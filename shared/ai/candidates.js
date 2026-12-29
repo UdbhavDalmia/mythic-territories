@@ -1,3 +1,4 @@
+import { shrineTiles } from '../modes/battleConfig.js';
 /**
  * shared/ai/candidates.js
  *
@@ -204,7 +205,7 @@ function buildScoringContext(gs, side, contextPriors) {
     const raw = computeCombatDamage(atk, def, gs);
     const { remainingDmg } = applyShieldAbsorption(def, raw, gs, { mutate: false });
     const dHp = hpMap.get(defId);
-    const entry = { dmg: remainingDmg, isFatal: remainingDmg >= dHp && !saveReady(def) };
+    const entry = { dmg: remainingDmg, isFatal: remainingDmg >= dHp && !saveReady(def, gs) };
     dmgTable.set(k, entry);
     return entry;
   };
@@ -377,7 +378,7 @@ function scoreAbility(gs, side, action, ctx) {
       dmgFrac += ehpLoss;
       hitList.push(`${e.id}:${Math.round(actualDmg * 10) / 10}`);
       if (isLeader(e)) leaderHit = true;
-      if (actualDmg >= before && !saveReady(e)) {
+      if (actualDmg >= before && !saveReady(e, gs)) {
         if (!killedIds) killedIds = new Set();
         killedIds.add(e.id);
         if (isLeader(e)) leaderKilled = true;
@@ -851,8 +852,8 @@ function scoreMove(gs, side, action, ctx) {
   // the unit is not already on a shrine tile (stops (4,4)<->(4,5) ping-pong),
   // and scale down during endgame mop-up.
   const isOnShrine = (tr, tc) => {
-    if (tr < 3.5 || tr > 5.5 || tc < 3.5 || tc > 5.5) return false;
-    const sa = C.SHAPES.shrineArea;
+    if (tr < 2.5 || tr > 5.5 || tc < 2.5 || tc > 5.5) return false;
+    const sa = shrineTiles(gs, C.SHAPES.shrineArea);
     for (let si = 0; si < sa.length; si++) {
       const dr = sa[si][0] - tr;
       const dc = sa[si][1] - tc;
@@ -901,13 +902,17 @@ function scoreMove(gs, side, action, ctx) {
     score += W.attackNext * (0.5 + 0.5 * Math.max(0, 1 - Math.min(bestDist, 4) / 4));
   }
   // Reward non-Leader units for closing distance to the enemy Leader (breaks endgame chasing stalls).
-  const finish = ctx.enemyLeader && enemies.length <= 3 && !saveReady(ctx.enemyLeader) &&
+  const finish = ctx.enemyLeader && enemies.length <= 3 && !saveReady(ctx.enemyLeader, gs) &&
     !ctx.invuln.has(ctx.enemyLeader.id) && ctx.allies.length >= enemies.length;
-  if (ctx.enemyLeader && (!isLeaderPiece || (finish && (!reach || saveReady(p))))) {
+  // In a smaller-board duel, both leaders otherwise avoid entering attack range.
+  // Keep lethal threats and damage scoring intact, but prefer closing the gap.
+  const duel = (gs.battleFormat === 'quick' || gs.battleFormat === 'classic9') && isLeaderPiece && ctx.allies.length === 1 && enemies.length === 1;
+  if (ctx.enemyLeader && (duel || !isLeaderPiece || (finish && (!reach || saveReady(p, gs))))) {
     const dBefore = dist(p.row, p.col, ctx.enemyLeader.row, ctx.enemyLeader.col);
     const dAfter = dist(r, c, ctx.enemyLeader.row, ctx.enemyLeader.col);
     const gain = dBefore - dAfter;
-    if (gain > 0) {
+    if (duel) score += gain * 0.4;
+    else if (gain > 0) {
       score += Math.min(gain, 4) * (finish ? 0.18 : 0.06) * ctx.chaseScale;
     }
   }

@@ -1,3 +1,4 @@
+import { boardFor } from '../modes/battleConfig.js';
 /**
  * shared/ai/policyPrior.js
  *
@@ -151,8 +152,8 @@ export function extractActionFeatures(gs, side, action, basePrior = 0, ctx = nul
   const pieceId = data?.pieceId ?? action?.pieceId;
   const caster = pieceId !== undefined && pieceId !== null ? c.byId.get(pieceId) || null : null;
 
-  let destR = caster ? caster.row : 4.5;
-  let destC = caster ? caster.col : 4.5;
+  let destR = caster ? caster.row : boardFor(gs).center;
+  let destC = caster ? caster.col : boardFor(gs).center;
   if (isMove && data && typeof data.r === 'number' && typeof data.c === 'number') {
     destR = data.r;
     destC = data.c;

@@ -53,3 +53,18 @@ when testing different engine versions.
   the final and baseline blocks. A decline may reflect GC, CPU scheduling,
   power management or temperature. This test cannot measure battery drain,
   phone temperature or in-game FPS. Confirm thermal effects on target devices.
+
+### Board comparisons
+
+Run these separately with the same settings. The default `classic` here
+identifies the existing 10×10 game. Use `classic9` for the 9×9 prototype
+and `quick` for the 8×8 preview.
+
+```sh
+npm run bench:resources -- --format=classic --timeMs=250 --cooldownMs=500
+npm run bench:resources -- --format=classic9 --timeMs=250 --cooldownMs=500
+```
+
+Each format generates its own legal starting position and five-position
+sequence. Differences include the board, roster, position complexity and
+search decisions. The sampled peaks are specific to this workload.

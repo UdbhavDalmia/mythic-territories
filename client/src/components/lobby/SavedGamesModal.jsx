@@ -1,3 +1,4 @@
+import { formatLabel } from '../../services/localSaves.js';
 // SECTION: IMPORTS
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Bot, Play, Trash2, Users } from 'lucide-react';
@@ -181,7 +182,7 @@ function SavedGamesModal({
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
                         <span className="font-label-caps text-xs sm:text-sm text-pure-snow font-bold tracking-[0.2em] uppercase">
-                          {title}
+                          {formatLabel(save.battleFormat)} · {title}
                         </span>
                         <span className="font-mono text-[10px] text-on-surface-variant/75">
                           {formatRelativeTime(save.updatedAt)}
@@ -224,7 +225,7 @@ function SavedGamesModal({
                       onClick={() => handleDeleteRow(save.id)}
                       disabled={isDeleting}
                       className="inline-flex items-center justify-center rounded-full p-2 text-on-surface-variant/80 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer disabled:pointer-events-none"
-                      aria-label={`Delete saved ${title} battle`}
+                      aria-label={`Delete saved ${formatLabel(save.battleFormat)} · {title} battle`}
                       title="Delete save"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />

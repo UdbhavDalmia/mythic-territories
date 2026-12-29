@@ -139,6 +139,10 @@ describe('Client services: territory and fallen-unit derivation', () => {
     assert.equal(first, second);
     assert.equal(first.fallenSnow.length, territory.INITIAL_SNOW_KEYS.length - 1);
     assert.equal(first.fallenAsh.length, territory.INITIAL_ASH_KEYS.length - 1);
+    const quick = territory.getFallenUnits(pieces, 'quick');
+    assert.equal(quick.fallenSnow.length, 5);
+    assert.equal(quick.fallenAsh.length, 5);
+    assert.deepEqual(territory.getFallenUnits(pieces), first);
   });
 });
 

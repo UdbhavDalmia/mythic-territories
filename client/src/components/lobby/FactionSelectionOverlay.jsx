@@ -1,3 +1,4 @@
+import { formatLabel } from '../../services/localSaves.js';
 // SECTION: IMPORTS
 import React from 'react';
 import FactionBanner from '../FactionBanner.jsx';
@@ -18,6 +19,7 @@ function FactionSelectionOverlay({
   showFactionSelection,
   factionOverlayRef,
   currentRoomId,
+  battleFormat,
   copiedLink,
   handleCopyInviteLink,
   disbandCountdown,
@@ -86,7 +88,7 @@ function FactionSelectionOverlay({
         <div className="text-center">
           <div className="flex items-center justify-center gap-2 font-label-caps text-[10px] tracking-[0.34em] text-ember-gold/80 uppercase">
             <Swords className="h-3 w-3" aria-hidden="true" />
-            <span>Clash of Realms</span>
+            <span>{currentRoomId ? formatLabel(battleFormat) : 'Clash of Realms'}</span>
             <Swords className="h-3 w-3" aria-hidden="true" />
           </div>
           <h2 id="faction-select-title" className="almendra-font mt-1 text-3xl sm:text-5xl text-pure-snow tracking-[0.14em] uppercase font-bold">

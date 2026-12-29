@@ -1,3 +1,4 @@
+import { formatLabel } from '../../services/localSaves.js';
 // SECTION: IMPORTS
 import React, { useEffect, useRef, useState } from 'react';
 import { Bot, Swords, Users } from "lucide-react";
@@ -125,7 +126,7 @@ function RecoverableSessionBanner({
                 </span>
               </div>
               <p className="text-[11px] text-on-surface-variant/90 mt-0.5">
-                Turn {latestLocal.turnCount || 1} · Frost {latestLocal.snowAlive ?? '–'} vs Ash {latestLocal.ashAlive ?? '–'} ·{' '}
+                {formatLabel(latestLocal.battleFormat)} · Turn {latestLocal.turnCount || 1} · Frost {latestLocal.snowAlive ?? '–'} vs Ash {latestLocal.ashAlive ?? '–'} ·{' '}
                 <strong className={latestLocal.currentTurn === 'ash' ? 'text-magma-core' : 'text-ice-light'}>
                   {latestLocal.currentTurn === 'ash' ? 'Ash' : 'Frost'}
                 </strong>{' '}

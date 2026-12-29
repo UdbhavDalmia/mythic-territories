@@ -9,11 +9,31 @@ import { CalendarDays } from "lucide-react";
 import { ChevronDown } from "lucide-react";
 import { BookOpen } from "lucide-react";
 
+export const UPCOMING_PATCHES = [
+  {
+    version: "2.1",
+    title: "Path of the Tactician",
+    date: "Upcoming",
+    tags: ["Upcoming", "Major Update"],
+    colorTheme: "gold",
+    summary: "Coming next: faster Quick (8×8) and Classic (9×9) battle formats, an interactive Learn to Play tutorial, clearer next-step prompts, live attack previews, and mobile layout fixes.",
+    highlights: [
+      { text: "Quick Battle (8×8) & Classic (9×9): Choose a faster 6-unit Quick skirmish or the updated 9×9 Classic format with a centered shrine. Existing 10×10 saves and rooms keep their original rules.", type: "Added" },
+      { text: "Interactive Tutorial (Learn to Play): Accessible directly from the Home screen, Mode Select, and Rulebook. Practice locally with 7 core Quick lessons plus optional Play as Ash and Classic 9×9 lessons — no timers, accounts, or battle saves affected.", type: "Added" },
+      { text: "Animated Lesson Flow & In-Place Feedback: Lessons keep the board visible on completion so you see the exact result, stage scripted opponent replies on a readable beat, and highlight tapped unit stats and attack previews.", type: "Added" },
+      { text: "Clearer Next-Input Guidance: A single live prompt on desktop and in the mobile Command Deck header explains what to do next, with Escape/Cancel targeting unwind, explicit Stay Here follow-up, and concise ability effects and cooldown reasons.", type: "Reworked" },
+      { text: "Live Attack Previews: Hover an enemy with a friendly unit selected to preview projected damage, remaining HP, shield absorption, and conditional passive warnings without mutating the turn.", type: "Added" },
+      { text: "Turn Summary & Optional Control Help: After each action, the command area summarizes the result and whose turn follows. Local matches offer a quiet, dismissible Show Controls link after 12 seconds of inactivity with a persistent opt-out.", type: "Added" },
+      { text: "Mobile Scrolling & Layout Fixes: Removed viewport clipping on Home, Settings, and Tutorial screens so smaller phones scroll cleanly and the tutorial board fits centered inside every viewport.", type: "Reworked" }
+    ]
+  }
+];
+
 export const PATCHES = [
   {
     version: "2.0",
     title: "Dawn of the Ascendants",
-    date: "29/12/2026",
+    date: "26/12/2026",
     tags: ["Latest", "Major Release"],
     colorTheme: "ice",
     summary: "Mythic Territories v2.0 is live! Challenge a new AI opponent, command reworked Frost and Ash armies, and pick up unfinished battles right where you left off.",
@@ -220,7 +240,7 @@ export function ChangeRow({ text, type }) {
   );
 }
 
-export function ReleaseCard({ patch, expanded, onToggle, onViewRules, featured = false, archived = false, targeted = false }) {
+export function ReleaseCard({ patch, expanded, onToggle, onViewRules, featured = false, upcoming = false, archived = false, targeted = false }) {
   const changes = patch.highlights?.map((item) => ({ text: item.text, type: item.type })) || patch.bullets?.map((item) => ({ text: item.prefix, type: item.type })) || [];
   const summary = patch.summary || (changes.length ? splitChange(changes[0].text).description : '');
 
@@ -240,6 +260,11 @@ export function ReleaseCard({ patch, expanded, onToggle, onViewRules, featured =
             <span className="font-mono text-xs font-bold text-amber-400 tracking-wider">
               v{patch.version}
             </span>
+            {upcoming && (
+              <span className="text-[9px] uppercase font-bold tracking-[0.18em] px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/35">
+                Upcoming
+              </span>
+            )}
             {featured && (
               <span className="text-[9px] uppercase font-bold tracking-[0.18em] px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30">
                 Latest Release

@@ -1,6 +1,8 @@
+import { isQuick } from '../modes/battleConfig.js';
 import { getPieceMoveRadius, getPieceAttackRadius } from '../utils.js';
 
-export function saveReady(p) {
+export function saveReady(p, gs) {
+  if (isQuick(gs)) return false;
   if (p.key === 'snowFrostLord') return !p.hasHelpFromAboveActive && !(p.helpFromAboveCooldown > 0);
   if (p.key === 'ashAshTyrant') return !p.hasDeathMeteorInvincibility && !(p.deathMeteorCooldown > 0);
   return false;

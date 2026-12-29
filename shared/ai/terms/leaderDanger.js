@@ -22,12 +22,13 @@ const DIRS = [
 function hasEscapeTile(leader, enemies, ctx) {
   const lr = leader.row;
   const lc = leader.col;
-  const maxR = (ctx.rows ?? 10) - 1;
-  const maxC = (ctx.cols ?? 10) - 1;
+  const min = ctx.origin ?? 0;
+  const maxR = min + (ctx.rows ?? 10) - 1;
+  const maxC = min + (ctx.cols ?? 10) - 1;
   for (let d = 0; d < DIRS.length; d++) {
     const r = Math.round(lr + DIRS[d][0]);
     const c = Math.round(lc + DIRS[d][1]);
-    if (r < 0 || r > maxR || c < 0 || c > maxC) continue;
+    if (r < min || r > maxR || c < min || c > maxC) continue;
     if (typeof ctx.isTileOpen === 'function' && !ctx.isTileOpen(r, c)) continue;
     let safe = true;
     for (let k = 0; k < enemies.length; k++) {

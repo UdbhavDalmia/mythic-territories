@@ -97,3 +97,18 @@ test('compact board preserves precision, sparse IDs and fractional occupancy fal
   assert.equal(board.fractional, false);
   assert.equal(board.hpMap.get(90000), undefined);
 });
+
+test('Classic 9 leaders favor pursuit in a lone duel outside enemy range', () => {
+  const gs = duel();
+  gs.battleFormat = 'classic9';
+  const frost = gs.pieces.find(p => p.team === 'snow');
+  const ash = gs.pieces.find(p => p.team === 'ash');
+  frost.col = 2;
+  ash.col = 7;
+  const score = c => candidates(gs, [
+    { type: 'MOVE', data: { pieceId: frost.id, r: 3, c } }
+  ], { raw: true })[0].score;
+  assert.ok(score(3) > score(1));
+  delete gs.battleFormat;
+  assert.equal(score(3), score(1));
+});

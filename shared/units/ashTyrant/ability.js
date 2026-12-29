@@ -1,3 +1,4 @@
+import { insideBoard } from '../../modes/battleConfig.js';
 /**
  * Ash Tyrant Abilities & Passive Logic
  * - Active: Reign of Fire
@@ -176,6 +177,7 @@ export function handleDeathMeteorLethal(piece, gs, flashOrContext, optContext) {
     const rows = context.ROWS || 10;
     const cols = context.COLS || 10;
     const isCandidateValid = cand => {
+      if (gs.battleFormat && !insideBoard(gs, cand.r, cand.c)) return false;
       if (cand.r < 0 || cand.r >= rows || cand.c < 0 || cand.c >= cols) return false;
       if ((gs.voidSquares || []).some(v => Math.hypot(v.row - cand.r, v.col - cand.c) < 0.6)) return false;
       if ((gs.glacialWalls || []).some(w => Math.hypot(w.row - cand.r, w.col - cand.c) < 0.6)) return false;

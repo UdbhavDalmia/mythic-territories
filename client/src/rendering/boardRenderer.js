@@ -1,3 +1,4 @@
+import { boardFor } from '@shared/modes/battleConfig.js';
 // SECTION: IMPORTS
 import * as C from '@shared/constants.js';
 import { computePowerDiagram, isPointInPolygon } from '@shared/voronoi.js';
@@ -409,8 +410,8 @@ export function renderInteractiveReticles(ctx, currentGs, isAshLocal, CS, mouseP
   ctx.shadowColor = 'transparent';
 
   // Draw Shrine Circle
-  const shrineCx = 5 * CS;
-  const shrineCy = 5 * CS;
+  const shrineCx = (boardFor(currentGs).center + 0.5) * CS;
+  const shrineCy = shrineCx;
   const shrineRadius = CS * 1.0;
   ctx.save();
   if (currentGs.shrineIsOverloaded) {

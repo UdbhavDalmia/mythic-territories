@@ -922,6 +922,13 @@ export default function Guide({ navigateTo }) {
                 <span>Rules</span>
               </a>
               <a
+                href="/?page=tutorial"
+                onClick={(e) => { e.preventDefault(); handleNavigate('TUTORIAL'); }}
+                className="hover:text-ember-gold transition-colors cursor-pointer flex items-center gap-1.5"
+              >
+                <span>Learn to Play</span>
+              </a>
+              <a
                 href="/notes"
                 onClick={(e) => { e.preventDefault(); handleNavigate('NOTES'); }}
                 className="hover:text-pure-snow transition-colors cursor-pointer flex items-center gap-1.5"

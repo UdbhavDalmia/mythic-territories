@@ -1,3 +1,5 @@
+import { formatLabel } from '../../services/localSaves.js';
+import BattleFormatSelector from './BattleFormatSelector.jsx';
 // SECTION: IMPORTS
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Zap } from "lucide-react";
@@ -58,6 +60,9 @@ function MultiplayerModal({
   handleJoinSpecificRoom,
   openRooms
 }) {
+  const [format, setFormat] = useState('quick');
+  const matching = mpPanel === 'match';
+  const busy = isMatching || isHosting;
   const panelRef = useRef(null);
   const panelExitTimerRef = useRef(null);
   const [panelEntered, setPanelEntered] = useState(false);
@@ -174,7 +179,7 @@ function MultiplayerModal({
               isMatching ? 'bg-ember-gold/[0.06]' : 'bg-transparent hover:bg-white/[0.025]'
             }`}
             style={{ opacity: 0 }}
-            onClick={handleQuickMatch}
+            onClick={() => setMpPanel('match')}
             disabled={isMatching}
             onMouseEnter={() => setHovered(0)}
             onMouseLeave={() => setHovered(null)}
@@ -319,7 +324,7 @@ function MultiplayerModal({
             </div>
 
             {/* Host Realm Open View */}
-            {mpPanel === 'host' && (
+            {(mpPanel === 'host' || matching) && (
               <div
                 className={`relative z-10 w-full min-h-full flex flex-col justify-between max-w-3xl mx-auto px-5 py-6 sm:px-10 sm:py-10 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                   panelShown ? 'translate-y-0 opacity-100 scale-100' : 'translate-y-4 opacity-0 scale-[0.985]'
@@ -328,18 +333,21 @@ function MultiplayerModal({
                 {/* Header */}
                 <div className="text-center">
                   <p className="font-label-caps text-[10px] tracking-[0.34em] text-ice-light/80 uppercase">
-                    Online Realm · Host
+                    Online Realm · {matching ? 'Matchmaking' : 'Host'}
                   </p>
-                  <h3 id="host-realm-title" className="almendra-font mt-1.5 text-3xl sm:text-5xl text-pure-snow tracking-[0.14em] uppercase font-bold">
-                    Host Realm
+                  <h3 id={`${mpPanel}-realm-title`} className="almendra-font mt-1.5 text-3xl sm:text-5xl text-pure-snow tracking-[0.14em] uppercase font-bold">
+                    {matching ? 'Quick Match' : 'Host Realm'}
                   </h3>
                   <p className="font-body-md mt-1.5 text-xs sm:text-sm text-on-surface-variant/80">
-                    Share your code or open the realm for anyone to join.
+                    {matching ? 'Choose a format to find an opponent or open a public realm.'
+                      : 'Share your code or open the realm for anyone to join.'}
                   </p>
                 </div>
 
                 {/* Open Controls */}
                 <div className="my-8 sm:my-12 space-y-8 sm:space-y-10">
+                  <BattleFormatSelector format={format} setFormat={setFormat} disabled={busy} />
+                  {!matching && <>
                   {/* Assigned Code Section */}
                   <div className="flex flex-col items-center gap-3">
                     <span className="font-label-caps text-[10px] tracking-[0.3em] text-on-surface-variant uppercase">
@@ -407,6 +415,7 @@ function MultiplayerModal({
                         : 'Joinable only via invite link or realm code.'}
                     </p>
                   </div>
+                  </>}
                 </div>
 
                 {/* Bottom Action Bar */}
@@ -415,19 +424,19 @@ function MultiplayerModal({
                     type="button"
                     onClick={closePanel}
                     className="flex min-h-10 cursor-pointer items-center gap-2 font-label-caps text-xs tracking-[0.22em] text-on-surface-variant uppercase transition-colors hover:text-pure-snow"
-                    aria-label="Close host realm dialog"
+                    aria-label={`Close ${mpPanel} realm dialog`}
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                     <span>Cancel</span>
                   </button>
                   <button
                     type="button"
-                    onClick={handleHostRealm}
-                    disabled={isHosting}
+                    onClick={() => matching ? handleQuickMatch(format) : handleHostRealm(format)}
+                    disabled={busy}
                     className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-ember-gold px-9 py-3 font-label-caps text-xs font-bold tracking-[0.24em] text-void-black uppercase shadow-[0_0_28px_rgba(245,158,11,0.4)] transition-all hover:scale-[1.03] hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50"
                   >
-                    {isHosting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                    <span>{isHosting ? 'Creating Realm…' : 'Create Realm'}</span>
+                    {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                    <span>{matching ? (isMatching ? 'Matching…' : 'Find Opponent') : (isHosting ? 'Creating Realm…' : 'Create Realm')}</span>
                   </button>
                 </div>
               </div>
@@ -523,7 +532,7 @@ function MultiplayerModal({
                               </span>
                               <div className="min-w-0">
                                 <div className="font-mono text-sm font-bold text-pure-snow tracking-wider truncate">{r.id}</div>
-                                <div className="text-[10px] text-on-surface-variant">{formatTimeAgo(r.createdAt)}</div>
+                                <div className="text-[10px] text-on-surface-variant">{formatLabel(r.battleFormat)} · {formatTimeAgo(r.createdAt)}</div>
                               </div>
                             </div>
                             <button

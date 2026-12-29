@@ -1,3 +1,5 @@
+import { boardFor } from '@shared/modes/battleConfig.js';
+import { positionalKey as aiBoardSig } from '@shared/ai/helpers.js';
 import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { soundEngine } from '@sounds';
 import { formatTime, cloneGameState as cloneState } from '../utils/gameStateClone.js';
@@ -30,7 +32,7 @@ import GameActionDrawer from './game/GameActionDrawer.jsx';
 import AiSetupOverlay from './lobby/AiSetupOverlay.jsx';
 import { triggerHaptic } from '../services/haptics.js';
 import {
-  getSaveId,
+  getSaveId, normalizeFormat, formatLabel,
   loadLocalSave,
   parseSavedGameState,
   saveLocalGame,
@@ -68,21 +70,22 @@ import { loadGsap } from '../services/gsap.js';
 import { getMotionPreference } from '../services/motionPreference.js';
 import useDialogFocus from '../hooks/useDialogFocus.js';
 import { useMultiplayerSync } from '../hooks/useMultiplayerSync.js';
+import {
+  deriveActionPresentation,
+  PRESENTATION_STATES,
+  getAbilitySummary
+} from '../services/actionPresentation.js';
+import {
+  getLatestResultSummary,
+  getControlHelpEnabled,
+  setControlHelpEnabled,
+  INACTIVITY_HELP_MS
+} from '../services/feedbackHelpers.js';
+import { previewAttack } from '@shared/preview.js';
 
 const AI_LEVEL_TIME_MS = Object.freeze({ easy: 500, normal: 1500, hard: 3000 });
 const AI_PERSONALITIES = ['balanced', 'aggressor', 'turtle'];
 const AI_CONFIG_STORAGE_KEY = 'mythic_territories_ai_config';
-
-// Lightweight local copy avoids pulling the entire AI bundle onto the main UI thread.
-function aiBoardSig(gs) {
-  let s = `${gs.currentTurn}|${gs.pendingAscension ? 1 : 0}|${gs.pendingHitAndRun ? 1 : 0}|${gs.gameOver ? 1 : 0}`;
-  const pieces = gs.pieces || [];
-  for (let i = 0; i < pieces.length; i++) {
-    const p = pieces[i];
-    if (p) s += `;${p.id}:${p.row},${p.col},${p.currentHp}`;
-  }
-  return s;
-}
 
 function freshAiSeed() {
   return (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1;
@@ -122,6 +125,9 @@ export default function Game({ navigateTo }) {
   const [disconnectTimeout, setDisconnectTimeout] = useState(60);
   const [eventLog, setEventLog] = useState([]);
   const [hoveredPieceSnapshot, setHoveredPiece] = useState(null);
+  const [controlHelpEnabled, setControlHelpEnabledState] = useState(() => getControlHelpEnabled());
+  const [controlHelpShownKey, setControlHelpShownKey] = useState(null);
+  const [controlsHintExpanded, setControlsHintExpanded] = useState(false);
   const [hoveredMousePos, setHoveredMousePos] = useState(null);
   const [hoveredAbilityKey, setHoveredAbilityKey] = useState(null);
   const [drawerExpanded, setDrawerExpanded] = useState(false);
@@ -299,16 +305,22 @@ export default function Game({ navigateTo }) {
   const isLocal = gameMode === 'local';
   const vsAI = isLocal && !roomId && params.get('ai') === '1';
   const resumeSaveId = isLocal ? params.get('resume') : null;
+  const [savedRecord] = useState(() => loadLocalSave(resumeSaveId));
+  const format = isLocal && !roomId
+    ? normalizeFormat(resumeSaveId ? savedRecord?.battleFormat : params.get('format'))
+    : normalizeFormat(gameState?.battleFormat);
+  const layout = boardFor({ battleFormat: format }).layout;
+  const armySize = layout?.bottomLayout.length ?? 10;
   const activeSaveIdRef = useRef(null);
   const getActiveSaveId = useCallback(() => {
     if (vsAI) {
-      return getSaveId({ vsAI: true, aiLevel: aiSetupRef.current?.level || params.get('level') || 'normal' });
+      return getSaveId({ vsAI: true, format, aiLevel: aiSetupRef.current?.level || params.get('level') || 'normal' });
     }
     if (!activeSaveIdRef.current) {
       activeSaveIdRef.current = getSaveId({ vsAI: false, resumeId: resumeSaveId });
     }
     return activeSaveIdRef.current;
-  }, [vsAI, resumeSaveId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [vsAI, resumeSaveId, format]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const showEvalBar = Boolean(isLocal || gameState?.gameOver);
   const arenaHeight = showEvalBar ? 1028 : 992;
@@ -433,7 +445,6 @@ export default function Game({ navigateTo }) {
     // Local Play Setup (or resume from localStorage save)
     let gs = null;
     if (resumeSaveId) {
-      const savedRecord = loadLocalSave(resumeSaveId);
       const rehydrated = parseSavedGameState(savedRecord);
       if (rehydrated) {
         gs = rehydrated;
@@ -486,7 +497,7 @@ export default function Game({ navigateTo }) {
 
     const initialGs = {};
     Logic.initGameState(initialGs);
-    Logic.initGame(initialGs);
+    Logic.initGame(initialGs, format);
     gs = Logic.getGameState(initialGs);
 
     // Client owns UI-only render state separately from rules state
@@ -641,7 +652,7 @@ export default function Game({ navigateTo }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const terrScores = useMemo(() => calculateDynamicTerritoryAreas(gameState), [gameState, piecesKey]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const { fallenSnow, fallenAsh } = useMemo(() => getFallenUnits(gameState?.pieces), [piecesKey]);
+  const { fallenSnow, fallenAsh } = useMemo(() => getFallenUnits(gameState?.pieces, format), [piecesKey, format]);
 
   const handleMouseEnterPiece = useCallback((piece, e) => {
     if (gameStateRef.current?.gameOver) return;
@@ -842,7 +853,11 @@ export default function Game({ navigateTo }) {
         triggerHaptic('light');
         // eslint-disable-next-line react-hooks/immutability
         sendAction('CANCEL_HIT_AND_RUN', {});
-      } else if (gs?.selectedPiece || isTargetingState) {
+      } else if (isTargetingState || gs?.abilityContext) {
+        e.preventDefault();
+        triggerHaptic('light');
+        sendAction('CANCEL_TARGETING', {});
+      } else if (gs?.selectedPiece) {
         e.preventDefault();
         triggerHaptic('light');
         sendAction('SELECT_PIECE', { pieceId: null });
@@ -1169,7 +1184,7 @@ export default function Game({ navigateTo }) {
       }
     } else {
       Logic.initGameState(gs);
-      Logic.initGame(gs);
+      Logic.initGame(gs, format);
       const nextGs = Logic.getGameState(gs);
       nextGs.images = preloadedImagesRef.current;
       nextGs.boardImgs = {
@@ -1289,8 +1304,9 @@ export default function Game({ navigateTo }) {
             triggerHaptic('capture');
             sendAction('MOVE', { pieceId: currentGs.selectedPiece.id, r: defender.row, c: defender.col, isHighway: false });
           } else if (dist <= maxRadius + 0.15) {
-            const placeRow = Math.max(0, Math.min(9, r - 0.5));
-            const placeCol = Math.max(0, Math.min(9, c - 0.5));
+            const { min, max } = boardFor(currentGs);
+            const placeRow = Math.max(min, Math.min(max, r - 0.5));
+            const placeCol = Math.max(min, Math.min(max, c - 0.5));
             const los = C.hasLineOfSight(currentGs.selectedPiece.row, currentGs.selectedPiece.col, placeRow, placeCol, currentGs, {
               ignoredPieceId: currentGs.selectedPiece.id
             });
@@ -1455,6 +1471,92 @@ export default function Game({ navigateTo }) {
     });
   }, []);
 
+  const isMyTurn = (isLocal && !vsAI) || gameState?.currentTurn === myTeam;
+  const turnLabel = gameState?.gameOver
+    ? 'GAME OVER'
+    : `TURN ${gameState?.turnCount || 1}: ${gameState?.currentTurn === 'ash' ? 'ASH' : 'FROST'}`;
+
+  const controlHelpKey = `${gameState?.turnCount || 0}:${selectedPiece?.id || ''}:${eventLog.length}`;
+  const isHelpEligible = Boolean(
+    isLocal && controlHelpEnabled && isMyTurn && !gameState?.gameOver && battleCountdown === null && !showAiSettings
+  );
+  const showControlHelp = isHelpEligible && controlHelpShownKey === controlHelpKey;
+
+  useEffect(() => {
+    if (!isHelpEligible) return undefined;
+    let timer = null;
+    const schedule = () => {
+      if (timer) clearTimeout(timer);
+      if (typeof document !== 'undefined' && document.hidden) return;
+      timer = setTimeout(() => {
+        setControlHelpShownKey(controlHelpKey);
+      }, INACTIVITY_HELP_MS);
+    };
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      } else {
+        schedule();
+      }
+    };
+    schedule();
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
+    return () => {
+      if (timer) clearTimeout(timer);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
+    };
+  }, [isHelpEligible, controlHelpKey]);
+
+  const lastResultSummary = useMemo(
+    () => getLatestResultSummary(eventLog, gameState?.currentTurn),
+    [eventLog, gameState?.currentTurn]
+  );
+
+  const hoveredAttackPreview = useMemo(() => {
+    if (!isMyTurn || !selectedPiece || !hoveredPiece || !gameState || gameState.gameOver) return null;
+    if (hoveredPiece.team === selectedPiece.team) return null;
+    return previewAttack(selectedPiece, hoveredPiece, gameState);
+  }, [isMyTurn, selectedPiece, hoveredPiece, gameState]);
+
+  const actionPresentation = useMemo(() => {
+    const isFirstPlayableTurn = Boolean(
+      isMyTurn &&
+      !gameState?.gameOver &&
+      (gameState?.turnCount || 1) === 1 &&
+      !selectedPiece &&
+      !gameState?.pendingHitAndRun &&
+      !gameState?.abilityContext
+    );
+    return deriveActionPresentation(gameState, {
+      viewerTeam: isLocal && !vsAI ? (gameState?.currentTurn || 'snow') : myTeam,
+      isMyTurn,
+      isOpponentDisconnected,
+      countdownSeconds: battleCountdown,
+      selectedPiece,
+      canDespawn,
+      isFirstPlayableTurn,
+      lastResultSummary
+    });
+  }, [
+    gameState,
+    isLocal,
+    vsAI,
+    myTeam,
+    isMyTurn,
+    isOpponentDisconnected,
+    battleCountdown,
+    selectedPiece,
+    canDespawn,
+    lastResultSummary
+  ]);
+
   // Main UI returns
   if (!imagesLoaded) {
     return (
@@ -1464,11 +1566,6 @@ export default function Game({ navigateTo }) {
       </div>
     );
   }
-
-  const isMyTurn = (isLocal && !vsAI) || gameState?.currentTurn === myTeam;
-  const turnLabel = gameState?.gameOver
-    ? 'GAME OVER'
-    : `TURN ${gameState?.turnCount || 1}: ${gameState?.currentTurn === 'ash' ? 'ASH' : 'FROST'}`;
 
   return (
     <div ref={pageRef} className="game-screen text-on-surface select-none font-body-md overflow-hidden w-full h-screen h-[100dvh] max-h-screen max-h-[100dvh] flex flex-col items-center justify-start relative">
@@ -1674,39 +1771,11 @@ export default function Game({ navigateTo }) {
           ? 'Hit and Run'
           : (abilityDef.name || selectedPiece?.ability?.name || 'Target Ability');
 
-        let promptText = 'Select a target.';
-        if (isHitAndRunPending) {
-          promptText = 'Select a highlighted square to reposition, or stay here to finish.';
-        } else if (gameState?.currentState === 'WALL_PLACEMENT_FIRST') {
-          promptText = 'Select point 1.';
-        } else if (gameState?.currentState === 'WALL_PLACEMENT_SECOND') {
-          promptText = 'Select point 2.';
-        } else if (gameState?.currentState === 'WALL_PLACEMENT_THIRD') {
-          promptText = 'Select point 3.';
-        } else if (currentAbilityKey === 'FateLink') {
-          if (gameState?.abilityContext?.step === 2) {
-            const firstTeam = gameState?.abilityContext?.target1?.team;
-            promptText = firstTeam === selectedPiece?.team ? 'Select an enemy.' : 'Select an ally.';
-          } else {
-            promptText = 'Select first unit.';
-          }
-        } else if (currentAbilityKey === 'ObsidianPillar') {
-          promptText = 'Select tile, ally, or enemy.';
-        } else if (currentAbilityKey === 'ChainOfDeath') {
-          promptText = 'Select an enemy within Range 3.5 to hook & Root.';
-        } else if (currentAbilityKey === 'Shatterstrike') {
-          promptText = 'Select an adjacent enemy to bypass DEF & steal STR.';
-        } else if (currentAbilityKey === 'AvalancheCharge') {
-          promptText = 'Select a straight-line target (Range 4) to charge.';
-        } else if (currentAbilityKey === 'FrostShower') {
-          promptText = 'Select any zone within Range 3.2 to rain ice arrows.';
-        } else if (currentAbilityKey === 'GroundStomp') {
-          promptText = 'Select an adjacent enemy to slam & inflict Frostbite.';
-        } else if (currentAbilityKey === 'GlacialFracture') {
-          promptText = 'Select any zone (Range 2.5, Rad 2) to fracture & summon a Wisp.';
-        } else if (currentAbilityKey === 'FrostfallBlessing') {
-          promptText = 'Select any zone (Range 2.5, Rad 2) to bless allies & shield.';
-        }
+        const promptText =
+          actionPresentation.state === PRESENTATION_STATES.TARGETING ||
+          actionPresentation.state === PRESENTATION_STATES.FOLLOW_UP
+            ? actionPresentation.prompt
+            : 'Select a target.';
 
         const bannerTeam = selectedPiece?.team || gameState?.currentTurn || 'neutral';
 
@@ -1874,7 +1943,7 @@ export default function Game({ navigateTo }) {
               {vsAI ? (
                 <div id="aiMatchStatusCard" className="border-t border-outline/20 pt-3.5 pb-1 space-y-3 font-label-caps">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] tracking-[0.26em] text-on-surface-variant uppercase">Ancient Trials</span>
+                    <span className="text-[10px] tracking-[0.26em] text-on-surface-variant uppercase">{format !== 'classic' ? formatLabel(format) : 'Ancient Trials'}</span>
                     <span
                       role="status"
                       aria-live="polite"
@@ -1938,6 +2007,63 @@ export default function Game({ navigateTo }) {
               )}
 
               <div id="ability-info-panel" className="ability-panel">
+                <div
+                  id="nextInputPrompt"
+                  role="status"
+                  aria-live="polite"
+                  className="mb-2.5 pb-2 border-b border-white/10 text-left"
+                >
+                  <div className="text-[11px] font-semibold leading-snug text-pure-snow">
+                    {actionPresentation.prompt}
+                  </div>
+                  {(hoveredAttackPreview?.compactLine || actionPresentation.subtext) && (
+                    <div className={`mt-0.5 text-[10px] leading-snug ${hoveredAttackPreview ? 'text-ember-gold font-medium' : 'text-on-surface-variant/85'}`}>
+                      {hoveredAttackPreview ? hoveredAttackPreview.compactLine : actionPresentation.subtext}
+                    </div>
+                  )}
+                  {isLocal && showControlHelp && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px]">
+                      <button
+                        type="button"
+                        style={{ all: 'unset', cursor: 'pointer' }}
+                        className="text-ember-gold underline underline-offset-2 hover:text-amber-200 focus-visible:outline focus-visible:outline-1 focus-visible:outline-ember-gold"
+                        onClick={() => setControlsHintExpanded((v) => !v)}
+                      >
+                        {controlsHintExpanded ? 'Hide controls' : 'Show controls'}
+                      </button>
+                      <button
+                        type="button"
+                        style={{ all: 'unset', cursor: 'pointer' }}
+                        className="text-on-surface-variant/75 hover:text-pure-snow focus-visible:outline focus-visible:outline-1 focus-visible:outline-ember-gold"
+                        onClick={() => {
+                          setControlHelpShownKey(null);
+                          setControlsHintExpanded(false);
+                        }}
+                      >
+                        Dismiss
+                      </button>
+                      <button
+                        type="button"
+                        style={{ all: 'unset', cursor: 'pointer' }}
+                        className="text-on-surface-variant/65 hover:text-pure-snow focus-visible:outline focus-visible:outline-1 focus-visible:outline-ember-gold"
+                        onClick={() => {
+                          setControlHelpEnabled(false);
+                          setControlHelpEnabledState(false);
+                          setControlHelpShownKey(null);
+                          setControlsHintExpanded(false);
+                        }}
+                      >
+                        Don&apos;t show again
+                      </button>
+                      {controlsHintExpanded && (
+                        <div className="w-full pt-0.5 text-[10px] leading-snug text-on-surface-variant/90">
+                          Click a unit to select, click a marked tile to move or attack, press Escape to cancel targeting.
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
                 <div className="selected-unit-heading">
                   <span className="panel-kicker">Selected unit</span>
                   <div className="unit-name-container">
@@ -1949,12 +2075,13 @@ export default function Game({ navigateTo }) {
                   </div>
                 </div>
 
-                <div className={`ability-actions-wrapper ${selectedPiece && (hasPrimaryAbility || hasSecondaryAbility || selectedPiece.isTrapped || canDespawn) ? 'open' : ''}`}>
+                <div className={`ability-actions-wrapper ${selectedPiece && (hasPrimaryAbility || hasSecondaryAbility || selectedPiece.isTrapped || canDespawn || gameState?.pendingHitAndRun?.pieceId === selectedPiece?.id || actionPresentation.state === PRESENTATION_STATES.TARGETING) ? 'open' : ''}`}>
                   <div className="ability-actions-inner">
                     {hasPrimaryAbility && !selectedPiece.isTrapped && (
                       <button
                         id="abilityBtn"
                         className={!isMyTurn || (selectedPiece.ability.cooldown || 0) > 0 ? 'disabled' : ''}
+                        title={getAbilitySummary(selectedPiece.ability.key, selectedPiece.ability.name).shortEffect}
                         onClick={() => {
                           if (isMyTurn && (selectedPiece.ability.cooldown || 0) <= 0) {
                             setHoveredAbilityKey(null);
@@ -2029,6 +2156,16 @@ export default function Game({ navigateTo }) {
                         Stay Here (End Turn)
                       </button>
                     )}
+                    {actionPresentation.state === PRESENTATION_STATES.TARGETING && actionPresentation.canCancel && (
+                      <button
+                        id="cancelTargetingBtn"
+                        type="button"
+                        onClick={() => sendAction('CANCEL_TARGETING', {})}
+                        aria-label="Cancel targeting"
+                      >
+                        Cancel
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -2048,12 +2185,12 @@ export default function Game({ navigateTo }) {
                 <div className="fallen-units-columns">
                   {/* Frost Casualties */}
                   <div className="fallen-column snow-column">
-                    <div className="fallen-column-label">Frost ({10 - fallenSnow.length}/10)</div>
+                    <div className="fallen-column-label">Frost ({armySize - fallenSnow.length}/{armySize})</div>
                     <div className="fallen-list">
                       {fallenSnow.length === 0 ? (
                         <div className="fallen-empty-card">
                           <span className="empty-sub">Vanguard Intact</span>
-                          <span className="empty-count">10 Active</span>
+                          <span className="empty-count">{armySize} Active</span>
                         </div>
                       ) : (
                         fallenSnow.map(key => {
@@ -2072,12 +2209,12 @@ export default function Game({ navigateTo }) {
 
                   {/* Ash Casualties */}
                   <div className="fallen-column ash-column">
-                    <div className="fallen-column-label">Ash ({10 - fallenAsh.length}/10)</div>
+                    <div className="fallen-column-label">Ash ({armySize - fallenAsh.length}/{armySize})</div>
                     <div className="fallen-list">
                       {fallenAsh.length === 0 ? (
                         <div className="fallen-empty-card">
                           <span className="empty-sub">Vanguard Intact</span>
-                          <span className="empty-count">10 Active</span>
+                          <span className="empty-count">{armySize} Active</span>
                         </div>
                       ) : (
                         fallenAsh.map(key => {
@@ -2157,6 +2294,7 @@ export default function Game({ navigateTo }) {
               fallenSnow={fallenSnow}
               fallenAsh={fallenAsh}
               pendingHitAndRun={gameState?.pendingHitAndRun}
+              actionPresentation={actionPresentation}
             />
           </div>
         </div>

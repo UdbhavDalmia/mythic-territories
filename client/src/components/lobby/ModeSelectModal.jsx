@@ -90,7 +90,7 @@ function ModeSelectModal({
             className="group relative flex flex-row md:flex-col items-center text-left md:text-center justify-start md:justify-center gap-5 md:gap-4 px-2 py-5 sm:px-6 md:px-8 md:py-8 cursor-pointer bg-transparent hover:bg-white/[0.025] focus-visible:outline-none focus-visible:bg-white/[0.03] transition-colors duration-300"
             style={{ opacity: 0 }}
             data-no-sfx
-            onClick={() => navigateTo('GAME', { mode: 'local' })}
+            onClick={() => onOpenAiSetup('local')}
             onMouseEnter={() => setHovered(0)}
             onMouseLeave={() => setHovered(null)}
           >
@@ -180,7 +180,14 @@ function ModeSelectModal({
         </div>
 
         {/* Bottom Action Bar */}
-        <div className="modal-footer w-full flex items-center justify-center border-t border-outline/20 pt-5 sm:pt-6">
+        <div className="modal-footer w-full flex flex-wrap items-center justify-center gap-3 border-t border-outline/20 pt-5 sm:pt-6">
+          <button
+            type="button"
+            className="min-h-10 px-5 rounded-full text-ember-gold hover:text-amber-200 hover:bg-ember-gold/10 transition-colors flex items-center justify-center cursor-pointer font-label-caps tracking-[0.22em] text-xs uppercase border border-ember-gold/30"
+            onClick={() => navigateTo('TUTORIAL')}
+          >
+            <span>Learn to Play</span>
+          </button>
           <button
             ref={modesBackRef}
             className="min-h-10 px-5 rounded-full text-on-surface-variant hover:text-ember-gold hover:bg-white/[0.04] transition-colors flex items-center justify-center gap-2 group cursor-pointer font-label-caps tracking-[0.24em] text-xs uppercase"

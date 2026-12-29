@@ -1,3 +1,4 @@
+import { QUICK_LAYOUT, CLASSIC9_LAYOUT } from '../modes/battleConfig.js';
 /**
  * shared/ai/evaluate.js
  *
@@ -34,10 +35,14 @@ const TERM_ENTRIES = [
   ['formation', formation]
 ];
 
-const STARTING_ROSTERS = [SHAPES.bottomLayout, SHAPES.topLayout].map(layout => ({
+const rosters = shapes => [shapes.bottomLayout, shapes.topLayout].map(layout => ({
   count: layout.length,
   hp: layout.reduce((hp, [, , key]) => hp + (PIECE_TYPES[key]?.stats?.hp ?? 5), 0)
 }));
+
+const STARTING_ROSTERS = rosters(SHAPES);
+const CLASSIC9_ROSTERS = rosters(CLASSIC9_LAYOUT);
+const QUICK_ROSTERS = rosters(QUICK_LAYOUT);
 
 function remainingMaterial(ctx, team, roster) {
   const indices = ctx.byTeam[team];
@@ -50,8 +55,9 @@ function weightsFor(ctx, profile) {
   const weights = profile.weights;
   if (!profile.adaptive) return weights;
 
-  const snow = remainingMaterial(ctx, 'snow', STARTING_ROSTERS[0]);
-  const ash = remainingMaterial(ctx, 'ash', STARTING_ROSTERS[1]);
+  const starting = ctx.quick ? QUICK_ROSTERS : ctx.rows === 9 ? CLASSIC9_ROSTERS : STARTING_ROSTERS;
+  const snow = remainingMaterial(ctx, 'snow', starting[0]);
+  const ash = remainingMaterial(ctx, 'ash', starting[1]);
   // Use the weaker roster for the phase so a lopsided game also enters cleanup.
   // Both perspectives use the same weights, preserving a zero-sum evaluation.
   const weaker = Math.min(snow, ash);

@@ -28,7 +28,8 @@ function GameActionDrawer({
   setHoveredAbilityKey,
   fallenSnow = [],
   fallenAsh = [],
-  pendingHitAndRun = null
+  pendingHitAndRun = null,
+  actionPresentation = null
 }) {
   const [activeTab, setActiveTab] = useState('abilities');
 
@@ -119,12 +120,14 @@ function GameActionDrawer({
               {!selectedPiece ? (
                 <div>
                   <div className="peek-title-row">
-                    <span id="peek-name" className="peek-name">Command Deck</span>
+                    <span id="peek-name" className="peek-name">
+                      {actionPresentation?.prompt || 'Command Deck'}
+                    </span>
                   </div>
                   <div id="peek-desc" className="peek-desc">
-                    <span>Tap unit for abilities</span>
+                    <span>{actionPresentation?.subtext || 'Tap unit for abilities'}</span>
                     <span className="peek-separator">✦</span>
-                    <span>Open for history & fallen units</span>
+                    <span>Open for history &amp; fallen units</span>
                   </div>
                 </div>
               ) : (
@@ -133,13 +136,15 @@ function GameActionDrawer({
                     <span id="peek-name" className="peek-name">{selectedPieceName}</span>
                   </div>
                   <div id="peek-desc" className="peek-desc">
-                    {(() => {
+                    {actionPresentation && (actionPresentation.state === 'TARGETING' || actionPresentation.state === 'FOLLOW_UP' || actionPresentation.state === 'FORCED_CHOICE') ? (
+                      <span className="text-ember-gold">{actionPresentation.prompt}</span>
+                    ) : (() => {
                       const hp = fmtStat(selectedPiece.currentHp !== null && selectedPiece.currentHp !== undefined ? selectedPiece.currentHp : selectedPiece.maxHp);
                       const maxHp = fmtStat(selectedPiece.maxHp);
                       const effStr = gameState ? E.getEffectiveStrength(selectedPiece, gameState) : selectedPiece.strength;
                       const effDef = gameState ? E.getEffectiveDefense(selectedPiece, gameState) : selectedPiece.def;
                       const effAgi = gameState ? E.getEffectiveAgility(selectedPiece, gameState) : selectedPiece.agility;
-  return (
+                      return (
                         <div className="peek-stats-row">
                           <span className="peek-stat"><span className="stat-val stat-hp">{hp}/{maxHp}</span> HP</span>
                           <span className="peek-separator">✦</span>
@@ -290,6 +295,15 @@ function GameActionDrawer({
                             disabled={!isMyTurn}
                           >
                             Stay Here (End Turn)
+                          </button>
+                        )}
+                        {actionPresentation?.state === 'TARGETING' && actionPresentation?.canCancel && (
+                          <button
+                            type="button"
+                            className="ability-btn-mobile"
+                            onClick={() => { sendAction('CANCEL_TARGETING', {}); setDrawerExpanded(false); }}
+                          >
+                            Cancel Targeting
                           </button>
                         )}
                       </div>

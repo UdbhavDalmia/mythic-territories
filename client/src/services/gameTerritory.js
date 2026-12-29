@@ -1,3 +1,4 @@
+import { boardFor } from '@shared/modes/battleConfig.js';
 import { computePowerDiagram } from '@shared/voronoi.js';
 // SECTION: UNIT KEY REGISTRIES
 export const INITIAL_SNOW_KEYS = [
@@ -44,7 +45,7 @@ export function calculateDynamicTerritoryAreas(gs) {
   }
 
   if (!gs.voronoiData) {
-    gs.voronoiData = computePowerDiagram(gs.pieces, undefined, gs);
+    gs.voronoiData = computePowerDiagram(gs.pieces, boardFor(gs).bounds, gs);
   }
 
   if (lastTerritoryCache.piecesKey === piecesKey && lastTerritoryCache.voronoiData === gs.voronoiData) {
@@ -76,24 +77,29 @@ export function calculateDynamicTerritoryAreas(gs) {
 }
 
 let lastPiecesRef = null;
+let lastLayout = null;
 let lastPiecesSignature = '';
 let lastFallenCache = {
   fallenSnow: [],
   fallenAsh: []
 };
 
-export function getFallenUnits(pieces) {
+export function getFallenUnits(pieces, battleFormat = 'classic') {
+  const { layout } = boardFor({ battleFormat });
   const signature = Array.isArray(pieces)
     ? pieces.map(p => (!p || (typeof p.currentHp === 'number' && p.currentHp <= 0)) ? '' : `${p.team}:${p.key}`).join(',')
     : '';
-  if (pieces === lastPiecesRef && lastPiecesRef !== null && signature === lastPiecesSignature) {
+  if (lastLayout === layout && pieces === lastPiecesRef && lastPiecesRef !== null && signature === lastPiecesSignature) {
     return lastFallenCache;
   }
+  const snowKeys = layout?.bottomLayout.map(entry => entry[2]) ?? INITIAL_SNOW_KEYS;
+  const ashKeys = layout?.topLayout.map(entry => entry[2]) ?? INITIAL_ASH_KEYS;
   const aliveList = (pieces || []).filter(p => p && (typeof p.currentHp !== 'number' || p.currentHp > 0));
   const aliveSnowKeys = new Set(aliveList.filter(p => p.team === 'snow').map(p => p.key));
   const aliveAshKeys = new Set(aliveList.filter(p => p.team === 'ash').map(p => p.key));
-  const fallenSnow = INITIAL_SNOW_KEYS.filter(k => !aliveSnowKeys.has(k));
-  const fallenAsh = INITIAL_ASH_KEYS.filter(k => !aliveAshKeys.has(k));
+  const fallenSnow = snowKeys.filter(k => !aliveSnowKeys.has(k));
+  const fallenAsh = ashKeys.filter(k => !aliveAshKeys.has(k));
+  lastLayout = layout;
   lastPiecesRef = pieces;
   lastPiecesSignature = signature;
   lastFallenCache = { fallenSnow, fallenAsh };

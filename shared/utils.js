@@ -1,3 +1,4 @@
+import { isQuick, boardFor, insideBoard } from './modes/battleConfig.js';
 import { occupant } from './ai/compactBoard.js';
 // SECTION: IMPORTS
 import * as C from "./constants.js";
@@ -192,7 +193,7 @@ const SYNERGY_BONUS_LIGHT_PACK = Object.freeze({ strBonus: 0, defBonus: 0, ctrlB
 
 // Reuse these bonuses across stat getters only while the board is unchanged.
 export function getFormationSynergyBonuses(piece, gameState) {
-  if (!piece) return ZERO_SYNERGY_BONUS;
+  if (!piece || isQuick(gameState)) return ZERO_SYNERGY_BONUS;
   const tier = getSynergyTier(piece);
   if (tier === "apex" || tier === "summon") return ZERO_SYNERGY_BONUS;
   const pieces = gameState?.pieces;
@@ -232,7 +233,8 @@ const tiers = [];
 const apexAllies = [];
 const vanguardAllies = [];
 const lightAllies = [];
-export function boardFormationBonuses(pieces) {
+export function boardFormationBonuses(pieces, gs) {
+  if (isQuick(gs)) return new Array(pieces.length).fill(ZERO_SYNERGY_BONUS);
   const n = pieces.length;
   const result = new Array(n);
   for (let i = 0; i < n; i++) {
@@ -289,6 +291,7 @@ const NEUTRAL_SYNERGY_BY_TIER = {
 export function getFormationSynergy(piece, gameState) {
   const tier = getSynergyTier(piece);
   const neutral = NEUTRAL_SYNERGY_BY_TIER[tier] || NEUTRAL_SYNERGY_BY_TIER.light;
+  if (isQuick(gameState)) return neutral;
 
   if (!piece || tier === "apex" || tier === "summon" || !gameState?.pieces || !Array.isArray(gameState.pieces)) {
     return neutral;
@@ -998,7 +1001,10 @@ export function getValidMoves(piece, gameState, options = {}) {
   const minBoxC = Math.max(0, Math.floor(piece.col - reachPad - 1));
   const maxBoxC = Math.min(C.COLS - 1, Math.ceil(piece.col + reachPad + 1));
 
+  const board = boardFor(gameState);
+  const edge = board.min;
   const globalMoveSig =
+    board.cacheBit |
     (gameState?.testMode ? 1 : 0) |
     (gameState?.factionPassives?.ash?.territory?.ScorchedEarth ? 2 : 0) |
     (gameState?.factionPassives?.snow?.ascension?.TargetedWeakness ? 4 : 0) |
@@ -1118,6 +1124,7 @@ export function getValidMoves(piece, gameState, options = {}) {
   };
 
   const isFree = (r, c) => {
+    if (board.layout && !insideBoard(gameState, r, c)) return false;
     const gridR = Math.round(r);
     const gridC = Math.round(c);
     if (spatial && !spatial.hasFractionalPiece && gridR >= 0 && gridR < C.ROWS && gridC >= 0 && gridC < C.COLS) {
@@ -1300,7 +1307,7 @@ export function getValidMoves(piece, gameState, options = {}) {
 
       for (let dr = -1; dr <= 1; dr++) {
         const nr = currR + dr;
-        if (nr < 0 || nr >= C.ROWS) continue;
+        if (nr < edge || nr >= board.end) continue;
         const nrOff = nr * 10;
         const isDiagR = dr !== 0;
         for (let dc = -1; dc <= 1; dc++) {
@@ -1309,7 +1316,7 @@ export function getValidMoves(piece, gameState, options = {}) {
           if (isRestricted && isDiag) continue;
 
           const nc = currC + dc;
-          if (nc < 0 || nc >= C.COLS) continue;
+          if (nc < edge || nc >= board.end) continue;
           const nIdx = nrOff + nc;
           if (blk[nIdx] !== 0) continue;
 

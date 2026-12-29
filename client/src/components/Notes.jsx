@@ -9,6 +9,7 @@ import { ScrollText } from "lucide-react";
 import { Settings as SettingsIcon } from "lucide-react";
 
 import {
+  UPCOMING_PATCHES,
   PATCHES,
   HISTORICAL_PATCHES,
   versionId,
@@ -24,7 +25,7 @@ const resolveTargetPatch = () => {
   const candidate = rawQuery || rawHash;
   if (!candidate) return null;
 
-  const allPatches = [...PATCHES, ...HISTORICAL_PATCHES];
+  const allPatches = [...UPCOMING_PATCHES, ...PATCHES, ...HISTORICAL_PATCHES];
   const clean = candidate.trim().toLowerCase().replace(/^v/, '').replace(/^version-/, '');
   
   // 1. Direct match on version
@@ -235,6 +236,24 @@ export default function Notes({ navigateTo }) {
         {/* Released Updates List: Minimal Line-Separated Entries */}
         <section aria-label="Released updates">
           <div className="divide-y divide-slate-800">
+            {UPCOMING_PATCHES.length > 0 && (
+              <section className="mb-8 pb-4 border-b border-outline/20">
+                <div className="mb-2 font-label-caps text-[10px] tracking-[0.26em] uppercase text-sky-300/85">
+                  Upcoming
+                </div>
+                {UPCOMING_PATCHES.map((patch) => (
+                  <ReleaseCard
+                    key={patch.version}
+                    patch={patch}
+                    upcoming
+                    expanded={expandedVersions.has(patch.version)}
+                    targeted={targetedVersion === patch.version}
+                    onToggle={() => openVersion(patch.version)}
+                    onViewRules={() => handleNavigate('GUIDE')}
+                  />
+                ))}
+              </section>
+            )}
             {PATCHES.map((patch, index) => (
               <ReleaseCard
                 key={patch.version}

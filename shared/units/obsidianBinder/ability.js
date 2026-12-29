@@ -1,3 +1,4 @@
+import { insideBoard } from '../../modes/battleConfig.js';
 // SECTION: IMPORTS
 import { applyAbilityDamage, applyDebuffToPiece } from "../../combatHelpers.js";
 import { bumpBoardVersion, invalidateStatCache, markVoronoiDirty } from "../../stateCache.js";
@@ -69,6 +70,7 @@ export const MoltenTetherAbility = {
         if (dr === 0 && dc === 0) return;
         const pullR = unit.row + dr;
         const pullC = unit.col + dc;
+        if (gs.battleFormat && !insideBoard(gs, pullR, pullC)) return;
         if (pullR < 0 || pullR >= rows || pullC < 0 || pullC >= cols) return;
         if (pullR === other.row && pullC === other.col) return;
         for (let i = 0; i < pieces.length; i++) {

@@ -10,11 +10,13 @@ const loadGame = () => import('./components/Game.jsx');
 const loadGuide = () => import('./components/Guide.jsx');
 const loadNotes = () => import('./components/Notes.jsx');
 const loadSettings = () => import('./components/Settings.jsx');
+const loadTutorial = () => import('./tutorial/TutorialScreen.jsx');
 
 const Game = lazy(loadGame);
 const Guide = lazy(loadGuide);
 const Notes = lazy(loadNotes);
 const Settings = lazy(loadSettings);
+const Tutorial = lazy(loadTutorial);
 
 // SECTION: ASSET LOADING
 const loadSecondaryFonts = () => {
@@ -72,6 +74,12 @@ const ROUTE_METADATA = {
     description: 'Active tactical match in Mythic Territories — command your elemental units and battle for dominion.',
     canonical: 'https://mythic-territories.xyz/',
     robots: 'noindex, nofollow'
+  },
+  TUTORIAL: {
+    title: 'Learn to Play — Mythic Territories',
+    description: 'Interactive local tutorial for Mythic Territories.',
+    canonical: 'https://mythic-territories.xyz/?page=tutorial',
+    robots: 'noindex, nofollow'
   }
 };
 
@@ -98,6 +106,7 @@ export default function App() {
     if (page === 'notes' || path.endsWith('/notes')) return 'NOTES';
     if (page === 'settings' || path.endsWith('/settings')) return 'SETTINGS';
     if ((params.get('room') && params.get('team')) || params.get('mode') === 'local') return 'GAME';
+    if (page === 'tutorial') return 'TUTORIAL';
     return 'LOBBY';
   };
 
@@ -189,7 +198,7 @@ export default function App() {
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    const hiddenViews = ['LOBBY', 'SETTINGS', 'GAME'];
+    const hiddenViews = ['GAME'];
     const hidden = hiddenViews.includes(view);
     document.documentElement.classList.toggle('overflow-hidden', hidden);
     document.body.classList.toggle('overflow-hidden', hidden);
@@ -256,6 +265,9 @@ export default function App() {
     } else if (target === 'SETTINGS') {
       loadSecondaryFonts();
       loadSettings();
+    } else if (target === 'TUTORIAL') {
+      loadSecondaryFonts();
+      loadTutorial();
     }
   };
 
@@ -271,6 +283,8 @@ export default function App() {
 
     if (newView === 'SETTINGS') {
       url.searchParams.set('page', 'settings');
+    } else if (newView === 'TUTORIAL') {
+      url.searchParams.set('page', 'tutorial');
     } else if (newView === 'LOBBY') {
       url.search = '';
     }
@@ -291,7 +305,7 @@ export default function App() {
     transitionView(newView);
   };
 
-  const isMenuView = ['LOBBY', 'SETTINGS', 'GAME'].includes(view);
+  const isMenuView = view === 'GAME';
 
   return (
     <div className={`w-full flex flex-col ${isMenuView ? 'h-screen h-[100dvh] max-h-screen max-h-[100dvh] overflow-hidden' : 'min-h-screen'} ${view === 'GAME' ? 'bg-transparent' : 'bg-surface'} text-on-surface select-none font-body-md`}>
@@ -302,6 +316,7 @@ export default function App() {
           {view === 'GUIDE' && <Guide navigateTo={navigateTo} />}
           {view === 'NOTES' && <Notes navigateTo={navigateTo} />}
           {view === 'SETTINGS' && <Settings navigateTo={navigateTo} />}
+          {view === 'TUTORIAL' && <Tutorial navigateTo={navigateTo} />}
         </Suspense>
       </ErrorBoundary>
 

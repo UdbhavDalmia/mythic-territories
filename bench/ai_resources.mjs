@@ -11,6 +11,7 @@ import { LEVELS } from '../shared/ai/levels.js';
 import { moveCacheStats, resetMoveCacheStats } from '../shared/utils.js';
 
 const { values } = parseArgs({ options: {
+  format: { type: 'string', default: 'classic' },
   level: { type: 'string', default: 'hard' },
   timeMs: { type: 'string' }, cooldownMs: { type: 'string' },
   json: { type: 'boolean' }, fresh: { type: 'boolean' }
@@ -34,7 +35,7 @@ function collect() {
 
 // Prepare once so a time-dependent decision cannot change later blocks.
 function fixtures() {
-  const [{ gs }] = generatePositions({ count: 1, seedStart: 50000, minTurn: 8 });
+  const [{ gs }] = generatePositions({ format: values.format, count: 1, seedStart: 50000, minTurn: 8 });
   const line = [];
   for (let i = 0; i < 5; i++) {
     line.push(cloneForSearch(gs));
@@ -129,7 +130,7 @@ function summary(group) {
 }
 const stages = Object.fromEntries([...new Set(phases)].map(p => [p, summary(rows.filter(r => r.phase === p))]));
 const report = {
-  config: { level: values.level, timeMs, cooldownMs, reuse: !values.fresh,
+  config: { format: values.format, level: values.level, timeMs, cooldownMs, reuse: !values.fresh,
     node: process.version, platform: process.platform, cpu: cpus()[0]?.model,
     positions: positions.map(boardSig) },
   elapsedMs, stages, measured: summary(rows.slice(5)),

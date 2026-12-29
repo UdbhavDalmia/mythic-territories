@@ -1,3 +1,4 @@
+import { boardFor, shrineTiles } from '@shared/modes/battleConfig.js';
 // SECTION: IMPORTS
 import * as C from '@shared/constants.js';
 
@@ -26,8 +27,8 @@ export function triggerShrineOverloadEffects(gameState, isNova = false) {
     const angle = Math.random() * Math.PI * 2;
     const speed = 5 + Math.random() * 10;
     gameState.battleParticles.push({
-      x: 5 * C.CELL_SIZE,
-      y: 5 * C.CELL_SIZE,
+      x: (boardFor(gameState).center + 0.5) * C.CELL_SIZE,
+      y: (boardFor(gameState).center + 0.5) * C.CELL_SIZE,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
       alpha: 1,
@@ -39,8 +40,8 @@ export function triggerShrineOverloadEffects(gameState, isNova = false) {
 
 // SECTION: DRAW SHRINE EFFECTS
 export function drawShrineEffects(ctx, gameState, dt = 16.67) {
-  const centerX = 5 * C.CELL_SIZE;
-  const centerY = 5 * C.CELL_SIZE;
+  const centerX = (boardFor(gameState).center + 0.5) * C.CELL_SIZE;
+  const centerY = (boardFor(gameState).center + 0.5) * C.CELL_SIZE;
   gameState.shrineParticles = gameState.shrineParticles || [];
   if (gameState.shrineParticles.length === 0) return;
 
@@ -113,9 +114,9 @@ export function drawShrineOverloadEffects(ctx, gameState, dt = 16.67) {
   if (!gameState?.shrineIsOverloaded) return;
 
   const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
-  const shrineCoords = C.SHAPES.shrineArea;
-  const shrineCenterX = 5 * C.CELL_SIZE;
-  const shrineCenterY = 5 * C.CELL_SIZE;
+  const shrineCoords = shrineTiles(gameState, C.SHAPES.shrineArea);
+  const shrineCenterX = (boardFor(gameState).center + 0.5) * C.CELL_SIZE;
+  const shrineCenterY = (boardFor(gameState).center + 0.5) * C.CELL_SIZE;
 
   const now = performance.now();
   const flicker = 0.5 + Math.sin(now * 0.01) * 0.2;

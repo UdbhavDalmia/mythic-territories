@@ -1,3 +1,4 @@
+import BattleFormatSelector from './BattleFormatSelector.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Crosshair, Flame, Play, Shield, Snowflake, Swords } from 'lucide-react';
 import useDialogFocus from '../../hooks/useDialogFocus.js';
@@ -38,10 +39,19 @@ function saveAiSetup(cfg) {
   }
 }
 
-export default function AiSetupOverlay({ visible, onBack, onStart, backLabel = 'Back to Modes' }) {
+export default function AiSetupOverlay({ kind = 'rematch', visible, onBack, onStart, backLabel = 'Back to Modes' }) {
   const overlayRef = useRef(null);
   const exitTimerRef = useRef(null);
   const [setup, setSetup] = useState(() => loadSavedAiSetup());
+  const [format, setFormat] = useState('quick');
+  const welcome = kind === 'welcome';
+  const local = kind === 'local';
+  const chooseFormat = local || kind === 'solo';
+  const startBattle = () => {
+    if (welcome) onStart({ format: 'quick', side: 'snow', level: 'easy', personality: 'balanced' });
+    else if (chooseFormat) onStart({ ...setup, format });
+    else onStart(setup);
+  };
   const [entered, setEntered] = useState(false);
   const [exiting, setExiting] = useState(false);
   useDialogFocus(visible && !exiting, overlayRef);
@@ -142,22 +152,24 @@ export default function AiSetupOverlay({ visible, onBack, onStart, backLabel = '
           }`}
         >
           <p className="font-label-caps text-[9px] tracking-[0.34em] text-ember-gold/80 uppercase sm:text-[10px]">
-            Ancient Trials · vs AI
+            {local ? 'Pass & Play' : 'Solo vs AI'}
           </p>
           <h2
             id="lobby-ai-setup-title"
             className="almendra-font mt-1 text-2xl font-bold tracking-[0.14em] text-pure-snow uppercase sm:mt-2 sm:text-5xl"
           >
-            Choose Your Trial
+            {welcome ? 'Your First Battle' : local ? 'Local Match' : 'Choose Your Trial'}
           </h2>
           <p className="font-body-md mt-1 text-[11px] text-on-surface-variant/80 sm:mt-2 sm:text-sm">
-            Pick your side, tune the challenger, and step straight onto the board.
+            {welcome ? 'Lead Frost against Easy AI. Defeat the Ash leader to win.'
+              : local ? 'Share one device and take turns commanding Frost and Ash.'
+              : 'Choose your side and opponent.'}
           </p>
         </div>
 
         {/* Open horizontal controls */}
         <div
-          className={`my-5 space-y-5 transition-[opacity,transform] sm:my-10 sm:space-y-11 ${
+          className={`my-5 space-y-5 transition-[opacity,transform] sm:my-6 sm:space-y-6 ${
             isShown
               ? 'translate-y-0 opacity-100 duration-[520ms] delay-[70ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
               : exiting
@@ -165,6 +177,13 @@ export default function AiSetupOverlay({ visible, onBack, onStart, backLabel = '
                 : 'translate-y-5 opacity-0 duration-0'
           }`}
         >
+          {welcome && (
+            <p className="text-center text-ice-light">Quick · 8×8 · 6 units per side</p>
+          )}
+          {chooseFormat && (
+            <BattleFormatSelector format={format} setFormat={setFormat} local={local} />
+          )}
+          {!welcome && !local && <>
           {/* Faction with sliding underline */}
           <div>
             <div className="mb-2.5 text-center font-label-caps text-[9px] tracking-[0.3em] text-on-surface-variant uppercase sm:mb-4 sm:text-[10px]">
@@ -231,10 +250,10 @@ export default function AiSetupOverlay({ visible, onBack, onStart, backLabel = '
           <div aria-hidden="true" className="h-px w-full bg-gradient-to-r from-transparent via-outline/25 to-transparent" />
 
           {/* Difficulty & AI Style with sliding underlines */}
-          <div className="grid grid-cols-1 gap-5 sm:gap-9 md:grid-cols-2 md:gap-12">
+          <div className="grid grid-cols-1 gap-5 mx-auto max-w-md">
             {/* Difficulty */}
             <div>
-              <div className="mb-2.5 text-center font-label-caps text-[9px] tracking-[0.3em] text-on-surface-variant uppercase sm:mb-4 sm:text-[10px] md:text-left">
+              <div className="mb-2.5 text-center font-label-caps text-[9px] tracking-[0.3em] text-on-surface-variant uppercase sm:mb-4 sm:text-[10px]">
                 Difficulty
               </div>
               <div className="relative grid grid-cols-3">
@@ -268,7 +287,7 @@ export default function AiSetupOverlay({ visible, onBack, onStart, backLabel = '
 
             {/* AI Style */}
             <div>
-              <div className="mb-2.5 text-center font-label-caps text-[9px] tracking-[0.3em] text-on-surface-variant uppercase sm:mb-4 sm:text-[10px] md:text-left">
+              <div className="mb-2.5 text-center font-label-caps text-[9px] tracking-[0.3em] text-on-surface-variant uppercase sm:mb-4 sm:text-[10px]">
                 AI Style
               </div>
               <div className="relative grid grid-cols-3">
@@ -301,6 +320,7 @@ export default function AiSetupOverlay({ visible, onBack, onStart, backLabel = '
               </div>
             </div>
           </div>
+          </>}
         </div>
 
         {/* Bottom bar */}
@@ -323,7 +343,7 @@ export default function AiSetupOverlay({ visible, onBack, onStart, backLabel = '
           </button>
 
           <div className="flex flex-col items-center gap-2.5 sm:flex-row sm:gap-5">
-            <span className="font-label-caps text-[9px] tracking-[0.2em] text-on-surface-variant uppercase sm:text-[10px]">
+            {!local && !welcome && <span className="font-label-caps text-[9px] tracking-[0.2em] text-on-surface-variant uppercase sm:text-[10px]">
               <strong className={isSnow ? 'text-ice-light' : 'text-magma-core'}>
                 {isSnow ? 'Frost' : 'Ash'}
               </strong>
@@ -335,15 +355,15 @@ export default function AiSetupOverlay({ visible, onBack, onStart, backLabel = '
               <span className="text-ember-gold">{setup.level}</span>
               {' · '}
               <span className="text-ember-gold">{setup.personality}</span>
-            </span>
+            </span>}
 
             <button
               type="button"
-              onClick={() => triggerExit(() => onStart(setup))}
+              onClick={() => triggerExit(startBattle)}
               className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-ember-gold px-8 py-2.5 font-label-caps text-xs font-bold tracking-[0.24em] text-void-black uppercase shadow-[0_0_28px_rgba(245,158,11,0.42)] transition-all duration-200 hover:scale-[1.03] hover:bg-amber-400 active:scale-[0.98] sm:min-h-12 sm:py-3"
             >
               <Play className="h-4 w-4 fill-current" aria-hidden="true" />
-              Start Battle
+              {welcome ? 'Play Quick vs Easy' : 'Start Battle'}
             </button>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { isQuick, insideBoard, QUICK_LAYOUT, CLASSIC9_LAYOUT, boardFor, territoryThreshold } from '../modes/battleConfig.js';
 /**
  * shared/ai/ctx.js
  *
@@ -37,25 +38,19 @@ function computeRosterMaxEhp(layout) {
   return total;
 }
 
-const TEAM_MAX_EHP = Object.freeze({
-  snow: computeRosterMaxEhp(C.SHAPES.bottomLayout),
-  ash: computeRosterMaxEhp(C.SHAPES.topLayout)
+const maxEhp = layout => Object.freeze({
+  snow: computeRosterMaxEhp(layout.bottomLayout),
+  ash: computeRosterMaxEhp(layout.topLayout)
 });
+const QUICK_MAX_EHP = maxEhp(QUICK_LAYOUT);
+const CLASSIC9_MAX_EHP = maxEhp(CLASSIC9_LAYOUT);
+const TEAM_MAX_EHP = maxEhp(C.SHAPES);
 
 // Unit value lookup normalized so a Leader = 1.0 (registry value / 1000).
 const UNIT_VALUE = Object.create(null);
 for (const [k, u] of Object.entries(UNIT_REGISTRY)) {
   UNIT_VALUE[k] = (u?.value ?? 0) / 1000;
 }
-
-// Center of the 2x2 shrine area ([[4,4],[4,5],[5,4],[5,5]]).
-const SHRINE_AREA = C.SHAPES.shrineArea;
-const SHRINE_CENTER = Array.isArray(SHRINE_AREA) && SHRINE_AREA.length > 0
-  ? Object.freeze({
-      row: SHRINE_AREA.reduce((s, p) => s + p[0], 0) / SHRINE_AREA.length,
-      col: SHRINE_AREA.reduce((s, p) => s + p[1], 0) / SHRINE_AREA.length
-    })
-  : null;
 
 function hasActiveAbility(p) {
   if (!p) return false;
@@ -66,6 +61,7 @@ function hasActiveAbility(p) {
 }
 
 export function buildCtx(gs, board = new EvaluationBoard()) {
+  const geometry = boardFor(gs);
   const rawPieces = gs?.pieces || [];
   board.reset(rawPieces.length);
   const shieldHpByPiece = new Map();
@@ -84,7 +80,7 @@ export function buildCtx(gs, board = new EvaluationBoard()) {
     }
   }
   const units = [];
-  const formations = boardFormationBonuses(rawPieces);
+  const formations = boardFormationBonuses(rawPieces, gs);
   const byTeam = { snow: [], ash: [] };
   const leaders = { snow: -1, ash: -1 };
 
@@ -129,7 +125,7 @@ export function buildCtx(gs, board = new EvaluationBoard()) {
       reach: isRanged ? rng : agi,
       isRanged,
       isLeader,
-      saveReady: isLeader && saveReady(p),
+      saveReady: isLeader && saveReady(p, gs),
       protected: Boolean(p.hasHelpFromAboveActive || p.hasDeathMeteorInvincibility),
       value: UNIT_VALUE[key] ?? 0,
       hasActive,
@@ -161,7 +157,8 @@ export function buildCtx(gs, board = new EvaluationBoard()) {
   const territory = {
     snow: useEst ? gs._estSnowCount : (gs?.snowTerritory?.size ?? gs?.snowTerritory?.length ?? 0),
     ash: useEst ? gs._estAshCount : (gs?.ashTerritory?.size ?? gs?.ashTerritory?.length ?? 0),
-    threshold: C.TERRITORY_UNLOCK_THRESHOLD,
+    threshold: territoryThreshold(gs, C.TERRITORY_UNLOCK_THRESHOLD),
+    area: geometry.area,
     exact: !useEst
   };
 
@@ -170,8 +167,8 @@ export function buildCtx(gs, board = new EvaluationBoard()) {
     ash: Boolean(gs?.factionPassives?.ash?.ascension?.isChosen)
   };
 
-  let shrine = null;
-  if (SHRINE_CENTER) {
+  let shrine;
+  {
     let trappedTeam = null;
     let trappedKey = null;
     if (gs?.trappedPiece !== null && gs?.trappedPiece !== undefined) {
@@ -185,8 +182,8 @@ export function buildCtx(gs, board = new EvaluationBoard()) {
     }
     const isSacrificeEligible = trappedKey && trappedKey !== 'snowFrostLord' && trappedKey !== 'ashAshTyrant' && trappedKey !== 'snowIceWisp' && trappedKey !== 'ashAshClone';
     shrine = {
-      row: SHRINE_CENTER.row,
-      col: SHRINE_CENTER.col,
+      row: geometry.center,
+      col: geometry.center,
       overloaded: Boolean(gs?.shrineIsOverloaded),
       trappedTeam,
       trappedCanSacrifice: Boolean(trappedTeam && isSacrificeEligible && !ascensionChosen[trappedTeam])
@@ -194,7 +191,7 @@ export function buildCtx(gs, board = new EvaluationBoard()) {
   }
 
   const isTileOpen = (r, c) => {
-    if (r < 0 || r >= C.ROWS || c < 0 || c >= C.COLS) return false;
+    if (!insideBoard(gs, r, c)) return false;
     if (Number.isInteger(r) && Number.isInteger(c) && board.occupied[r * 10 + c]) return false;
     const walls = gs?.glacialWalls;
     if (Array.isArray(walls)) {
@@ -221,13 +218,15 @@ export function buildCtx(gs, board = new EvaluationBoard()) {
   };
 
   return {
-    rows: C.ROWS,
-    cols: C.COLS,
+    rows: geometry.size,
+    cols: geometry.size,
+    origin: geometry.min,
     isTileOpen,
     units,
     byTeam,
     leaders,
-    teamMaxEhp: TEAM_MAX_EHP,
+    quick: isQuick(gs),
+    teamMaxEhp: isQuick(gs) ? QUICK_MAX_EHP : geometry.layout ? CLASSIC9_MAX_EHP : TEAM_MAX_EHP,
     dist,
     dmgFrac,
     territory,

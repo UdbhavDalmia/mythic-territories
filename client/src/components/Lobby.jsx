@@ -778,8 +778,8 @@ export default function Lobby({ navigateTo, onWarm }) {
       {/* ── SCREEN 1: MAIN MENU HERO & FOOTER ── */}
       <div
         className="relative z-10 flex min-h-0 flex-1 flex-col"
-        aria-hidden={showModes || showMultiplayer || showFactionSelection || showAiSetup || showSavedGames}
-        inert={showModes || showMultiplayer || showFactionSelection || showAiSetup || showSavedGames ? true : undefined}
+        aria-hidden={showModes || showMultiplayer || showFactionSelection || Boolean(showAiSetup) || showSavedGames}
+        inert={showModes || showMultiplayer || showFactionSelection || Boolean(showAiSetup) || showSavedGames ? true : undefined}
       >
       <LobbyHero
         recoverableSession={recoverableSession}
@@ -793,7 +793,18 @@ export default function Lobby({ navigateTo, onWarm }) {
         subtitleRef={subtitleRef}
         playBtnRef={playBtnRef}
         onWarm={onWarm}
-        setShowModes={setShowModes}
+        onOpenTutorial={() => navigateTo('TUTORIAL')}
+        setShowModes={() => {
+          let welcome = false;
+          try {
+            welcome = !localSaves.length && !recoverableSession &&
+              !localStorage.getItem('mythic_territories_ai_config') &&
+              !localStorage.getItem('mythic_welcome_seen');
+            localStorage.setItem('mythic_welcome_seen', '1');
+          } catch { /* Storage is optional. */ }
+          if (welcome) setShowAiSetup('welcome');
+          else setShowModes(true);
+        }}
       />
 
       <LobbyFooter
@@ -816,9 +827,9 @@ export default function Lobby({ navigateTo, onWarm }) {
         showMultiplayer={showMultiplayer}
         showFactionSelection={showFactionSelection}
         showAiSetup={showAiSetup}
-        onOpenAiSetup={() => {
+        onOpenAiSetup={(kind = 'solo') => {
           setShowModes(false);
-          setShowAiSetup(true);
+          setShowAiSetup(kind);
         }}
         onCloseAiSetup={() => {
           setShowAiSetup(false);
@@ -826,8 +837,13 @@ export default function Lobby({ navigateTo, onWarm }) {
         }}
         onStartAiGame={(cfg) => {
           setShowAiSetup(false);
+          if (showAiSetup === 'local') {
+            navigateTo('GAME', { mode: 'local', format: cfg.format });
+            return;
+          }
           navigateTo('GAME', {
             mode: 'local',
+            format: cfg.format,
             ai: '1',
             team: cfg.side,
             level: cfg.level,
@@ -866,6 +882,7 @@ export default function Lobby({ navigateTo, onWarm }) {
         openRooms={openRooms}
         factionOverlayRef={factionOverlayRef}
         currentRoomId={currentRoomId}
+        battleFormat={currentRoomData?.battleFormat}
         copiedLink={copiedLink}
         handleCopyInviteLink={handleCopyInviteLink}
         disbandCountdown={disbandCountdown}

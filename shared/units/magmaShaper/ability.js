@@ -1,3 +1,4 @@
+import { insideBoard } from '../../modes/battleConfig.js';
 // SECTION: IMPORTS
 import { applyAbilityDamage, applyDebuffToPiece, getPushbackDistance } from "../../combatHelpers.js";
 
@@ -138,7 +139,7 @@ export const ObsidianPillarAbility = {
       const destR = tp.row + stepR;
       const destC = tp.col + stepC;
 
-      let isValid = inBounds(destR, destC) && !getPieceAt(destR, destC, gs.pieces);
+      let isValid = (gs.battleFormat ? insideBoard(gs, destR, destC) : inBounds(destR, destC)) && !getPieceAt(destR, destC, gs.pieces);
       if (isValid) {
         const walls = gs.glacialWalls || [];
         for (let i = 0; i < walls.length; i++) {

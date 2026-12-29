@@ -66,6 +66,7 @@ export default function LobbyModals(props) {
           showFactionSelection={showFactionSelection}
           factionOverlayRef={factionOverlayRef}
           currentRoomId={currentRoomId}
+          battleFormat={props.battleFormat}
           copiedLink={copiedLink}
           handleCopyInviteLink={handleCopyInviteLink}
           disbandCountdown={disbandCountdown}
@@ -85,7 +86,9 @@ export default function LobbyModals(props) {
 
       {showAiSetup && (
         <AiSetupOverlay
-          visible={showAiSetup}
+          visible
+          kind={showAiSetup}
+          backLabel={showAiSetup === 'welcome' ? 'Explore all modes' : 'Back to Modes'}
           onBack={onCloseAiSetup}
           onStart={onStartAiGame}
         />

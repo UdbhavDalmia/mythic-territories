@@ -1,3 +1,4 @@
+import { boardFor } from '../modes/battleConfig.js';
 // SECTION: PIECE & STATE PREDICATES
 export const alive = (p) => Boolean(p && (typeof p.currentHp !== 'number' || p.currentHp > 0));
 
@@ -54,7 +55,7 @@ export function segsIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
 // SECTION: STATE KEYS
 export function positionalKey(gs) {
   if (!gs) return '';
-  let s = `${gs.currentTurn || 'snow'}|${gs.pendingAscension ? 1 : 0}|${gs.pendingHitAndRun ? 1 : 0}|${gs.gameOver ? 1 : 0}`;
+  let s = `${gs.battleFormat ? gs.battleFormat + '|' : ''}${gs.currentTurn || 'snow'}|${gs.pendingAscension ? 1 : 0}|${gs.pendingHitAndRun ? 1 : 0}|${gs.gameOver ? 1 : 0}`;
   const pieces = gs.pieces || [];
   for (let i = 0; i < pieces.length; i++) {
     const p = pieces[i];
@@ -81,6 +82,7 @@ export function zobristStateKey(gs) {
     mix(s.length);
     for (let i = 0; i < s.length; i++) mix(s.charCodeAt(i));
   };
+  if (gs.battleFormat) mix(boardFor(gs).cacheBit);
   mix(gs.currentTurn === 'ash' ? 1 : 2);
   mix(gs.turnCount || 0);
   mix(gs.gameOver ? 1 : 0);
@@ -218,7 +220,7 @@ export function fullStateKey(gs) {
   // Collect segments in an array and join once so V8 emits a flat string instead
   // of retaining deep ConsString rope trees (~20x lower heap in MCTS nodes).
   const parts = [
-    gs.currentTurn, '|', gs.turnCount || 0, '|',
+    gs.battleFormat ? gs.battleFormat + '|' : '', gs.currentTurn, '|', gs.turnCount || 0, '|',
     gs.pendingAscension ? `${gs.pendingAscension.team}:${gs.pendingAscension.sacrificedPieceId}` : 0, '|',
     gs.pendingHitAndRun ? `${gs.pendingHitAndRun.pieceId}:${gs.pendingHitAndRun.maxDist}` : 0, '|',
     gs.gameOver ? 1 : 0, '|',

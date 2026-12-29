@@ -1,3 +1,4 @@
+import { insideBoard } from '../../modes/battleConfig.js';
 // SECTION: IMPORTS
 import { applyAbilityDamage } from "../../combatHelpers.js";
 
@@ -136,6 +137,7 @@ export function executeGlacialFracture(piece, target, gameStateLocal, createPiec
       }
       if (blocked) continue;
 
+      if (gameStateLocal.battleFormat && !insideBoard(gameStateLocal, gridR, gridC)) continue;
       if (!inBoundsFn(Math.round(gridR), Math.round(gridC))) continue;
 
       if (enemiesCaught.length > 0) {

@@ -308,7 +308,7 @@ export function useLobbyMatchmaking({
   }, [showFactionSelection, currentRoomId]);
 
   // SECTION: QUICK MATCH
-  const handleQuickMatch = async () => {
+  const handleQuickMatch = async (battleFormat) => {
     triggerHaptic('medium');
     setIsMatching(true);
 
@@ -316,7 +316,7 @@ export function useLobbyMatchmaking({
       const { quickMatch, findQuickMatch, getOrCreatePlayerId } = await loadMultiplayer();
       const playerId = getOrCreatePlayerId();
       const matchFn = quickMatch || findQuickMatch;
-      const result = await matchFn(playerId);
+      const result = await matchFn(playerId, battleFormat);
 
       if (result.success) {
         setIsMatching(false);
@@ -342,7 +342,7 @@ export function useLobbyMatchmaking({
   };
 
   // SECTION: HOST REALM
-  const handleHostRealm = async () => {
+  const handleHostRealm = async (battleFormat) => {
     triggerHaptic('medium');
     const codeToUse = hostAutoCode;
     if (!isValidRoomCode(codeToUse)) {
@@ -356,8 +356,9 @@ export function useLobbyMatchmaking({
       const playerId = getOrCreatePlayerId();
       const makeRoom = createRoom
         ? (pId, opts) => createRoom(pId, opts)
-        : (pId, opts) => createCustomRoom(opts.customCode, opts.isPublic, pId);
+        : (pId, opts) => createCustomRoom(opts.customCode, opts.isPublic, pId, opts.battleFormat);
       const res = await makeRoom(playerId, {
+        battleFormat,
         isPublic: hostIsPublic,
         customCode: codeToUse
       });

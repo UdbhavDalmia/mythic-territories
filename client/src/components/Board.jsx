@@ -1,3 +1,4 @@
+import { boardFor } from '@shared/modes/battleConfig.js';
 // SECTION: IMPORTS
 import React, { useCallback, useEffect, useRef, useMemo, useState } from 'react';
 import Piece from './Piece.jsx';
@@ -27,6 +28,7 @@ function Board({
   onLungeComplete,
   hoveredAbilityKey
 }) {
+  const layerRef = useRef(null);
   const canvasRef = useRef(null);
   const bgCanvasRef = useRef(null);
   const requestRef = useRef(null);
@@ -41,6 +43,12 @@ function Board({
 
   const playerTeam = gameState?.playerTeam || myTeam || 'snow';
   const isAsh = playerTeam === 'ash';
+  const { min, max, size, end } = boardFor(gameState);
+  // The renderer uses a 10-cell coordinate space. Crop its unused rows on
+  // the opposite edge when viewed from Ash, including the odd-sized board.
+  const offset = -100 * (isAsh ? 10 - end : min) / size;
+  const extent = 1000 / size;
+  const track = `repeat(${size}, minmax(0, 1fr))`;
 
   const mousePosRef = useRef({ r: -1, c: -1, visualCol: -1, visualRow: -1, active: false });
   const ambientSnowRef = useRef([]);
@@ -194,14 +202,10 @@ function Board({
 
   // 2. GRID CELL COORDINATE HELPER
   const getCellCoords = useCallback((index) => {
-    const visualRow = Math.floor(index / 10);
-    const visualCol = index % 10;
-
-    if (isAsh) {
-      return { r: 9 - visualRow, c: 9 - visualCol };
-    }
-    return { r: visualRow, c: visualCol };
-  }, [isAsh]);
+    const row = Math.floor(index / size);
+    const col = index % size;
+    return isAsh ? { r: max - row, c: max - col } : { r: min + row, c: min + col };
+  }, [isAsh, min, max, size]);
 
   // 3. FOCUSED CELL DESCRIPTION (accessibility)
   const focusedCellDescription = useMemo(() => {
@@ -210,17 +214,17 @@ function Board({
     const piece = gameState.pieces?.find((candidate) =>
       Math.floor(candidate.row) === r && Math.floor(candidate.col) === c
     );
-    if (!piece) return `Row ${r + 1}, column ${c + 1}, empty.`;
+    if (!piece) return `Row ${r - min + 1}, column ${c - min + 1}, empty.`;
     const info = C.PIECE_TYPES[piece.key] || {};
     const ability = piece.ability?.name || C.ABILITIES[piece.ability?.key]?.name;
     return [
-      `Row ${r + 1}, column ${c + 1}.`,
+      `Row ${r - min + 1}, column ${c - min + 1}.`,
       `${info.name || piece.name || 'Unit'}, ${piece.team}.`,
       `Health ${piece.currentHp ?? piece.hp ?? 0} of ${piece.maxHp ?? info.hp ?? piece.hp ?? 0}.`,
       `Strength ${piece.strength ?? info.stats?.strength ?? 0}.`,
       ability ? `Ability: ${ability}.` : ''
     ].filter(Boolean).join(' ');
-  }, [gameState, getCellCoords, keyboardIndex]);
+  }, [gameState, getCellCoords, keyboardIndex, min]);
 
   // 4. MEMOIZED GRID CELLS (eliminate redundant 100-cell VDOM allocations)
   const memoizedCells = useMemo(() => {
@@ -234,7 +238,7 @@ function Board({
       piece
     ]));
 
-    for (let i = 0; i < 100; i++) {
+    for (let i = 0; i < size * size; i++) {
       const { r, c } = getCellCoords(i);
       const posKey = `${r},${c}`;
 
@@ -273,7 +277,7 @@ function Board({
           key={i}
           id={`board-cell-${i}`}
           role="gridcell"
-          aria-label={`Row ${r + 1}, column ${c + 1}${occupant ? `, ${C.PIECE_TYPES[occupant.key]?.name || 'unit'}, ${occupant.team}` : ''}`}
+          aria-label={`Row ${r - min + 1}, column ${c - min + 1}${occupant ? `, ${C.PIECE_TYPES[occupant.key]?.name || 'unit'}, ${occupant.team}` : ''}`}
           aria-selected={keyboardIndex === i}
           style={cellStyle}
           className={`relative w-full aspect-square flex items-center justify-center pointer-events-none ${cellClass}`}
@@ -308,7 +312,7 @@ function Board({
       );
     }
     return cells;
-  }, [gameState, getCellCoords, keyboardIndex]);
+  }, [gameState, getCellCoords, keyboardIndex, min, size]);
 
   // 5. SVG PATHS RENDERING (Active Fate Links / tethers)
   const renderSVGOverlays = () => {
@@ -326,35 +330,19 @@ function Board({
   };
 
   // 6. EVENT HANDLERS
-  const handleBoardContainerClick = (e) => {
-    if (!onBoardClick) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    const clickY = e.clientY - rect.top;
-    const visualCol = Math.max(0, Math.min(10, (clickX / rect.width) * 10));
-    const visualRow = Math.max(0, Math.min(10, (clickY / rect.height) * 10));
-    const rawR = isAsh ? 10 - visualRow : visualRow;
-    const rawC = isAsh ? 10 - visualCol : visualCol;
-    const r = Number(rawR.toFixed(2));
-    const c = Number(rawC.toFixed(2));
-    onBoardClick(r, c);
+  const boardPoint = e => {
+    const rect = layerRef.current.getBoundingClientRect();
+    const visualCol = (e.clientX - rect.left) * 10 / rect.width;
+    const visualRow = (e.clientY - rect.top) * 10 / rect.height;
+    const logical = v => Math.max(min, Math.min(end - 0.01, Number((isAsh ? 10 - v : v).toFixed(2))));
+    return { r: logical(visualRow), c: logical(visualCol), visualCol, visualRow, active: true };
   };
-
-  const handlePointerMove = (e) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    const clickY = e.clientY - rect.top;
-    const visualCol = Math.max(0, Math.min(10, (clickX / rect.width) * 10));
-    const visualRow = Math.max(0, Math.min(10, (clickY / rect.height) * 10));
-    const rawR = isAsh ? 10 - visualRow : visualRow;
-    const rawC = isAsh ? 10 - visualCol : visualCol;
-    mousePosRef.current = {
-      r: Number(rawR.toFixed(2)),
-      c: Number(rawC.toFixed(2)),
-      visualCol,
-      visualRow,
-      active: true
-    };
+  const handleBoardContainerClick = e => {
+    const { r, c } = boardPoint(e);
+    onBoardClick?.(r, c);
+  };
+  const handlePointerMove = e => {
+    mousePosRef.current = boardPoint(e);
   };
 
   const handlePointerLeave = () => {
@@ -363,12 +351,14 @@ function Board({
 
   const handleKeyDown = (event) => {
     let next = keyboardIndex;
-    if (event.key === 'ArrowLeft') next = Math.max(0, keyboardIndex - 1);
-    else if (event.key === 'ArrowRight') next = Math.min(99, keyboardIndex + 1);
-    else if (event.key === 'ArrowUp') next = Math.max(0, keyboardIndex - 10);
-    else if (event.key === 'ArrowDown') next = Math.min(99, keyboardIndex + 10);
-    else if (event.key === 'Home') next = Math.floor(keyboardIndex / 10) * 10;
-    else if (event.key === 'End') next = Math.floor(keyboardIndex / 10) * 10 + 9;
+    const start = Math.floor(keyboardIndex / size) * size;
+    const last = start + size - 1;
+    if (event.key === 'ArrowLeft') next = Math.max(start, keyboardIndex - 1);
+    else if (event.key === 'ArrowRight') next = Math.min(last, keyboardIndex + 1);
+    else if (event.key === 'ArrowUp') next = keyboardIndex >= size ? keyboardIndex - size : keyboardIndex;
+    else if (event.key === 'ArrowDown') next = keyboardIndex + size < size * size ? keyboardIndex + size : keyboardIndex;
+    else if (event.key === 'Home') next = start;
+    else if (event.key === 'End') next = last;
     else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       const { r, c } = getCellCoords(keyboardIndex);
@@ -398,20 +388,21 @@ function Board({
       onPointerLeave={handlePointerLeave}
       style={{
         backgroundImage: isAsh ? "url('/images/bg-game2.webp')" : "url('/images/bg-game.webp')",
-        backgroundSize: '100% 100%',
+        backgroundSize: `${extent}% ${extent}%`,
         backgroundRepeat: 'no-repeat',
         backgroundPosition: 'center center'
       }}
     >
-      {/* Grid Cells Layer */}
-      <div className="absolute inset-0 grid grid-cols-10 grid-rows-10 z-0">
-        {Array.from({ length: 10 }, (_, row) => (
+      <div className="absolute inset-0 grid z-0" style={{ gridTemplateColumns: track, gridTemplateRows: track }}>
+        {Array.from({ length: size }, (_, row) => (
           <div key={row} role="row" className="contents">
-            {memoizedCells?.slice(row * 10, row * 10 + 10)}
+            {memoizedCells?.slice(row * size, (row + 1) * size)}
           </div>
         ))}
       </div>
-
+      <div ref={layerRef} className="absolute" style={{
+        top: `${offset}%`, left: `${offset}%`, width: `${extent}%`, height: `${extent}%`
+      }}>
       {/* Background Canvas Layer for territory trails (renders UNDER pieces) */}
       <canvas
         ref={bgCanvasRef}
@@ -460,6 +451,7 @@ function Board({
           />
         );
       })}
+      </div>
     </div>
     <p id="board-focused-cell-details" className="sr-only" aria-live="polite">
       {focusedCellDescription}

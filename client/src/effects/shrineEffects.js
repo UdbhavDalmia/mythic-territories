@@ -1,3 +1,4 @@
+import { boardFor } from '@shared/modes/battleConfig.js';
 import * as C from '@shared/constants.js';
 
 /**
@@ -50,7 +51,7 @@ function isUnderPiece(x, y, gameState, CS) {
 /**
  * Spawns a new viscous micro-bubble in one of the 4 sacrificial basins.
  */
-function spawnBasinBubble(now, CS) {
+function spawnBasinBubble(now, CS, shift) {
   // Pick random basin with priority on basins with fewer active bubbles
   const basinCounts = [0, 0, 0, 0];
   basinBubbles.forEach(b => {
@@ -69,8 +70,8 @@ function spawnBasinBubble(now, CS) {
   const ang = Math.random() * Math.PI * 2;
   const dist = Math.sqrt(Math.random()) * maxPoolDist;
 
-  const bx = basin.col * CS + Math.cos(ang) * dist;
-  const by = basin.row * CS + Math.sin(ang) * dist;
+  const bx = (basin.col + shift) * CS + Math.cos(ang) * dist;
+  const by = (basin.row + shift) * CS + Math.sin(ang) * dist;
 
   const maxRadius = Math.random() * 1.8 + 1.4; // 1.4px to 3.2px
   const maxLife = Math.floor(Math.random() * 45 + 55); // ~1.0s to 1.6s at 60fps
@@ -105,10 +106,11 @@ export function drawBasinMicroBubbles(ctx, gameState, CS = C.CANVAS_SIZE / 10, d
   const now = performance.now();
   const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
 
+  const shift = boardFor(gameState).center - 4.5;
   // 1. Maintain pool of micro-bubbles (staggered organic spawning)
   if (now - lastBubbleSpawnTime > 280 && basinBubbles.length < 8) {
     if (Math.random() < 0.75) {
-      spawnBasinBubble(now, CS);
+      spawnBasinBubble(now, CS, shift);
       lastBubbleSpawnTime = now;
     }
   }
@@ -118,8 +120,8 @@ export function drawBasinMicroBubbles(ctx, gameState, CS = C.CANVAS_SIZE / 10, d
   // 2. Subtle Liquid Surface Sheen over all 4 Basins
   // Gives the blood pools a deep, viscous liquid quality reflecting ambient light
   SHRINE_BASINS.forEach((basin, bIdx) => {
-    const cx = basin.col * CS;
-    const cy = basin.row * CS;
+    const cx = (basin.col + shift) * CS;
+    const cy = (basin.row + shift) * CS;
     const rPx = basin.radius * CS;
     if (isUnderPiece(cx, cy, gameState, CS)) return;
 
@@ -254,8 +256,9 @@ export function drawShrineWalkSplashes(ctx, gameState, CS = C.CANVAS_SIZE / 10, 
       if (moved > 0.04) {
         const pCol = p.col + 0.5;
         const pRow = p.row + 0.5;
-        const inShrine = pRow >= 3.5 && pRow <= 6.5 && pCol >= 3.5 && pCol <= 6.5;
-        const nearBasin = SHRINE_BASINS.some(b => Math.hypot(pCol - b.col, pRow - b.row) < 0.85);
+        const shift = boardFor(gameState).center - 4.5;
+        const inShrine = Math.abs(pRow - shift - 5) <= 1.5 && Math.abs(pCol - shift - 5) <= 1.5;
+        const nearBasin = SHRINE_BASINS.some(b => Math.hypot(pCol - b.col - shift, pRow - b.row - shift) < 0.85);
         if (inShrine || nearBasin) {
           const sx = pCol * CS;
           const sy = pRow * CS;

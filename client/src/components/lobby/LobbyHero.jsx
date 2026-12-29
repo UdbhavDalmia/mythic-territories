@@ -1,6 +1,6 @@
 // SECTION: IMPORTS
 import React, { useState } from 'react';
-import { Swords } from "lucide-react";
+import { Swords, BookOpen } from "lucide-react";
 import { ChevronRight } from "lucide-react";
 import { triggerHaptic } from '../../services/haptics.js';
 import RecoverableSessionBanner from './RecoverableSessionBanner.jsx';
@@ -18,6 +18,7 @@ function LobbyHero({
   subtitleRef,
   playBtnRef,
   onWarm,
+  onOpenTutorial,
   setShowModes
 }) {
   const [discardingLastSave, setDiscardingLastSave] = useState(false);
@@ -91,6 +92,20 @@ function LobbyHero({
           </span>
           <ChevronRight className="h-5 w-5 transition-transform duration-300 group-hover:translate-x-1" aria-hidden="true" />
         </button>
+        {onOpenTutorial && (
+          <button
+            type="button"
+            onMouseEnter={() => onWarm?.('TUTORIAL')}
+            onTouchStart={() => onWarm?.('TUTORIAL')}
+            onFocus={() => onWarm?.('TUTORIAL')}
+            onClick={() => { triggerHaptic('light'); onOpenTutorial(); }}
+            className="mt-3 inline-flex min-h-10 items-center justify-center gap-2 rounded-full bg-void-black/65 backdrop-blur-sm border border-ice-light/35 hover:border-ember-gold/65 px-6 py-2 font-label-caps text-[10px] sm:text-[11px] font-bold tracking-[0.24em] text-pure-snow hover:text-ember-gold uppercase shadow-[0_4px_16px_rgba(0,0,0,0.45)] transition-all duration-200 hover:bg-void-black/80 active:scale-[0.98] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ember-gold/60"
+            style={{ textShadow: '0 1px 3px rgba(0,0,0,0.9)' }}
+          >
+            <BookOpen className="h-3.5 w-3.5 text-ember-gold/90" aria-hidden="true" />
+            <span>Learn to Play</span>
+          </button>
+        )}
         {localSaves.length > 0 && (
           <div
             className={`overflow-hidden transition-[opacity,transform,max-height,margin] duration-[280ms] ease-[cubic-bezier(0.4,0,0.2,1)] ${

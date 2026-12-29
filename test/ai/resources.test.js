@@ -5,9 +5,10 @@ import { execFileSync } from 'node:child_process';
 test('resource benchmark reports six comparable blocks and isolates fresh searches', () => {
   const result = execFileSync(process.execPath, [
     '--expose-gc', '--import', './test/helpers/registerHooks.js', 'bench/ai_resources.mjs',
-    '--timeMs=15', '--cooldownMs=0', '--json', '--fresh'
+    '--format=classic9', '--timeMs=15', '--cooldownMs=0', '--json', '--fresh'
   ], { encoding: 'utf8', timeout: 30000 });
   const report = JSON.parse(result);
+  assert.equal(report.config.format, 'classic9');
   assert.equal(report.rows.length, 30);
   assert.equal(report.measured.lookups, 25);
   assert.equal(report.stages.sustained.lookups, 15);

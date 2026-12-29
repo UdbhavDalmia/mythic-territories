@@ -1,3 +1,4 @@
+import { initGame, initGameState } from '../../shared/logic.js';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { beforeEach, test } from 'node:test';
@@ -44,7 +45,7 @@ test('publishes only matchmaking fields for a public room and removes the listin
   assert.ok(created.room.expireAt > Date.now());
   assert.deepEqual((await summary()).data(), {
     id: roomId, status: 'WAITING', isPublic: true, playerCount: 1,
-    hostFaction: 'snow', createdAt: Date.now(), updatedAt: Date.now()
+    battleFormat: 'quick', hostFaction: 'snow', createdAt: Date.now(), updatedAt: Date.now()
   });
   await assert.rejects(create(), { code: 'already-exists' });
   await assert.rejects(run(outsider, 'CHECK_STATUS'), { code: 'permission-denied' });
@@ -56,8 +57,8 @@ test('publishes only matchmaking fields for a public room and removes the listin
   assert.equal((await status()).status, 'WAITING');
 });
 
-async function startMatch() {
-  await create({ isPublic: false });
+async function startMatch(battleFormat = 'quick') {
+  await create({ isPublic: false, battleFormat });
   assert.equal((await summary()).exists, false);
   await run(guest, 'JOIN');
   const result = await run(guest, 'SELECT_FACTION', { faction: 'ash' });
@@ -153,8 +154,25 @@ async function patchRoomGameState(patchFn) {
   });
 }
 
+// These abilities belong to units in pre-format rooms only.
+async function startLegacyMatch() {
+  await startMatch();
+  const ref = getFirestore().collection('rooms').doc(roomId);
+  await getFirestore().runTransaction(async tx => {
+    const room = (await tx.get(ref)).data();
+    const state = {};
+    initGameState(state);
+    initGame(state);
+    state.gameStarted = true;
+    state.battleStartTime = room.turnStartedAt;
+    delete room.battleFormat;
+    tx.set(ref, { ...room, gameState: JSON.stringify(state) });
+  });
+  return parseGameState((await status()).gameState);
+}
+
 test('rejects illegal moves and computes isHighway server-side instead of trusting client flags', async (t) => {
-  const state = await startMatch();
+  const state = await startLegacyMatch();
   t.mock.timers.tick(7000);
   const piece = state.pieces.find((p) => p.team === 'snow' && p.key === 'snowIceWeaver');
   assert.ok(piece);
@@ -184,7 +202,7 @@ test('rejects illegal moves and computes isHighway server-side instead of trusti
 });
 
 test('allows non-moving abilities while Rooted and rejects AvalancheCharge while Rooted', async (t) => {
-  await startMatch();
+  await startLegacyMatch();
   t.mock.timers.tick(7000);
 
   let ravagerId;
@@ -276,3 +294,36 @@ test('accepts CANCEL_HIT_AND_RUN action through the server allowlist', async (t)
   assert.equal(res.success, true);
   assert.equal(parseGameState((await status()).gameState).pendingHitAndRun, null);
 });
+
+test('matchmaking separates formats and direct joins inherit the host format', async () => {
+  await assert.rejects(create({ battleFormat: 'classic' }), { code: 'invalid-argument' });
+  await assert.rejects(run(host, 'QUICK_MATCH', { battleFormat: 'unknown' }), { code: 'invalid-argument' });
+  await create({ battleFormat: 'classic9' });
+  const waiting = await run(guest, 'QUICK_MATCH', { battleFormat: 'quick' });
+  assert.equal(waiting.matched, false);
+  assert.equal(waiting.room.battleFormat, 'quick');
+  assert.notEqual(waiting.roomId, roomId);
+  const matched = await run(outsider, 'QUICK_MATCH', { battleFormat: 'classic9' });
+  assert.equal(matched.matched, true);
+  assert.equal(matched.roomId, roomId);
+  const joined = await run('another-account', 'JOIN', { roomId: waiting.roomId, battleFormat: 'classic9' });
+  assert.equal(parseGameState(joined.room.gameState).battleFormat, 'quick');
+});
+
+for (const [format, count, edge] of [['quick', 12, 0], ['classic9', 16, 9]]) {
+  test(format + ' keeps both players on the same board after a move and reconnect', async t => {
+    const state = await startMatch(format);
+    assert.equal(state.pieces.length, count);
+    assert.equal(state.battleFormat, format);
+    t.mock.timers.tick(7000);
+    await assert.rejects(run(host, 'ACTION', {
+      actionType: 'HANDLE_CLICK', data: { r: edge, c: 4 }, expectedMoveIndex: 0
+    }), { code: 'invalid-argument' });
+    const move = legalActions(state).find(a => a.type === 'MOVE');
+    await run(host, 'ACTION', { actionType: 'MOVE', data: move.data, expectedMoveIndex: 0 });
+    const resumed = await run(guest, 'JOIN');
+    assert.equal(resumed.room.gameState, (await status()).gameState);
+    assert.equal(resumed.room.moveIndex, 1);
+    assert.equal(parseGameState(resumed.room.gameState).battleFormat, format);
+  });
+}

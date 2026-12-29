@@ -93,7 +93,7 @@ export default function Settings({ navigateTo }) {
         <div className="absolute inset-y-0 right-0 w-1/2 bg-[radial-gradient(circle_at_100%_50%,rgba(249,115,22,0.14),transparent_62%)]" />
       </div>
 
-      <div ref={pageRef} className="relative z-10 h-screen h-[100dvh] max-h-screen max-h-[100dvh] flex flex-col justify-between text-pure-snow select-none overflow-hidden font-sans" style={{ opacity: 0 }}>
+      <div ref={pageRef} className="relative z-10 min-h-screen min-h-[100dvh] flex flex-col justify-between text-pure-snow select-none overflow-x-hidden overflow-y-auto font-sans" style={{ opacity: 0 }}>
         {/* Top Header */}
         <header className="w-full border-b border-outline/20 bg-void-black/72 backdrop-blur-md sticky top-0 z-40 shrink-0">
           <div className="max-w-2xl mx-auto px-6 py-4 flex items-center justify-between">

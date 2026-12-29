@@ -19,7 +19,7 @@ export async function getFirestoreDeps() {
   }
   return firestoreDepsPromise;
 }
-import * as C from '@shared/constants.js';
+import { insideBoard } from '@shared/modes/battleConfig.js';
 import * as E from '@shared/utils.js';
 import { RENDER_STATE_KEYS } from '@shared/stateCache.js';
 import {
@@ -118,6 +118,7 @@ function hydrateRoomResult(result) {
 export async function createRoom(playerId, options = {}) {
   return hydrateRoomResult(await command({
     command: 'CREATE',
+    battleFormat: options.battleFormat ?? 'quick',
     playerId,
     isPublic: options.isPublic !== false,
     customCode: options.customCode || null,
@@ -125,14 +126,14 @@ export async function createRoom(playerId, options = {}) {
   }));
 }
 
-export async function quickMatch(playerId) {
-  return hydrateRoomResult(await command({ command: 'QUICK_MATCH', playerId }));
+export async function quickMatch(playerId, battleFormat = 'quick') {
+  return hydrateRoomResult(await command({ command: 'QUICK_MATCH', playerId, battleFormat }));
 }
 
 export const findQuickMatch = quickMatch;
 
-export async function createCustomRoom(code, isPublic, playerId) {
-  return createRoom(playerId, { customCode: code, isPublic });
+export async function createCustomRoom(code, isPublic, playerId, battleFormat) {
+  return createRoom(playerId, { customCode: code, isPublic, battleFormat });
 }
 
 export function subscribeToOpenRooms(callback, onError) {
@@ -274,7 +275,7 @@ export function validatePeerAction(prevGameState, lastAction, reportedGameState)
     if (!prevPiece) {
       return { valid: false, reason: 'Move targeted non-existent piece' };
     }
-    if (!C.inBounds(r, c)) {
+    if (!insideBoard(prevGameState, Math.floor(r), Math.floor(c))) {
       return { valid: false, reason: 'Target coordinates out of arena bounds' };
     }
     const validMoves = E.getValidMoves ? E.getValidMoves(prevPiece, prevGameState) : [];

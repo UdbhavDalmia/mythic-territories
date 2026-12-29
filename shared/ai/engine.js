@@ -1,3 +1,4 @@
+import { insideBoard, validBoardTarget } from '../modes/battleConfig.js';
 import { occupant } from './compactBoard.js';
 /**
  * Shared browser/Worker-safe AI engine layer built on top of `shared/actions.js`.
@@ -175,6 +176,7 @@ function pushSingleAbilityActions(piece, abilityKey, gs, actions, spatial = null
   const occGrid = spatial && !spatial.hasFractionalPiece ? spatial.occGrid : null;
   const blkGrid = spatial && !spatial.hasFractionalPiece ? spatial.blockerGrid : null;
   const isBlockedFast = (r, c) => {
+    if (gs.battleFormat && !insideBoard(gs, r, c)) return true;
     if (r < 0 || r >= C.ROWS || c < 0 || c >= C.COLS) return true;
     if (blkGrid) return blkGrid[r * 10 + c] !== 0;
     return isTileBlocked(r, c, gs);
@@ -473,6 +475,11 @@ export function legalActions(gs) {
     }
   }
 
+  if (gs.battleFormat) {
+    for (let i = actions.length - 1; i >= 0; i--) {
+      if (!validBoardTarget(gs, actions[i].data?.target)) actions.splice(i, 1);
+    }
+  }
   // SWITCH_TURN only when no other legal action exists (note: server ignores SWITCH_TURN)
   if (actions.length === 0) {
     actions.push({ type: 'SWITCH_TURN', data: {} });
@@ -543,7 +550,7 @@ export function canFastPlainMove(gs, action) {
     return false;
   }
   const data = action.data;
-  if (!data || data.isHighway) return false;
+  if (!data || data.isHighway || (gs.battleFormat && !insideBoard(gs, data.r, data.c))) return false;
   const pieces = gs.pieces;
   if (!pieces) return false;
   let mover = null;

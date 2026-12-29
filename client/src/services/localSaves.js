@@ -7,7 +7,7 @@ export const SAVE_SCHEMA_VERSION = 1;
 export const MAX_LOCAL_MODE_SAVES = 2;
 export const MAX_LOCAL_SAVES = 5;
 export const SAVE_LIMIT_DISCLAIMER =
-  'Stored locally in this browser. Keeps up to 5 active battles (2 Pass & Play, 1 per AI difficulty) — starting a new match in a full slot replaces the oldest save.';
+  'Stored locally in this browser. Keeps up to 5 active battles per format (2 Pass & Play, 1 per AI difficulty) — starting a new match in a full slot replaces the oldest save in that slot.';
 
 export const SAVE_IDS = {
   AI_EASY: 'active-ai-easy',
@@ -73,33 +73,32 @@ function countAlive(pieces, team) {
   }, 0);
 }
 
-function enforceSlotLimits(saves) {
-  const sorted = [...saves].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-  const kept = [];
-  const seenAiLevels = new Set();
-  let localCount = 0;
+export function normalizeFormat(value) {
+  return value === 'quick' || value === 'classic9' ? value : 'classic';
+}
 
-  for (const save of sorted) {
-    if (kept.length >= MAX_LOCAL_SAVES) break;
-    if (save.mode === 'ai') {
-      const level = normalizeAiLevel(save.aiLevel);
-      if (seenAiLevels.has(level)) continue;
-      seenAiLevels.add(level);
-      kept.push(save);
-    } else {
-      if (localCount >= MAX_LOCAL_MODE_SAVES) continue;
-      localCount += 1;
-      kept.push(save);
-    }
-  }
-  return kept;
+export function formatLabel(value) {
+  return value === 'quick' ? 'Quick · 8×8' : value === 'classic9' ? 'Classic · 9×9' : 'Legacy · 10×10';
+}
+
+function enforceSlotLimits(saves) {
+  const counts = new Map();
+  return [...saves].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).filter(save => {
+    const ai = save.mode === 'ai';
+    const key = normalizeFormat(save.battleFormat) + ':' + (ai ? normalizeAiLevel(save.aiLevel) : 'local');
+    const count = counts.get(key) || 0;
+    if (count >= (ai ? 1 : MAX_LOCAL_MODE_SAVES)) return false;
+    counts.set(key, count + 1);
+    return true;
+  });
 }
 
 // SECTION: PUBLIC API
-export function getSaveId({ vsAI = false, aiLevel = 'normal', resumeId = null } = {}) {
+export function getSaveId({ vsAI = false, aiLevel = 'normal', resumeId = null, format = 'classic' } = {}) {
   if (resumeId) return resumeId;
   if (vsAI) {
-    return `active-ai-${normalizeAiLevel(aiLevel)}`;
+    const suffix = normalizeFormat(format) === 'classic' ? '' : '-' + format;
+    return `active-ai-${normalizeAiLevel(aiLevel)}${suffix}`;
   }
   return `${SAVE_IDS.LOCAL_PREFIX}${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 }
@@ -130,10 +129,12 @@ export function saveLocalGame(id, gs, meta = {}) {
 
   const isAi = meta.mode ? meta.mode === 'ai' : id.startsWith('active-ai');
   const aiLevel = isAi ? normalizeAiLevel(meta.aiLevel) : null;
-  const resolvedId = isAi ? `active-ai-${aiLevel}` : id;
+  const battleFormat = normalizeFormat(gs.battleFormat);
+  const resolvedId = isAi ? getSaveId({ vsAI: true, aiLevel, format: battleFormat }) : id;
 
   const record = {
     id: resolvedId,
+    battleFormat,
     mode: isAi ? 'ai' : 'local',
     playerTeam: meta.playerTeam || gs.playerTeam || 'snow',
     aiLevel,

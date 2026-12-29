@@ -1,3 +1,4 @@
+import { isQuick, boardFor, insideBoard, validBoardTarget, shrineTiles, territoryThreshold } from './modes/battleConfig.js';
 // SECTION: IMPORTS
 import * as C from "./constants.js";
 import { isCaptureSuccessful, getValidMoves, applyAbilityDamage } from "./utils.js";
@@ -7,7 +8,7 @@ import {
   ensureCrystallineArmorHolder,
   ensureObsidianBulwarkHolder
 } from "./ascension.js";
-import { computePowerDiagram, syncTerritorySetsFromVoronoi, syncTerritorySetsDirect, MAP_BOUNDS } from "./voronoi.js";
+import { computePowerDiagram, syncTerritorySetsFromVoronoi, syncTerritorySetsDirect } from "./voronoi.js";
 import {
   RENDER_STATE_KEYS,
   createRenderState,
@@ -55,7 +56,7 @@ export function updateVoronoiState(gs = gameState, force = false) {
     clearVoronoiDirty(gs);
     return;
   }
-  const voronoi = computePowerDiagram(gs.pieces, MAP_BOUNDS, gs);
+  const voronoi = computePowerDiagram(gs.pieces, boardFor(gs).bounds, gs);
   gs.voronoiData = voronoi;
   syncTerritorySetsFromVoronoi(gs, voronoi);
   clearVoronoiDirty(gs);
@@ -103,6 +104,7 @@ const flash = (msg, team, gs = gameState) => {
 export function checkTerritoryThresholds(gs = gameState) {
   if (!gs || !gs.factionPassives) return;
   updateVoronoiState(gs);
+  if (isQuick(gs)) return;
   const snowSize = (gs.searchMode && gs._estSnowCount !== undefined)
     ? gs._estSnowCount
     : (gs.snowTerritory ? (typeof gs.snowTerritory.size === 'number' ? gs.snowTerritory.size : gs.snowTerritory.length) : 0);
@@ -110,14 +112,14 @@ export function checkTerritoryThresholds(gs = gameState) {
     ? gs._estAshCount
     : (gs.ashTerritory ? (typeof gs.ashTerritory.size === 'number' ? gs.ashTerritory.size : gs.ashTerritory.length) : 0);
   gs.factionPassives.snow.territory.IcyHighways =
-    snowSize >= C.TERRITORY_UNLOCK_THRESHOLD;
+    snowSize >= territoryThreshold(gs, C.TERRITORY_UNLOCK_THRESHOLD);
   gs.factionPassives.ash.territory.ScorchedEarth =
-    ashSize >= C.TERRITORY_UNLOCK_THRESHOLD;
+    ashSize >= territoryThreshold(gs, C.TERRITORY_UNLOCK_THRESHOLD);
 }
 
 const isLeader = (piece) =>
   piece && (piece.key.includes("Lord") || piece.key.includes("Tyrant"));
-const inBounds = (r, c) => r >= 0 && r < C.ROWS && c >= 0 && c < C.COLS;
+
 
 // SECTION: SPECIAL TERRAINS
 export function checkSpecialTerrains(p, r, c, gs = gameState) {
@@ -162,6 +164,7 @@ export function resolveDeaths(gs = gameState, defaultAttacker = null) {
 // SECTION: AOE LETHAL PASSIVES
 export function applyAoeLethalPassives(piece, gs = gameState) {
   if (!piece || typeof piece.currentHp !== "number" || piece.currentHp > 0) return false;
+  if (isQuick(gs)) return false;
   return handleUnitLethalBlow(piece, gs, {
     flash,
     emit,
@@ -510,6 +513,7 @@ export function executeAbility(
   gameStateLocal = gameState,
   isAiTurn = false
 ) {
+  if (gameStateLocal?.battleFormat && !validBoardTarget(gameStateLocal, target)) return false;
   const ability = C.ABILITIES[abilityKey];
   if (!ability) {
     flash(
@@ -556,7 +560,7 @@ export function executeAbility(
     const oldRow = piece.row, oldCol = piece.col;
 
     if (abilityKey === "GlacialFracture") {
-      const success = executeGlacialFracture(piece, target, gameStateLocal, (r, c, k, t) => createPiece(r, c, k, t, gameStateLocal), { flash, emit, inBounds });
+      const success = executeGlacialFracture(piece, target, gameStateLocal, (r, c, k, t) => createPiece(r, c, k, t, gameStateLocal), { flash, emit, inBounds: (r, c) => insideBoard(gameStateLocal, r, c) });
       if (success === false) return false;
     } else if (abilityKey === "FurnaceBeam" && target) {
       const beamRes = ability.effect(piece, target, gameStateLocal, {
@@ -637,7 +641,7 @@ export function executeAbility(
         p.movedThisTurn = true;
       }
       checkSpecialTerrains(p, p.row, p.col, gameStateLocal);
-      const isShrine = C.SHAPES.shrineArea.some(([sr, sc]) => sr === p.row && sc === p.col);
+      const isShrine = shrineTiles(gameStateLocal, C.SHAPES.shrineArea).some(([sr, sc]) => sr === p.row && sc === p.col);
       if (isShrine && gameStateLocal.shrineIsOverloaded && !gameStateLocal.trappedPiece && !p.isTrapped) {
         p.isTrapped = true;
         gameStateLocal.trappedPiece = p.id;
@@ -683,6 +687,8 @@ export function executeAbility(
 
 // SECTION: HANDLE ABILITY CLICK
 export function handleAbilityClick(row, col, gs = gameState) {
+  const board = boardFor(gs);
+  if (gs.battleFormat && !insideBoard(gs, Math.floor(row), Math.floor(col))) return false;
   const gridR = Math.max(0, Math.min(9, Math.floor(row)));
   const gridC = Math.max(0, Math.min(9, Math.floor(col)));
 
@@ -743,8 +749,8 @@ export function handleAbilityClick(row, col, gs = gameState) {
     }
     const isContinuousAoe = ['GlacialFracture', 'FrostfallBlessing', 'ReignOfFire'].includes(abilityKey);
     if (isContinuousAoe) {
-      const contR = Math.max(0, Math.min(9, row - 0.5));
-      const contC = Math.max(0, Math.min(9, col - 0.5));
+      const contR = Math.max(board.min, Math.min(board.max, row - 0.5));
+      const contC = Math.max(board.min, Math.min(board.max, col - 0.5));
       return executeAbility(piece, { r: contR, c: contC }, abilityKey, gs);
     }
 
@@ -792,6 +798,7 @@ function handleGlacialWall(rawRow, rawCol, gs = gameState) {
 // SECTION: TARGET VALIDATION
 export function isTargetValid(piece, target, ability, gameStateLocal = gameState) {
   if (!target) return !ability?.requiresTargeting;
+  if (gameStateLocal?.battleFormat && !validBoardTarget(gameStateLocal, target)) return false;
   const { r, c } = target;
   if (!Number.isFinite(r) || !Number.isFinite(c) || r < 0 || r >= C.ROWS || c < 0 || c >= C.COLS) return false;
   const targetPiece = C.getPieceAt(r, c, gameStateLocal.pieces);
@@ -854,6 +861,7 @@ export function isTargetValid(piece, target, ability, gameStateLocal = gameState
 
 // SECTION: MOVE PIECE (OPTIMIZED)
 export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs = gameState) {
+  if (gs?.battleFormat && !insideBoard(gs, targetRow, targetCol)) return false;
   if (!gs.gameStarted) return false;
   if (gs.gameOver || !piece || piece.team !== gs.currentTurn) return false;
   const isPieceDazed = (piece.dazedFor ?? 0) > 0 || (piece.isDazed && piece.dazedFor === undefined);
@@ -929,7 +937,7 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
     checkTerritoryThresholds(gs);
   };
 
-  const isMovingToShrine = C.SHAPES.shrineArea.some(
+  const isMovingToShrine = shrineTiles(gs, C.SHAPES.shrineArea).some(
     ([r, c]) => Math.hypot(c - targetCol, r - targetRow) <= 0.5
   );
 
@@ -1172,8 +1180,9 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
         if (dist > 1.15) {
           const uy = (startRow - defender.row) / dist;
           const ux = (startCol - defender.col) / dist;
-          const stopR = Math.max(0, Math.min(C.ROWS - 1, defender.row + uy * 1.15));
-          const stopC = Math.max(0, Math.min(C.COLS - 1, defender.col + ux * 1.15));
+          const { min, max } = boardFor(gs);
+          const stopR = Math.max(min, Math.min(max, defender.row + uy * 1.15));
+          const stopC = Math.max(min, Math.min(max, defender.col + ux * 1.15));
           const blocked = (gs.pieces || []).some(
             p => p.id !== piece.id && p.id !== defender.id && Math.hypot(p.row - stopR, p.col - stopC) < 0.65
           ) || (gs.voidSquares || []).some(
@@ -1726,7 +1735,7 @@ function handleShrineCapture(piece, defender, gs = gameState) {
   if (defender.key === "snowIceWisp") return;
   if (piece.shrineBoost === 0)
     piece.shrineBoost = C.ABILITY_VALUES.Shrine.powerBoost;
-  if (!gs.shrineIsOverloaded) {
+  if (!isQuick(gs) && !gs.shrineIsOverloaded) {
     if (
       ++gs.shrineChargeLevel >= C.ABILITY_VALUES.Shrine.overloadCharges
     ) {
@@ -2024,8 +2033,7 @@ function startOfTurnUpkeep(team, gs = gameState) {
     }
     const stepR = p.row + Math.sign(nearest.row - p.row);
     const stepC = p.col + Math.sign(nearest.col - p.col);
-    const rows = C.ROWS;
-    const cols = C.COLS;
+
     const occupied = gs.pieces.some(
       (u) => u && u.id !== p.id && Math.round(u.row) === stepR && Math.round(u.col) === stepC && (u.currentHp === undefined || u.currentHp > 0)
     );
@@ -2049,7 +2057,7 @@ function startOfTurnUpkeep(team, gs = gameState) {
       }
       return Math.round(w.row) === stepR && Math.round(w.col) === stepC;
     });
-    if (stepR >= 0 && stepR < rows && stepC >= 0 && stepC < cols && !occupied && !blockedByVoid && !blockedByCrater && !blockedByWall) {
+    if (insideBoard(gs, stepR, stepC) && !occupied && !blockedByVoid && !blockedByCrater && !blockedByWall) {
       updatePiecePosition(p, stepR, stepC, gs);
     }
     if (Math.hypot(nearest.row - p.row, nearest.col - p.col) <= 1.55) {
@@ -2584,7 +2592,8 @@ export function withGameState(gs, fn) {
   }
 }
 
-export function initGame(gs = gameState) {
+export function initGame(gs = gameState, format = 'classic') {
+  if (!['classic', 'classic9', 'quick'].includes(format)) throw new RangeError('Unknown battle format');
   if (!gs || typeof gs !== "object") {
     if (gs === gameState) {
       gameState = {};
@@ -2593,6 +2602,8 @@ export function initGame(gs = gameState) {
       gs = {};
     }
   }
+  if (format !== 'classic') gs.battleFormat = format;
+  else delete gs.battleFormat;
   const isTestMode = gs ? gs.testMode : false;
   gs.pieceIdCounter = 0;
   gs.currentState = GameState.AWAITING_PIECE_SELECTION;
@@ -2656,8 +2667,7 @@ export function initGame(gs = gameState) {
 
   setCurrentState(GameState.AWAITING_PIECE_SELECTION, gs);
 
-  const snowSetup = C.SHAPES.bottomLayout;
-  const ashSetup = C.SHAPES.topLayout;
+  const { bottomLayout: snowSetup, topLayout: ashSetup } = boardFor(gs).layout ?? C.SHAPES;
 
   snowSetup.forEach(([r, c, pieceKey]) =>
     gs.pieces.push(createPiece(r, c, pieceKey, "snow", gs))

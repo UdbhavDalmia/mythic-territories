@@ -32,7 +32,8 @@ export function getFirestore() {
       return {
         doc,
         where(field, operator, values) {
-          if (operator !== 'in') throw new Error(`Unsupported mock query operator: ${operator}`);
+          if (operator === '==') values = [values];
+          else if (operator !== 'in') throw new Error(`Unsupported mock query operator: ${operator}`);
           return {
             limit(count) {
               const get = async (after = '') => {

@@ -1,3 +1,4 @@
+import { boardFor } from './modes/battleConfig.js';
 // SECTION: IMPORTS
 import * as C from './constants.js';
 
@@ -35,6 +36,7 @@ export function serializeGameStatePayload(gs, { maxEvents = 20 } = {}) {
   }
 
   return JSON.stringify({
+    battleFormat: boardFor(gs).layout ? gs.battleFormat : undefined,
     pieces: trimmedPieces,
     pieceIdCounter: gs.pieceIdCounter,
     turnCount: gs.turnCount,

@@ -29,10 +29,10 @@ function createStorageStub() {
   };
 }
 
-function makeFreshGame() {
+function makeFreshGame(format) {
   const gs = {};
   initGameState(gs);
-  initGame(gs);
+  initGame(gs, format);
   gs.gameStarted = true;
   gs.turnCount = 4;
   gs.currentTurn = 'ash';
@@ -44,6 +44,25 @@ function makeFreshGame() {
 describe('localSaves service', () => {
   beforeEach(() => {
     globalThis.localStorage = createStorageStub();
+  });
+
+  it('keeps independent AI and local slots for Quick, Classic and legacy games', () => {
+    for (const format of ['classic', 'quick', 'classic9']) {
+      const gs = makeFreshGame(format);
+      const id = getSaveId({ vsAI: true, format });
+      saveLocalGame(id, gs, { mode: 'ai', aiLevel: 'normal' });
+      for (let i = 0; i < 3; i++) {
+        saveLocalGame(format + i, gs, { mode: 'local', updatedAt: i + 1 });
+      }
+    }
+    assert.equal(listLocalSaves().length, 9);
+    for (const format of ['classic', 'quick', 'classic9']) {
+      const saved = loadLocalSave(getSaveId({ vsAI: true, format }));
+      assert.equal(parseSavedGameState(saved).battleFormat || 'classic', format);
+      assert.equal(loadLocalSave(format + 0), null);
+      assert.ok(loadLocalSave(format + 1));
+      assert.ok(loadLocalSave(format + 2));
+    }
   });
 
   it('maps deterministic IDs per AI difficulty and unique IDs for Pass & Play', () => {

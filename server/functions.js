@@ -1,3 +1,4 @@
+import { insideBoard } from '../shared/modes/battleConfig.js';
 // SECTION: IMPORTS
 import { randomInt } from 'node:crypto';
 import { initializeApp, getApps, getApp, cert } from 'firebase-admin/app';
@@ -94,10 +95,17 @@ function roomTtl(status) {
 }
 
 // SECTION: INITIAL STATE
-function createInitialState() {
+function requestedFormat({ battleFormat = 'quick' }) {
+  if (battleFormat !== 'quick' && battleFormat !== 'classic9') {
+    throw new HttpsError('invalid-argument', 'Choose Quick or Classic.');
+  }
+  return battleFormat;
+}
+
+function createInitialState(battleFormat) {
   const state = {};
   Logic.initGameState(state);
-  Logic.initGame(state);
+  Logic.initGame(state, battleFormat);
   state.gameStarted = false;
   state.timers = { snow: 600, ash: 600 };
   return state;
@@ -122,6 +130,7 @@ function publicSummary(room) {
     status: room.status,
     isPublic: room.isPublic !== false,
     playerCount: room.players?.length || 0,
+    battleFormat: room.battleFormat || 'classic',
     hostFaction: host?.team || null,
     createdAt: room.createdAt,
     updatedAt: room.updatedAt
@@ -146,6 +155,7 @@ function clientRoom(room) {
 
 // SECTION: CREATE ROOM
 async function createRoom(uid, input) {
+  const battleFormat = requestedFormat(input);
   const playerId = normalizePlayerId(input.playerId, uid);
   const preferredFaction = VALID_FACTIONS.has(input.preferredFaction) ? input.preferredFaction : null;
   const customCode = input.customCode ? normalizeCode(input.customCode) : null;
@@ -161,9 +171,10 @@ async function createRoom(uid, input) {
           throw new Error('ROOM_COLLISION');
         }
         const now = Date.now();
-        const state = createInitialState();
+        const state = createInitialState(battleFormat);
         const nextRoom = {
           id: roomId,
+          battleFormat,
           status: 'WAITING',
           isPublic: input.isPublic !== false,
           hostId: playerId,
@@ -192,7 +203,7 @@ async function createRoom(uid, input) {
 }
 
 // SECTION: JOIN ROOM
-async function joinRoom(uid, input) {
+async function joinRoom(uid, input, matchFormat = null) {
   const roomId = normalizeCode(input.roomId);
   const playerId = normalizePlayerId(input.playerId, uid);
   const roomRef = getDb().collection('rooms').doc(roomId);
@@ -200,6 +211,10 @@ async function joinRoom(uid, input) {
     const snapshot = await transaction.get(roomRef);
     if (!snapshot.exists) throw new HttpsError('not-found', 'Realm not found.');
     const room = snapshot.data();
+    if (matchFormat && (room.battleFormat !== matchFormat || room.isPublic !== true ||
+        room.status !== 'WAITING' || room.players?.length !== 1)) {
+      throw new HttpsError('failed-precondition', 'Room no longer matches this search.');
+    }
     if (room.status === 'DISBANDED' || room.status === 'FINISHED') {
       throw new HttpsError('failed-precondition', 'This realm is no longer active.');
     }
@@ -241,9 +256,10 @@ async function joinRoom(uid, input) {
 
 // SECTION: QUICK MATCH
 async function quickMatch(uid, input) {
+  const battleFormat = requestedFormat(input);
+  // Only public, waiting rooms have summaries. Filter before the read limit.
   const summaries = await getDb().collection('roomSummaries')
-    .where('status', '==', 'WAITING')
-    .where('isPublic', '==', true)
+    .where('battleFormat', '==', battleFormat)
     .limit(25)
     .get();
   const candidates = summaries.docs
@@ -254,7 +270,7 @@ async function quickMatch(uid, input) {
   let ownWaitingRoom = null;
   for (const candidate of candidates) {
     try {
-      const joined = await joinRoom(uid, { ...input, roomId: candidate.id });
+      const joined = await joinRoom(uid, { ...input, roomId: candidate.id }, battleFormat);
       if (joined.room?.hostUid === uid && joined.isNew === false) {
         ownWaitingRoom = ownWaitingRoom || { ...joined, matched: false, isHost: true, roomId: candidate.id };
         continue;
@@ -380,7 +396,7 @@ async function dispatchAction(uid, input) {
         ? Number.isFinite(v)
         : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)));
       const coordsOk = (value) => value && isStrictNumber(value.r) && isStrictNumber(value.c)
-        && C.inBounds(Number(value.r), Number(value.c));
+        && insideBoard(state, Math.floor(Number(value.r)), Math.floor(Number(value.c)));
       const piece = state.pieces.find((candidate) => candidate.id === data.pieceId);
       const isPieceAlive = (candidate) => candidate && (typeof candidate.currentHp !== 'number' || candidate.currentHp > 0);
 

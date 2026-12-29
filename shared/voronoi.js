@@ -1,3 +1,4 @@
+import { boardFor, insideBoard } from './modes/battleConfig.js';
 // SECTION: IMPORTS
 import { getUnitDynamicStats } from "./units/registry.js";
 import { getFormationSynergy, boardFormationBonuses, getEffectiveControl, getEffectiveStrength } from "./utils.js";
@@ -161,6 +162,7 @@ export function getPolygonCentroid(poly) {
 
 // SECTION: COMPUTE POWER DIAGRAM
 export function computePowerDiagram(pieces = [], bounds = MAP_BOUNDS, gameState = null) {
+  if (bounds === MAP_BOUNDS && gameState?.battleFormat) bounds = boardFor(gameState).bounds;
   const activePieces = [];
   for (let i = 0; i < pieces.length; i++) {
     const p = pieces[i];
@@ -175,7 +177,7 @@ export function computePowerDiagram(pieces = [], bounds = MAP_BOUNDS, gameState 
     const p = activePieces[i];
     const x = p.col + 0.5;
     const y = p.row + 0.5;
-    const synergy = getFormationSynergy(p, { pieces: activePieces });
+    const synergy = getFormationSynergy(p, { pieces: activePieces, battleFormat: gameState?.battleFormat });
     const weight = getPieceTerritoryWeight(p, synergy, gameState);
     const radius = getPieceInfluenceRadius(p, synergy, gameState);
     const isLeader = p.isLeader || (p.key && (p.key.includes('Lord') || p.key.includes('Tyrant')));
@@ -499,6 +501,7 @@ export function syncTerritorySetsFromVoronoi(gameState, voronoiData) {
   for (let r = 0; r < 10; r++) {
     const py = r + 0.5;
     for (let c = 0; c < 10; c++) {
+      if (gameState.battleFormat && !insideBoard(gameState, r, c)) continue;
       const px = c + 0.5;
       let bestTeam = null;
       let minPow = Infinity;
@@ -562,6 +565,7 @@ export function estimateTerritoryScores(gameState) {
   for (let r = 0; r < 10; r++) {
     const py = r + 0.5;
     for (let c = 0; c < 10; c++) {
+      if (gameState.battleFormat && !insideBoard(gameState, r, c)) continue;
       const px = c + 0.5;
       let bestTeam = null;
       let minPow = Infinity;
@@ -642,7 +646,7 @@ export function syncTerritorySetsDirect(gameState) {
   }
   const activeLen = _dirActivePieces.length;
   ensureDirBuffers(activeLen);
-  const formations = boardFormationBonuses(_dirActivePieces);
+  const formations = boardFormationBonuses(_dirActivePieces, gameState);
   // Compare actual geometry, including bonuses, rather than move types. The
   // last result may belong to an unrelated branch or a different match.
   let changes = previousSiteCount === activeLen ? 0 : MAX_SITE_EDITS + 1;
@@ -692,6 +696,7 @@ export function syncTerritorySetsDirect(gameState) {
   gameState.ashTerritory.clear();
 
   for (let idx = 0; idx < 100; idx++) {
+    if (gameState.battleFormat && !insideBoard(gameState, Math.floor(idx / 10), idx % 10)) continue;
     const t = _dirBestTeam[idx];
     if (t === 1) gameState.snowTerritory.add(DIRECT_TILE_KEYS[idx]);
     else if (t === 2) gameState.ashTerritory.add(DIRECT_TILE_KEYS[idx]);

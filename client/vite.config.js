@@ -47,7 +47,7 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
-    include: ['lucide-react'],
+    include: ['lucide-react', 'gsap'],
   },
   build: {
     target: 'es2020',
