@@ -37,6 +37,13 @@ export {
   markVoronoiDirty
 };
 
+// Search branches can share unchanged ability records with their parent.
+// Detach on mutation. Live play keeps existing object identities.
+function writableAbility(piece, gs) {
+  if (gs.searchMode) piece.ability = { ...piece.ability };
+  return piece.ability;
+}
+
 // SECTION: MODULE STATE
 let gameState = {};
 
@@ -321,7 +328,7 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
   if (capturedPiece.key === "ashAshClone") {
     const owner = (gs.pieces || []).find((p) => p && p.id === capturedPiece.cloneOwnerId);
     if (owner?.ability?.key === "ShadowProjection") {
-      owner.ability.cooldown = Math.max(owner.ability.cooldown || 0, 4);
+      writableAbility(owner, gs).cooldown = Math.max(owner.ability.cooldown || 0, 4);
     }
     if (attacker && attacker.team !== capturedPiece.team && (attacker.currentHp === undefined || attacker.currentHp > 0)) {
       const burnDmg = capturedPiece.backfireDamage ?? 1.0;
@@ -407,7 +414,7 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
 
 // SECTION: ABILITY ACTIVATION
 export function activateAbility(piece, unleashCostOrKey = 0, gs = gameState) {
-  if (!piece) return false;
+  if (!piece || piece.isTrapped) return false;
   if ((piece.stuck || 0) > 0) {
     flash(
       "This unit cannot use abilities while stuck.",
@@ -513,6 +520,7 @@ export function executeAbility(
   gameStateLocal = gameState,
   isAiTurn = false
 ) {
+  if (piece?.isTrapped) return false;
   if (gameStateLocal?.battleFormat && !validBoardTarget(gameStateLocal, target)) return false;
   const ability = C.ABILITIES[abilityKey];
   if (!ability) {
@@ -651,7 +659,7 @@ export function executeAbility(
 
   if (piece.ability?.key === abilityKey) {
     const baseCd = ability.cooldown || 0;
-    piece.ability.cooldown = baseCd > 0 ? Math.max(1, baseCd - (piece.cooldownReduction || 0)) : 0;
+    writableAbility(piece, gameStateLocal).cooldown = baseCd > 0 ? Math.max(1, baseCd - (piece.cooldownReduction || 0)) : 0;
   } else if (piece.secondaryAbilityKey === abilityKey) {
     const baseCd = ability.cooldown || 0;
     piece.secondaryAbilityCooldown = baseCd > 0 ? Math.max(1, baseCd - (piece.cooldownReduction || 0)) : 0;
@@ -816,7 +824,7 @@ export function isTargetValid(piece, target, ability, gameStateLocal = gameState
   if (!isDirectionalCone && abilityRange > 0 && distance > abilityRange) return false;
   if (targetPiece?.hasDefensiveWard && ability.canBeBlocked) return false;
 
-  const isSkyAbility = ['FrostfallBlessing', 'ReignOfFire', 'Reign of Fire', 'GlacialFracture'].includes(ability.key || ability.name) || ability.canBeBlocked === false;
+  const isSkyAbility = ['FrostfallBlessing', 'Frostfall Blessing', 'ReignOfFire', 'Reign of Fire', 'GlacialFracture', 'Glacial Fracture'].includes(ability.key || ability.name) || ability.canBeBlocked === false;
   if (!isSkyAbility) {
     const los = C.hasLineOfSight(piece.row, piece.col, r, c, gameStateLocal, {
       ignoredPieceId: piece.id,
@@ -907,11 +915,16 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
   }
 
   const defender = occupyingPiece;
+  let jump = false;
   if (defender && gs.battleFormat && !gs.testMode) {
-    const reach = attackLimit(piece, gs);
-    if (Math.hypot(defender.row - startRow, defender.col - startCol) > reach &&
-        !getValidMoves(piece, gs).some(m => (m.isAcrobatJump || m.isIcyHighway) &&
-          m.row === targetRow && m.col === targetCol)) return false;
+    const beyondReach = Math.hypot(defender.row - startRow, defender.col - startCol) > attackLimit(piece, gs);
+    if (beyondReach || piece.isAcrobat || isHighwayMove) {
+      const special = getValidMoves(piece, gs).find(m => (m.isAcrobatJump || m.isIcyHighway) &&
+        m.row === defender.row && m.col === defender.col);
+      if (beyondReach && !special) return false;
+      jump = Boolean(special?.isAcrobatJump);
+      isHighwayMove = Boolean(special?.isIcyHighway);
+    }
   }
   if (piece.isCounterStance && !defender) {
     if (!gs.quiet) emit(gs, { type: "TOAST_ERROR", message: "Cannot move while in Counter-Stance!" });
@@ -974,7 +987,7 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
   }
 
   if (defender && defender.team !== piece.team) {
-    if (!isHighwayMove && piece.key !== "ashSlagMortar") {
+    if (!jump && !isHighwayMove && piece.key !== "ashSlagMortar") {
       const los = C.hasLineOfSight(piece.row, piece.col, defender.row, defender.col, gs, {
         ignoredPieceId: piece.id,
         targetPieceId: defender.id
@@ -1495,8 +1508,10 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
       if (!los.hasLos) return false;
     }
 
-    if (!gs.movePulses) gs.movePulses = [];
-    gs.movePulses.push({ startRow, startCol, targetRow, targetCol, team: piece.team, life: 1.0 });
+    if (!gs.searchMode) {
+      if (!gs.movePulses) gs.movePulses = [];
+      gs.movePulses.push({ startRow, startCol, targetRow, targetCol, team: piece.team, life: 1.0 });
+    }
     updatePiecePosition(piece, targetRow, targetCol, gs);
   }
 
@@ -1699,7 +1714,7 @@ export function promoteToVeteran(piece, gs = gameState) {
       case "GlacialWall":
       case "GlacialFortress":
         if (piece.ability) {
-          piece.ability.isVeteranFortress = true;
+          writableAbility(piece, gs).isVeteranFortress = true;
           piece.ability.duration = 8;
         }
         break;
@@ -1953,14 +1968,14 @@ export function consumeCore(piece, r, c, gs = gameState) {
     if (piece.cooldownReduction === 0) {
       piece.cooldownReduction = 1;
       if (piece.ability && piece.ability.cooldown > 0)
-        piece.ability.cooldown = 0;
+        writableAbility(piece, gs).cooldown = 0;
       if (piece.secondaryAbilityCooldown > 0)
         piece.secondaryAbilityCooldown = 0;
       msg = `${C.PIECE_TYPES[piece.key].name} is Overclocked!`;
     } else {
       (gs.pieces || []).forEach((p) => {
         if (p.team === piece.team) {
-          if (p.ability && p.ability.cooldown > 0) p.ability.cooldown--;
+          if (p.ability && p.ability.cooldown > 0) writableAbility(p, gs).cooldown--;
           if (p.secondaryAbilityCooldown > 0) p.secondaryAbilityCooldown--;
         }
       });
@@ -2019,7 +2034,7 @@ function startOfTurnUpkeep(team, gs = gameState) {
         expiredCloneIds.add(p.id);
         const owner = gs.pieces.find((u) => u && u.id === p.cloneOwnerId);
         if (owner?.ability?.key === "ShadowProjection") {
-          owner.ability.cooldown = 4;
+          writableAbility(owner, gs).cooldown = 4;
         }
         return;
       }
@@ -2152,10 +2167,13 @@ function endOfTurnUpkeep(gs = gameState) {
       if (p.deathMeteorCooldown > 0) p.deathMeteorCooldown--;
       if (p.helpFromAboveCooldown > 0) p.helpFromAboveCooldown--;
       if (p.secondaryAbilityCooldown > 0) p.secondaryAbilityCooldown--;
-      if (p.ability && p.ability.cooldown > 0) p.ability.cooldown--;
-      if (p.ability && p.ability.active && p.ability.duration > 0) {
-        p.ability.duration--;
-        if (p.ability.duration <= 0) p.ability.active = false;
+      if (p.ability && (p.ability.cooldown > 0 || (p.ability.active && p.ability.duration > 0))) {
+        const ab = writableAbility(p, gs);
+        if (ab.cooldown > 0) ab.cooldown--;
+        if (ab.active && ab.duration > 0) {
+          ab.duration--;
+          if (ab.duration <= 0) ab.active = false;
+        }
       }
     }
   });
@@ -2165,9 +2183,7 @@ function endOfTurnUpkeep(gs = gameState) {
     syncDazedFlag(p);
   });
 
-  const aliveIds = new Set(gs.pieces.map((p) => p.id));
-
-  if (gs.shields) {
+  if (gs.shields?.length) {
     gs.shields.forEach((s) => {
       if (s.name === 'ObsidianPillarShield') {
         const pId = s.pieceId;
@@ -2189,15 +2205,15 @@ function endOfTurnUpkeep(gs = gameState) {
   }
 
   const filterByTurn = (arr, keepPermanent = false) =>
-    (arr || []).filter((item) => {
+    !arr?.length ? (arr || []) : arr.filter((item) => {
       const pId = item.pieceId !== undefined ? item.pieceId : item.targetId;
       const p = gs.pieces.find((piece) => piece.id === pId);
       if (keepPermanent && item.permanent) {
-        return aliveIds.has(pId);
+        return Boolean(p);
       }
       const tickTeam = item.team ?? (p ? p.team : null);
       if (tickTeam && tickTeam === gs.currentTurn) item.duration--;
-      return item.duration > 0 && aliveIds.has(pId);
+      return item.duration > 0 && Boolean(p);
     });
 
   const prevBoostsLen = gs.temporaryBoosts ? gs.temporaryBoosts.length : 0;
@@ -2295,7 +2311,7 @@ function endOfTurnUpkeep(gs = gameState) {
     }
   }
 
-  if (gs.glacialWalls) {
+  if (gs.glacialWalls?.length) {
     gs.glacialWalls = gs.glacialWalls.filter((w) => {
       w.duration -= 1;
       if (w.duration <= 0) {
@@ -2324,13 +2340,13 @@ function endOfTurnUpkeep(gs = gameState) {
       return true;
     });
   }
-  if (gs.unstableGrounds) {
+  if (gs.unstableGrounds?.length) {
     gs.unstableGrounds = gs.unstableGrounds.filter((g) => {
       g.duration -= 1;
       return g.duration > 0;
     });
   }
-  if (gs.specialTerrains) {
+  if (gs.specialTerrains?.length) {
     gs.specialTerrains = gs.specialTerrains.filter((t) => {
       if (t.age !== undefined) t.age += 1;
       if (t.type === 'crater') return true;
@@ -2339,13 +2355,13 @@ function endOfTurnUpkeep(gs = gameState) {
       return t.duration > 0;
     });
   }
-  if (gs.deathMeteors) {
+  if (gs.deathMeteors?.length) {
     gs.deathMeteors = gs.deathMeteors.filter((m) => {
       m.duration = (m.duration === undefined) ? 6 : m.duration - 1;
       return m.duration > 0;
     });
   }
-  if (gs.blizzardStorms) {
+  if (gs.blizzardStorms?.length) {
     const healedThisTurn = new Set();
     gs.blizzardStorms = gs.blizzardStorms.filter((s) => {
       s.duration -= 1;
@@ -2371,7 +2387,7 @@ function endOfTurnUpkeep(gs = gameState) {
     });
   }
 
-  if (gs.spikeRains) {
+  if (gs.spikeRains?.length) {
     gs.spikeRains = gs.spikeRains.filter((s) => {
       s.duration -= 1;
       if (s.duration > 0) {
@@ -2396,9 +2412,10 @@ function endOfTurnUpkeep(gs = gameState) {
     });
   }
 
-  if (gs.glacialFractureZones) {
+  if (gs.glacialFractureZones?.length) {
     gs.glacialFractureZones = gs.glacialFractureZones.filter((z) => {
-      z.duration -= 1;
+      // Give the opponent a turn to leave the remnant before its pulse.
+      if (gs.currentTurn === z.team) return z.duration > 0;
       if (z.duration > 0) {
         const creator = gs.pieces.find(c => c.id === z.creatorId) || { id: 'fracture', team: z.team, name: 'Glacial Fracture' };
         gs.pieces.forEach((p) => {
@@ -2407,19 +2424,20 @@ function endOfTurnUpkeep(gs = gameState) {
           }
         });
         resolveDeaths(gs, creator);
+        z.duration -= 1;
       }
       return z.duration > 0;
     });
   }
 
-  if (gs.reignOfFires) {
+  if (gs.reignOfFires?.length) {
     gs.reignOfFires = gs.reignOfFires.filter((r) => {
       r.duration -= 1;
       return r.duration > 0;
     });
   }
 
-  if (gs.frostfallBlessings) {
+  if (gs.frostfallBlessings?.length) {
     gs.frostfallBlessings = gs.frostfallBlessings.filter((s) => {
       s.duration -= 1;
       if (s.duration > 0) {
@@ -2460,7 +2478,7 @@ function endOfTurnUpkeep(gs = gameState) {
     });
   }
 
-  if (gs.fateLinks) {
+  if (gs.fateLinks?.length) {
     gs.fateLinks = gs.fateLinks.filter((fl) => {
       fl.duration -= 1;
       return fl.duration > 0;
@@ -2475,7 +2493,7 @@ function endOfTurnUpkeep(gs = gameState) {
     });
   }
 
-  if (gs.TheReapersTolls) {
+  if (gs.TheReapersTolls?.length) {
     gs.TheReapersTolls = gs.TheReapersTolls.filter((mg) => {
       mg.duration -= 1;
       if (mg.duration <= 0) {

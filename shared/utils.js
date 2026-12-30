@@ -4,7 +4,7 @@ import { occupant } from './ai/compactBoard.js';
 import * as C from "./constants.js";
 import { UNIT_REGISTRY, isUnitInvulnerable, getUnitDynamicStats } from "./units/registry.js";
 import { applyShieldAbsorption, applyAbilityDamage, registerStatHelpers } from "./combatHelpers.js";
-import { ensureSpatialGrid, invalidateStatCache, markVoronoiDirty, getActiveSharedMoveCache, sharedMoveCacheSet } from "./stateCache.js";
+import { ensureSpatialGrid, invalidateStatCache, markVoronoiDirty, getActiveSharedMoveCache, sharedMoveCacheSet, writableMoves } from "./stateCache.js";
 
 export { applyShieldAbsorption, applyAbilityDamage };
 
@@ -916,11 +916,11 @@ export function getPieceMoveRadius(piece, gameState) {
   return getEffectiveAgility(piece, gameState);
 }
 
-export function getPieceAttackRadius(piece, gameState) {
+export function getPieceAttackRadius(piece, gameState, moveRadius, stats) {
   if (!piece) return 0;
   if (!C.isRangedAttacker(piece)) {
-    const base = getPieceMoveRadius(piece, gameState);
-    const dynamicStats = getUnitDynamicStats(piece, gameState);
+    const base = moveRadius ?? getPieceMoveRadius(piece, gameState);
+    const dynamicStats = stats === undefined ? getUnitDynamicStats(piece, gameState) : stats;
     return Math.max(0, base + (dynamicStats?.rangeBonus || 0) - 0.1);
   }
   if (piece.key === "snowGlacierMonk" && piece.isCounterStance) {
@@ -999,7 +999,7 @@ export function getValidMoves(piece, gameState, options = {}) {
   const mortarMinR = piece.key === "ashSlagMortar"
     ? ((piece.isVeteran || piece.isVeteranHeavyPayload) ? 1.2 : 1.5)
     : 0;
-  const attackReach = getPieceAttackRadius(piece, gameState);
+  const attackReach = getPieceAttackRadius(piece, gameState, moveRadius);
   const attackBudget = attackLimit(piece, gameState, attackReach);
   const reachRadius = Math.max(moveRadius, attackReach);
   const reachPad = piece.isAcrobat || isIcyHighways ? Math.max(reachRadius, 2.2) : reachRadius;
@@ -1031,7 +1031,7 @@ export function getValidMoves(piece, gameState, options = {}) {
     if (spatial.globalMoveSig !== globalMoveSig) {
       if (spatial.moveCache.size > 0) moveCacheStats.globalSigClears++;
       spatial.globalMoveSig = globalMoveSig;
-      spatial.moveCache.clear();
+      writableMoves(spatial, true);
     }
     const localFractional = Boolean(spatial.hasFractionalPiece && !spatial.fractionalPieces);
     if (!bypassMoveCache && localFractional) {
@@ -1100,7 +1100,7 @@ export function getValidMoves(piece, gameState, options = {}) {
         const cached = spatial.moveCache.get(piece.id);
         if (cached && cached.key === moveCacheKey) {
           moveCacheStats.hits++;
-          return cached.moves.slice();
+          return options?.readOnly ? cached.moves : cached.moves.slice();
         }
         const sharedCache = spatial.sharedMoveCache || getActiveSharedMoveCache();
         if (sharedCache) {
@@ -1108,8 +1108,8 @@ export function getValidMoves(piece, gameState, options = {}) {
           const sharedMoves = sharedCache.get(sharedKey);
           if (sharedMoves) {
             moveCacheStats.hits++;
-            spatial.moveCache.set(piece.id, { key: moveCacheKey, posKey, flagsKey, moves: sharedMoves });
-            return sharedMoves.slice();
+            writableMoves(spatial).set(piece.id, { key: moveCacheKey, posKey, flagsKey, moves: sharedMoves });
+            return options?.readOnly ? sharedMoves : sharedMoves.slice();
           }
         }
         moveCacheStats.misses++;
@@ -1156,11 +1156,11 @@ export function getValidMoves(piece, gameState, options = {}) {
       }
     }
     if (spatial && !bypassMoveCache) {
-      spatial.moveCache.set(piece.id, { key: moveCacheKey, posKey, flagsKey, moves: stepMoves });
+      writableMoves(spatial).set(piece.id, { key: moveCacheKey, posKey, flagsKey, moves: stepMoves });
       const sharedCache = spatial.sharedMoveCache || getActiveSharedMoveCache();
       if (sharedCache) sharedMoveCacheSet(sharedCache, `${globalMoveSig}|${piece.id}|${moveCacheKey}`, stepMoves);
     }
-    return stepMoves.slice();
+    return options?.readOnly ? stepMoves : stepMoves.slice();
   }
 
   if (piece.isCounterStance) {
@@ -1548,11 +1548,11 @@ export function getValidMoves(piece, gameState, options = {}) {
     }
 
   if (spatial && !bypassMoveCache) {
-    spatial.moveCache.set(piece.id, { key: moveCacheKey, posKey, flagsKey, moves });
+    writableMoves(spatial).set(piece.id, { key: moveCacheKey, posKey, flagsKey, moves });
     const sharedCache = spatial.sharedMoveCache || getActiveSharedMoveCache();
     if (sharedCache) sharedMoveCacheSet(sharedCache, `${globalMoveSig}|${piece.id}|${moveCacheKey}`, moves);
   }
-  return moves.slice();
+  return options?.readOnly ? moves : moves.slice();
 }
 
 // SECTION: STATE UTILITIES

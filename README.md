@@ -27,7 +27,8 @@ Each faction has a pool of ten units including its leader. Quick deploys six per
 - **Game Modes:**
   - **Local 2-Player:** Pass-and-play on a shared screen.
   - **Online Multiplayer:** Real-time room-code matchmaking and state synchronization backed by Firebase Firestore & serverless room commands.
-  - **Ancient Trials vs AI:** Single-player AI mode running asynchronously via a dedicated Web Worker (Easy 500ms, Normal 1500ms, Hard 3000ms).
+  - **Ancient Trials vs AI:** Single-player AI mode running asynchronously via a dedicated Web Worker (Quick: Easy 300ms, Normal 1000ms, Hard 2000ms; Classic: Easy 500ms, Normal 1500ms, Hard 3000ms).
+  - **Interactive Tutorial:** Guided `Learn to Play` lessons covering movement, combat, abilities, and core mechanics.
 
 ---
 

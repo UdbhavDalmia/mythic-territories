@@ -483,6 +483,9 @@ async function dispatchAction(uid, input) {
             if ((piece.stuck || 0) > 0) {
               throw new HttpsError('failed-precondition', 'This unit cannot use abilities while stuck.');
             }
+            if (piece.isTrapped) {
+              throw new HttpsError('failed-precondition', 'Trapped units cannot use abilities.');
+            }
             const ownedPrimary = piece.ability?.key || piece.ability?.name;
             const ownedSecondary = piece.secondaryAbilityKey || null;
             const ownedVeteran = piece.isVeteran ? (piece.veteranAbility?.key || null) : null;

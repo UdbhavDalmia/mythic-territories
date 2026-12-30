@@ -3,13 +3,13 @@
 **Node Version:** `v26.14.0`  
 **Machine:** `Apple A18 Pro` (6 cores)  
 **Rules:** Real rules only (`testMode = false`).  
-**Status:** Uncommitted (per user instruction).
+**Status:** Historical snapshot (originally uncommitted).
 
 ## 1. Files Changed / Created
 
 - Updated `shared/ai/bot.js` — assembles `LEVELS`/`resolveBudget` (`levels.js`), `PROFILES` (`profiles.js`), `rollout` (`rollout.js`), and `search` (`mcts.js`), preserving the `BOT INTERFACE`, deterministic seeded noise, and safe error fallback.
 - Created `sim/bots/mcts.mjs` — simulator wrapper around `shared/ai/bot.js`.
-- Created `docs/ai_p4_report.md`.
+- Created `docs/ai/reports/bot-assembly.md` (originally `docs/ai_p4_report.md`).
 
 ## 2. Harness Verification Results
 

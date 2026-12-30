@@ -1270,6 +1270,22 @@ export default function Game({ navigateTo }) {
     }
   };
 
+  const attackPiece = (gs, target, moves = E.getValidMoves(gs.selectedPiece, gs)) => {
+    const attacker = gs.selectedPiece;
+    const move = moves.find(m => m.row === target.row && m.col === target.col);
+    if (!move?.isIcyHighway && !move?.isAcrobatJump) {
+      if (Math.hypot(target.row - attacker.row, target.col - attacker.col) > E.attackLimit(attacker, gs) ||
+          (attacker.key !== 'ashSlagMortar' && !C.hasLineOfSight(attacker.row, attacker.col, target.row, target.col, gs, {
+            ignoredPieceId: attacker.id, targetPieceId: target.id
+          }).hasLos)) {
+        triggerHaptic('error');
+        return;
+      }
+    }
+    triggerHaptic('capture');
+    sendAction('MOVE', { pieceId: attacker.id, r: target.row, c: target.col, isHighway: Boolean(move?.isIcyHighway) });
+  };
+
   // Board clicking routers
   const handleBoardClick = (r, c) => {
     if (battleCountdown !== null && battleCountdown > 0) return;
@@ -1336,21 +1352,10 @@ export default function Game({ navigateTo }) {
           );
 
           if (defender) {
-            const targetDistance = Math.hypot(defender.row - currentGs.selectedPiece.row, defender.col - currentGs.selectedPiece.col);
-            if (targetDistance > attackRadius && !matchingLegalCell?.isIcyHighway && !matchingLegalCell?.isAcrobatJump) {
-              triggerHaptic('error');
-              return;
-            }
-            const los = C.hasLineOfSight(currentGs.selectedPiece.row, currentGs.selectedPiece.col, defender.row, defender.col, currentGs, {
-              ignoredPieceId: currentGs.selectedPiece.id,
-              targetPieceId: defender.id
-            });
-            if (!los.hasLos) {
-              triggerHaptic('error');
-              return;
-            }
-            triggerHaptic('capture');
-            sendAction('MOVE', { pieceId: currentGs.selectedPiece.id, r: defender.row, c: defender.col, isHighway: false });
+            attackPiece(currentGs, defender, validMoves);
+          } else if (matchingLegalCell?.isIcyHighway) {
+            triggerHaptic('move');
+            sendAction('MOVE', { pieceId: currentGs.selectedPiece.id, r: matchingLegalCell.row, c: matchingLegalCell.col, isHighway: true });
           } else if (dist <= maxRadius + 0.15) {
             const { min, max } = boardFor(currentGs);
             const placeRow = Math.max(min, Math.min(max, r - 0.5));
@@ -1381,7 +1386,7 @@ export default function Game({ navigateTo }) {
               return;
             }
             triggerHaptic('move');
-            sendAction('MOVE', { pieceId: currentGs.selectedPiece.id, r: placeRow, c: placeCol, isHighway: matchingLegalCell.isHighway || false });
+            sendAction('MOVE', { pieceId: currentGs.selectedPiece.id, r: placeRow, c: placeCol, isHighway: false });
           }
         } else {
           triggerHaptic('light');
@@ -1435,20 +1440,7 @@ export default function Game({ navigateTo }) {
         sendAction('SELECT_PIECE', { pieceId: piece.id });
       }
     } else if (currentGs?.selectedPiece) {
-      // Initiate attack/lunge checks
-      const dist = Math.hypot(piece.row - currentGs.selectedPiece.row, piece.col - currentGs.selectedPiece.col);
-      if (dist <= E.attackLimit(currentGs.selectedPiece, currentGs)) {
-        const los = C.hasLineOfSight(currentGs.selectedPiece.row, currentGs.selectedPiece.col, piece.row, piece.col, currentGs, {
-          ignoredPieceId: currentGs.selectedPiece.id,
-          targetPieceId: piece.id
-        });
-        if (!los.hasLos) {
-          triggerHaptic('error');
-          return;
-        }
-        triggerHaptic('capture');
-        sendAction('MOVE', { pieceId: currentGs.selectedPiece.id, r: piece.row, c: piece.col, isHighway: false });
-      }
+      attackPiece(currentGs, piece);
     }
   };
 

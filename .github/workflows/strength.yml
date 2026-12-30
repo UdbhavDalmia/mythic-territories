@@ -11,6 +11,7 @@ on:
           - normal-vs-normal
           - hard-vs-hard
           - hard-vs-normal
+          - hard-vs-normal-ash-first
           - normal-vs-greedy1ply
       format:
         description: Board format (quick=8x8, classic9=9x9)

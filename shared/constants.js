@@ -144,6 +144,7 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
   let losCacheKey = null;
   if (useLosCache) {
     losCacheKey = `${fromR},${fromC}>${toR},${toC}:${ignoredPieceId ?? ''}:${targetPieceId ?? ''}:${ignoreTargetPiece ? 1 : 0}`;
+    spatial.losCache ??= new Map();
     const cached = spatial.losCache.get(losCacheKey);
     if (cached !== undefined) return cached;
   }

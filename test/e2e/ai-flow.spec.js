@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures.js';
 import { openModeSelector } from './helpers.js';
 
-test('Ancient Trials opens, exposes AI diagnostics tools, and reports a move without crashing', async ({ page }) => {
+test('Ancient Trials opens with AI controls, allows opening trial settings, and stays responsive', async ({ page }) => {
   const dialog = await openModeSelector(page);
   await dialog.getByRole('button', { name: /ANCIENT TRIALS/i }).click();
 
@@ -17,12 +17,19 @@ test('Ancient Trials opens, exposes AI diagnostics tools, and reports a move wit
   if (await expandDrawer.isVisible().catch(() => false)) {
     await expandDrawer.click();
   }
+  await expect(page.locator('#aiMobileStatus, #aiMatchStatusCard').filter({ hasText: /Your Turn/i }).and(page.locator(':visible')).first()).toBeVisible();
 
-  const reportBtn = page.getByRole('button', { name: /Report move/i });
-  const exportBtn = page.getByRole('button', { name: /Export AI log/i });
-  await expect(reportBtn).toBeVisible();
-  await expect(exportBtn).toBeVisible();
+  const changeSettingsBtn = page.getByRole('button', { name: /Change settings/i });
+  if (await changeSettingsBtn.isVisible().catch(() => false)) {
+    await changeSettingsBtn.click();
+    await expect(setupDialog).toBeVisible({ timeout: 10_000 });
+    await setupDialog.getByRole('button', { name: /^Start Battle$/i }).click();
+    await expect(setupDialog).toBeHidden({ timeout: 10_000 });
+  } else {
+    await expect(page.getByRole('button', { name: /Abilities/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Battle History/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Fallen Units/i })).toBeVisible();
+  }
 
-  await reportBtn.click();
   await expect(board).toBeVisible();
 });

@@ -32,9 +32,9 @@ const boardSignature = positionalKey;
  * preserves ability functions, sets `quiet = true`, `gameStarted = true`,
  * and `testMode = false`.
  */
-export function cloneForSearch(gs) {
+export function cloneForSearch(gs, shareAbilities = false) {
   if (!gs) return gs;
-  const cloned = cloneStateForSimulation(gs, { cloneAll: true });
+  const cloned = cloneStateForSimulation(gs, { shareAbilities: shareAbilities === true });
   cloned.movePulses = [];
   cloned.abilityContext = null;
   cloned.selectedPiece = null;
@@ -153,7 +153,7 @@ function isEmptyMoveBlocked(piece, targetRow, targetCol, isHighway, gs, spatial 
 }
 
 function pushAbilityActions(piece, gs, actions, spatial = null) {
-  if (!piece || isStuck(piece) || isDazed(piece)) return;
+  if (!piece || piece.isTrapped || isStuck(piece) || isDazed(piece)) return;
   const rooted = isRooted(piece);
 
   if (piece.ability?.key && (piece.ability.cooldown || 0) <= 0) {
@@ -167,6 +167,11 @@ function pushAbilityActions(piece, gs, actions, spatial = null) {
     }
   }
 }
+
+// Reign of Fire aims at a direction. Its legal aim cells depend on the
+// caster position and format, never on blockers, wards or other units.
+// Cache coordinates only. Callers still own their action and target objects.
+const coneTargets = { quick: [], classic9: [] };
 
 function pushSingleAbilityActions(piece, abilityKey, gs, actions, spatial = null) {
   const ability = C.ABILITIES[abilityKey];
@@ -323,6 +328,20 @@ function pushSingleAbilityActions(piece, abilityKey, gs, actions, spatial = null
   const rangePad = (typeof ability.range === 'number' ? ability.range : 3) + 0.75;
   const rangePadSq = rangePad * rangePad;
   const pieces = gs.pieces || [];
+  const coneCache = abilityKey === 'ReignOfFire' && !ability.canBeBlocked &&
+    ability.name === 'Reign of Fire' && ability.targetType === 'any' &&
+    Number.isInteger(piece.row) && Number.isInteger(piece.col) &&
+    (gs.battleFormat === 'quick' || gs.battleFormat === 'classic9') &&
+    insideBoard(gs, piece.row, piece.col) ? coneTargets[gs.battleFormat] : null;
+  const tile = piece.row * C.COLS + piece.col;
+  if (coneCache && coneCache[tile]?.range === rad) {
+    const cells = coneCache[tile].cells;
+    for (let i = 0; i < cells.length; i += 2) {
+      actions.push({ type: 'ABILITY', data: { pieceId: piece.id, abilityKey,
+        target: { r: cells[i], c: cells[i + 1] }, isAiTurn: true } });
+    }
+    return;
+  }
   if (ability.targetType === 'enemy') {
     for (let i = 0; i < pieces.length; i++) {
       const p = pieces[i];
@@ -346,6 +365,7 @@ function pushSingleAbilityActions(piece, abilityKey, gs, actions, spatial = null
       }
     }
   } else if (ability.targetType === 'empty' || ability.targetType === 'any') {
+    const cells = coneCache ? [] : null;
     for (let r = minR; r <= maxR; r++) {
       const dr = r - piece.row;
       const drSq = dr * dr;
@@ -353,11 +373,14 @@ function pushSingleAbilityActions(piece, abilityKey, gs, actions, spatial = null
         const dc = c - piece.col;
         if (drSq + dc * dc > rangePadSq) continue;
         if (ability.targetType === 'empty' && (hasPieceFast(r, c) || isBlockedFast(r, c))) continue;
-        if (Logic.isTargetValid(piece, { r, c }, ability, gs)) {
-          actions.push({ type: 'ABILITY', data: { pieceId: piece.id, abilityKey, target: { r, c }, isAiTurn: true } });
+        const target = { r, c };
+        if (Logic.isTargetValid(piece, target, ability, gs)) {
+          if (cells) cells.push(r, c);
+          actions.push({ type: 'ABILITY', data: { pieceId: piece.id, abilityKey, target, isAiTurn: true } });
         }
       }
     }
+    if (cells) coneCache[tile] = { range: rad, cells };
   }
 }
 
@@ -413,7 +436,7 @@ export function legalActions(gs) {
 
   const pieces = gs.pieces || [];
   const spatial = ensureSpatialGrid(gs);
-  const moveOptions = { spatial };
+  const moveOptions = { spatial, readOnly: true };
   const occGrid = spatial && !spatial.hasFractionalPiece ? spatial.occGrid : null;
   const hasBlockers = Boolean(
     gs.glacialArc ||
@@ -453,7 +476,7 @@ export function legalActions(gs) {
           const dc = targetPiece.col - p.col;
           if (dr * dr + dc * dc <= minR * minR) continue;
         }
-        if (!isHighway && p.key !== 'ashSlagMortar') {
+        if (!isHighway && !m.isAcrobatJump && p.key !== 'ashSlagMortar') {
           const los = C.hasLineOfSight(p.row, p.col, targetPiece.row, targetPiece.col, gs, {
             ignoredPieceId: p.id,
             targetPieceId: targetPiece.id,

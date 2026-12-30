@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as Logic from '../../shared/logic.js';
 import { territoryThreshold } from '../../shared/modes/battleConfig.js';
 import * as C from '../../shared/constants.js';
-import { getPieceAttackRadius, boardFormationBonuses, getFormationSynergyBonuses, getFormationSynergy, getEffectiveStrength, getEffectiveDefense, getEffectiveControl } from '../../shared/utils.js';
+import { attackLimit, boardFormationBonuses, getFormationSynergyBonuses, getFormationSynergy, getEffectiveStrength, getEffectiveDefense, getEffectiveControl } from '../../shared/utils.js';
 import { legalActions, applyAction } from '../../shared/ai/engine.js';
 import { buildCtx } from '../../shared/ai/ctx.js';
 import { PROFILES } from '../../shared/ai/profiles.js';
@@ -122,7 +122,7 @@ describe('EvalCtx (buildCtx) and PROFILES', () => {
         assert.ok(u.team === 'snow' || u.team === 'ash');
         assert.ok(u.ehp >= 0);
         assert.ok(u.str >= 0 && u.def >= 0 && u.agi >= 0 && u.rng >= 0);
-        assert.equal(u.reach, getPieceAttackRadius(gs.pieces.find(p => p.id === u.id), gs));
+        assert.equal(u.reach, attackLimit(gs.pieces.find(p => p.id === u.id), gs));
         assert.ok(c1.byTeam[u.team].includes(i));
         seen.add(i);
       }

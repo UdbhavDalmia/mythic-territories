@@ -36,6 +36,12 @@ when testing different engine versions.
 | 11–25 | Sustained workload |
 | 26–30 | Final comparison |
 
+## Search tree memory
+
+Searches of up to one second cache at most 2,048 deeper board snapshots. Longer searches cache up to 4,096 to avoid replaying older branches too often. Both keep an additional window of 32 recent leaves. It can replay the actions from a cached ancestor to rebuild a missing board. The root and its immediate children keep their snapshots for repetition checks and the next turn. At search completion the deeper snapshots are released. Node actions, rankings, visits and values remain available for reuse.
+
+The JSON field `retainedTree` counts nodes, full board snapshots and immediate replies in the final tree. The benchmark walks that tree after timing ends. With a tree present, `boards` should equal `replies + 1`. This bounds the number of cached snapshots during search. Total memory also depends on the number of nodes, move rankings, transient clones and garbage collection.
+
 ## Reading the report
 
 - Elapsed time includes the search call through final action selection. Search
@@ -73,3 +79,9 @@ npm run bench:resources -- --format=classic9 --timeMs=250 --cooldownMs=500
 Each format generates its own legal starting position and five-position
 sequence. Differences include the board, roster, position complexity and
 search decisions. The sampled peaks are specific to this workload.
+
+## Fixed-work comparison
+
+Run `npm run bench:resources -- --format=quick --iterations=1200 --json` and repeat with `--format=classic9`. Use the same format, positions, time cap and reuse setting on both builds. The requested count covers new iterations per lookup. Inherited visits are reported separately. The benchmark disables confidence exits and dynamic time in this mode. A deadline or tactical exit that prevents a full sample aborts the comparison. Production budgets are unchanged.
+
+Compare CPU time, elapsed time, garbage collection and peak RSS across repeated runs in alternating order. Check the position signatures and inherited visits before combining samples. RSS includes runtime memory and may vary substantially across processes.

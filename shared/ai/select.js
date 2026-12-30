@@ -91,7 +91,12 @@ export function selectCandidates(pool, opts = {}) {
     }
 
     if (t === 'MOVE') {
-      if (pieces && side) {
+      if (typeof item.isAttack === 'boolean') {
+        if (item.isAttack) {
+          attacks.push({ item, isLeaderTarget: Boolean(item.isLeaderTarget) });
+          continue;
+        }
+      } else if (pieces && side) {
         const def = getPieceAt(a.data?.r, a.data?.c, pieces);
         if (def && def.team !== side) {
           attacks.push({ item, isLeaderTarget: isLeader(def) });
@@ -217,8 +222,14 @@ export function selectCandidates(pool, opts = {}) {
   }
 
   // Re-normalize priors to sum to 1 (with small floor so kept actions are never starved in PUCT)
-  const out = kept.map((o) => ({ action: o.action, prior: Math.max(0, o.prior) }));
-  const sum = out.reduce((s, o) => s + o.prior, 0);
+  const out = new Array(kept.length);
+  let sum = 0;
+  for (let i = 0; i < kept.length; i++) {
+    const o = kept[i];
+    const prior = o.prior > 0 ? o.prior : 0;
+    out[i] = { action: o.action, prior };
+    sum += prior;
+  }
   if (out.length > 0) {
     if (sum > 0) {
       let normSum = 0;

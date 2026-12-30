@@ -67,22 +67,19 @@ function normalizePriors(list) {
   if (list.length === 0) return [];
   // Sharpen priors slightly (exponent 1.5) so MCTS concentrates visits on
   // stronger tactical candidates instead of spreading evenly across shuffles.
-  const weights = new Float64Array(list.length);
+  const ranked = new Array(list.length);
   let sum = 0;
   for (let i = 0; i < list.length; i++) {
     const p = list[i].prior;
     const w = (typeof p === 'number' && Number.isFinite(p) && p > 0) ? Math.pow(p, 1.5) : 0;
-    weights[i] = w;
+    ranked[i] = { action: list[i].action, prior: w };
     sum += w;
   }
-  if (sum <= 0) {
-    const u = 1 / list.length;
-    return list.map((x) => ({ action: x.action, prior: u }));
+  const uniform = 1 / list.length;
+  for (let i = 0; i < ranked.length; i++) {
+    ranked[i].prior = sum > 0 ? ranked[i].prior / sum : uniform;
   }
-  return list.map((x, i) => ({
-    action: x.action,
-    prior: weights[i] / sum
-  }));
+  return ranked;
 }
 
 function filterNonSwitch(acts) {
@@ -190,21 +187,78 @@ function createNode(state, action, prior, parent, profile, arena = null, posSig 
     terminal: term.over ? term : null,
     profile,
     isTactical: computeIsTactical(state, action),
-    _aIdx
+    _aIdx,
+    _bwSlot: -1
   };
 }
 
-function ensureNodeState(node) {
-  if (node.state !== null) return node.state;
-  const parentState = node.parent ? ensureNodeState(node.parent) : null;
+// Keep the root and immediate replies for reuse and repetition checks. Deeper
+// boards are disposable: their actions, rankings and visit counts stay in the tree.
+// Deduplicated clock (second-chance) eviction prevents hot internal parents from
+// being evicted by duplicate entries or transient 1-visit leaves (notably in Quick).
+function boardWindow(timeMs) {
+  const cap = timeMs > 1000 ? 4096 : 2048;
+  const slots = new Array(cap);
+  const used = new Uint8Array(cap);
+  let cursor = 0;
+  return {
+    touch(node) {
+      const idx = node._bwSlot;
+      if (idx >= 0) used[idx] = 1;
+    },
+    keep(node) {
+      if (!node.parent?.parent) return;
+      const existing = node._bwSlot;
+      if (existing >= 0) {
+        used[existing] = 1;
+        return;
+      }
+      // Bounded second-chance scan prefers evicting cold nodes without going O(cap).
+      for (let probes = 0; probes < 16; probes++) {
+        const evicted = slots[cursor];
+        if (!evicted || used[cursor] === 0) break;
+        used[cursor] = 0;
+        cursor = (cursor + 1) % cap;
+      }
+      const evicted = slots[cursor];
+      if (evicted) {
+        evicted.state = null;
+        evicted._bwSlot = -1;
+      }
+      slots[cursor] = node;
+      used[cursor] = 1;
+      node._bwSlot = cursor;
+      cursor = (cursor + 1) % cap;
+    },
+    release() {
+      for (let i = 0; i < cap; i++) {
+        const node = slots[i];
+        if (node) {
+          node.state = null;
+          node._bwSlot = -1;
+          slots[i] = undefined;
+        }
+      }
+    }
+  };
+}
+
+function ensureNodeState(node, boards) {
+  if (node.state !== null) {
+    boards?.touch(node);
+    return node.state;
+  }
+  const parentState = node.parent ? ensureNodeState(node.parent, boards) : null;
   if (!parentState || !node.action) return null;
-  const nextState = cloneForSearch(parentState);
+  const nextState = cloneForSearch(parentState, true);
   try {
-    applyAction(nextState, node.action);
+    const result = applyAction(nextState, node.action, undefined, node.parent.posSig);
+    if (result.corrupt || (!result.applied && !result.turnEnded && !result.ascensionPending && !result.gameOver)) return null;
   } catch {
     return null;
   }
   node.state = nextState;
+  boards?.keep(node);
   return nextState;
 }
 
@@ -248,7 +302,7 @@ const TT_ARENA = {
   visits: new Int32Array(TT_SIZE),
   valueSum: new Float64Array(TT_SIZE),
   side: new Uint8Array(TT_SIZE), // 0 = empty, 1 = snow, 2 = ash
-  bestActionSig: new Array(TT_SIZE),
+  moveSource: new Array(TT_SIZE),
   ranked: new Array(TT_SIZE),
   hits: 0,
   misses: 0,
@@ -268,7 +322,7 @@ function resetTT(tt) {
   tt.visits.fill(0);
   tt.valueSum.fill(0);
   tt.side.fill(0);
-  tt.bestActionSig.fill(null);
+  tt.moveSource.fill(null);
   tt.ranked.fill(null);
   tt.hits = 0;
   tt.misses = 0;
@@ -381,22 +435,31 @@ function ttUpdate(tt, node, leafSide, leafValue) {
     tt.side[idx] = nSide;
     tt.visits[idx] = 0;
     tt.valueSum[idx] = 0;
-    tt.bestActionSig[idx] = null;
+    tt.moveSource[idx] = null;
     tt.ranked[idx] = null;
   }
   tt.visits[idx] += 1;
   tt.valueSum[idx] += (nSide === sideCodeByte(leafSide) ? leafValue : -leafValue);
-  const chs = node.children;
-  if (chs.length > 0) {
-    let best = chs[0];
-    for (let i = 1; i < chs.length; i++) {
-      if (chs[i].visits > best.visits) best = chs[i];
-    }
-    if (best && best.action) tt.bestActionSig[idx] = actionSig(best.action);
-  }
+  // Most hits reuse the entire ranking. Defer finding and serializing
+  // the best move until a lookup actually needs a single suggestion.
+  if (node.children.length) tt.moveSource[idx] = node;
 }
 
-function ensureRanked(node, contextPriors, depth = 0, selective = false, tt = null) {
+function suggestedAction(source) {
+  let best = null;
+  let max = -1;
+  for (const child of source.children) {
+    // Node fields are only synchronized after the arena search finishes.
+    const visits = child._aIdx >= 0 ? SEARCH_ARENA.visits[child._aIdx] : child.visits;
+    if (visits > max) {
+      best = child.action;
+      max = visits;
+    }
+  }
+  return best ? actionSig(best) : null;
+}
+
+function ensureRanked(node, contextPriors, depth, selective, tt, boards) {
   if (node.ranked !== null) return node.ranked;
   const ttIdx = ttFindIdx(tt, node.sig);
   const nSide = sideCodeByte(node.side);
@@ -405,7 +468,7 @@ function ensureRanked(node, contextPriors, depth = 0, selective = false, tt = nu
     node.ranked = tt.ranked[ttIdx].slice();
     return node.ranked;
   }
-  const state = ensureNodeState(node);
+  const state = ensureNodeState(node, boards);
   if (!state) {
     node.ranked = [];
     return node.ranked;
@@ -444,7 +507,8 @@ function ensureRanked(node, contextPriors, depth = 0, selective = false, tt = nu
       }
     }
     if (movedPiece && movedPiece.team !== node.side) {
-      const keptSigs = new Set(ranked.map((item) => actionSig(item.action)));
+      const keptSigs = new Set();
+      for (let i = 0; i < ranked.length; i++) keptSigs.add(actionSig(ranked[i].action));
       const directHits = [];
       const directBlocks = [];
       for (let i = 0; i < rawActs.length; i++) {
@@ -474,7 +538,8 @@ function ensureRanked(node, contextPriors, depth = 0, selective = false, tt = nu
       }
     }
   }
-  const ttBestSig = ttIdx >= 0 ? tt.bestActionSig[ttIdx] : null;
+  const source = ttIdx >= 0 ? tt.moveSource[ttIdx] : null;
+  const ttBestSig = source && ranked.length > 1 ? suggestedAction(source) : null;
   if (ttBestSig && ranked.length > 1) {
     for (let i = 1; i < ranked.length; i++) {
       if (actionSig(ranked[i].action) === ttBestSig) {
@@ -492,7 +557,7 @@ function ensureRanked(node, contextPriors, depth = 0, selective = false, tt = nu
       tt.side[idx] = nSide;
       tt.visits[idx] = 0;
       tt.valueSum[idx] = 0;
-      tt.bestActionSig[idx] = null;
+      tt.moveSource[idx] = null;
     }
     tt.ranked[idx] = ranked.slice();
   }
@@ -500,8 +565,8 @@ function ensureRanked(node, contextPriors, depth = 0, selective = false, tt = nu
   return node.ranked;
 }
 
-function targetChildrenCount(node, widening, contextPriors, depth = 0, selective = false, tt = null, entropyWidening = true, arena = null) {
-  const ranked = ensureRanked(node, contextPriors, depth, selective, tt);
+function targetChildrenCount(node, widening, contextPriors, depth = 0, selective = false, tt = null, entropyWidening = true, arena = null, boards = null) {
+  const ranked = ensureRanked(node, contextPriors, depth, selective, tt, boards);
   if (ranked.length === 0) return 0;
   const av = arena ? arena.visits : null;
   const avs = arena ? arena.valueSum : null;
@@ -688,16 +753,16 @@ function promoteCandidate(node, ranked, depth, ordering) {
   }
 }
 
-function expandOne(node, profile, depth, contextPriors, ordering, selective = false, tt = null, fastLeafEval = null, arena = null) {
-  const ranked = ensureRanked(node, contextPriors, depth, selective, tt);
+function expandOne(node, profile, depth, contextPriors, ordering, selective = false, tt = null, fastLeafEval = null, arena = null, boards = null) {
+  const ranked = ensureRanked(node, contextPriors, depth, selective, tt, boards);
   if (node.expandedCount >= ranked.length) return null;
-  const parentState = ensureNodeState(node);
+  const parentState = ensureNodeState(node, boards);
   if (!parentState) return null;
   if (ordering) promoteCandidate(node, ranked, depth, ordering);
   const item = ranked[node.expandedCount++];
   // Turn upkeep can change other units, faction bonuses and effects even for
   // a quiet move. Evaluate on the same isolated board as other expansions.
-  const nextState = cloneForSearch(parentState);
+  const nextState = cloneForSearch(parentState, true);
   let res;
   try {
     res = applyAction(nextState, item.action, undefined, node.posSig);
@@ -1083,6 +1148,7 @@ export function search(gs, opts = {}) {
       if (!ch || !ch.action) continue;
       const sig = actionSig(ch.action);
       if (!legalSigs.has(sig) || childBySig.has(sig)) continue;
+      if (!ensureNodeState(ch)) continue;
       childBySig.set(sig, ch);
       keptChildren.push(ch);
     }
@@ -1195,6 +1261,7 @@ export function search(gs, opts = {}) {
 
   // A newly expanded position is often selected again almost immediately.
   // Retain a bounded window, then drop unexpanded boards as before.
+  const boards = boardWindow(timeMs);
   const recentLeaves = new Array(32);
   let nextLeaf = 0;
   while (iterations < maxIterations) {
@@ -1281,7 +1348,7 @@ export function search(gs, opts = {}) {
 
     // Selection
     while (!node.terminal) {
-      const target = targetChildrenCount(node, width, contextPriors, depth, selectiveWidening, tt, entropyWidening, arena);
+      const target = targetChildrenCount(node, width, contextPriors, depth, selectiveWidening, tt, entropyWidening, arena, boards);
       if (node.children.length < target && node.expandedCount < node.ranked.length) {
         break;
       }
@@ -1294,7 +1361,7 @@ export function search(gs, opts = {}) {
     // Expansion + Evaluation
     let leaf = node;
     if (!node.terminal && node.expandedCount < node.ranked.length) {
-      const child = expandOne(node, profile, depth, contextPriors, ordering, selectiveWidening, tt, fastLeafEval, arena);
+      const child = expandOne(node, profile, depth, contextPriors, ordering, selectiveWidening, tt, fastLeafEval, arena, boards);
       if (child) {
         nodes++;
         depth++;
@@ -1309,14 +1376,14 @@ export function search(gs, opts = {}) {
     } else if (leaf.terminal) {
       leafVal = terminalValue(leaf.terminal, leaf.side);
     } else if (leafMode === 'rollout' && rolloutFn) {
-      const leafState = ensureNodeState(leaf);
+      const leafState = ensureNodeState(leaf, boards);
       leafVal = leafState ? rolloutFn(leafState, leaf.side, opts) : 0;
     } else {
       const cacheKey = leaf.sig;
       if (evalCache.has(cacheKey)) {
         leafVal = evalCache.get(cacheKey);
       } else {
-        const leafState = ensureNodeState(leaf);
+        const leafState = ensureNodeState(leaf, boards);
         leafVal = leafState ? evaluate(leafState, leaf.side, profile) : 0;
         // 1-ply leaf quiescence on noisy tactical states only (budget-bounded)
         if (useQuiescence && leafState && depth >= 2 && depth <= 6 && leaf.isTactical && qChecks < 96 && (nowMs() - t0) < loopDeadlineMs * 0.9) {
@@ -1333,7 +1400,10 @@ export function search(gs, opts = {}) {
         leaf.state = null;
       } else {
         const oldest = recentLeaves[nextLeaf];
-        if (oldest && !oldest.children.length) oldest.state = null;
+        if (oldest) {
+          if (oldest.children.length) boards.keep(oldest);
+          else oldest.state = null;
+        }
         recentLeaves[nextLeaf] = leaf;
         nextLeaf = (nextLeaf + 1) % recentLeaves.length;
       }
@@ -1349,8 +1419,9 @@ export function search(gs, opts = {}) {
   if (sample) sample();
 
   for (const recent of recentLeaves) {
-    if (recent && !recent.children.length) recent.state = null;
+    if (recent) recent.state = null;
   }
+  boards.release();
   if (arena) syncArenaToTree(root, arena);
 
   const childAdjustedValue = (ch) => {

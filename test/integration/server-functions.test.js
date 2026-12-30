@@ -1,7 +1,7 @@
 import { ABILITY_VALUES, TERRITORY_UNLOCK_THRESHOLD } from '../../shared/constants.js';
 import { territoryThreshold } from '../../shared/modes/battleConfig.js';
 import { applyGameAction } from '../../shared/actions.js';
-import { createPiece } from '../../shared/logic.js';
+import { createPiece, updateVoronoiState } from '../../shared/logic.js';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { beforeEach, test } from 'node:test';
@@ -527,6 +527,7 @@ test('Classic Glacial Fracture matches local damage, summon and zone state acros
     mage = gs.pieces.find(p => p.key === 'snowGlacialMage');
     Object.assign(mage, { row: 5, col: 4 });
     mage.ability.cooldown = 0;
+    gs.glacialWalls = [{ row: 4, col: 4, duration: 3 }];
     Object.assign(gs.pieces.find(p => p.key === 'ashAshblade'), { row: 3, col: 4 });
   });
   const local = parseGameState((await status()).gameState);
@@ -535,10 +536,21 @@ test('Classic Glacial Fracture matches local damage, summon and zone state acros
   await command(host, 0, 'ABILITY', cast);
   const gs = parseGameState((await run(guest, 'JOIN')).room.gameState);
   assert.equal(gs.pieces.filter(p => p.key === 'snowIceWisp').length, 1);
+  assert.equal(gs.glacialFractureZones.length, 1);
   assert.deepEqual(gs.glacialFractureZones, local.glacialFractureZones);
+  const victim = gs.pieces.find(p => p.key === 'ashAshblade');
+  const hp = victim.currentHp;
   const units = state => state.pieces.map(p => [p.id, p.key, p.currentHp, p.row, p.col]);
   assert.deepEqual(units(gs), units(local));
   assert.equal(gs.currentTurn, 'ash');
+  const reply = legalActions(gs).find(a => a.type === 'MOVE' && a.data.pieceId !== victim.id &&
+    !gs.pieces.some(p => p.row === a.data.r && p.col === a.data.c));
+  applyGameAction(local, reply.type, reply.data);
+  await command(guest, 1, reply.type, reply.data);
+  const after = parseGameState((await status()).gameState);
+  assert.deepEqual(after.glacialFractureZones, []);
+  assert.equal(after.pieces.find(p => p.id === victim.id).currentHp, hp - 1);
+  assert.deepEqual(units(after), units(local));
 });
 
 test('Classic reconnect restores a pending ascension and permits cancellation and retry', async t => {
@@ -628,3 +640,74 @@ for (const format of ['quick', 'classic9']) {
       parseGameState(before.gameState).pieces.find(p => p.key === 'ashAshblade').currentHp);
   });
 }
+
+test('Trapped caster has no local, AI or multiplayer ability action', async t => {
+  await startMatch('classic9');
+  t.mock.timers.tick(5000);
+  await patchRoomGameState(gs => {
+    const monk = gs.pieces.find(p => p.key === 'snowGlacierMonk');
+    Object.assign(monk, { isTrapped: true, row: 4, col: 4 });
+    monk.ability.cooldown = 0;
+    gs.shrineIsOverloaded = true;
+    gs.trappedPiece = monk.id;
+  });
+  const gs = parseGameState((await status()).gameState);
+  const data = { pieceId: gs.trappedPiece, abilityKey: 'CounterStance' };
+  assert.ok(legalActions(gs).some(a => a.type === 'RELEASE'));
+  assert.ok(!legalActions(gs).some(a => a.type === 'ABILITY' && a.data.pieceId === data.pieceId));
+  assert.equal(applyGameAction(gs, 'ABILITY', data).turnEnded, false);
+  await assert.rejects(command(host, 0, 'ABILITY', data), { code: 'failed-precondition' });
+  await command(host, 0, 'RELEASE', { pieceId: data.pieceId });
+});
+
+for (const jump of [true, false]) {
+  test((jump ? 'Acrobat capture' : 'Icy Highway move') + ' agrees across AI, local and multiplayer', async t => {
+    await startMatch('classic9');
+    t.mock.timers.tick(5000);
+    let id;
+    await patchRoomGameState(gs => {
+      const p = gs.pieces.find(p => p.key === 'snowYeti');
+      id = p.id;
+      Object.assign(p, { row: 5, col: 2, isAcrobat: jump });
+      if (jump) Object.assign(gs.pieces.find(u => u.key === 'ashAshblade'), { row: 3, col: 2 });
+      if (jump) Object.assign(gs.pieces.find(u => u.key === 'snowGlacierMonk'), { row: 4, col: 2 });
+      else {
+        gs.factionPassives.snow.territory.IcyHighways = true;
+        p.control = 6;
+        p.agility = 1;
+        updateVoronoiState(gs, true);
+      }
+    });
+    const gs = parseGameState((await status()).gameState);
+    const move = legalActions(gs).find(a => a.type === 'MOVE' && a.data.pieceId === id && a.data.r === 3 && a.data.c === 2);
+    assert.ok(move);
+    assert.equal(move.data.isHighway, !jump);
+    assert.equal(applyGameAction(gs, 'MOVE', move.data).turnEnded, true);
+    await command(host, 0, 'MOVE', move.data);
+    const remote = parseGameState((await status()).gameState);
+    const units = state => state.pieces.map(p => [p.id, p.currentHp, p.row, p.col]);
+    assert.deepEqual(units(remote), units(gs));
+  });
+}
+
+test('Quick Frostfall Blessing crosses a wall for AI, local and server casting', async t => {
+  await startMatch('quick');
+  t.mock.timers.tick(5000);
+  let pieceId;
+  await patchRoomGameState(gs => {
+    const lord = gs.pieces.find(p => p.key === 'snowFrostLord');
+    Object.assign(lord, { row: 5, col: 3 });
+    pieceId = lord.id;
+    lord.ability.cooldown = 0;
+    gs.glacialWalls = [{ row: 4, col: 3, duration: 3 }];
+  });
+  const gs = parseGameState((await status()).gameState);
+  const cast = { pieceId, abilityKey: 'FrostfallBlessing', target: { r: 3, c: 3 } };
+  assert.ok(legalActions(gs).some(a => a.type === 'ABILITY' && a.data.abilityKey === cast.abilityKey &&
+    a.data.target.r === 3 && a.data.target.c === 3));
+  assert.equal(applyGameAction(gs, 'ABILITY', cast).turnEnded, true);
+  await command(host, 0, 'ABILITY', cast);
+  const remote = parseGameState((await status()).gameState);
+  assert.equal(remote.frostfallBlessings.length, 1);
+  assert.deepEqual(remote.frostfallBlessings, gs.frostfallBlessings);
+});

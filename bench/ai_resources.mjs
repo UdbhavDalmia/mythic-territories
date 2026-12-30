@@ -13,7 +13,7 @@ import { moveCacheStats, resetMoveCacheStats } from '../shared/utils.js';
 const { values } = parseArgs({ options: {
   format: { type: 'string', default: 'classic9' },
   level: { type: 'string', default: 'hard' },
-  timeMs: { type: 'string' }, cooldownMs: { type: 'string' },
+  iterations: { type: 'string' }, timeMs: { type: 'string' }, cooldownMs: { type: 'string' },
   json: { type: 'boolean' }, fresh: { type: 'boolean' }
 } });
 if (!Object.hasOwn(LEVELS, values.level)) throw Error('Unknown level');
@@ -21,8 +21,9 @@ if (!global.gc) throw Error('Use npm run bench:resources to enable GC probes');
 const level = LEVELS[values.level];
 const timeMs = intArg(values.timeMs, resolveBudget(values.level, { battleFormat: values.format }), { min: 10, max: 10000, name: 'timeMs' });
 const cooldownMs = intArg(values.cooldownMs, 5000, { min: 0, max: 60000, name: 'cooldownMs' });
+const iterations = intArg(values.iterations, null, { min: 1, max: 1000000, name: 'iterations' });
 const options = { ...level, seed: 1, timeMs, strictBudget: true, useTT: true,
-  earlyStop: true, dynamicTime: true, maxIterations: Infinity };
+  earlyStop: iterations === null, dynamicTime: iterations === null, maxIterations: iterations ?? Infinity };
 const mib = 1024 ** 2;
 function memory() {
   const { rss, heapUsed, external, arrayBuffers } = process.memoryUsage();
@@ -73,6 +74,9 @@ function lookup(position, block) {
   const end = performance.now();
   const used = process.cpuUsage(cpu);
   const s = result.stats;
+  if (iterations !== null && s.iterations !== iterations) {
+    throw Error(`Position ${position} completed ${s.iterations}/${iterations} iterations (${s.exitReason}). Fixed-work comparison aborted.`);
+  }
   tree = result.tree ?? null;
   sample();
   rows.push({
@@ -103,6 +107,20 @@ for (const row of rows) {
   row.gcCount = gc.length;
   row.gcMs = gc.reduce((n, [, duration]) => n + duration, 0);
 }
+// Walk only once, outside the timed blocks. Never retain references to
+// individual nodes through the final released-heap probe.
+function treeFootprint(root) {
+  const stack = root ? [root] : [];
+  let nodes = 0, boards = 0;
+  while (stack.length) {
+    const node = stack.pop();
+    nodes++;
+    if (node.state) boards++;
+    for (const child of node.children) stack.push(child);
+  }
+  return { nodes, boards, replies: root?.children.length ?? 0 };
+}
+const retainedTree = treeFootprint(tree?.root);
 const withTree = collect();
 const retainedVisits = tree?.root.visits ?? 0;
 tree = null;
@@ -130,7 +148,7 @@ function summary(group) {
 }
 const stages = Object.fromEntries([...new Set(phases)].map(p => [p, summary(rows.filter(r => r.phase === p))]));
 const report = {
-  config: { format: values.format, level: values.level, timeMs, cooldownMs, reuse: !values.fresh,
+  config: { format: values.format, level: values.level, iterations, timeMs, cooldownMs, reuse: !values.fresh,
     node: process.version, platform: process.platform, cpu: cpus()[0]?.model,
     positions: positions.map(boardSig) },
   elapsedMs, stages, measured: summary(rows.slice(5)),
@@ -139,7 +157,7 @@ const report = {
     processLifetimePeakRss: process.resourceUsage().maxRSS * 1024,
     estimatedTreeHeap: withTree.heapUsed - released.heapUsed,
     retainedHeapDelta: cooldown.heapUsed - baseline.heapUsed },
-  retainedVisits, ttStorage, rows
+  retainedVisits, retainedTree, ttStorage, rows
 };
 if (values.json) console.log(JSON.stringify(report));
 else {
@@ -149,6 +167,7 @@ else {
     visits: r.visits, depth: r.depth, peakMiB: r.peak.rss / mib, gcMs: r.gcMs, restored: r.ttRestored
   }) })));
   console.table(Object.fromEntries(Object.entries({ ...stages, measured: report.measured }).map(([k,v]) => [k, round(v)])));
+  console.log('Final search tree', retainedTree);
   console.log('Memory in MiB', round({ baselineRSS: baseline.rss / mib, afterRSS: afterRun.rss / mib,
     cooldownRSS: cooldown.rss / mib, estimatedTreeHeap: report.memoryBytes.estimatedTreeHeap / mib,
     retainedHeapDelta: report.memoryBytes.retainedHeapDelta / mib, ttTyped: ttStorage.typedBytes / mib }));

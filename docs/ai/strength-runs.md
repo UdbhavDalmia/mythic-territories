@@ -3,12 +3,16 @@
 Run a fixed-seed matchup locally:
 
 ```sh
-node sim/strength_run.mjs --pair=hard-vs-normal --games=40 --maxPlies=200 --workers=4 --state=tmp/strength.json
+node sim/strength_run.mjs --pair=hard-vs-normal --format=classic9 --games=40 --maxPlies=200 --workers=4 --state=tmp/strength.json
 ```
 
-Difficulty and personality comparisons include `normal-vs-greedy1ply`, `hard-vs-normal`, `normal-vs-approach`, `balanced-vs-aggressor`, and `balanced-vs-turtle`. The first side is bot A. Seeds are `42000` onward, and the sides alternate by game index. Each completed game is appended durably (by rewriting the JSON array) to the state file. Resume keys include `(seed, snowIsA, maxPlies)`, so runs at different `--maxPlies` values stay isolated even in the same state file (legacy rows without `maxPlies` default to `200`).
+Difficulty and personality comparisons include `normal-vs-greedy1ply`, `hard-vs-normal`, `normal-vs-approach`, `balanced-vs-aggressor`, and `balanced-vs-turtle`. Supported formats are `--format=quick` and `--format=classic9`. The first side is bot A. Seeds are `42000` onward, and the sides alternate by game index. Each completed game is appended durably (by rewriting the JSON array) to the state file. Resume keys include `(seed, snowIsA, maxPlies)`, so runs at different `--maxPlies` values stay isolated even in the same state file (legacy rows without `maxPlies` default to `200`).
 
-AI normal and hard moves receive 1500 ms and 3000 ms respectively. Baseline module opponents receive 1000 ms. A game is drawn after `--maxPlies` plies (default `200`). An invalid or throwing choice is counted as illegal and replaced with the first seeded-random legal action where possible; an empty legal-action pool is counted separately.
+AI budgets follow `resolveBudget(level, gs)`:
+- **Classic (`classic9`):** Easy `500 ms`, Normal `1500 ms`, Hard `3000 ms`.
+- **Quick (`quick`):** Easy `300 ms`, Normal `1000 ms`, Hard `2000 ms`.
+
+Baseline module opponents receive `1000 ms`. A game is drawn after `--maxPlies` plies (default `200`). An invalid or throwing choice is counted as illegal and replaced with the first seeded-random legal action where possible; an empty legal-action pool is counted separately.
 
 ## Faction self-play
 
@@ -52,3 +56,9 @@ New game rows include `pillar` with shield count, HP issued, HP absorbed, shield
 The conversion summary counts a side as ahead when its opponent first drops below 25% of initial team HP before it does. Simultaneous crossings are excluded. Average finish time counts only wins from those leads. See the [Hard balance check](reports/hard-balance-check.md) for the controlled comparison and limitations.
 
 See the [AI resource benchmark](resources.md) for local CPU, memory and sustained throughput measurements.
+
+## Opening and conversion diagnostics
+
+Run `hard-vs-normal` and `hard-vs-normal-ash-first` with identical format, seed start, even game count and ply cap. Each seed keeps its Hard faction assignment across runs. Only the second matchup starts with Ash. Use separate state files. The Ash-first diagnostic does not affect live games or the standard difficulty gate. The summary reports Hard wins, draws and losses for each faction.
+
+New rows include the first eight actions (`opening`), the GitHub Actions SHA when available (`revision`) and an `endgame` snapshot when either army first falls below 25% of starting HP. The snapshot records the ply, side to move, surviving unit counts, leader HP and available leader saves. A null snapshot means neither side crossed the threshold.

@@ -61,6 +61,37 @@ function cloneObjArr(arr) {
   return out;
 }
 
+// Helper: clone piece-referencing arrays via plain loop (avoids .map() closure allocs per clone).
+function clonePieceRefArr(arr, pieces, idField, objField) {
+  const len = arr?.length || 0;
+  if (len === 0) return [];
+  const out = new Array(len);
+  for (let i = 0; i < len; i++) {
+    const item = arr[i];
+    const id = item[idField];
+    out[i] = {
+      ...item,
+      [objField]: (id !== null && id !== undefined) ? clonedPiece(pieces, id) : item[objField]
+    };
+  }
+  return out;
+}
+
+function cloneUnstableGrounds(arr, pieces) {
+  const len = arr?.length || 0;
+  if (len === 0) return [];
+  const out = new Array(len);
+  for (let i = 0; i < len; i++) {
+    const g = arr[i];
+    const creatorId = (typeof g.creator === 'object' && g.creator !== null) ? g.creator.id : g.creator;
+    out[i] = {
+      ...g,
+      creator: (creatorId !== null && creatorId !== undefined) ? (clonedPiece(pieces, creatorId) ?? g.creator) : g.creator
+    };
+  }
+  return out;
+}
+
 // SECTION: SIMULATION CLONE (lightweight, no render state, quiet mode)
 // Most effects reference only one or two units. Scan the short cloned
 // roster backwards to preserve Map's last-ID-wins behavior without building it.
@@ -70,7 +101,7 @@ function clonedPiece(pieces, id) {
   }
 }
 
-export function cloneStateForSimulation(gameState, { cloneAll = true } = {}) {
+export function cloneStateForSimulation(gameState, { cloneAll = true, shareAbilities = false } = {}) {
   if (!gameState) return gameState;
 
   const srcPieces = gameState.pieces;
@@ -78,13 +109,18 @@ export function cloneStateForSimulation(gameState, { cloneAll = true } = {}) {
   const pieces = new Array(pLen);
   for (let i = 0; i < pLen; i++) {
     const p = srcPieces[i];
-    pieces[i] = p ? {
-      ...p,
-      ability: p.ability ? { ...p.ability } : undefined
-    } : p;
-    if (p?.overloadBoost && typeof p.overloadBoost === 'object') {
-      pieces[i].overloadBoost = { ...p.overloadBoost };
+    if (!p) {
+      pieces[i] = p;
+      continue;
     }
+    // Only private tree branches share ability records. Their writes go
+    // through writableAbility; public simulations always get private copies.
+    const copy = { ...p };
+    if (!shareAbilities && p.ability) copy.ability = { ...p.ability };
+    if (p.overloadBoost && typeof p.overloadBoost === 'object') {
+      copy.overloadBoost = { ...p.overloadBoost };
+    }
+    pieces[i] = copy;
   }
   if (!cloneAll) return finishSimulationClone(gameState, { pieces, quiet: true, events: [] });
 
@@ -136,29 +172,11 @@ export function cloneStateForSimulation(gameState, { cloneAll = true } = {}) {
             : gameState.abilityContext.piece
         }
       : null,
-    unstableGrounds: gameState.unstableGrounds?.length > 0 ? gameState.unstableGrounds.map(g => {
-      const creatorId = (typeof g.creator === 'object' && g.creator !== null) ? g.creator.id : g.creator;
-      return {
-        ...g,
-        creator: (creatorId !== null && creatorId !== undefined) ? (clonedPiece(pieces, creatorId) ?? g.creator) : g.creator
-      };
-    }) : [],
-    temporaryBoosts: gameState.temporaryBoosts?.length > 0 ? gameState.temporaryBoosts.map(b => ({
-      ...b,
-      piece: b.pieceId !== null && b.pieceId !== undefined ? clonedPiece(pieces, b.pieceId) : b.piece
-    })) : [],
-    debuffs: gameState.debuffs?.length > 0 ? gameState.debuffs.map(d => ({
-      ...d,
-      piece: d.pieceId !== null && d.pieceId !== undefined ? clonedPiece(pieces, d.pieceId) : d.piece
-    })) : [],
-    markedPieces: gameState.markedPieces?.length > 0 ? gameState.markedPieces.map(m => ({
-      ...m,
-      target: m.targetId !== null && m.targetId !== undefined ? clonedPiece(pieces, m.targetId) : m.target
-    })) : [],
-    shields: gameState.shields?.length > 0 ? gameState.shields.map(s => ({
-      ...s,
-      piece: s.pieceId !== null && s.pieceId !== undefined ? clonedPiece(pieces, s.pieceId) : s.piece
-    })) : []
+    unstableGrounds: cloneUnstableGrounds(gameState.unstableGrounds, pieces),
+    temporaryBoosts: clonePieceRefArr(gameState.temporaryBoosts, pieces, 'pieceId', 'piece'),
+    debuffs: clonePieceRefArr(gameState.debuffs, pieces, 'pieceId', 'piece'),
+    markedPieces: clonePieceRefArr(gameState.markedPieces, pieces, 'targetId', 'target'),
+    shields: clonePieceRefArr(gameState.shields, pieces, 'pieceId', 'piece')
   };
   if (gameState.factionPassives) {
     base.factionPassives = {

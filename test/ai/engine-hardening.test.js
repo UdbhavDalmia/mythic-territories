@@ -30,11 +30,11 @@ describe('AI engine action invariants', () => {
       timeMs: 5000, maxIterations: 256, seed: 1, cPuct: 1.2,
       widening: { w0: 3, k: 1, alpha: 0.45 }
     });
-    // The small window of recent leaf boards is local to this search.
+    // Only root replies retain snapshots between searches.
     const stack = [...tree.root.children];
     while (stack.length) {
       const node = stack.pop();
-      if (!node.children.length && node.parent !== tree.root) assert.equal(node.state, null);
+      if (node.parent !== tree.root) assert.equal(node.state, null);
       stack.push(...node.children);
     }
     let checked = 0;
@@ -50,6 +50,31 @@ describe('AI engine action invariants', () => {
     }
     assert.ok(checked > 0);
   });
+
+  for (const format of ['classic9', 'quick']) {
+    it(format + ' restores an evicted board two plies later without losing visits', () => {
+      const [{ gs }] = generatePositions({ format, count: 1, seedStart: 50000, minTurn: 8 });
+      const opts = { timeMs: 10000, maxIterations: 512, seed: 1 };
+      const { tree } = search(gs, opts);
+      const reply = tree.root.children.flatMap(n => n.children)
+        .filter(n => !n.terminal && n.children.length)
+        .sort((a, b) => b.visits - a.visits)[0];
+      assert.ok(reply);
+      assert.equal(reply.state, null);
+      const board = cloneForSearch(gs);
+      applyAction(board, reply.parent.action);
+      applyAction(board, reply.action);
+      const visits = reply.visits;
+      const next = search(board, { ...opts, prevTree: tree });
+      assert.equal(next.stats.reusedVisits, visits);
+      assert.equal(next.tree.root.visits, visits + next.stats.iterations);
+      assert.equal(positionalKey(next.tree.root.state), positionalKey(board));
+      for (const child of next.tree.root.children) {
+        assert.ok(child.state);
+        assert.ok(child.children.every(node => node.state === null));
+      }
+    });
+  }
 
   it('cloneForSearch isolates mutations from original state', () => {
     const gs = { testMode: false, quiet: true };
@@ -86,4 +111,24 @@ describe('AI engine action invariants', () => {
     snowLeader.currentHp = 0;
     assert.deepEqual(isTerminal(c), { over: true, winner: 'ash' });
   });
+});
+
+it('detaches the move cache when a branch writes or changes global flags', () => {
+  const gs = Logic.initGame({ quiet: true }, 'quick');
+  gs.gameStarted = true;
+  const actions = legalActions(gs);
+  const a = cloneForSearch(gs);
+  const b = cloneForSearch(gs);
+  const original = getStateCache(gs).moveCache;
+  assert.ok(original.size > 0);
+  assert.equal(getStateCache(a).moveCache, original);
+  assert.equal(getStateCache(b).moveCache, original);
+  a.pieces[0].agility += 1;
+  legalActions(a);
+  assert.notEqual(getStateCache(a).moveCache, original);
+  b.factionPassives.ash.territory.ScorchedEarth = true;
+  legalActions(b);
+  assert.notEqual(getStateCache(b).moveCache, original);
+  assert.equal(getStateCache(gs).moveCache, original);
+  assert.deepEqual(legalActions(gs), actions);
 });

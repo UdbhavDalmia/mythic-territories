@@ -50,7 +50,30 @@ function remainingMaterial(ctx, team, roster) {
   return (Math.min(1, hp / roster.hp) + Math.min(1, indices.length / roster.count)) / 2;
 }
 
-function weightsFor(ctx, profile) {
+const scratchWeights = {
+  leaderPressure: 0,
+  leaderDanger: 0,
+  materialEHP: 0,
+  abilityReadiness: 0,
+  territory: 0,
+  shrineAscension: 0,
+  exposure: 0,
+  formation: 0
+};
+
+function assignWeights(target, base, lpMult, exMult, terMult, shrMult) {
+  target.leaderPressure = base.leaderPressure * lpMult;
+  target.leaderDanger = base.leaderDanger;
+  target.materialEHP = base.materialEHP;
+  target.abilityReadiness = base.abilityReadiness;
+  target.territory = base.territory * terMult;
+  target.shrineAscension = base.shrineAscension * shrMult;
+  target.exposure = base.exposure * exMult;
+  target.formation = base.formation;
+  return target;
+}
+
+function weightsFor(ctx, profile, out = null) {
   const weights = profile.weights;
   if (!profile.adaptive) return weights;
 
@@ -63,12 +86,16 @@ function weightsFor(ctx, profile) {
   const stronger = Math.max(snow, ash);
   const phase = weaker * weaker * (3 - 2 * weaker);
   const imbalance = stronger > 0 ? 1 - weaker / stronger : 0;
-  return {
-    ...weights,
-    territory: weights.territory * phase,
-    shrineAscension: weights.shrineAscension * phase,
-    leaderPressure: weights.leaderPressure * (1 + (1 - phase) * (0.25 + 0.25 * imbalance))
-  };
+  const target = out || { ...weights };
+  const phaseBoost = 1 + (1 - phase) * (0.25 + 0.25 * imbalance);
+  // Format-specific tuning: Classic 9x9 keeps the calibrated baseline weights
+  // (preserving exact parity at phase=1). Quick (8x8) disables shrine overload,
+  // ascension, and territory threshold unlocks in shared/logic.js, so zero
+  // shrineAscension and trim territory while rewarding pressure and safety.
+  if (ctx.quick) {
+    return assignWeights(target, weights, 1.12 * phaseBoost, 1.15, phase * 0.35, 0);
+  }
+  return assignWeights(target, weights, phaseBoost, 1, phase, phase);
 }
 
 function resolveProfile(profileOrName) {
@@ -92,22 +119,52 @@ function leaderReserve(ctx, side) {
 }
 
 function applyConversionBonus(score, ctx, team, opp) {
-  const adjusted = score + leaderReserve(ctx, team) - leaderReserve(ctx, opp);
+  let adjusted = score + leaderReserve(ctx, team) - leaderReserve(ctx, opp);
+  // In Quick there is no leader save. An army HP lead can vanish on
+  // the very next action. Value the mover's strongest single reply only.
+  if (ctx.quick) {
+    const victim = ctx.leaders[ctx.side === team ? opp : team];
+    const leader = ctx.units[victim];
+    if (leader && !leader.protected && (leader.hp <= leader.maxHp * 0.5 || ctx.units.length <= 5)) {
+      let danger = 0;
+      for (const i of ctx.byTeam[ctx.side]) {
+        const u = ctx.units[i];
+        if (u.unableToAttack || ctx.dist(i, victim) > u.reach) continue;
+        const damage = u.str * 6 / (leader.def + 6) - leader.shieldHp;
+        danger = Math.max(danger, Math.min(1, damage / Math.max(0.1, leader.hp)));
+      }
+      adjusted += (team === ctx.side ? 1 : -1) * 0.16 * danger * danger;
+    }
+  }
   const ahead = adjusted > 0 ? team : opp;
   const behind = adjusted > 0 ? opp : team;
   const target = ctx.units[ctx.leaders[behind]];
   let bonus = 0;
-  if (target && !target.protected && ctx.byTeam[behind].length <= 3 && Math.abs(adjusted) > 0.08) {
-    // Reward bringing a finisher into range. A ready save can punish
-    // an exposed leader, especially inside Death Meteor's blast radius.
-    let best = 0;
-    for (const i of ctx.byTeam[ahead]) {
-      const unit = ctx.units[i];
-      if (unit.isLeader && target.saveReady && !unit.saveReady && !unit.protected) continue;
-      const gap = Math.max(0, ctx.dist(i, ctx.leaders[behind]) - unit.reach);
-      best = Math.max(best, 1 / (1 + gap));
+  if (target && !target.protected && Math.abs(adjusted) > 0.08) {
+    const targetHpRatio = target.maxHp > 0 ? target.hp / target.maxHp : 1;
+    if (ctx.byTeam[behind].length <= 3 || targetHpRatio < 0.55) {
+      // Reward bringing up to two finishers into range (coordinated pincer) so
+      // a leading side converts advantages instead of shuffling a lone unit.
+      // A ready save can punish an exposed leader, especially Death Meteor.
+      let best = 0;
+      let second = 0;
+      for (const i of ctx.byTeam[ahead]) {
+        const unit = ctx.units[i];
+        if (unit.unableToAttack) continue;
+        if (unit.isLeader && target.saveReady && !unit.saveReady && !unit.protected) continue;
+        const gap = Math.max(0, ctx.dist(i, ctx.leaders[behind]) - unit.reach);
+        const closeness = 1 / (1 + gap);
+        if (closeness >= best) {
+          second = best;
+          best = closeness;
+        } else if (closeness > second) {
+          second = closeness;
+        }
+      }
+      const pressure = second > 0 ? (0.7 * best + 0.3 * second) : best;
+      const cap = target.saveReady ? 0.065 : 0.08;
+      bonus = Math.sign(adjusted) * pressure * Math.min(cap, Math.abs(adjusted) * 0.25);
     }
-    bonus = Math.sign(adjusted) * best * Math.min(0.065, Math.abs(adjusted) * 0.25);
   }
   return Math.max(-0.99, Math.min(0.99, adjusted + bonus));
 }
@@ -124,7 +181,7 @@ export function evaluate(gs, team = gs?.currentTurn || 'snow', profile = 'balanc
   const prof = resolveProfile(profile);
   const opp = team === 'snow' ? 'ash' : 'snow';
   const ctx = buildCtx(gs, scratch);
-  const w = weightsFor(ctx, prof);
+  const w = weightsFor(ctx, prof, scratchWeights);
 
   let diff = 0;
   for (let i = 0; i < TERM_ENTRIES.length; i++) {

@@ -15,7 +15,7 @@ import { pillarValue, saveReady } from './tactics.js';
 import * as C from '../constants.js';
 import { UNIT_REGISTRY, getUnitDynamicStats } from '../units/registry.js';
 import {
-  getEffectiveStrength, getPieceAttackRadius,
+  getEffectiveStrength, attackLimit, getPieceAttackRadius,
   boardFormationBonuses,
   getEffectiveDefense,
   getEffectiveAgility
@@ -63,8 +63,8 @@ export function buildCtx(gs, board = new EvaluationBoard()) {
   const geometry = boardFor(gs);
   const rawPieces = gs?.pieces || [];
   board.reset(rawPieces.length);
-  const shieldHpByPiece = new Map();
   const rawShields = gs?.shields;
+  const shieldHpByPiece = rawShields?.length ? new Map() : null;
   if (Array.isArray(rawShields)) {
     for (let i = 0; i < rawShields.length; i++) {
       const sh = rawShields[i];
@@ -105,7 +105,7 @@ export function buildCtx(gs, board = new EvaluationBoard()) {
     const heat = key === 'ashFurnaceGolem' ? (p.heat || 0) : 0;
 
     const idx = units.length;
-    const shieldHp = shieldHpByPiece.get(p.id) || 0;
+    const shieldHp = shieldHpByPiece?.get(p.id) || 0;
     board.write(idx, p, hp, str, def);
     units.push({
       id: p.id,
@@ -120,7 +120,10 @@ export function buildCtx(gs, board = new EvaluationBoard()) {
       def,
       agi,
       rng,
-      reach: getPieceAttackRadius(p, gs),
+      reach: attackLimit(p, gs, getPieceAttackRadius(p, gs,
+        gs.testMode || p.isCounterStance || gs.pendingHitAndRun ? undefined : agi, stats)),
+      unableToAttack: Boolean(p.isTrapped || p.stuck > 0 || p.dazedFor > 0 || p.rootedFor > 0 || p.isRooted),
+      shieldHp,
       isRanged,
       isLeader,
       saveReady: isLeader && saveReady(p, gs),

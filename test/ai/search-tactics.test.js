@@ -127,3 +127,59 @@ test('Pillar discounts a blocked shot and an ability still charging', () => {
   archer.ability.cooldown = 0;
   assert.ok(pillarValue(target, gs) > 0 && pillarValue(target, gs) < 1);
 });
+
+test('Quick Frostfall prioritizes saving the leader and detects edge hits', () => {
+  const gs = initGame({ quiet: true }, 'quick');
+  gs.gameStarted = true;
+  const lord = gs.pieces.find(p => p.key === 'snowFrostLord');
+  const tyrant = gs.pieces.find(p => p.key === 'ashAshTyrant');
+  gs.pieces = [lord, tyrant];
+  Object.assign(lord, { row: 5, col: 4 });
+  Object.assign(tyrant, { row: 4, col: 4 });
+  lord.ability.cooldown = 0;
+  const cast = r => ({ type: 'ABILITY', data: { pieceId: lord.id, abilityKey: 'FrostfallBlessing', target: { r, c: 4 } } });
+  const score = r => candidates(gs, [cast(r)], { raw: true })[0];
+  assert.ok(score(6).score > score(7).score);
+  lord.currentHp = 0.1;
+  tyrant.strength = 1;
+  assert.ok(score(5).mustKeep);
+  assert.equal(score(7.5).mustKeep, false);
+});
+
+test('Quick duel takes account of initiative and avoids a lethal approach', () => {
+  const gs = duel();
+  gs.battleFormat = 'quick';
+  const frost = gs.pieces.find(p => p.team === 'snow');
+  const ash = gs.pieces.find(p => p.team === 'ash');
+  assert.ok(evaluate(gs, 'snow') > evaluate({ ...gs, currentTurn: 'ash' }, 'snow'));
+  ash.col = 5;
+  const score = c => candidates(gs, [
+    { type: 'MOVE', data: { pieceId: frost.id, r: 3, c } }
+  ], { raw: true })[0].score;
+  assert.ok(score(4) < score(2));
+});
+
+test('Pillar discounts an attacker already covered by another shield', () => {
+  const gs = duel();
+  const target = gs.pieces.find(p => p.team === 'ash');
+  assert.equal(pillarValue(target, gs), 1);
+  gs.shields = [{ name: 'Other', pieceId: target.id, hp: 10 }];
+  assert.equal(pillarValue(target, gs), 0);
+});
+
+for (const side of ['snow', 'ash']) {
+  test(side + ' opening discourages an unsupported step into enemy reach', () => {
+    const gs = initGame({ quiet: true }, 'quick');
+    gs.currentTurn = side;
+    const [p, support] = gs.pieces.filter(u => u.team === side && !u.isLeader && !/Lord|Tyrant/.test(u.key));
+    const enemy = gs.pieces.find(u => u.team !== side && /Lord|Tyrant/.test(u.key));
+    Object.assign(enemy, { row: 3, col: 4 });
+    Object.assign(p, { row: 5, col: 4 });
+    const score = () => candidates(gs, [
+      { type: 'MOVE', data: { pieceId: p.id, r: 4, c: 4 } }
+    ], { raw: true })[0].score;
+    const alone = score();
+    Object.assign(support, { row: 4, col: 5 });
+    assert.ok(score() > alone);
+  });
+}

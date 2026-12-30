@@ -128,6 +128,7 @@ export function executeGlacialWallPlacement(rawRow, rawCol, gs, deps) {
     if (boardPiece.ability) {
       const baseCd = C.ABILITIES.GlacialWall.cooldown;
       const reduction = boardPiece.cooldownReduction || 0;
+      if (gs.searchMode) boardPiece.ability = { ...boardPiece.ability };
       boardPiece.ability.cooldown = Math.max(1, baseCd - reduction);
     }
     flash("Ice Weaver raised a Glacial Wall!", piece.team, gs);

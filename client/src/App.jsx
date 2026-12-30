@@ -102,7 +102,7 @@ export default function App() {
     const page = params.get('page')?.toLowerCase();
     const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
 
-    if (page === 'rules' || path.endsWith('/rules') || path.endsWith('/guide')) return 'GUIDE';
+    if (page === 'rules' || page === 'guide' || path.endsWith('/rules') || path.endsWith('/guide')) return 'GUIDE';
     if (page === 'notes' || path.endsWith('/notes')) return 'NOTES';
     if (page === 'settings' || path.endsWith('/settings')) return 'SETTINGS';
     if ((params.get('room') && params.get('team')) || params.get('mode') === 'local') return 'GAME';
@@ -112,6 +112,9 @@ export default function App() {
 
   const [view, setView] = useState(parseCurrentView);
   const [showAudioGate, setShowAudioGate] = useState(() => {
+    if (view === 'GUIDE' || view === 'NOTES' || view === 'TUTORIAL' || view === 'SETTINGS') {
+      return false;
+    }
     return !soundEngine.isUnlocked && !soundEngine.getBgmMuted() && soundEngine.getBgmVolume() > 0;
   });
   const [gateFading, setGateFading] = useState(false);

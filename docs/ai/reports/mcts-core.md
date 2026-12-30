@@ -4,14 +4,14 @@
 **Machine:** Apple A18 Pro (6 cores)  
 **Rules:** Real rules only (`testMode = false`).  
 **Cache state:** Cold (fresh `cloneForSearch` + `applyAction` per expansion breakdown step).  
-**Status:** Uncommitted (per user instruction).
+**Status:** Historical snapshot (originally uncommitted).
 
 ## 1. Files Created / Changed
 
 - Created `shared/ai/mcts.js` — pure, deterministic, Web-Worker-safe MCTS core (`search(gs, opts)`).
 - Created `test/ai/mcts-core.test.js` — win-in-one, forced-defense, determinism, time budget, and legality tests.
 - Edited `client/src/components/lobby/ModeSelectModal.jsx` — enabled **Ancient Trials (AI)** button navigating to `GAME` with `{ mode: 'local', ai: '1' }` (explicitly requested by user).
-- Created `docs/ai_mcts.md`.
+- Created `docs/ai/reports/mcts-core.md` (originally `docs/ai_mcts.md`).
 
 ## 2. Benchmark (`leafMode: 'static'`, 200 distinct mid-game positions, turns 15–60)
 

@@ -4,6 +4,7 @@ import { applyShieldAbsorption } from '../../shared/combatHelpers.js';
 import {
   DEFAULT_MAX_PLIES,
   strengthJobs,
+  play,
   evaluateStrengthGate,
   summarizeRows,
   wilson95,
@@ -187,4 +188,18 @@ describe('Faction self-play', () => {
   it('preserves distinct seeds for difficulty comparisons', () => {
     assert.deepEqual(strengthJobs('hard-vs-normal', 2, 600).map(j => j.seed), [42000, 42001]);
   });
+});
+
+it('reverses only the opener in the paired difficulty diagnostic', async () => {
+  const jobs = pair => strengthJobs(pair, 2, 1, false, 50001, 'quick');
+  const reversed = jobs('hard-vs-normal-ash-first');
+  assert.deepEqual(reversed.map(({ seed, snowIsA, spec }) => [seed, snowIsA, spec]),
+    jobs('hard-vs-normal').map(({ seed, snowIsA, spec }) => [seed, snowIsA, spec]));
+  // Use a lightweight fixture bot so this test does not consume a Hard budget.
+  const spec = jobs('normal-vs-greedy1ply')[0].spec;
+  const row = await play({ ...reversed[0], spec });
+  assert.equal(row.illegal, 0);
+  assert.equal(row.firstFaction, 'ash');
+  assert.equal(row.opening[0][0], 'ash');
+  assert.equal(row.endgame, null);
 });

@@ -2,7 +2,7 @@
 
 **Node Version:** `v26.14.0`  
 **Rules:** Real rules only (`testMode = false`).  
-**Files changed:** `client/src/components/Game.jsx`, `docs/ai_ui_report.md`.
+**Files changed:** `client/src/components/Game.jsx`, `docs/ai/reports/ui-setup.md` (originally `docs/ai_ui_report.md`).
 
 ## 1. Changes in `client/src/components/Game.jsx`
 

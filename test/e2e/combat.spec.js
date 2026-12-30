@@ -32,18 +32,24 @@ for (const format of ['Quick', 'Classic']) {
       await focusCell(page, board, row - offset, column - offset);
       await page.keyboard.press('Enter');
     }
-    for (const [from, c, to, unit] of [
-      ...(format === 'Classic' ? [[8, 6, 7, 'Frost Archer'], [1, col, 2, 'Furnace Golem']] : []),
-      [7, 4, 6, 'Yeti'], [2, col, 3, 'Furnace Golem'],
-      [6, 4, 5, 'Yeti'], [3, col, 4, 'Furnace Golem']
-    ]) {
-      await act(from, c);
-      await act(to, c);
+    const approachSteps = format === 'Quick'
+      ? [
+          [7, 4, 6, col, 'Yeti'], [2, col, 3, col, 'Furnace Golem'],
+          [6, col, 5, col, 'Yeti'], [3, col, 4, col, 'Furnace Golem']
+        ]
+      : [
+          [8, 6, 7, 6, 'Frost Archer'], [1, col, 2, col, 'Furnace Golem'],
+          [7, 4, 6, 4, 'Yeti'], [2, col, 3, col, 'Furnace Golem'],
+          [6, 4, 5, 4, 'Yeti'], [3, col, 4, col, 'Furnace Golem']
+        ];
+    for (const [fromR, fromC, toR, toC, unit] of approachSteps) {
+      await act(fromR, fromC);
+      await act(toR, toC);
       await expect(details).toContainText(unit);
     }
     const hp = async () => Number((await details.innerText()).match(/Health ([0-9.]+) of/)[1]);
     const before = await hp();
-    await act(5, 4);
+    await act(5, col);
     await act(4, col);
     await expect(details).toContainText('Furnace Golem, ash.');
     await expect.poll(hp).toBeLessThan(before);

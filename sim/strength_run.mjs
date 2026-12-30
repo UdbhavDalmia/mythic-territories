@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { resolveBudget } from '../shared/ai/levels.js';
 import * as Logic from '../shared/logic.js';
 import { legalActions, applyAction, isTerminal } from '../shared/ai/engine.js';
+import { saveReady } from '../shared/ai/tactics.js';
 import { actionSig } from '../shared/ai/candidates.js';
 import { alive, isLeader, positionalKey, seededRng } from '../shared/ai/helpers.js';
 import { buildPolicySample, labelPolicySamples } from '../shared/ai/policyRecorder.js';
@@ -20,10 +21,12 @@ const mirrors = {
   'normal-vs-normal': mirrorPair('normal'),
   'hard-vs-hard': mirrorPair('hard')
 };
+const difficultyPair = [{ kind: 'ai', level: 'hard', personality: 'balanced' }, { kind: 'ai', level: 'normal', personality: 'balanced' }];
 export const PAIRS = {
   ...mirrors,
   'normal-vs-greedy1ply': [{ kind: 'ai', level: 'normal', personality: 'balanced' }, { kind: 'module', file: 'bots/greedy1ply.mjs' }],
-  'hard-vs-normal': [{ kind: 'ai', level: 'hard', personality: 'balanced' }, { kind: 'ai', level: 'normal', personality: 'balanced' }],
+  'hard-vs-normal': difficultyPair,
+  'hard-vs-normal-ash-first': difficultyPair,
   'normal-vs-approach': [{ kind: 'ai', level: 'normal', personality: 'balanced' }, { kind: 'module', file: 'bots/approach.mjs' }],
   'balanced-vs-aggressor': [{ kind: 'ai', level: 'normal', personality: 'balanced' }, { kind: 'ai', level: 'normal', personality: 'aggressor' }],
   'balanced-vs-turtle': [{ kind: 'ai', level: 'normal', personality: 'balanced' }, { kind: 'ai', level: 'normal', personality: 'turtle' }]
@@ -212,6 +215,13 @@ export function summarizeRows(selected, { pairName, requestedGames, maxPlies, fo
       lines.push(`| ${opener} opens (Snow wins / draws / Ash wins) | ${count('snow')} / ${count('draw')} / ${count('ash')} |`);
     }
   }
+  if (PAIRS[pairName] === difficultyPair) {
+    for (const side of ['snow', 'ash']) {
+      const games = selected.filter(r => r.snowIsA === (side === 'snow'));
+      const count = result => games.filter(r => r.result === result).length;
+      lines.push(`| Hard as ${side} (wins / draws / losses) | ${count('A')} / ${count('draw')} / ${count('B')} |`);
+    }
+  }
   const tracked = selected.filter(r => r.pillar);
   if (tracked.length) {
     const sum = key => tracked.reduce((total, row) => total + row.pillar[key], 0);
@@ -336,7 +346,7 @@ export async function play(job) {
   const gs = { testMode: false, quiet: true };
   Logic.initGame(gs, format);
   // In self-play bot A opens both games of each seed, switching factions.
-  if (Object.hasOwn(mirrors, job.pair) && !job.snowIsA) gs.currentTurn = 'ash';
+  if (job.pair === 'hard-vs-normal-ash-first' || (Object.hasOwn(mirrors, job.pair) && !job.snowIsA)) gs.currentTurn = 'ash';
   const firstFaction = gs.currentTurn;
   gs.gameStarted = true;
   const totals = {};
@@ -359,6 +369,8 @@ export async function play(job) {
   const overCapMoves = [];
   const telemetry = { snow: emptyTeamTelemetry(), ash: emptyTeamTelemetry() };
   const pillar = pillarTracker();
+  const opening = [];
+  let endgame = null;
   const recordPolicy = Boolean(job.recordPolicy);
   const policySamples = recordPolicy ? [] : null;
 
@@ -434,6 +446,7 @@ export async function play(job) {
         return result('draw', plyNum);
       }
     }
+    if (plyNum <= 8) opening.push([actorTeam, actionSig(executedAction)]);
     pillar.observe(gs);
     const afterSnap = snapshotUnits(gs);
     const actionSnap = preSwitchSnap || afterSnap;
@@ -518,7 +531,17 @@ export async function play(job) {
     }
 
     // Track HP thresholds, damage/stagnation plies, and repeated board+turn positions
-    const curHp = computeTeamHp(gs).total;
+    const snapshot = computeTeamHp(gs);
+    const curHp = snapshot.total;
+    if (!endgame && (curHp.snow < startHp.snow / 4 || curHp.ash < startHp.ash / 4)) {
+      const survivors = gs.pieces.filter(alive);
+      endgame = { ply: plyNum, next: gs.currentTurn, leaderHp: snapshot.leader,
+        units: { snow: 0, ash: 0 }, saves: { snow: false, ash: false } };
+      for (const p of survivors) {
+        endgame.units[p.team]++;
+        if (isLeader(p)) endgame.saves[p.team] = saveReady(p, gs);
+      }
+    }
     if (curHp.snow !== prevHp.snow || curHp.ash !== prevHp.ash) {
       stagnationPly = plyNum;
       if (firstDamagePly === null && (curHp.snow < prevHp.snow || curHp.ash < prevHp.ash)) {
@@ -551,6 +574,9 @@ export async function play(job) {
       seed: job.seed,
       snowIsA: job.snowIsA,
       firstFaction,
+      revision: process.env.GITHUB_SHA || undefined,
+      opening,
+      endgame,
       maxPlies,
       result: winningBot,
       winningFaction: winner || 'draw',

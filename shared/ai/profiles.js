@@ -9,7 +9,7 @@ const BASE_WEIGHTS = Object.freeze({
   leaderDanger: 0.7,
   materialEHP: 2.0,
   abilityReadiness: 0.05,
-  territory: 0.15,
+  territory: 0.08,
   shrineAscension: 0.05,
   exposure: 0.35,
   formation: 0.15

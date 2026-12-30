@@ -129,7 +129,7 @@ export function stripRenderState(gs) {
 // SECTION: WEAKMAP STATE CACHE
 const STATE_CACHE_MAP = new WeakMap();
 
-function createEmptyCache(inheritedMoves) {
+function createEmptyCache(moves = new Map()) {
   return {
     boardVersion: 0,
     statVersion: 0,
@@ -148,11 +148,12 @@ function createEmptyCache(inheritedMoves) {
     arcWalls: [],
     // getValidMoves compares this numeric feature bitmask before using entries.
     globalMoveSig: -1,
-    losCache: new Map(),
-    moveCache: new Map(inheritedMoves),
+    losCache: null,
+    moveCache: moves,
+    movesShared: false,
     moveSig: '',
     statSig: '',
-    statCache: new Map()
+    statCache: null
   };
 }
 
@@ -189,23 +190,29 @@ export function sharedMoveCacheSet(cache, key, moves) {
   cache.set(key, moves);
 }
 
-// Give simulation children a private Map seeded with immutable parent entries.
-// getValidMoves always returns a copy of cached.moves, so entries can be shared.
+// Search leaves often never request moves. Share immutable entries until
+// either branch needs to write. There are no references to ancestor boards.
 export function inheritMoveCache(source, target) {
-  const sourceCache = STATE_CACHE_MAP.get(source);
-  if (!sourceCache || (!sourceCache.sharedMoveCache && !sourceCache.moveCache.size)) return;
-  let targetCache = STATE_CACHE_MAP.get(target);
-  if (targetCache) {
-    targetCache.moveCache = new Map(sourceCache.moveCache);
-  } else {
-    targetCache = createEmptyCache(sourceCache.moveCache);
-    STATE_CACHE_MAP.set(target, targetCache);
+  const parent = STATE_CACHE_MAP.get(source);
+  if (!parent || (!parent.sharedMoveCache && !parent.moveCache.size)) return;
+  let child = STATE_CACHE_MAP.get(target);
+  if (!child) {
+    child = createEmptyCache(parent.moveCache.size ? parent.moveCache : undefined);
+    STATE_CACHE_MAP.set(target, child);
   }
-  if (sourceCache.sharedMoveCache) {
-    targetCache.sharedMoveCache = sourceCache.sharedMoveCache;
-  }
-  if (!sourceCache.moveCache.size) return;
-  targetCache.globalMoveSig = sourceCache.globalMoveSig;
+  if (parent.sharedMoveCache) child.sharedMoveCache = parent.sharedMoveCache;
+  if (!parent.moveCache.size) return;
+  child.globalMoveSig = parent.globalMoveSig;
+  child.moveCache = parent.moveCache;
+  child.movesShared = parent.movesShared = true;
+}
+
+export function writableMoves(cache, clear = false) {
+  if (cache.movesShared) {
+    cache.moveCache = clear ? new Map() : new Map(cache.moveCache);
+    cache.movesShared = false;
+  } else if (clear) cache.moveCache.clear();
+  return cache.moveCache;
 }
 
 export function bumpRev(gs) {
@@ -222,7 +229,7 @@ export function bumpBoardVersion(gs) {
   bumpRev(gs);
   cache.boardVersion += 1;
   cache.spatialSig = '';
-  cache.losCache.clear();
+  cache.losCache?.clear();
   cache.voronoiDirty = true;
   if (typeof gs === 'object') {
     gs._voronoiDirty = true;
@@ -236,7 +243,7 @@ export function invalidateStatCache(gs) {
   bumpRev(gs);
   cache.statVersion += 1;
   cache.statSig = '';
-  cache.statCache.clear();
+  cache.statCache?.clear();
   return cache.statVersion;
 }
 
@@ -402,7 +409,7 @@ export function ensureSpatialGrid(gs) {
     cache.obsKind = new Uint8Array(128);
   }
   cache.spatialSig = sigKey;
-  cache.losCache.clear();
+  cache.losCache?.clear();
   const occ = cache.occGrid;
   const blk = cache.blockerGrid;
   occ.fill(cache.indexedPieces ? 0 : null);
@@ -506,10 +513,11 @@ export function getCachedStat(gs, statName, piece, opponent, computeFn) {
   const rev = gs._rev;
   if (cache.statSig !== rev) {
     cache.statSig = rev;
-    cache.statCache.clear();
+    cache.statCache?.clear();
   }
   const oppId = opponent?.id ?? -1;
   const key = `${statName}:${piece.id}:${oppId}`;
+  cache.statCache ??= new Map();
   const hit = cache.statCache.get(key);
   if (hit !== undefined) return hit;
   const value = computeFn();

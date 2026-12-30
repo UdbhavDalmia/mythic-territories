@@ -1,4 +1,4 @@
-import { boardFor, shrineTiles } from '../modes/battleConfig.js';
+import { boardFor, isQuick, shrineTiles } from '../modes/battleConfig.js';
 /**
  * shared/ai/candidates.js
  *
@@ -19,6 +19,7 @@ import { boardFor, shrineTiles } from '../modes/battleConfig.js';
  * actions, kept, mustKeep, ms }) for callers that want per-call telemetry.
  */
 
+import { cellIntersectsCircle as blessingShieldCovers } from '../units/frostLord/ability.js';
 import { pillarValue, saveReady } from './tactics.js';
 import { CompactBoard } from './compactBoard.js';
 import * as C from '../constants.js';
@@ -27,6 +28,7 @@ import {
   getEffectiveDefense,
   getEffectiveStrength,
   getPieceMoveRadius,
+  getPieceAttackRadius,
   attackLimit
 } from '../utils.js';
 import { applyShieldAbsorption } from '../combatHelpers.js';
@@ -40,7 +42,16 @@ const isLeader = (p) =>
 
 const alive = (p) => p && (typeof p.currentHp !== 'number' || p.currentHp > 0);
 
-const dist = (r1, c1, r2, c2) => Math.hypot(r1 - r2, c1 - c2);
+// Integer offsets recur across the entire tree. Keep exact Math.hypot
+// results for those offsets and never round a displaced unit to a cell.
+const stride = Math.max(C.ROWS, C.COLS);
+const distances = Float64Array.from({ length: stride * stride },
+  (_, i) => Math.hypot(Math.floor(i / stride), i % stride));
+function dist(r1, c1, r2, c2) {
+  const dr = Math.abs(r1 - r2), dc = Math.abs(c1 - c2);
+  return Number.isInteger(dr) && Number.isInteger(dc) && dr < stride && dc < stride
+    ? distances[dr * stride + dc] : Math.hypot(dr, dc);
+}
 
 // SECTION: SCORING WEIGHTS
 const W = {
@@ -96,6 +107,7 @@ const board = new CompactBoard();
 // score. Attacker stats, leader safety and damage are still checked live.
 function destinationCache() {
   return { count: -1, geometry: new Float64Array(32 * 5),
+    proximity: new Float64Array(100),
     valid: new Uint8Array(100), nearest: new Float64Array(100),
     kite: new Float64Array(100), reach: new Uint32Array(100) };
 }
@@ -103,7 +115,8 @@ const destinations = { ash: destinationCache(), snow: destinationCache() };
 
 function prepareDestinations(side, enemies, board) {
   const cache = side === 'ash' ? destinations.ash : destinations.snow;
-  let changed = cache.count !== enemies.length;
+  let positionsChanged = cache.count !== enemies.length;
+  let changed = positionsChanged;
   if (cache.geometry.length < enemies.length * 5) cache.geometry = new Float64Array(enemies.length * 5);
   const g = cache.geometry;
   for (let i = 0; i < enemies.length; i++) {
@@ -113,6 +126,7 @@ function prepareDestinations(side, enemies, board) {
     const ranged = Number(Boolean(board.ranged.get(e.id)));
     if (g[k] === e.row && g[k+1] === e.col && g[k+2] === move &&
         g[k+3] === attack && g[k+4] === ranged) continue;
+    if (g[k] !== e.row || g[k+1] !== e.col) positionsChanged = true;
     changed = true;
     g[k] = e.row;
     g[k+1] = e.col;
@@ -121,6 +135,7 @@ function prepareDestinations(side, enemies, board) {
     g[k+4] = ranged;
   }
   if (changed) cache.valid.fill(0);
+  if (positionsChanged) cache.proximity.fill(-1);
   cache.count = enemies.length;
   return cache;
 }
@@ -136,7 +151,7 @@ function buildScoringContext(gs, side, contextPriors) {
   // Most pieces are never targeted. Cache only stats actually requested
   // while scoring this one immutable position.
   const defenses = new Map();
-  const strengths = new Map();
+  let strengths;
   const defense = piece => {
     let value = defenses.get(piece);
     if (value === undefined) {
@@ -146,6 +161,7 @@ function buildScoringContext(gs, side, contextPriors) {
     return value;
   };
   const strength = piece => {
+    strengths ??= new Map();
     let value = strengths.get(piece);
     if (value === undefined) {
       value = getEffectiveStrength(piece, gs);
@@ -154,7 +170,7 @@ function buildScoringContext(gs, side, contextPriors) {
     return value;
   };
   const invuln = new Set();
-  const shieldHp = new Map();
+  const shieldHp = gs.shields?.length ? new Map() : null;
   // Sum shield HP per piece once.
   const shields = gs.shields || [];
   for (let i = 0; i < shields.length; i++) {
@@ -171,11 +187,12 @@ function buildScoringContext(gs, side, contextPriors) {
     alivePieces.push(p);
     pieceById.set(p.id, p);
     hpMap.set(p.id, pieceHp(p));
-    moveRad.set(p.id, getPieceMoveRadius(p, gs));
+    const move = getPieceMoveRadius(p, gs);
+    moveRad.set(p.id, move);
     const isRng = C.isRangedAttacker(p);
     ranged.set(p.id, isRng);
-    atkRad.set(p.id, attackLimit(p, gs));
-    if (isUnitInvulnerable(p, gs)) invuln.add(p.id);
+    atkRad.set(p.id, attackLimit(p, gs, getPieceAttackRadius(p, gs, move)));
+    if (isUnitInvulnerable(p)) invuln.add(p.id);
     board.place(p, alivePieces.length - 1);
     if (p.team === side) {
       allies.push(p);
@@ -244,10 +261,14 @@ function buildScoringContext(gs, side, contextPriors) {
   const enemyRoster = side === 'snow' ? layout.topLayout : layout.bottomLayout;
   const enemyFraction = Math.min(1, enemies.length / enemyRoster.length);
   const charge = Math.min(1, (gs.shrineChargeLevel || 0) / C.ABILITY_VALUES.Shrine.overloadCharges);
+  const sa = shrineTiles(gs, C.SHAPES.shrineArea);
+  const ascensionDone = isQuick(gs) || Boolean(gs?.factionPassives?.[side]?.ascension?.isChosen);
   return {
     side,
     alivePieces,
     destinations: prepareDestinations(side, enemies, board),
+    shrineArea: sa,
+    ascensionDone,
     allies,
     enemies,
     pieceById,
@@ -356,9 +377,11 @@ function scoreAbility(gs, side, action, ctx) {
   let dmgFrac = 0;
   let leaderHit = false;
   let leaderKilled = false;
-  const hitList = [];
+  let hitList;
   let killedIds = null;
   let allyBuffs = 0;
+  let shieldTarget = null;
+  let shieldGain = 0;
   let enemyDebuffs = 0;
   let newWalls = 0;
   let newTethers = 0;
@@ -366,7 +389,7 @@ function scoreAbility(gs, side, action, ctx) {
 
   const applyHit = (e, rawDmg) => {
     if (ctx.invuln.has(e.id) || rawDmg <= 0) return;
-    const shield = ctx.shieldHp.get(e.id) || 0;
+    const shield = ctx.shieldHp?.get(e.id) || 0;
     const actualDmg = Math.max(0, rawDmg - shield);
     const before = ctx.hpMap.get(e.id) || 1;
     const eDef = ctx.defense(e) || 0;
@@ -375,7 +398,7 @@ function scoreAbility(gs, side, action, ctx) {
     hits++;
     if (actualDmg > 0) {
       dmgFrac += ehpLoss;
-      hitList.push(`${e.id}:${Math.round(actualDmg * 10) / 10}`);
+      (hitList ??= []).push(`${e.id}:${Math.round(actualDmg * 10) / 10}`);
       if (isLeader(e)) leaderHit = true;
       if (actualDmg >= before && !saveReady(e, gs)) {
         if (!killedIds) killedIds = new Set();
@@ -397,9 +420,13 @@ function scoreAbility(gs, side, action, ctx) {
       const curShield = gs.shields?.find(s => s.pieceId === tp.id && s.name === 'ObsidianPillarShield')?.hp ?? 0;
       const threatScale = pillarValue(tp, gs);
       if (curShield < shieldHp && threatScale > 0) {
+        shieldTarget = tp;
+        shieldGain = shieldHp - curShield;
         allyBuffs = threatScale;
         const tDef = ctx.defense(tp) || 0;
-        const gainShield = shieldHp - curShield;
+        // A speculative spell is worth less than immediate combat. Avoid
+        // multiplying an uncertain shield by both defense and low HP.
+        const gainShield = threatScale < 1 ? shieldGain * 0.25 : shieldGain;
         const curHp = ctx.hpMap.get(tp.id) ?? tp.currentHp ?? 1;
         const maxHp = (typeof tp.maxHp === 'number' && tp.maxHp > 0) ? tp.maxHp : Math.max(curHp, 1);
         const hpFrac = Math.max(0, Math.min(1, curHp / maxHp));
@@ -513,7 +540,9 @@ function scoreAbility(gs, side, action, ctx) {
     if (model.groundValue && (abKey !== 'FireStorm' || hits > 0) && (abKey !== 'GlacialFracture' || hits > 0)) newGrounds = 1;
   } else if (model.shape === 'circle') {
     const rad = isVet && model.veteranRadius ? model.veteranRadius : (model.radius || 0);
-    const radSq = rad * rad + 0.05;
+    // Zone pulses include the unit footprint, unlike Frost Shower.
+    const radSq = abKey === 'FrostfallBlessing' || abKey === 'GlacialFracture'
+      ? (rad + 0.45) ** 2 : rad * rad + 0.05;
     const enemies = ctx.enemies;
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
@@ -660,7 +689,28 @@ function scoreAbility(gs, side, action, ctx) {
 
   // Protection value: injured allies within reach of target for blessings/shields.
   let allyProtection = 0;
-  if (model.allyProtection && abKey !== 'ObsidianPillar') {
+  if (abKey === 'FrostfallBlessing' && isQuick(gs)) {
+    // Quick shields the lowest HP ratio (including the caster), but heals
+    // a non-leader independently. Preserve roster order for tied ratios.
+    let lowest = Infinity;
+    let healRatio = 1;
+    for (const fr of ctx.allies) {
+      const ratio = fr.currentHp / (fr.maxHp || 5);
+      if (ratio < lowest && blessingShieldCovers(fr.row, fr.col, tr, tc, model.radius)) {
+        lowest = ratio;
+        shieldTarget = fr;
+      }
+      if (!isLeader(fr) && ratio < healRatio && C.cellIntersectsCircle(fr.row, fr.col, tr, tc, model.radius)) {
+        healRatio = ratio;
+        allyProtection = Math.min(0.5, fr.maxHp - fr.currentHp);
+      }
+    }
+    if (shieldTarget && !gs.shields?.some(s => s.pieceId === shieldTarget.id && s.name === 'FrostShield')) {
+      shieldGain = 1;
+      if (ctx.unitThreatened.has(shieldTarget.id)) allyProtection += 1;
+      else if (ctx.enemies.some(e => ctx.canReach(e, shieldTarget.row, shieldTarget.col))) allyProtection += 0.5;
+    }
+  } else if (model.allyProtection && abKey !== 'ObsidianPillar') {
     const ourAlive = ctx.allies.length;
     for (let i = 0; i < ourAlive; i++) {
       const fr = ctx.allies[i];
@@ -731,11 +781,20 @@ function scoreAbility(gs, side, action, ctx) {
   if (isLeader(cp) && (hasCombatEffect || nearbyEnemy)) score += 0.08;
 
   if (hits === 0 && allyProtection === 0) {
-    let prox = 0;
-    const enemies = ctx.enemies;
-    for (let i = 0; i < enemies.length; i++) {
-      const d = dist(tr, tc, enemies[i].row, enemies[i].col);
-      if (d <= 3) prox += 1 - d / 3;
+    // Reuse only the geometric contribution. Damage, buffs, safety and
+    // target legality can change on otherwise identical enemy layouts.
+    const tile = Number.isInteger(tr) && Number.isInteger(tc) && tr >= 0 && tr < 10 && tc >= 0 && tc < 10
+      ? tr * 10 + tc : -1;
+    const proximity = ctx.destinations.proximity;
+    let prox = tile >= 0 ? proximity[tile] : -1;
+    if (prox < 0) {
+      prox = 0;
+      const enemies = ctx.enemies;
+      for (let i = 0; i < enemies.length; i++) {
+        const d = dist(tr, tc, enemies[i].row, enemies[i].col);
+        if (d <= 3) prox += 1 - d / 3;
+      }
+      if (tile >= 0) proximity[tile] = prox;
     }
     if (nearbyEnemy || hasCombatEffect) {
       const allies = ctx.allies;
@@ -750,11 +809,20 @@ function scoreAbility(gs, side, action, ctx) {
   if (abKey === 'ObsidianPillar' && !newWalls && !hits && !allyBuffs) score = -0.9;
 
   const signature =
-    `${abKey}|${targetType}|${hitList.sort().join(',')}|${allyBuffs}|${enemyDebuffs}|${newWalls}|${newTethers}|${newGrounds}`;
+    `${abKey}|${targetType}|${shieldTarget?.id ?? ''}|${hitList ? hitList.sort().join(',') : ''}|${allyBuffs}|${enemyDebuffs}|${newWalls}|${newTethers}|${newGrounds}`;
 
   let leaderSafeAfter = !ctx.leaderThreatened;
   if (ctx.leaderThreatened && ctx.leader) {
     leaderSafeAfter = !leaderWillBeKilledFast(ctx, ctx.leader.row, ctx.leader.col, killedIds);
+    if (!leaderSafeAfter && shieldTarget === ctx.leader && shieldGain > 0) {
+      leaderSafeAfter = true;
+      for (const id of ctx.threatIds) {
+        if (!killedIds?.has(id) && ctx.getDmg(id, ctx.leader.id).dmg >= ctx.leader.currentHp + shieldGain) {
+          leaderSafeAfter = false;
+          break;
+        }
+      }
+    }
   }
 
   return {
@@ -791,6 +859,16 @@ function scoreGlacialWall(gs, side, action, ctx) {
   return { score, mustKeep: false, signature: `GlacialWall|${pieceId}`, kind: 'ABILITY', leaderSafeAfter: !ctx.leaderThreatened };
 }
 
+function isTileOnShrine(tr, tc, sa) {
+  if (tr < 2.5 || tr > 5.5 || tc < 2.5 || tc > 5.5) return false;
+  for (let si = 0; si < sa.length; si++) {
+    const dr = sa[si][0] - tr;
+    const dc = sa[si][1] - tc;
+    if (dr * dr + dc * dc <= 0.25) return true;
+  }
+  return false;
+}
+
 // SECTION: MOVE SCORING
 function scoreMove(gs, side, action, ctx) {
   const { data } = action;
@@ -815,15 +893,16 @@ function scoreMove(gs, side, action, ctx) {
     const capped = Math.min(dmg, dHp);
     const gainEhp = capped * (dDef + 6) / 6 + (isLeader(defender) ? capped : 0);
     score += gainEhp * W.damageFrac;
+    const isDefLeader = isLeader(defender);
     if (isFatal) {
       score += W.kill;
       kind = 'ATTACK_KILL';
-      if (isLeader(defender)) {
+      if (isDefLeader) {
         score += W.leader;
-        return { score, mustKeep: true, kind, pId: p.id, r, c, defenderId: defender.id };
+        return { score, mustKeep: true, kind, pId: p.id, r, c, defenderId: defender.id, isAttack: true, isLeaderTarget: true };
       }
       if (ctx.threatIds.has(defender.id)) addressesLeader = true;
-    } else if (isLeader(defender)) {
+    } else if (isDefLeader) {
       score += W.leader * 0.5;
       if (ctx.threatIds.has(defender.id)) addressesLeader = true;
     } else if (ctx.threatIds.has(defender.id)) {
@@ -844,25 +923,14 @@ function scoreMove(gs, side, action, ctx) {
       if (rEhp > bestReply) bestReply = rEhp;
     }
     score -= bestReply * 0.5;
-    return { score, mustKeep: false, kind, pId: p.id, r, c, defenderId: defender.id };
+    return { score, mustKeep: false, kind, pId: p.id, r, c, defenderId: defender.id, isAttack: true, isLeaderTarget: isDefLeader };
   }
 
   // Empty-square move: skip damage lookup entirely.
   // Only reward stepping onto the shrine if our ascension is NOT chosen yet,
   // the unit is not already on a shrine tile (stops (4,4)<->(4,5) ping-pong),
   // and scale down during endgame mop-up.
-  const isOnShrine = (tr, tc) => {
-    if (tr < 2.5 || tr > 5.5 || tc < 2.5 || tc > 5.5) return false;
-    const sa = shrineTiles(gs, C.SHAPES.shrineArea);
-    for (let si = 0; si < sa.length; si++) {
-      const dr = sa[si][0] - tr;
-      const dc = sa[si][1] - tc;
-      if (dr * dr + dc * dc <= 0.25) return true;
-    }
-    return false;
-  };
-  const ascensionDone = Boolean(gs?.factionPassives?.[side]?.ascension?.isChosen);
-  if (!ascensionDone && !isOnShrine(p.row, p.col) && isOnShrine(r, c)) {
+  if (!ctx.ascensionDone && !isTileOnShrine(p.row, p.col, ctx.shrineArea) && isTileOnShrine(r, c, ctx.shrineArea)) {
     score += W.shrine * ctx.shrineScale;
   }
 
@@ -910,10 +978,20 @@ function scoreMove(gs, side, action, ctx) {
     const dBefore = dist(p.row, p.col, ctx.enemyLeader.row, ctx.enemyLeader.col);
     const dAfter = dist(r, c, ctx.enemyLeader.row, ctx.enemyLeader.col);
     const gain = dBefore - dAfter;
-    if (duel) score += gain * 0.4;
+    if (duel) {
+      const unsafe = reach && ctx.enemyCanKillAt(ctx.enemyLeader, p.id, r, c);
+      score += unsafe ? -W.kill : gain * 0.4;
+    }
     else if (gain > 0) {
       score += Math.min(gain, 4) * (finish ? 0.18 : 0.06) * ctx.chaseScale;
     }
+  }
+  // During development, prefer a supported advance over an isolated
+  // trade. Apply equally to both openers and leave forced replies alone.
+  if (reach && gs.turnCount <= 3 && enemies.length >= 5 && !threatened && !isLeaderPiece) {
+    const covered = ctx.allies.some(a => a !== p && !a.isTrapped && !a.stuck && !a.rootedFor &&
+      !a.dazedFor && ctx.canReach(a, r, c));
+    if (!covered) score -= 0.35;
   }
   if (kite) score += W.kite;
   score -= W.enemyReachPen * Math.min(reach, 3);
@@ -930,7 +1008,7 @@ function scoreMove(gs, side, action, ctx) {
     }
   }
 
-  return { score, mustKeep: false, kind, pId: p.id, r, c, safeRetreat };
+  return { score, mustKeep: false, kind, pId: p.id, r, c, safeRetreat, isAttack: false, isLeaderTarget: false };
 }
 
 // Whether a MOVE stops the enemy's win-in-one: leader is threatened now and
@@ -1043,7 +1121,7 @@ export function candidates(gs, actions, opts = {}) {
       const info = scoreAbility(gs, side, a, ctx);
       info.index = i;
       abilityInfos.push(info);
-      scored.push({ score: info.score, mustKeep: info.mustKeep, index: i, kind: info.kind, signature: info.signature });
+      scored.push(info);
       continue;
     }
 
@@ -1052,7 +1130,7 @@ export function candidates(gs, actions, opts = {}) {
       info.index = i;
       info.hits = 0;
       abilityInfos.push(info);
-      scored.push({ score: info.score, mustKeep: info.mustKeep, index: i, kind: info.kind, signature: info.signature });
+      scored.push(info);
       continue;
     }
 
@@ -1085,8 +1163,8 @@ export function candidates(gs, actions, opts = {}) {
     }
     for (const info of abilityInfos) {
       if (!info.mustKeep && info.leaderSafeAfter) {
-        const entry = scored[info.index];
-        if (entry && !entry.mustKeep) { entry.mustKeep = true; entry.score = Math.max(entry.score, W.kill + W.leader); }
+        info.mustKeep = true;
+        info.score = Math.max(info.score, W.kill + W.leader);
       }
     }
   }
@@ -1100,7 +1178,6 @@ export function candidates(gs, actions, opts = {}) {
   // - Always keep the best target of every ready ability in the pool (no
   //   hard negative cutoff that could drop e.g. ReignOfFire).
   // ------------------------------------------------------------------
-  const byAbilityKey = new Map();
   // Raw unfiltered scoring mode for sim/ calibration & measurement scripts
   if (opts.raw) {
     const out = scored
@@ -1117,76 +1194,86 @@ export function candidates(gs, actions, opts = {}) {
     return out;
   }
 
-  for (const info of abilityInfos) {
-    const act = list[info.index];
-    const pId = act?.data?.pieceId ?? act?.pieceId ?? '';
-    const abKey = act?.data?.abilityKey || act?.abilityKey || info.signature;
-    const groupKey = `${pId}:${abKey}`;
-    let group = byAbilityKey.get(groupKey);
-    if (!group) {
-      group = [];
-      byAbilityKey.set(groupKey, group);
+  if (abilityInfos.length > 0) {
+    const byAbilityKey = new Map();
+    for (let i = 0; i < abilityInfos.length; i++) {
+      const info = abilityInfos[i];
+      const act = list[info.index];
+      const pId = act?.data?.pieceId ?? act?.pieceId ?? '';
+      const abKey = act?.data?.abilityKey || act?.abilityKey || info.signature;
+      const groupKey = `${pId}:${abKey}`;
+      let group = byAbilityKey.get(groupKey);
+      if (!group) {
+        group = [];
+        byAbilityKey.set(groupKey, group);
+      }
+      group.push(info);
     }
-    group.push(info);
-  }
-  const keptAbilitySet = new Set();
-  for (const group of byAbilityKey.values()) {
-    group.sort((a, b) => b.score - a.score || a.index - b.index);
-    const seenSigs = new Set();
-    let keptInGroup = 0;
-    // Pass 1: best target per distinct effect signature, up to 3
-    for (let i = 0; i < group.length && keptInGroup < 3; i++) {
-      const info = group[i];
-      if (!seenSigs.has(info.signature)) {
-        seenSigs.add(info.signature);
-        keptAbilitySet.add(info);
-        keptInGroup++;
+    const keptAbilitySet = new Set();
+    for (const group of byAbilityKey.values()) {
+      group.sort((a, b) => b.score - a.score || a.index - b.index);
+      const seenSigs = new Set();
+      let keptInGroup = 0;
+      // Pass 1: best target per distinct effect signature, up to 3
+      for (let i = 0; i < group.length && keptInGroup < 3; i++) {
+        const info = group[i];
+        if (!seenSigs.has(info.signature)) {
+          seenSigs.add(info.signature);
+          keptAbilitySet.add(info);
+          keptInGroup++;
+        }
+      }
+      // Pass 2: fill up to 3 with highest-scoring remaining targets
+      for (let i = 0; i < group.length && keptInGroup < 3; i++) {
+        const info = group[i];
+        if (!keptAbilitySet.has(info)) {
+          keptAbilitySet.add(info);
+          keptInGroup++;
+        }
       }
     }
-    // Pass 2: fill up to 3 with highest-scoring remaining targets
-    for (let i = 0; i < group.length && keptInGroup < 3; i++) {
-      const info = group[i];
+
+    for (let i = 0; i < abilityInfos.length; i++) {
+      const info = abilityInfos[i];
+      const entry = scored[info.index];
+      if (!entry || entry.mustKeep) continue;
       if (!keptAbilitySet.has(info)) {
-        keptAbilitySet.add(info);
-        keptInGroup++;
+        entry.score = -1;
+      } else if (entry.score <= -0.5) {
+        // Keep the best target of every ready ability in the pool for final trim.
+        entry.score = Math.max(entry.score, -0.49);
       }
     }
-  }
 
-  for (const info of abilityInfos) {
-    const entry = scored[info.index];
-    if (!entry || entry.mustKeep) continue;
-    if (!keptAbilitySet.has(info)) {
-      entry.score = -1;
-    } else if (entry.score <= -0.5) {
-      // Keep the best target of every ready ability in the pool for final trim.
-      entry.score = Math.max(entry.score, -0.49);
+    // ------------------------------------------------------------------
+    // Always keep at most one best ready ability for our Leader when it has
+    // a real tactical effect or nearby enemy, so idle corner buffs don't
+    // crowd out chase moves.
+    // ------------------------------------------------------------------
+    let bestLeaderAb = null;
+    for (let i = 0; i < abilityInfos.length; i++) {
+      const info = abilityInfos[i];
+      const entry = scored[info.index];
+      if (!entry || entry.score <= -0.5) continue;
+      if (!ctx.leaderThreatened && !info.hasTacticalEffect) continue;
+      const a = list[info.index];
+      const pId = a?.data?.pieceId ?? a?.pieceId;
+      if (leader && pId === leader.id) {
+        if (!bestLeaderAb || entry.score > bestLeaderAb.score) bestLeaderAb = entry;
+      }
     }
+    if (bestLeaderAb) bestLeaderAb.mustKeep = true;
   }
-
-  // ------------------------------------------------------------------
-  // Always keep at most one best ready ability for our Leader when it has
-  // a real tactical effect or nearby enemy, so idle corner buffs don't
-  // crowd out chase moves.
-  // ------------------------------------------------------------------
-  let bestLeaderAb = null;
-  for (const info of abilityInfos) {
-    const entry = scored[info.index];
-    if (!entry || entry.score <= -0.5) continue;
-    if (!ctx.leaderThreatened && !info.hasTacticalEffect) continue;
-    const a = list[info.index];
-    const pId = a?.data?.pieceId ?? a?.pieceId;
-    if (leader && pId === leader.id) {
-      if (!bestLeaderAb || entry.score > bestLeaderAb.score) bestLeaderAb = entry;
-    }
-  }
-  if (bestLeaderAb) bestLeaderAb.mustKeep = true;
 
   // ------------------------------------------------------------------
   // Trim: use selectCandidates by default (legacy trim behind opts.legacyKeep).
   // ------------------------------------------------------------------
-  const must = scored.filter((s) => s.mustKeep);
-  let rest = scored.filter((s) => !s.mustKeep && s.score > -0.5);
+  const must = [];
+  let rest = [];
+  for (const entry of scored) {
+    if (entry.mustKeep) must.push(entry);
+    else if (entry.score > -0.5) rest.push(entry);
+  }
   rest.sort((a, b) => b.score - a.score || a.index - b.index);
   const preFallbackCount = must.length + rest.length;
   {
@@ -1201,13 +1288,13 @@ export function candidates(gs, actions, opts = {}) {
   }
 
   if (!opts.legacyKeep && maxKeep < 9999) {
-    const pool = [...must, ...rest].map((s) => ({
-      action: list[s.index],
-      prior: Math.max(s.score, s.mustKeep ? 1e-3 : 0),
-      score: s.score,
-      mustKeep: Boolean(s.mustKeep),
-      safeRetreat: Boolean(s.safeRetreat)
-    }));
+    const pool = new Array(must.length + rest.length);
+    for (let i = 0; i < pool.length; i++) {
+      const s = i < must.length ? must[i] : rest[i - must.length];
+      s.action = list[s.index];
+      s.prior = Math.max(s.score, s.mustKeep ? 1e-3 : 0);
+      pool[i] = s;
+    }
     const out = selectCandidates(pool, { gs, A: 5, B_ab: 8, R: 5, minKeep, maxKeep });
     if (Array.isArray(opts.outTail) && out.length < list.length) {
       const keptActions = new Set();
