@@ -5,7 +5,7 @@ test('Ancient Trials opens, exposes AI diagnostics tools, and reports a move wit
   const dialog = await openModeSelector(page);
   await dialog.getByRole('button', { name: /ANCIENT TRIALS/i }).click();
 
-  const setupDialog = page.getByRole('dialog', { name: /Configure Battle/i });
+  const setupDialog = page.getByRole('dialog', { name: /Choose Your Trial/i });
   await expect(setupDialog).toBeVisible({ timeout: 15_000 });
   await setupDialog.getByRole('button', { name: /^Start Battle$/i }).click();
   await expect(setupDialog).toBeHidden({ timeout: 10_000 });

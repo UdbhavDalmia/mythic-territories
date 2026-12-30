@@ -13,10 +13,6 @@ export const OBSIDIAN_PILLAR_VALUES = {
 };
 
 // SECTION: LOCAL HELPERS
-function inBounds(r, c) {
-  return r >= 0 && r < 10 && c >= 0 && c < 10;
-}
-
 function getPieceAt(r, c, pieces = []) {
   for (let i = 0; i < pieces.length; i++) {
     const p = pieces[i];
@@ -139,7 +135,7 @@ export const ObsidianPillarAbility = {
       const destR = tp.row + stepR;
       const destC = tp.col + stepC;
 
-      let isValid = (gs.battleFormat ? insideBoard(gs, destR, destC) : inBounds(destR, destC)) && !getPieceAt(destR, destC, gs.pieces);
+      let isValid = insideBoard(gs, destR, destC) && !getPieceAt(destR, destC, gs.pieces);
       if (isValid) {
         const walls = gs.glacialWalls || [];
         for (let i = 0; i < walls.length; i++) {

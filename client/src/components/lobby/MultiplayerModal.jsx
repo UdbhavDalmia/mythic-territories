@@ -107,7 +107,7 @@ function MultiplayerModal({
       aria-modal="true"
       aria-labelledby="multiplayer-title"
       tabIndex={-1}
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden ${showModes && showMultiplayer
+      className={`fixed inset-0 z-50 flex flex-col items-center overflow-x-hidden overflow-y-auto ${showModes && showMultiplayer
         ? 'bg-transparent backdrop-blur-none pointer-events-none'
         : 'bg-void-black/92 backdrop-blur-md'
         }`}
@@ -153,7 +153,7 @@ function MultiplayerModal({
       )}
 
       <div
-        className="modal-content relative z-10 w-full flex flex-col items-center justify-center max-w-5xl mx-auto px-5 py-5 sm:px-10 sm:py-6 -mt-2 sm:-mt-4"
+        className="modal-content relative z-10 my-auto w-full shrink-0 flex flex-col items-center justify-center max-w-5xl mx-auto px-5 py-5 sm:px-10 sm:py-6"
         aria-hidden={Boolean(mpPanel)}
         inert={mpPanel ? true : undefined}
       >
@@ -538,7 +538,7 @@ function MultiplayerModal({
                             <button
                               type="button"
                               onClick={() => handleJoinSpecificRoom(r.id)}
-                              className="min-h-8 px-4 py-1 bg-ember-gold/15 hover:bg-ember-gold/30 text-ember-gold font-bold text-[10px] tracking-[0.2em] rounded-full transition-all active:scale-95 cursor-pointer font-label-caps uppercase shrink-0"
+                              className="min-h-11 px-4 py-1 bg-ember-gold/15 hover:bg-ember-gold/30 text-ember-gold font-bold text-[10px] tracking-[0.2em] rounded-full transition-all active:scale-95 cursor-pointer font-label-caps uppercase shrink-0"
                             >
                               Join
                             </button>

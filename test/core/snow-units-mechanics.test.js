@@ -102,7 +102,7 @@ describe('Snow unit mechanics and balance', () => {
 
   test('Ice Weaver: Glacial Resonance grants +0.5 DEF near wall, GlacialWall respects cooldownReduction & Veteran 8t duration', () => {
     const gs = makeCleanState('snow');
-    const weaver = gs.pieces.find((p) => p.key === 'snowIceWeaver');
+    const weaver = Logic.createPiece(4, 4, 'snowIceWeaver', 'snow', gs);
     const ally = gs.pieces.find((p) => p.key === 'snowGlacialBrute');
     weaver.row = 4; weaver.col = 4; weaver.cooldownReduction = 2;
     ally.row = 4; ally.col = 5;
@@ -127,7 +127,7 @@ describe('Snow unit mechanics and balance', () => {
     const gs = makeCleanState('ash');
     const yeti = gs.pieces.find((p) => p.key === 'snowYeti');
     const brute = gs.pieces.find((p) => p.key === 'snowGlacialBrute');
-    const spitter = gs.pieces.find((p) => p.key === 'ashSlagMortar');
+    const spitter = Logic.createPiece(4, 4, 'ashSlagMortar', 'ash', gs);
     yeti.row = 4; yeti.col = 4;
     brute.row = 8; brute.col = 4;
     spitter.row = 4; spitter.col = 7;
@@ -218,10 +218,10 @@ describe('Snow unit mechanics and balance', () => {
 
   test('Permafrost Ravager: Shatterfang/ArmorShred lower effective DEF, AvalancheCharge smashes glacialArc, BloodlustFrenzy Veteran', () => {
     const gs = makeCleanState('snow');
-    const rav = gs.pieces.find((p) => p.key === 'snowPermafrostRavager');
+    const rav = Logic.createPiece(4, 4, 'snowPermafrostRavager', 'snow', gs);
     const yetiEn = gs.pieces.find((p) => p.key === 'snowYeti');
     const enemy = gs.pieces.find((p) => p.key === 'ashAshblade');
-    rav.row = 4; rav.col = 2; rav.strength = 3.5;
+    rav.row = 4; rav.col = 3; rav.strength = 3.5;
     enemy.row = 4; enemy.col = 4; enemy.def = 2; enemy.currentHp = 6; enemy.maxHp = 6;
     yetiEn.team = 'ash'; yetiEn.row = 5; yetiEn.col = 4; yetiEn.currentHp = 11; yetiEn.def = 3;
     isolatePieces(gs, [rav, enemy, yetiEn]);
@@ -320,7 +320,7 @@ describe('Snow unit mechanics and balance', () => {
     assert.ok(summoned && summoned.def >= 2 && summoned.strength === 1, 'Frost Lord SummonIceWisp inherits Veteran WispEnhancement stats');
   });
 
-  test('Codec, VFX, Tooltip, and Guide completeness for all 11 Snow units', () => {
+  test('Codec, VFX, Tooltip, and Guide completeness for the playable Frost roster and summon', () => {
     const gs = makeCleanState('snow');
     gs.shatterstrikeSteals = [{ casterId: 1, targetId: 2, amount: 0.5, duration: 2 }];
     gs.counterStances = [{ pieceId: 1, duration: 999, defBoost: 2, reflectDamage: 1.5 }];
@@ -338,10 +338,10 @@ describe('Snow unit mechanics and balance', () => {
 
     // Guide roster completeness
     const guideSrc = fs.readFileSync(path.join(process.cwd(), 'client/src/data/guideData.jsx'), 'utf8');
-    for (const expected of ['Frost Lord', 'Soul Linker', 'Yeti', 'Glacial Brute', 'Glacial Mage', 'Frost Archer', 'Ice Weaver', 'Iceblade Duelist', 'Permafrost Ravager', 'Glacier Monk', 'Ice Wisp']) {
+    for (const expected of ['Frost Lord', 'Soul Linker', 'Yeti', 'Glacial Brute', 'Glacial Mage', 'Frost Archer', 'Iceblade Duelist', 'Glacier Monk', 'Ice Wisp']) {
       assert.ok(guideSrc.includes(`name: "${expected}"`), `Guide missing Snow unit: ${expected}`);
     }
-    for (const expectedAsc of ['Iceblade Duelist', 'Permafrost Ravager', 'Glacier Monk']) {
+    for (const expectedAsc of ['Iceblade Duelist', 'Glacial Mage', 'Glacier Monk']) {
       assert.ok(guideSrc.includes(`unit: "${expectedAsc}"`), `Guide Ascension list missing: ${expectedAsc}`);
     }
 

@@ -1,4 +1,4 @@
-import { insideBoard } from '../shared/modes/battleConfig.js';
+import { insideBoard, isBattleFormat } from '../shared/modes/battleConfig.js';
 // SECTION: IMPORTS
 import { randomInt } from 'node:crypto';
 import { initializeApp, getApps, getApp, cert } from 'firebase-admin/app';
@@ -96,7 +96,7 @@ function roomTtl(status) {
 
 // SECTION: INITIAL STATE
 function requestedFormat({ battleFormat = 'quick' }) {
-  if (battleFormat !== 'quick' && battleFormat !== 'classic9') {
+  if (!isBattleFormat(battleFormat)) {
     throw new HttpsError('invalid-argument', 'Choose Quick or Classic.');
   }
   return battleFormat;
@@ -108,6 +108,14 @@ function createInitialState(battleFormat) {
   Logic.initGame(state, battleFormat);
   state.gameStarted = false;
   state.timers = { snow: 600, ash: 600 };
+  return state;
+}
+
+function playableState(room) {
+  const state = parseGameState(room.gameState);
+  if (!isBattleFormat(room.battleFormat) || state?.battleFormat !== room.battleFormat) {
+    throw new HttpsError('failed-precondition', 'This realm is unavailable. Start a new battle.');
+  }
   return state;
 }
 
@@ -130,7 +138,7 @@ function publicSummary(room) {
     status: room.status,
     isPublic: room.isPublic !== false,
     playerCount: room.players?.length || 0,
-    battleFormat: room.battleFormat || 'classic',
+    battleFormat: room.battleFormat,
     hostFaction: host?.team || null,
     createdAt: room.createdAt,
     updatedAt: room.updatedAt
@@ -139,7 +147,7 @@ function publicSummary(room) {
 
 function writeSummary(transaction, room) {
   const ref = getDb().collection('roomSummaries').doc(room.id);
-  if (room.status === 'WAITING' && room.isPublic !== false && room.players?.length === 1) {
+  if (isBattleFormat(room.battleFormat) && room.status === 'WAITING' && room.isPublic !== false && room.players?.length === 1) {
     transaction.set(ref, publicSummary(room));
   } else {
     transaction.delete(ref);
@@ -211,6 +219,7 @@ async function joinRoom(uid, input, matchFormat = null) {
     const snapshot = await transaction.get(roomRef);
     if (!snapshot.exists) throw new HttpsError('not-found', 'Realm not found.');
     const room = snapshot.data();
+    playableState(room);
     if (matchFormat && (room.battleFormat !== matchFormat || room.isPublic !== true ||
         room.status !== 'WAITING' || room.players?.length !== 1)) {
       throw new HttpsError('failed-precondition', 'Room no longer matches this search.');
@@ -307,7 +316,7 @@ async function selectFaction(uid, input) {
     ));
     const ready = players.length === 2 && players.some((player) => player.team === 'snow')
       && players.some((player) => player.team === 'ash');
-    const state = parseGameState(room.gameState);
+    const state = playableState(room);
     let status = room.status;
     let turnStartedAt = room.turnStartedAt || null;
     if (ready) {
@@ -372,7 +381,7 @@ async function dispatchAction(uid, input) {
         throw new HttpsError('aborted', 'Match state changed; please retry.');
       }
     }
-    const state = parseGameState(room.gameState);
+    const state = playableState(room);
     if (!state) throw new HttpsError('data-loss', 'Game state is unavailable.');
 
     const now = Date.now();
@@ -389,8 +398,17 @@ async function dispatchAction(uid, input) {
       }
       Logic.endGame(victim === 'snow' ? 'ash' : 'snow', state);
     } else {
+      if (state.timers?.[state.currentTurn] <= 0) {
+        throw new HttpsError('failed-precondition', 'The active clock has expired.');
+      }
       if (state.currentTurn !== player.team) {
         throw new HttpsError('permission-denied', 'It is not your turn.');
+      }
+      if (state.pendingAscension && !['ASCENSION_CHOICE', 'CANCEL_ASCENSION'].includes(actionType)) {
+        throw new HttpsError('failed-precondition', 'Resolve the pending ascension first.');
+      }
+      if (state.battleFormat === 'quick' && ['SACRIFICE', 'RELEASE', 'ASCENSION_CHOICE', 'CANCEL_ASCENSION'].includes(actionType)) {
+        throw new HttpsError('failed-precondition', 'This action requires Classic.');
       }
       const isStrictNumber = (v) => typeof v === 'number'
         ? Number.isFinite(v)
@@ -732,12 +750,15 @@ async function checkStatus(uid, input) {
   if (!snapshot.exists) return { exists: false, active: false };
   const room = snapshot.data();
   const player = playerForUid(room, uid);
-  if (!player) throw new HttpsError('permission-denied', 'You are not a participant in this realm.');
+  // A forfeiting player retains read access to the result only.
+  const finishedParticipant = room.status === 'FINISHED' && room.playerUids?.includes(uid);
+  if (!player && !finishedParticipant) throw new HttpsError('permission-denied', 'You are not a participant in this realm.');
+  if (!isBattleFormat(room.battleFormat)) return { exists: false, active: false };
   return {
     exists: true,
     active: !['DISBANDED', 'FINISHED'].includes(room.status),
     room: clientRoom(room),
-    team: player.team,
+    team: player?.team ?? null,
     status: room.status
   };
 }

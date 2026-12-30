@@ -1,5 +1,6 @@
+import { hasLineOfSight } from '../constants.js';
 import { isQuick } from '../modes/battleConfig.js';
-import { getPieceMoveRadius, getPieceAttackRadius } from '../utils.js';
+import { getPieceMoveRadius, attackLimit } from '../utils.js';
 
 export function saveReady(p, gs) {
   if (isQuick(gs)) return false;
@@ -18,10 +19,14 @@ export function pillarValue(target, gs, duration = 1) {
     const d = Math.hypot(target.row - e.row, target.col - e.col);
     if (d > 6) continue;
     const move = getPieceMoveRadius(e, gs);
-    const reach = Math.max(move, getPieceAttackRadius(e, gs));
-    if (!e.stuck && !e.rootedFor && d <= reach + 0.01) return 1;
+    const reach = attackLimit(e, gs);
+    if (!e.stuck && !e.rootedFor && d <= reach &&
+        hasLineOfSight(e.row, e.col, target.row, target.col, gs, {
+          ignoredPieceId: e.id, targetPieceId: target.id, booleanOnly: true
+        }).hasLos) return 1;
     if (duration > 1 && d <= reach + move) value = 0.5;
-    if (e.ability?.key && !e.ability.cooldown && d <= 4.5) value = Math.max(value, 0.25);
+    if (e.ability?.key && !e.ability.cooldown && e.ability.requiresTargeting &&
+        d <= (e.ability.range ?? 0) + (e.ability.radius ?? 0)) value = Math.max(value, 0.25);
   }
   return value;
 }

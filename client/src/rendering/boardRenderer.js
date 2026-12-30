@@ -2,7 +2,7 @@ import { boardFor } from '@shared/modes/battleConfig.js';
 // SECTION: IMPORTS
 import * as C from '@shared/constants.js';
 import { computePowerDiagram, isPointInPolygon } from '@shared/voronoi.js';
-import { getPieceMoveRadius, getPieceAttackRadius } from '@shared/utils.js';
+import { getPieceMoveRadius, getPieceAttackRadius, attackLimit } from '@shared/utils.js';
 import { getPushbackDistance } from '@shared/combatHelpers.js';
 import * as Effects from '@/effects';
 import { drawCastAnimations } from '../services/spriteAnimator.js';
@@ -652,14 +652,16 @@ function renderMoveReticle(ctx, gs, CS, mousePos) {
   ctx.arc(selCx, selCy, moveRadiusPx, 0, Math.PI * 2);
   ctx.stroke();
 
-  if (attackRadius > maxRadius + 0.05) {
+  if (Math.abs(attackRadius - maxRadius) > 0.05) {
     const attackRadiusPx = getAnimatedReticleRadius(`${selP.id}_atk`, attackRadius * CS);
     ctx.save();
-    ctx.fillStyle = 'rgba(239, 68, 68, 0.05)';
-    ctx.beginPath();
-    ctx.arc(selCx, selCy, attackRadiusPx, 0, Math.PI * 2);
-    ctx.arc(selCx, selCy, moveRadiusPx, 0, Math.PI * 2, true);
-    ctx.fill();
+    if (attackRadius > maxRadius) {
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.05)';
+      ctx.beginPath();
+      ctx.arc(selCx, selCy, attackRadiusPx, 0, Math.PI * 2);
+      ctx.arc(selCx, selCy, moveRadiusPx, 0, Math.PI * 2, true);
+      ctx.fill();
+    }
 
     ctx.setLineDash([8, 6]);
     ctx.strokeStyle = 'rgba(248, 113, 113, 0.78)';
@@ -754,7 +756,7 @@ function renderMoveReticle(ctx, gs, CS, mousePos) {
       targetPieceId: mouseTargetPiece?.id || null
     });
 
-    const nearbyEnemy = (mouseDist <= attackRadius + 0.15 && losToMouse.hasLos)
+    const nearbyEnemy = (mouseDist <= attackLimit(selP, gs, attackRadius) && losToMouse.hasLos)
       ? (gs.pieces || []).find(
         p => p.team !== selP.team && Math.hypot((p.row + 0.5) - mouseR, (p.col + 0.5) - mouseC) <= 0.65
       )

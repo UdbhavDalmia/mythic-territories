@@ -4,10 +4,10 @@ import { enterLobby, openModeSelector, startLocalMatch } from './helpers.js';
 test.describe('Lobby-to-match browser flows', () => {
   test('keyboard users can open, traverse, and close the mode dialog', async ({ page }) => {
     await enterLobby(page);
-    await page.getByRole('button', { name: 'PLAY' }).focus();
+    await page.getByRole('button', { name: /^PLAY$/i }).focus();
     await page.keyboard.press('Enter');
 
-    const dialog = page.getByRole('dialog', { name: 'Select Game Mode' });
+    const dialog = page.getByRole('dialog', { name: 'Select Mode' });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { name: /PASS & PLAY/i })).toBeFocused();
 
@@ -18,7 +18,7 @@ test.describe('Lobby-to-match browser flows', () => {
 
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    await expect(page.getByRole('button', { name: 'PLAY' })).toBeFocused();
+    await expect(page.getByRole('button', { name: /^PLAY$/i })).toBeFocused();
   });
 
   test('Pass & Play reaches an interactive keyboard battlefield', async ({ page }) => {
@@ -31,7 +31,7 @@ test.describe('Lobby-to-match browser flows', () => {
     await expect(page.locator('#board-focused-cell-details')).toContainText(/Row \d+, column \d+/);
 
     await page.keyboard.press('End');
-    await expect(board).toHaveAttribute('aria-activedescendant', 'board-cell-9');
+    await expect(board).toHaveAttribute('aria-activedescendant', 'board-cell-7');
     await page.keyboard.press('Home');
     await expect(board).toHaveAttribute('aria-activedescendant', 'board-cell-0');
     await page.keyboard.press('Space');

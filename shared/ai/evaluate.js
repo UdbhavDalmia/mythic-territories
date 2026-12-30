@@ -12,7 +12,7 @@ import { QUICK_LAYOUT, CLASSIC9_LAYOUT } from '../modes/battleConfig.js';
 
 import { EvaluationBoard } from './compactBoard.js';
 import { buildCtx } from './ctx.js';
-import { PIECE_TYPES, SHAPES } from '../constants.js';
+import { PIECE_TYPES } from '../constants.js';
 import { isTerminal } from './engine.js';
 import { PROFILES } from './profiles.js';
 import { term as leaderPressure } from './terms/leaderPressure.js';
@@ -40,7 +40,6 @@ const rosters = shapes => [shapes.bottomLayout, shapes.topLayout].map(layout => 
   hp: layout.reduce((hp, [, , key]) => hp + (PIECE_TYPES[key]?.stats?.hp ?? 5), 0)
 }));
 
-const STARTING_ROSTERS = rosters(SHAPES);
 const CLASSIC9_ROSTERS = rosters(CLASSIC9_LAYOUT);
 const QUICK_ROSTERS = rosters(QUICK_LAYOUT);
 
@@ -55,7 +54,7 @@ function weightsFor(ctx, profile) {
   const weights = profile.weights;
   if (!profile.adaptive) return weights;
 
-  const starting = ctx.quick ? QUICK_ROSTERS : ctx.rows === 9 ? CLASSIC9_ROSTERS : STARTING_ROSTERS;
+  const starting = ctx.quick ? QUICK_ROSTERS : CLASSIC9_ROSTERS;
   const snow = remainingMaterial(ctx, 'snow', starting[0]);
   const ash = remainingMaterial(ctx, 'ash', starting[1]);
   // Use the weaker roster for the phase so a lopsided game also enters cleanup.

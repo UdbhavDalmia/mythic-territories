@@ -1,3 +1,4 @@
+import { isQuick } from "../../modes/battleConfig.js";
 // SECTION: IMPORTS
 import { applyAbilityDamage, getEffectiveDefenseSafe } from "../../combatHelpers.js";
 
@@ -7,6 +8,7 @@ export const FROST_SHOWER_VALUES = {
   range: 3.2,
   radius: 1.5,
   veteranRadius: 2.0,
+  quickDamage: 3.8,
   baseDamage: 4
 };
 
@@ -19,6 +21,7 @@ export const FrostShowerAbility = {
   targetType: "any",
   canBeBlocked: true,
   effect: (p, t, gs) => {
+    const damage = isQuick(gs) ? FROST_SHOWER_VALUES.quickDamage : FROST_SHOWER_VALUES.baseDamage;
     const radius =
       p.isVeteran || p.isVeteranEyeOfTheBlizzard
         ? FROST_SHOWER_VALUES.veteranRadius
@@ -38,7 +41,7 @@ export const FrostShowerAbility = {
       if (dx * dx + dy * dy > radiusSq + 0.05) continue;
 
       const def = getEffectiveDefenseSafe(u, gs);
-      const dmg = FROST_SHOWER_VALUES.baseDamage - def;
+      const dmg = damage - def;
       applyAbilityDamage(u, dmg > 0 ? dmg : 0, gs);
     }
 

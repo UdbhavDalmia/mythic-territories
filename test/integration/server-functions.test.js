@@ -1,9 +1,12 @@
-import { initGame, initGameState } from '../../shared/logic.js';
+import { ABILITY_VALUES, TERRITORY_UNLOCK_THRESHOLD } from '../../shared/constants.js';
+import { territoryThreshold } from '../../shared/modes/battleConfig.js';
+import { applyGameAction } from '../../shared/actions.js';
+import { createPiece } from '../../shared/logic.js';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { beforeEach, test } from 'node:test';
 import { clearDocuments, getFirestore } from '../helpers/mockAdminFirestore.js';
-import { parseGameState } from '../../server/gameState.js';
+import { parseGameState, serializeGameState } from '../../server/gameState.js';
 import { legalActions } from '../../shared/ai/engine.js';
 
 const serverUrl = new URL('../../server/functions.js', import.meta.url).href;
@@ -119,6 +122,7 @@ test('forfeiting finishes the match and preserves access to the result for both 
   assert.equal(parseGameState(room.gameState).winner, 'ash');
   assert.deepEqual(room.players.map(({ uid }) => uid), [guest]);
   assert.deepEqual(room.playerUids, [host, guest]);
+  assert.ok((await status()).gameState === room.gameState);
   await assert.rejects(run(outsider, 'CHECK_STATUS'), { code: 'permission-denied' });
 });
 
@@ -149,32 +153,15 @@ async function patchRoomGameState(patchFn) {
     const data = snap.data();
     const gs = parseGameState(data.gameState);
     patchFn(gs);
-    const serialized = JSON.stringify(gs, (_k, v) => (v instanceof Set ? Array.from(v) : v));
+    const serialized = serializeGameState(gs);
     tx.update(ref, { gameState: serialized });
   });
 }
 
-// These abilities belong to units in pre-format rooms only.
-async function startLegacyMatch() {
-  await startMatch();
-  const ref = getFirestore().collection('rooms').doc(roomId);
-  await getFirestore().runTransaction(async tx => {
-    const room = (await tx.get(ref)).data();
-    const state = {};
-    initGameState(state);
-    initGame(state);
-    state.gameStarted = true;
-    state.battleStartTime = room.turnStartedAt;
-    delete room.battleFormat;
-    tx.set(ref, { ...room, gameState: JSON.stringify(state) });
-  });
-  return parseGameState((await status()).gameState);
-}
-
 test('rejects illegal moves and computes isHighway server-side instead of trusting client flags', async (t) => {
-  const state = await startLegacyMatch();
+  const state = await startMatch('classic9');
   t.mock.timers.tick(7000);
-  const piece = state.pieces.find((p) => p.team === 'snow' && p.key === 'snowIceWeaver');
+  const piece = state.pieces.find((p) => p.team === 'snow' && p.key === 'snowYeti');
   assert.ok(piece);
 
   // Far out-of-range move must be rejected
@@ -202,12 +189,14 @@ test('rejects illegal moves and computes isHighway server-side instead of trusti
 });
 
 test('allows non-moving abilities while Rooted and rejects AvalancheCharge while Rooted', async (t) => {
-  await startLegacyMatch();
+  await startMatch('classic9');
   t.mock.timers.tick(7000);
 
   let ravagerId;
   await patchRoomGameState((gs) => {
-    const ravager = gs.pieces.find((p) => p.team === 'snow' && p.key === 'snowPermafrostRavager');
+    // Inject the charge ability fixture without changing the standard roster.
+    const ravager = createPiece(6, 3, 'snowPermafrostRavager', 'snow', gs);
+    gs.pieces.push(ravager);
     ravagerId = ravager.id;
     ravager.isRooted = true;
     ravager.rootedFor = 2;
@@ -325,5 +314,317 @@ for (const [format, count, edge] of [['quick', 12, 0], ['classic9', 16, 9]]) {
     assert.equal(resumed.room.gameState, (await status()).gameState);
     assert.equal(resumed.room.moveIndex, 1);
     assert.equal(parseGameState(resumed.room.gameState).battleFormat, format);
+  });
+}
+
+test('incompatible rooms cannot be joined or recovered', async () => {
+  await create();
+  const db = getFirestore();
+  const ref = db.collection('rooms').doc(roomId);
+  await db.runTransaction(async tx => tx.update(ref, { battleFormat: null }));
+  await assert.rejects(run(guest, 'JOIN'), { code: 'failed-precondition' });
+  assert.equal((await run(host, 'CHECK_STATUS')).active, false);
+  await db.runTransaction(async tx => tx.update(ref, { battleFormat: 'classic9' }));
+  await assert.rejects(run(guest, 'JOIN'), { code: 'failed-precondition' });
+});
+
+for (const format of ['quick', 'classic9']) {
+  test(format + ' excludes private rooms and reuses a public waiting room', async () => {
+    await create({ battleFormat: format, isPublic: false });
+    const waiting = await run(guest, 'QUICK_MATCH', { battleFormat: format });
+    assert.notEqual(waiting.roomId, roomId);
+    assert.equal(waiting.matched, false);
+    const retry = await run(guest, 'QUICK_MATCH', { battleFormat: format });
+    assert.equal(retry.roomId, waiting.roomId);
+    const joined = await run(outsider, 'QUICK_MATCH', { battleFormat: format });
+    assert.equal(joined.matched, true);
+    assert.equal(joined.roomId, waiting.roomId);
+    assert.equal(joined.room.players.length, 2);
+    assert.equal((await status()).players.length, 1);
+  });
+
+  test(format + ' rejects stale and off-board commands and synchronizes both turns', async t => {
+    let state = await startMatch(format);
+    t.mock.timers.tick(6000);
+    for (let index = 0; index < 4; index++) {
+      const uid = index % 2 ? guest : host;
+      const move = legalActions(state).find(a => a.type === 'MOVE');
+      const cmd = { actionType: 'MOVE', data: move.data, expectedMoveIndex: index };
+      for (const r of (format === 'quick' ? [0, 9] : [-1, 9])) {
+        await assert.rejects(run(uid, 'ACTION', { ...cmd, data: { ...move.data, r } }), { code: 'invalid-argument' });
+      }
+      await run(uid, 'ACTION', cmd);
+      await assert.rejects(run(uid, 'ACTION', cmd), { code: 'aborted' });
+      const after = await status();
+      const other = await run(uid === guest ? host : guest, 'CHECK_STATUS');
+      assert.equal(after.gameState, other.room.gameState);
+      assert.equal(after.moveIndex, index + 1);
+      state = parseGameState(after.gameState);
+      assert.equal(state.currentTurn, index % 2 ? 'snow' : 'ash');
+      assert.equal(state.battleFormat, format);
+      t.mock.timers.tick(1000);
+    }
+  });
+}
+
+// Deterministic, inexpensive attack policy. Exercise the actual command and
+// persistence boundary without measuring AI strength or waiting on real clocks.
+function matchAction(gs, random) {
+  const pool = legalActions(gs).filter(a => a.type !== 'ABILITY');
+  const enemies = gs.pieces.filter(p => p.team !== gs.currentTurn);
+  const leader = enemies.find(p => p.key === 'snowFrostLord' || p.key === 'ashAshTyrant');
+  let best, high = -Infinity;
+  for (const action of pool) {
+    const { r, c, pieceId } = action.data || {};
+    let score = random();
+    if (action.type === 'MOVE') {
+      const piece = gs.pieces.find(p => p.id === pieceId);
+      const distance = p => Math.hypot(p.row - r, p.col - c);
+      const target = enemies.find(p => distance(p) < 0.7);
+      if (target) score += target === leader ? 100 : 40 - target.currentHp;
+      else if (leader) score += Math.hypot(piece.row - leader.row, piece.col - leader.col) - 1.6 * distance(leader);
+    }
+    if (score > high) { best = action; high = score; }
+  }
+  return best ?? legalActions(gs).find(a => a.type === 'ABILITY');
+}
+
+for (const format of ['classic9', 'quick']) {
+  test(format + ' plays complete server matches with two readers and reconnects', async t => {
+    const { seededRng } = await import('../../shared/ai/helpers.js');
+    const count = process.env.MP_EXTENDED === '1' ? 50 : 1;
+    let commands = 0, bytes = 0;
+    for (let seed = 1; seed <= count; seed++) {
+      clearDocuments();
+      const random = seededRng(seed);
+      let gs = await startMatch(format);
+      t.mock.timers.tick(5000);
+      for (let index = 0; !gs.gameOver && index < 300; index++) {
+        const uid = gs.currentTurn === 'snow' ? host : guest;
+        const a = matchAction(gs, random);
+        assert.ok(a, 'no action at seed ' + seed + ' command ' + index);
+        t.mock.timers.tick(250);
+        const reply = await run(uid, 'ACTION', { actionType: a.type, data: a.data, expectedMoveIndex: index });
+        const room = await status();
+        const other = (await run(guest, index === 8 && room.status === 'PLAYING' ? 'JOIN' : 'CHECK_STATUS')).room;
+        assert.equal(reply.moveIndex, index + 1);
+        assert.equal(other.moveIndex, reply.moveIndex);
+        assert.ok(room.gameState === other.gameState);
+        gs = parseGameState(other.gameState);
+        assert.equal(gs.battleFormat, format);
+        assert.equal(room.status, gs.gameOver ? 'FINISHED' : 'PLAYING');
+        const threshold = territoryThreshold(gs, TERRITORY_UNLOCK_THRESHOLD);
+        for (const [team, flag] of [['snow', 'IcyHighways'], ['ash', 'ScorchedEarth']]) {
+          assert.equal(Boolean(gs.factionPassives[team].territory[flag]),
+            format === 'classic9' && gs[team + 'Territory'].size >= threshold);
+        }
+        if (format === 'quick') {
+          assert.ok(!gs.shrineIsOverloaded && !gs.pendingAscension);
+          assert.equal(gs.shrineChargeLevel, 0);
+        }
+        bytes = Math.max(bytes, Buffer.byteLength(room.gameState));
+        commands++;
+      }
+      assert.ok(gs.gameOver && ['snow', 'ash'].includes(gs.winner), 'unfinished seed ' + seed);
+      const final = await status();
+      await assert.rejects(run(host, 'ACTION', { actionType: 'TIMEOUT', expectedMoveIndex: final.moveIndex }), { code: 'failed-precondition' });
+      assert.ok((await status()).gameState === final.gameState);
+    }
+    t.diagnostic(JSON.stringify({ format, count, commands, maxStateBytes: bytes }));
+  });
+}
+
+async function oneCommit(requests, code) {
+  const results = await Promise.allSettled(requests);
+  assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+  assert.equal(results.find(r => r.status === 'rejected').reason.code, code);
+}
+
+const command = (uid, expectedMoveIndex, actionType, data = {}) =>
+  run(uid, 'ACTION', { expectedMoveIndex, actionType, data });
+
+for (const format of ['classic9', 'quick']) {
+  test(format + ' admits one guest in a contested join', async () => {
+    await create({ battleFormat: format });
+    await oneCommit([run(guest, 'JOIN'), run(outsider, 'JOIN')], 'resource-exhausted');
+    assert.equal((await status()).players.length, 2);
+    assert.equal((await summary()).exists, false);
+  });
+
+  test(format + ' commits a duplicate move once and rejects a late move racing timeout', async t => {
+    const gs = await startMatch(format);
+    t.mock.timers.tick(6000);
+    const move = legalActions(gs).find(a => a.type === 'MOVE');
+    await assert.rejects(command(outsider, 0, 'MOVE', move.data), { code: 'permission-denied' });
+    await oneCommit([command(host, 0, 'MOVE', move.data), command(host, 0, 'MOVE', move.data)], 'aborted');
+    const next = parseGameState((await status()).gameState);
+    assert.equal(next.timers.snow, 599);
+    const reply = legalActions(next).find(a => a.type === 'MOVE');
+    t.mock.timers.tick(600001);
+    await oneCommit([command(guest, 1, 'MOVE', reply.data), command(host, 1, 'TIMEOUT')], 'failed-precondition');
+    const room = await status();
+    assert.equal(room.status, 'FINISHED');
+    assert.equal(room.moveIndex, 2);
+    assert.equal(parseGameState(room.gameState).winner, 'snow');
+  });
+
+  test(format + ' preserves targeting and clock on reconnect, cancel and recast', async t => {
+    const gs = await startMatch(format);
+    t.mock.timers.tick(5000);
+    const archer = gs.pieces.find(p => p.key === 'snowFrostArcher');
+    const cast = { pieceId: archer.id, abilityKey: 'FrostShower' };
+    await assert.rejects(command(host, 0, 'ABILITY', cast), { code: 'failed-precondition' });
+    await patchRoomGameState(state => {
+      const p = state.pieces.find(u => u.id === archer.id);
+      p.ability.cooldown = 0;
+      Object.assign(p, { row: 5, col: 4 });
+      Object.assign(state.pieces.find(u => u.key === 'ashAshblade'), { row: 3, col: 4 });
+    });
+    await command(host, 0, 'ABILITY', cast);
+    t.mock.timers.tick(4000);
+    const resumed = parseGameState((await run(host, 'JOIN')).room.gameState);
+    assert.equal(resumed.abilityContext.piece.id, archer.id);
+    await command(host, 1, 'CANCEL_TARGETING');
+    const cancelled = parseGameState((await status()).gameState);
+    assert.ok(!cancelled.abilityContext);
+    assert.equal(cancelled.timers.snow, 596);
+    assert.equal(cancelled.currentTurn, 'snow');
+    await command(host, 2, 'ABILITY', cast);
+    await command(host, 3, 'HANDLE_CLICK', { r: 3.5, c: 4.5 });
+    const after = parseGameState((await run(guest, 'CHECK_STATUS')).room.gameState);
+    assert.equal(after.currentTurn, 'ash');
+    assert.ok(after.pieces.find(p => p.id === archer.id).ability.cooldown > 0);
+    const hp = state => state.pieces.find(p => p.key === 'ashAshblade').currentHp;
+    assert.ok(hp(after) < hp(cancelled));
+  });
+}
+
+test('Classic reconnect retains trapped leader ID zero and allows release', async t => {
+  await startMatch('classic9');
+  t.mock.timers.tick(5000);
+  await patchRoomGameState(gs => {
+    const leader = gs.pieces.find(p => p.key === 'snowFrostLord');
+    assert.equal(leader.id, 0);
+    Object.assign(leader, { row: 4, col: 4, isTrapped: true });
+    gs.shrineIsOverloaded = true;
+    gs.trappedPiece = leader.id;
+  });
+  const gs = parseGameState((await run(host, 'JOIN')).room.gameState);
+  assert.equal(gs.trappedPiece, 0);
+  const release = legalActions(gs).find(a => a.type === 'RELEASE');
+  assert.equal(release.data.pieceId, 0);
+  await command(host, 0, 'RELEASE', release.data);
+  const result = parseGameState((await run(guest, 'JOIN')).room.gameState);
+  assert.equal(result.trappedPiece, null);
+  assert.ok(!result.pieces.find(p => p.id === 0).isTrapped);
+});
+
+test('Classic Glacial Fracture matches local damage, summon and zone state across rejoin', async t => {
+  await startMatch('classic9');
+  t.mock.timers.tick(5000);
+  let mage;
+  await patchRoomGameState(gs => {
+    mage = gs.pieces.find(p => p.key === 'snowGlacialMage');
+    Object.assign(mage, { row: 5, col: 4 });
+    mage.ability.cooldown = 0;
+    Object.assign(gs.pieces.find(p => p.key === 'ashAshblade'), { row: 3, col: 4 });
+  });
+  const local = parseGameState((await status()).gameState);
+  const cast = { pieceId: mage.id, abilityKey: 'GlacialFracture', target: { r: 3, c: 4 } };
+  applyGameAction(local, 'ABILITY', cast);
+  await command(host, 0, 'ABILITY', cast);
+  const gs = parseGameState((await run(guest, 'JOIN')).room.gameState);
+  assert.equal(gs.pieces.filter(p => p.key === 'snowIceWisp').length, 1);
+  assert.deepEqual(gs.glacialFractureZones, local.glacialFractureZones);
+  const units = state => state.pieces.map(p => [p.id, p.key, p.currentHp, p.row, p.col]);
+  assert.deepEqual(units(gs), units(local));
+  assert.equal(gs.currentTurn, 'ash');
+});
+
+test('Classic reconnect restores a pending ascension and permits cancellation and retry', async t => {
+  await startMatch('classic9');
+  t.mock.timers.tick(5000);
+  let pieceId;
+  await patchRoomGameState(gs => {
+    const yeti = gs.pieces.find(p => p.key === 'snowYeti');
+    Object.assign(yeti, { row: 4, col: 4, isTrapped: true });
+    pieceId = yeti.id;
+    gs.shrineIsOverloaded = true;
+    gs.trappedPiece = pieceId;
+  });
+  await command(host, 0, 'SACRIFICE', { pieceId });
+  const pending = parseGameState((await run(host, 'JOIN')).room.gameState);
+  assert.equal(pending.pendingAscension.sacrificedPieceId, pieceId);
+  await assert.rejects(command(host, 1, 'MOVE', { pieceId: 0, r: 7, c: 4 }), { code: 'failed-precondition' });
+  await command(host, 1, 'CANCEL_ASCENSION');
+  await command(host, 2, 'SACRIFICE', { pieceId });
+  await command(host, 3, 'ASCENSION_CHOICE', { choice: 'PathA' });
+  const gs = parseGameState((await run(guest, 'CHECK_STATUS')).room.gameState);
+  assert.ok(gs.factionPassives.snow.ascension.isChosen);
+  assert.ok(!gs.pendingAscension && !gs.pieces.some(p => p.id === pieceId));
+  assert.equal(gs.currentTurn, 'ash');
+});
+
+test('Quick rejects Classic commands without advancing the room', async t => {
+  await startMatch('quick');
+  t.mock.timers.tick(5000);
+  const before = await status();
+  for (const action of ['SACRIFICE', 'RELEASE', 'ASCENSION_CHOICE', 'CANCEL_ASCENSION']) {
+    await assert.rejects(command(host, 0, action, { pieceId: 0, choice: 'PathA' }), { code: 'failed-precondition' });
+  }
+  assert.ok((await status()).gameState === before.gameState);
+  assert.equal((await status()).moveIndex, 0);
+});
+
+test('Classic center capture triggers overload on both room snapshots', async t => {
+  await startMatch('classic9');
+  t.mock.timers.tick(5000);
+  let pieceId;
+  await patchRoomGameState(gs => {
+    const yeti = gs.pieces.find(p => p.key === 'snowYeti');
+    pieceId = yeti.id;
+    Object.assign(yeti, { row: 5, col: 4, strength: 5 });
+    Object.assign(gs.pieces.find(p => p.key === 'ashAshblade'), { row: 4, col: 4, currentHp: 1 });
+    gs.shrineChargeLevel = ABILITY_VALUES.Shrine.overloadCharges - 1;
+  });
+  await command(host, 0, 'MOVE', { pieceId, r: 4, c: 4 });
+  for (const uid of [host, guest]) {
+    const state = parseGameState((await run(uid, 'CHECK_STATUS')).room.gameState);
+    assert.equal(state.shrineIsOverloaded, true);
+    assert.equal(state.shrineChargeLevel, ABILITY_VALUES.Shrine.overloadCharges);
+    assert.ok(!state.pieces.some(p => p.key === 'ashAshblade'));
+  }
+});
+
+test('simultaneous forfeits preserve the first committed result for both players', async () => {
+  await startMatch();
+  await Promise.all([run(host, 'LEAVE'), run(guest, 'LEAVE')]);
+  const room = await status();
+  assert.equal(room.status, 'FINISHED');
+  assert.equal(parseGameState(room.gameState).winner, room.players[0].team);
+  assert.ok(room.gameState === (await run(guest, 'CHECK_STATUS')).room.gameState);
+});
+
+for (const format of ['quick', 'classic9']) {
+  test(format + ' enforces reduced attack reach without spending a rejected turn', async t => {
+    await startMatch(format);
+    t.mock.timers.tick(5000);
+    let pieceId;
+    await patchRoomGameState(gs => {
+      const archer = gs.pieces.find(p => p.key === 'snowFrostArcher');
+      pieceId = archer.id;
+      Object.assign(archer, { row: 6, col: 4 });
+      Object.assign(gs.pieces.find(p => p.key === 'ashAshblade'), { row: 3, col: 4 });
+    });
+    const before = await status();
+    const attack = { pieceId, r: 3, c: 4 };
+    await assert.rejects(command(host, 0, 'MOVE', attack), { code: 'permission-denied' });
+    assert.ok((await status()).gameState === before.gameState);
+    await patchRoomGameState(gs => { gs.pieces.find(p => p.id === pieceId).row = 5; });
+    await command(host, 0, 'MOVE', attack);
+    const after = parseGameState((await run(guest, 'JOIN')).room.gameState);
+    assert.equal(after.currentTurn, 'ash');
+    assert.ok(after.pieces.find(p => p.key === 'ashAshblade').currentHp <
+      parseGameState(before.gameState).pieces.find(p => p.key === 'ashAshblade').currentHp);
   });
 }

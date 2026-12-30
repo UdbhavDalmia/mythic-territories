@@ -1,7 +1,7 @@
-import { isQuick, boardFor, insideBoard, validBoardTarget, shrineTiles, territoryThreshold } from './modes/battleConfig.js';
+import { OPENING_COOLDOWN, isBattleFormat, isQuick, boardFor, insideBoard, validBoardTarget, shrineTiles, territoryThreshold } from './modes/battleConfig.js';
 // SECTION: IMPORTS
 import * as C from "./constants.js";
-import { isCaptureSuccessful, getValidMoves, applyAbilityDamage } from "./utils.js";
+import { isCaptureSuccessful, attackLimit, getValidMoves, applyAbilityDamage } from "./utils.js";
 import {
   executeAscensionChoice as _executeAscensionLogic,
   applySiphonSurgeShield,
@@ -642,7 +642,7 @@ export function executeAbility(
       }
       checkSpecialTerrains(p, p.row, p.col, gameStateLocal);
       const isShrine = shrineTiles(gameStateLocal, C.SHAPES.shrineArea).some(([sr, sc]) => sr === p.row && sc === p.col);
-      if (isShrine && gameStateLocal.shrineIsOverloaded && !gameStateLocal.trappedPiece && !p.isTrapped) {
+      if (isShrine && gameStateLocal.shrineIsOverloaded && (gameStateLocal.trappedPiece === null || gameStateLocal.trappedPiece === undefined) && !p.isTrapped) {
         p.isTrapped = true;
         gameStateLocal.trappedPiece = p.id;
       }
@@ -688,9 +688,9 @@ export function executeAbility(
 // SECTION: HANDLE ABILITY CLICK
 export function handleAbilityClick(row, col, gs = gameState) {
   const board = boardFor(gs);
-  if (gs.battleFormat && !insideBoard(gs, Math.floor(row), Math.floor(col))) return false;
-  const gridR = Math.max(0, Math.min(9, Math.floor(row)));
-  const gridC = Math.max(0, Math.min(9, Math.floor(col)));
+  if (!insideBoard(gs, Math.floor(row), Math.floor(col))) return false;
+  const gridR = Math.floor(row);
+  const gridC = Math.floor(col);
 
   if (
     isState(GameState.WALL_PLACEMENT_FIRST, gs) ||
@@ -907,6 +907,12 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
   }
 
   const defender = occupyingPiece;
+  if (defender && gs.battleFormat && !gs.testMode) {
+    const reach = attackLimit(piece, gs);
+    if (Math.hypot(defender.row - startRow, defender.col - startCol) > reach &&
+        !getValidMoves(piece, gs).some(m => (m.isAcrobatJump || m.isIcyHighway) &&
+          m.row === targetRow && m.col === targetCol)) return false;
+  }
   if (piece.isCounterStance && !defender) {
     if (!gs.quiet) emit(gs, { type: "TOAST_ERROR", message: "Cannot move while in Counter-Stance!" });
     return false;
@@ -1167,7 +1173,7 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
           if (
             isMovingToShrine &&
             gs.shrineIsOverloaded &&
-            !gs.trappedPiece
+            (gs.trappedPiece === null || gs.trappedPiece === undefined)
           ) {
             piece.isTrapped = true;
             gs.trappedPiece = piece.id;
@@ -2436,9 +2442,9 @@ function endOfTurnUpkeep(gs = gameState) {
             }
           }
         });
-        // Heal up to 3 most-injured non-Leader allies on the owner's turn
+        // Heal the most-injured non-Leader allies on the owner's turn
         if (gs.currentTurn === s.team && healCandidates.length > 0) {
-          const maxHealed = s.maxAllies || 3;
+          const maxHealed = s.maxAllies ?? 2;
           if (healCandidates.length > maxHealed) {
             healCandidates.sort((a, b) => a.ratio - b.ratio);
             healCandidates.length = maxHealed;
@@ -2563,7 +2569,7 @@ export function endGame(winningTeam, gs = gameState) {
 }
 
 export function resetGame(gs = gameState) {
-  initGame(gs);
+  initGame(gs, gs.battleFormat);
   try {
     resetShrine(gs);
   } catch { /* ignore */ }
@@ -2592,8 +2598,8 @@ export function withGameState(gs, fn) {
   }
 }
 
-export function initGame(gs = gameState, format = 'classic') {
-  if (!['classic', 'classic9', 'quick'].includes(format)) throw new RangeError('Unknown battle format');
+export function initGame(gs = gameState, format = 'classic9') {
+  if (!isBattleFormat(format)) throw new RangeError('Unknown battle format');
   if (!gs || typeof gs !== "object") {
     if (gs === gameState) {
       gameState = {};
@@ -2602,12 +2608,10 @@ export function initGame(gs = gameState, format = 'classic') {
       gs = {};
     }
   }
-  if (format !== 'classic') gs.battleFormat = format;
-  else delete gs.battleFormat;
-  const isTestMode = gs ? gs.testMode : false;
+  gs.battleFormat = format;
   gs.pieceIdCounter = 0;
   gs.currentState = GameState.AWAITING_PIECE_SELECTION;
-  gs.testMode = isTestMode;
+  gs.testMode ??= false;
   gs.events = [];
   gs.pieces = [];
   if (!gs.snowTerritory) gs.snowTerritory = new Set();
@@ -2667,7 +2671,7 @@ export function initGame(gs = gameState, format = 'classic') {
 
   setCurrentState(GameState.AWAITING_PIECE_SELECTION, gs);
 
-  const { bottomLayout: snowSetup, topLayout: ashSetup } = boardFor(gs).layout ?? C.SHAPES;
+  const { bottomLayout: snowSetup, topLayout: ashSetup } = boardFor(gs).layout;
 
   snowSetup.forEach(([r, c, pieceKey]) =>
     gs.pieces.push(createPiece(r, c, pieceKey, "snow", gs))
@@ -2676,11 +2680,11 @@ export function initGame(gs = gameState, format = 'classic') {
     gs.pieces.push(createPiece(r, c, pieceKey, "ash", gs))
   );
 
-  if (isTestMode) {
-    const testKeys = [...Object.keys(UNIT_REGISTRY), "snowIceWeaver"];
-    gs.pieces = gs.pieces.filter(p => testKeys.includes(p.key));
+  // Cooldowns tick at the end of the owning side's turn. Summons and
+  // scripted positions created outside deployment keep their own readiness.
+  for (const piece of gs.pieces) {
+    if (piece.ability) piece.ability.cooldown = OPENING_COOLDOWN;
   }
-
   updateVoronoiState(gs);
 
   emit(gs, { type: "INIT_BOARD" });

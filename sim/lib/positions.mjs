@@ -2,7 +2,7 @@ import * as Logic from '../../shared/logic.js';
 import { legalActions, applyAction, cloneForSearch } from '../../shared/ai/engine.js';
 import { seededRng } from '../../shared/ai/helpers.js';
 
-export function baseState(format = 'classic') {
+export function baseState(format = 'classic9') {
   const gs = { testMode: false, quiet: true, searchMode: true };
   Logic.initGame(gs, format);
   gs.gameStarted = true;
@@ -12,7 +12,7 @@ export function baseState(format = 'classic') {
 }
 
 export function generatePositions({
-  format = 'classic',
+  format = 'classic9',
   count = 50,
   seedStart = 50000,
   maxSeeds = 200,

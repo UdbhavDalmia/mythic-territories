@@ -263,7 +263,10 @@ export const ABILITY_MODELS = Object.freeze({
 // Log each unknown ability key at most once per process/worker.
 const _loggedUnknown = new Set();
 
-export function getAbilityModel(abilityKey) {
+const quickShower = Object.freeze({ ...ABILITY_MODELS.FrostShower, flatDamage: FROST_SHOWER_VALUES.quickDamage });
+
+export function getAbilityModel(abilityKey, gs) {
+  if (abilityKey === 'FrostShower' && gs?.battleFormat === 'quick') return quickShower;
   if (abilityKey && Object.prototype.hasOwnProperty.call(ABILITY_MODELS, abilityKey)) {
     return ABILITY_MODELS[abilityKey];
   }

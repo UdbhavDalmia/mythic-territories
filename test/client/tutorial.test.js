@@ -35,7 +35,7 @@ function withMockStorage(fn) {
   }
 }
 
-describe('tutorial vertical slice', () => {
+describe('interactive tutorial', () => {
   test('storage keeps skipped and completed distinct and never touches local saves', () => {
     withMockStorage((store) => {
       store.set(LOCAL_SAVES_STORAGE_KEY, JSON.stringify([{ id: 'keep-me' }]));
@@ -180,9 +180,17 @@ describe('tutorial vertical slice', () => {
       shrine = dispatchLessonAction(shrine, 'MOVE', { pieceId: 'snow-yeti', r: 4, c: 4 });
       assert.equal(shrine.status, 'lesson_complete');
 
-      // Classic trapped unit inspection
+      // Classic release and ascension
       let trap = createLessonSession('classic-trap');
-      trap = inspectUnit(trap, 'snow-trapped');
+      const trapped = { pieceId: 'snow-trapped' };
+      trap = dispatchLessonAction(trap, 'RELEASE', trapped);
+      assert.equal(trap.step.id, 'ascend');
+      trap = dispatchLessonAction(trap, 'SACRIFICE', trapped);
+      assert.ok(trap.gameState.pendingAscension);
+      trap = dispatchLessonAction(trap, 'CANCEL_ASCENSION', {});
+      assert.ok(!trap.gameState.pendingAscension);
+      trap = dispatchLessonAction(trap, 'SACRIFICE', trapped);
+      trap = dispatchLessonAction(trap, 'ASCENSION_CHOICE', { choice: 'PathA' });
       assert.equal(trap.status, 'lesson_complete');
     });
   });
@@ -225,13 +233,53 @@ describe('tutorial vertical slice', () => {
       // basics-attack hint coordinates match 8x8 Quick display
       assert.match(sa.step.hints[1], /marked Ashblade/);
 
-      // basics-practice: targeted ability enters targeting and cancels cleanly
-      let sp = createLessonSession('basics-practice');
-      sp = dispatchLessonAction(sp, 'ABILITY', { pieceId: 'p-snow-0', abilityKey: 'FrostfallBlessing' });
-      assert.ok(sp.gameState.abilityContext);
-      sp = dispatchLessonAction(sp, 'CANCEL_TARGETING', {});
-      assert.equal(sp.gameState.abilityContext, null);
+      const sp = createLessonSession('basics-practice');
+      assert.equal(sp.gameState.pieces.find(p => p.id === 'p-snow-0').ability.cooldown, 2);
+      assert.ok(!dispatchLessonAction(sp, 'ABILITY', { pieceId: 'p-snow-0', abilityKey: 'FrostfallBlessing' }).gameState.abilityContext);
       assert.equal(sp.gameState.currentTurn, 'snow');
     });
   });
 });
+
+for (const [lesson, actions] of [
+  ['practice-target', [
+    ['ABILITY', { pieceId: 'snow-archer' }],
+    ['CANCEL_TARGETING', {}],
+    ['ABILITY', { pieceId: 'snow-archer' }],
+    ['HANDLE_CLICK', { r: 3, c: 4 }]
+  ]],
+  ['practice-follow', [['CANCEL_HIT_AND_RUN', {}]]],
+  ['practice-follow', [['MOVE', { pieceId: 'duelist', r: 5, c: 4 }]]],
+  ['classic-formation', [['MOVE', { pieceId: 'snow-yeti', r: 6, c: 4 }]]]
+]) {
+  test(lesson + ' completes via ' + actions.at(-1)[0], () => withMockStorage(() => {
+    let session = createLessonSession(lesson);
+    for (const [type, data] of actions) {
+      assert.equal(session.status, 'active');
+      session = dispatchLessonAction(session, type, data);
+    }
+    assert.equal(session.status, 'lesson_complete', session.feedback);
+  }));
+}
+
+test('restarting aim clears cancellation and keeps the original board intact', () => withMockStorage(() => {
+  const start = createLessonSession('practice-target');
+  const aim = dispatchLessonAction(start, 'ABILITY', { pieceId: 'snow-archer' });
+  assert.ok(aim.gameState.abilityContext);
+  assert.equal(dispatchLessonAction(aim, 'HANDLE_CLICK', { r: 3, c: 4 }).status, 'active');
+  const cancelled = dispatchLessonAction(aim, 'CANCEL_TARGETING');
+  assert.ok(!cancelled.gameState.abilityContext);
+  assert.deepEqual(cancelled.gameState.pieces, start.gameState.pieces);
+  const restarted = restartLessonStep(cancelled);
+  assert.equal(restarted.cancelledAim, false);
+  assert.equal(restarted.selectedPieceId, null);
+}));
+
+test('both ascension choices complete from independent checkpoints', () => withMockStorage(() => {
+  for (const choice of ['PathA', 'PathB']) {
+    const start = createLessonSession('classic-trap', { stepIndex: 1 });
+    const pending = dispatchLessonAction(start, 'SACRIFICE', { pieceId: 'snow-trapped' });
+    assert.equal(dispatchLessonAction(pending, 'ASCENSION_CHOICE', { choice }).status, 'lesson_complete');
+    assert.ok(!start.gameState.pendingAscension);
+  }
+}));

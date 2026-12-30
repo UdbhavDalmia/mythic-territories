@@ -1,15 +1,16 @@
+import { BASE_ROSTERS } from '../registry.js';
 // SECTION: IMPORTS
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { SlagMortarUnit } from './index.js';
-import { ASCENSION_CHOICES, PASSIVE_DESCRIPTIONS, PIECE_TYPES, SHAPES } from '../../constants.js';
+import { ASCENSION_CHOICES, PASSIVE_DESCRIPTIONS, PIECE_TYPES } from '../../constants.js';
 import { executeAscensionChoice } from '../../ascension.js';
 import { getSynergyTier } from '../../utils.js';
-import { initGame, movePiece } from '../../logic.js';
+import { createPiece, initGame, movePiece } from '../../logic.js';
 
 // SECTION: REGISTRATION TESTS
 describe('Slag Mortar Unit (ashSlagMortar)', () => {
-  it('registers with key ashSlagMortar, name Slag Mortar, T2 Vanguard slot, and passive-only kit', () => {
+  it('registers with key ashSlagMortar, name Slag Mortar, T2 Vanguard, and passive-only kit', () => {
     assert.equal(SlagMortarUnit.key, 'ashSlagMortar');
     assert.equal(SlagMortarUnit.name, 'Slag Mortar');
     assert.equal(getSynergyTier({ key: 'ashSlagMortar' }), 'vanguard');
@@ -23,7 +24,7 @@ describe('Slag Mortar Unit (ashSlagMortar)', () => {
       agility: 1.2,
       control: 0.6
     });
-    assert.ok(SHAPES.topLayout.some(([r, c, k]) => r === 2 && c === 9 && k === 'ashSlagMortar'));
+    assert.ok(BASE_ROSTERS.ash.includes('ashSlagMortar'));
   });
 
   // SECTION: BLIND SPOT + SPLASH TESTS
@@ -33,7 +34,7 @@ describe('Slag Mortar Unit (ashSlagMortar)', () => {
     gs.gameStarted = true;
     gs.currentTurn = 'ash';
 
-    const mortar = gs.pieces.find((p) => p.key === 'ashSlagMortar');
+    const mortar = createPiece(3, 3, 'ashSlagMortar', 'ash', gs);
     const ashLeader = gs.pieces.find((p) => p.key === 'ashAshTyrant');
     const snowLeader = gs.pieces.find((p) => p.key === 'snowFrostLord');
     const e1 = gs.pieces.find((p) => p.team === 'snow' && p.key !== 'snowFrostLord');

@@ -1,15 +1,16 @@
+import { BASE_ROSTERS } from '../registry.js';
 // SECTION: IMPORTS
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { ObsidianBinderUnit, MOLTEN_TETHER_VALUES } from './index.js';
-import { ASCENSION_CHOICES, PIECE_TYPES, SHAPES } from '../../constants.js';
+import { ASCENSION_CHOICES, PIECE_TYPES } from '../../constants.js';
 import { executeAscensionChoice } from '../../ascension.js';
 import { computeCombatDamage, getEffectiveAgility, getSynergyTier } from '../../utils.js';
 import { handlePieceCapture } from '../../logic.js';
 
 // SECTION: REGISTRATION TESTS
 describe('Obsidian Binder Unit (ashObsidianBinder)', () => {
-  it('registers with key ashObsidianBinder, name Obsidian Binder, T3 Mage slot, and no passive', () => {
+  it('registers with key ashObsidianBinder, name Obsidian Binder, T3 Mage, and no passive', () => {
     assert.equal(ObsidianBinderUnit.key, 'ashObsidianBinder');
     assert.equal(ObsidianBinderUnit.name, 'Obsidian Binder');
     assert.equal(ObsidianBinderUnit.passiveDescription, null);
@@ -22,7 +23,7 @@ describe('Obsidian Binder Unit (ashObsidianBinder)', () => {
       agility: 1.5,
       control: 0.8
     });
-    assert.ok(SHAPES.topLayout.some(([r, c, k]) => r === 1 && c === 9 && k === 'ashObsidianBinder'));
+    assert.ok(BASE_ROSTERS.ash.includes('ashObsidianBinder'));
   });
 
   // SECTION: MOLTEN TETHER TESTS

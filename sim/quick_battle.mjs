@@ -1,7 +1,7 @@
 // Paired, seeded opening variations for low-budget board comparisons.
 import { parseArgs } from 'node:util';
 import { intArg } from './lib/args.mjs';
-import { initGame, updateVoronoiState } from '../shared/logic.js';
+import { initGame } from '../shared/logic.js';
 import { applyAction, cloneForSearch, isTerminal, legalActions } from '../shared/ai/engine.js';
 import { candidates, actionSig } from '../shared/ai/candidates.js';
 import { seededRng, positionalKey } from '../shared/ai/helpers.js';
@@ -12,29 +12,18 @@ import { insideBoard, shrineTiles } from '../shared/modes/battleConfig.js';
 
 const { values } = parseArgs({ options: {
   format: { type: 'string', default: 'quick' },
-  forward: { type: 'boolean', default: false },
   pairs: { type: 'string' }, seed: { type: 'string' }, iters: { type: 'string' },
   cap: { type: 'string' }, json: { type: 'boolean' }
 } });
 const read = (name, fallback, max) => intArg(values[name], fallback, { min: 1, max, name });
 const format = values.format;
-if (!['classic9', 'classic', 'quick'].includes(format)) throw Error('Unknown format');
-if (values.forward && format !== 'classic9') throw Error('--forward requires --format=classic9');
+if (!['classic9', 'quick'].includes(format)) throw Error('Unknown format');
 const pairs = read('pairs', 12, 500);
 const seed = read('seed', 42000, 1000000000);
 const maxIterations = read('iters', 24, 5000);
 const cap = read('cap', 300, 1000);
 function play(first, seed) {
   const initial = initGame({ quiet: true }, format);
-  if (values.forward) {
-    // Test mirrored ranged deployment without touching shared layouts.
-    for (const [ranged, caster] of [['snowFrostArcher','snowGlacialMage'], ['ashScorchPriest','ashMagmaShaper']]) {
-      const a = initial.pieces.find(p => p.key === ranged);
-      const b = initial.pieces.find(p => p.key === caster);
-      [a.row, a.col, b.row, b.col] = [b.row, b.col, a.row, a.col];
-    }
-    updateVoronoiState(initial, true);
-  }
   const gs = cloneForSearch(initial);
   gs.currentTurn = first;
   const rng = seededRng(seed);
@@ -99,5 +88,5 @@ function summarize(rows) {
 }
 const summary = { all: summarize(games), snowFirst: summarize(games.filter(g => g.first === 'snow')),
   ashFirst: summarize(games.filter(g => g.first === 'ash')) };
-if (values.json) console.log(JSON.stringify({ format, forward: values.forward, seed, pairs, maxIterations, cap, summary, games }));
+if (values.json) console.log(JSON.stringify({ format, seed, pairs, maxIterations, cap, summary, games }));
 else console.table(summary);

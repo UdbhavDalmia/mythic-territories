@@ -7,11 +7,11 @@ import { intArg } from '../sim/lib/args.mjs';
 import { generatePositions, boardSig } from '../sim/lib/positions.mjs';
 import { cloneForSearch, applyAction } from '../shared/ai/engine.js';
 import { search, ttStorage } from '../shared/ai/mcts.js';
-import { LEVELS } from '../shared/ai/levels.js';
+import { LEVELS, resolveBudget } from '../shared/ai/levels.js';
 import { moveCacheStats, resetMoveCacheStats } from '../shared/utils.js';
 
 const { values } = parseArgs({ options: {
-  format: { type: 'string', default: 'classic' },
+  format: { type: 'string', default: 'classic9' },
   level: { type: 'string', default: 'hard' },
   timeMs: { type: 'string' }, cooldownMs: { type: 'string' },
   json: { type: 'boolean' }, fresh: { type: 'boolean' }
@@ -19,7 +19,7 @@ const { values } = parseArgs({ options: {
 if (!Object.hasOwn(LEVELS, values.level)) throw Error('Unknown level');
 if (!global.gc) throw Error('Use npm run bench:resources to enable GC probes');
 const level = LEVELS[values.level];
-const timeMs = intArg(values.timeMs, level.timeMs, { min: 10, max: 10000, name: 'timeMs' });
+const timeMs = intArg(values.timeMs, resolveBudget(values.level, { battleFormat: values.format }), { min: 10, max: 10000, name: 'timeMs' });
 const cooldownMs = intArg(values.cooldownMs, 5000, { min: 0, max: 60000, name: 'cooldownMs' });
 const options = { ...level, seed: 1, timeMs, strictBudget: true, useTT: true,
   earlyStop: true, dynamicTime: true, maxIterations: Infinity };

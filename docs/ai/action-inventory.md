@@ -9,23 +9,21 @@ Exact source-verified reference for building the bot's action generator and simu
 All active abilities execute via `Logic.executeAbility(piece, target, abilityKey, gs)` or `Logic.activateAbility(piece, abilityKey, gs)`.
 Note: `testMode: true` expands ability range to `10` for units in `UNIT_REGISTRY`.
 
-### Snow Faction (10 units + Ice Wisp summon)
+### Frost · Classic roster and Ice Wisp summon
 
 | Unit Key | Ability Key | `requiresTargeting` | `range` / Shape | `targetType` | Expected `target` Shape for `executeAbility` | Valid Target Source | Multi-Click in UI? | Single Atomic `executeAbility`? |
 |---|---|---|---|---|---|---|---|---|
 | `snowFrostLord` *(Leader)* | `FrostfallBlessing` | `true` | `2.5` (circular) | `any` | `{ r, c }` (continuous coords `[0..9]`, sky/unblockable) | `isTargetValid` (any board point within circular `2.5`) | No (1 click) | Yes |
 | `snowSoulLinker` | `FateLink` | `true` | `3` (Chebyshev + LOS) | `special` | `{ r, c, target1: { r, c, id, team } }` (`r,c` = enemy, `target1` = ally) | `handleAbilityClick` (lines 661–696) & `specialTargeting` | **Yes (2 clicks: ally+enemy or enemy+ally)** | **Yes**, if `target.target1` is supplied |
 | `snowYeti` | `GroundStomp` | `true` | `1.5` (LOS) | `enemy` | `{ r, c }` (enemy coords) | `isTargetValid` | No (1 click) | Yes |
-| `snowIceWeaver` | `GlacialWall` *(Vet: `GlacialFortress`)* | `true` | `1.5` | `special` | UI uses `handleGlacialWall` with 3 clicks | `handleGlacialWall` (`shared/units/iceWeaver/ability.js`) | **Yes (3 clicks: `WALL_PLACEMENT_FIRST/SECOND/THIRD`)** | **No** — server rejects single-call `GlacialWall`; must run `activateAbility` + 3× `HANDLE_CLICK` |
 | `snowGlacialMage` | `GlacialFracture` | `true` | `2.5` (circular, sky) | `any` | `{ r, c }` (continuous coords `[0..9]`) | `isTargetValid` | No (1 click) | Yes |
 | `snowFrostArcher` | `FrostShower` | `true` | `3.2` (LOS) | `any` | `{ r, c }` | `isTargetValid` | No (1 click) | Yes |
 | `snowIcebladeDuelist` | `Shatterstrike` | `true` | `1.5` (LOS) | `enemy` | `{ r, c }` (enemy coords) | `isTargetValid` | No (1 click) | Yes |
 | `snowGlacialBrute` | `ChainOfDeath` | `true` | `3.5` (LOS) | `enemy` | `{ r, c }` (enemy coords) | `isTargetValid` | No (1 click) | Yes |
-| `snowPermafrostRavager` | `AvalancheCharge` | `true` | `4` (LOS) | `any` | `{ r, c }` | `isTargetValid` | No (1 click) | Yes |
 | `snowGlacierMonk` | `CounterStance` | `false` | `0` | `self` | `null` | N/A (self-cast via `activateAbility`) | No (0 clicks) | Yes (`target: null`) |
 | `snowIceWisp` *(summon)* | `SummonIceWisp` *(via Frost Lord secondary)* | `true` | `4` (LOS) | `empty` | `{ r, c }` (empty tile; max 2 active Wisps) | `isTargetValid` + active Wisp cap check (`logic.js:425`) | No (1 click) | Yes |
 
-### Ash Faction (10 units)
+### Ash · Classic roster
 
 | Unit Key | Ability Key | `requiresTargeting` | `range` / Shape | `targetType` | Expected `target` Shape for `executeAbility` | Valid Target Source | Multi-Click in UI? | Single Atomic `executeAbility`? |
 |---|---|---|---|---|---|---|---|---|
@@ -36,9 +34,7 @@ Note: `testMode: true` expands ability range to `10` for units in `UNIT_REGISTRY
 | `ashObsidianBinder` | `MoltenTether` | `true` | `3` (LOS) | `enemy` | `{ r, c }` (enemy coords) | `isTargetValid` | No (1 click) | Yes |
 | `ashScorchPriest` | `FireStorm` | `true` | `3.2` (LOS) | `any` | `{ r, c }` | `isTargetValid` | No (1 click) | Yes |
 | `ashBloodWing` | `CinderSwarm` | `true` | `2.5` (straight/diag line, LOS) | `special` | `{ r, c }` (orthogonal/diagonal within `2.5`) | `specialTargeting` (`bloodWing/ability.js:29`) | No (1 click) | Yes |
-| `ashAshMimic` | `ShadowProjection` | `true` | `1.5` (LOS) | `empty` | `{ r, c }` (empty tile) | `isTargetValid` | No (1 click) | Yes |
 | `ashAshblade` | *(passive only)* | — | — | — | No active ability (`Closing Strike` & `Fade Into Ash` are passive) | — | — | — |
-| `ashSlagMortar` | *(passive only)* | — | — | — | No active ability (`High-Arc Shell` is passive) | — | — | — |
 
 ### Multi-Click Summary
 - **Only 2 abilities** require multiple `HANDLE_CLICK`s in the UI:

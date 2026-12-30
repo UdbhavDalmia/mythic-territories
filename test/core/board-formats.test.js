@@ -9,12 +9,12 @@ import { search } from '../../shared/ai/mcts.js';
 import { serializeGameStatePayload, parseAndRehydrateState } from '../../shared/gameStateCodec.js';
 import { syncTerritorySetsDirect } from '../../shared/voronoi.js';
 
-for (const [format, size, army, min] of [['classic',10,10,0], ['classic9',9,8,0], ['quick',8,6,1]]) {
+for (const [format, size, army, min] of [['classic9',9,8,0], ['quick',8,6,1]]) {
   test(format + ' preserves geometry and roster in saves and AI clones', () => {
     const gs = initGame({ quiet: true }, format);
     gs.gameStarted = true;
     const payload = serializeGameStatePayload(gs);
-    if (format === 'classic') assert.equal(JSON.parse(payload).battleFormat, undefined);
+    assert.equal(JSON.parse(payload).battleFormat, format);
     for (const state of [gs, parseAndRehydrateState(payload), cloneForSearch(gs)]) {
       const board = boardFor(state);
       assert.equal(board.size, size);
@@ -81,4 +81,80 @@ test('Classic 9 paired benchmark reports opening order and shrine events', async
   assert.equal(summary.all.ascended, games.filter(g => g.ascensions > 0).length);
   assert.equal(summary.all.overloaded, games.filter(g => g.overloads > 0).length);
   assert.ok(games.every(g => g.charges >= g.overloads && g.overloads >= g.ascensions));
+});
+
+test('only Quick and Classic can start, and reset preserves each format', async () => {
+  const { resetGame } = await import('../../shared/logic.js');
+  assert.throws(() => initGame({}, 'classic'), RangeError);
+  for (const format of ['quick', 'classic9']) {
+    const gs = initGame({ quiet: true }, format);
+    resetGame(gs);
+    assert.equal(gs.battleFormat, format);
+    assert.equal(gs.pieces.length, format === 'quick' ? 12 : 16);
+  }
+});
+
+test('Quick balance applies to both the simulation and the ability model', async () => {
+  const { getAbilityModel } = await import('../../shared/ai/abilityModels.js');
+  const { ABILITIES } = await import('../../shared/constants.js');
+  for (const format of ['quick', 'classic9']) {
+    const gs = cloneForSearch(initGame({ quiet: true }, format));
+    const lord = gs.pieces.find(p => p.key === 'snowFrostLord');
+    ABILITIES.FrostfallBlessing.effect(lord, { r: 7, c: 4 }, gs);
+    assert.equal(gs.shields.length, format === 'quick' ? 1 : 2);
+    assert.equal(gs.frostfallBlessings[0].maxAllies, gs.shields.length);
+    const enemy = gs.pieces.find(p => p.key === 'ashAshblade');
+    const archer = gs.pieces.find(p => p.key === 'snowFrostArcher');
+    const { getEffectiveDefense } = await import('../../shared/utils.js');
+    const before = enemy.currentHp;
+    const damage = getAbilityModel('FrostShower', gs).flatDamage;
+    assert.equal(damage, format === 'quick' ? 3.8 : 4);
+    const expected = Math.max(0, damage - getEffectiveDefense(enemy, gs));
+    ABILITIES.FrostShower.effect(archer, { r: enemy.row, c: enemy.col }, gs);
+    assert.equal(enemy.currentHp, Math.round((before - expected) * 10) / 10);
+  }
+});
+
+for (const format of ['quick', 'classic9']) {
+  test(format + ' charges each army after its own two turns', async () => {
+    const { switchTurn } = await import('../../shared/logic.js');
+    for (const first of ['snow', 'ash']) {
+      const gs = initGame({ quiet: true }, format);
+      gs.currentTurn = first;
+      gs.gameStarted = true;
+      for (let ply = 0; ply < 6; ply++) {
+        const abilities = gs.pieces.filter(p => p.team === gs.currentTurn && p.ability);
+        assert.ok(abilities.length);
+        for (const p of abilities) assert.equal(p.ability.cooldown, 2 - Math.floor(ply / 2));
+        assert.equal(legalActions(gs).some(a => a.type === 'ABILITY'), ply >= 4);
+        switchTurn(gs);
+      }
+    }
+  });
+}
+
+test('shorter attacks preserve movement to empty cells and reject distant enemies', async () => {
+  const { getValidMoves, getPieceAttackRadius, getPieceMoveRadius } = await import('../../shared/utils.js');
+  const { movePiece } = await import('../../shared/logic.js');
+  for (const [key, distance] of [['snowIcebladeDuelist', 2], ['snowFrostArcher', 3]]) {
+    const gs = initGame({ quiet: true }, 'quick');
+    gs.gameStarted = true;
+    const p = gs.pieces.find(u => u.key === key);
+    const target = gs.pieces.find(u => u.key === 'ashAshblade');
+    gs.pieces = [p, target];
+    p.row = p.col = 4;
+    const melee = key === 'snowIcebladeDuelist';
+    if (melee) p.agility = 2;
+    target.row = melee ? 2 : 1;
+    target.col = 4;
+    const canReach = () => getValidMoves(p, gs).some(m => m.row === target.row && m.col === target.col);
+    assert.ok(getPieceAttackRadius(p, gs) < distance);
+    assert.equal(canReach(), false);
+    assert.equal(movePiece(p, target.row, target.col, false, gs), false);
+    if (melee) {
+      gs.pieces = [p];
+      assert.equal(getPieceMoveRadius(p, gs), 2);
+      assert.ok(canReach());
+    }
+  }
 });

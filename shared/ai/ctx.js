@@ -15,7 +15,7 @@ import { pillarValue, saveReady } from './tactics.js';
 import * as C from '../constants.js';
 import { UNIT_REGISTRY, getUnitDynamicStats } from '../units/registry.js';
 import {
-  getEffectiveStrength,
+  getEffectiveStrength, getPieceAttackRadius,
   boardFormationBonuses,
   getEffectiveDefense,
   getEffectiveAgility
@@ -44,7 +44,6 @@ const maxEhp = layout => Object.freeze({
 });
 const QUICK_MAX_EHP = maxEhp(QUICK_LAYOUT);
 const CLASSIC9_MAX_EHP = maxEhp(CLASSIC9_LAYOUT);
-const TEAM_MAX_EHP = maxEhp(C.SHAPES);
 
 // Unit value lookup normalized so a Leader = 1.0 (registry value / 1000).
 const UNIT_VALUE = Object.create(null);
@@ -99,7 +98,7 @@ export function buildCtx(gs, board = new EvaluationBoard()) {
     const def = getEffectiveDefense(p, gs, formation);
     const agi = getEffectiveAgility(p, gs, stats);
     const rng = typeof p.range === 'number' ? p.range : (regStats?.range ?? 1.5);
-    const isRanged = rng >= 2.5;
+    const isRanged = C.isRangedAttacker(p);
     const isLeader = Boolean(p.isLeader === true || isLeaderKey(key));
     const hasActive = hasActiveAbility(p);
     const activeReady = hasActive && ((p.ability?.cooldown ?? p.cooldown ?? 0) <= 0) && !(p.stuck > 0);
@@ -121,8 +120,7 @@ export function buildCtx(gs, board = new EvaluationBoard()) {
       def,
       agi,
       rng,
-      // Melee: agi; ranged (rng >= 2.5): rng. Ignores Monk Counter-Stance and Blood Wing Coiled Strike extras.
-      reach: isRanged ? rng : agi,
+      reach: getPieceAttackRadius(p, gs),
       isRanged,
       isLeader,
       saveReady: isLeader && saveReady(p, gs),
@@ -226,7 +224,7 @@ export function buildCtx(gs, board = new EvaluationBoard()) {
     byTeam,
     leaders,
     quick: isQuick(gs),
-    teamMaxEhp: isQuick(gs) ? QUICK_MAX_EHP : geometry.layout ? CLASSIC9_MAX_EHP : TEAM_MAX_EHP,
+    teamMaxEhp: isQuick(gs) ? QUICK_MAX_EHP : CLASSIC9_MAX_EHP,
     dist,
     dmgFrac,
     territory,

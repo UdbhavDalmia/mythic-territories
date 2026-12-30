@@ -67,10 +67,21 @@ describe('Unit Catalog & Asset Integrity', () => {
     assert.ok(ashTyrant.stats.strength >= 5, 'Ash Tyrant strength must be top-tier');
   });
 
-  test('Both Frost and Ash starting layouts in SHAPES contain full team rosters', async () => {
-    const C = await import(path.resolve(rootDir, 'shared/constants.js'));
-    assert.ok(C.SHAPES.topLayout && C.SHAPES.bottomLayout, 'Both top and bottom layouts must be defined');
-    assert.strictEqual(C.SHAPES.topLayout.length, 10, 'Ash starting layout must contain 10 units');
-    assert.strictEqual(C.SHAPES.bottomLayout.length, 10, 'Snow starting layout must contain 10 units');
+  test('both fixed deployments draw unique units and a leader from each ten-unit pool', async () => {
+    const { BASE_ROSTERS } = await import('../../shared/units/registry.js');
+    const { boardFor } = await import('../../shared/modes/battleConfig.js');
+    for (const [team, side, leader] of [['snow', 'bottomLayout', 'snowFrostLord'], ['ash', 'topLayout', 'ashAshTyrant']]) {
+      const pool = BASE_ROSTERS[team];
+      assert.equal(new Set(pool).size, 10);
+      assert.equal(pool.length, 10);
+      assert.ok(!pool.includes('snowIceWisp') && !pool.includes('ashAshClone'));
+      for (const [battleFormat, count] of [['quick', 6], ['classic9', 8]]) {
+        const deployed = boardFor({ battleFormat }).layout[side].map(([, , key]) => key);
+        assert.equal(deployed.length, count);
+        assert.equal(new Set(deployed).size, count);
+        assert.ok(deployed.includes(leader));
+        assert.ok(deployed.every(key => pool.includes(key)));
+      }
+    }
   });
 });

@@ -1,4 +1,3 @@
-import { boardFor } from './modes/battleConfig.js';
 // SECTION: IMPORTS
 import * as C from './constants.js';
 
@@ -36,7 +35,7 @@ export function serializeGameStatePayload(gs, { maxEvents = 20 } = {}) {
   }
 
   return JSON.stringify({
-    battleFormat: boardFor(gs).layout ? gs.battleFormat : undefined,
+    battleFormat: gs.battleFormat,
     pieces: trimmedPieces,
     pieceIdCounter: gs.pieceIdCounter,
     turnCount: gs.turnCount,
@@ -95,7 +94,7 @@ export function serializeGameStatePayload(gs, { maxEvents = 20 } = {}) {
     shatterstrikeSteals: gs.shatterstrikeSteals || [],
     counterStances: gs.counterStances || [],
     pendingHitAndRun: gs.pendingHitAndRun || null,
-    trappedPiece: gs.trappedPiece || null,
+    trappedPiece: gs.trappedPiece ?? null,
     gameStarted: gs.gameStarted !== undefined ? gs.gameStarted : true,
     battleStartTime: gs.battleStartTime || null
   });

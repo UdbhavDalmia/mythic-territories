@@ -19,7 +19,11 @@ export const UPCOMING_PATCHES = [
         type: "Added"
       },
       {
-        text: "Classic Format (9×9 War): The full strategic war has been honed onto a sharper 9×9 battlefield with 8 champions per side, a 5-tile central shrine cross, and a 25-tile territory threshold to unlock faction passives. Every step toward the center carries real weight, forcing earlier contests over shrine charges, traps, and border control. Unversioned 10×10 saves and existing online rooms remain fully preserved under their original rules so no ongoing battle is ever disrupted.",
+        text: "Both armies begin with two turns of cooldown on active abilities. Basic attack reach drops by 0.1 tiles for melee and 0.4 for ranged units. Movement is unchanged. Frostfall Blessing shields one ally on cast and heals up to one ally per healing pulse. Frost Shower deals 3.8 base damage before defense. Classic protects up to two allies and retains 4 base damage.",
+        type: "Reworked"
+      },
+      {
+        text: "Classic Format (9×9 War): The full strategic war has been honed onto a sharper 9×9 battlefield with 8 champions per side, a 5-tile central shrine cross, and a 25-tile territory threshold to unlock faction passives. Every step toward the center carries real weight, forcing earlier contests over shrine charges, traps, and border control.",
         type: "Added"
       },
       {
@@ -544,7 +548,7 @@ export function ReleaseCard({ patch, expanded, onToggle, onViewRules, featured =
             transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease'
           }}
           aria-hidden={!pinnedActive}
-          className="w-full bg-transparent backdrop-blur-md border-b border-white/10 motion-reduce:transition-none"
+          className="w-full bg-[#0a0e16]/70 backdrop-blur-md border-b border-white/10 motion-reduce:transition-none"
         >
           <div className="max-w-2xl lg:max-w-4xl xl:max-w-5xl w-full mx-auto px-6 sm:px-8">
             <button

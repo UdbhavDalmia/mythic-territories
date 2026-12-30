@@ -17,6 +17,7 @@
 
 import { legalActions } from './engine.js';
 import { actionSig } from './candidates.js';
+import { isQuick } from '../modes/battleConfig.js';
 import { LEVELS, resolveBudget } from './levels.js';
 import { PROFILES } from './profiles.js';
 import { rollout } from './rollout.js';
@@ -79,6 +80,7 @@ export function chooseAction(gs, opts = {}) {
       team: gs.currentTurn,
       profile: personality,
       timeMs,
+      strictBudget: isQuick(gs),
       maxIterations,
       seed,
       cPuct,

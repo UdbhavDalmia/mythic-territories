@@ -1,31 +1,14 @@
-import { boardFor } from '@shared/modes/battleConfig.js';
+import { boardFor, QUICK_LAYOUT, CLASSIC9_LAYOUT } from '@shared/modes/battleConfig.js';
 import { computePowerDiagram } from '@shared/voronoi.js';
 // SECTION: UNIT KEY REGISTRIES
-export const INITIAL_SNOW_KEYS = [
-  'snowFrostLord',
-  'snowSoulLinker',
-  'snowYeti',
-  'snowIceWeaver',
-  'snowGlacialMage',
-  'snowFrostArcher',
-  'snowIcebladeDuelist',
-  'snowGlacialBrute',
-  'snowPermafrostRavager',
-  'snowGlacierMonk'
-];
-
-export const INITIAL_ASH_KEYS = [
-  'ashAshTyrant',
-  'ashScorchPriest',
-  'ashAshReaper',
-  'ashObsidianBinder',
-  'ashFurnaceGolem',
-  'ashSlagMortar',
-  'ashAshblade',
-  'ashAshMimic',
-  'ashBloodWing',
-  'ashMagmaShaper'
-];
+const keys = layout => ({
+  snowKeys: layout.bottomLayout.map(entry => entry[2]),
+  ashKeys: layout.topLayout.map(entry => entry[2])
+});
+const classic = keys(CLASSIC9_LAYOUT);
+const quick = keys(QUICK_LAYOUT);
+export const INITIAL_SNOW_KEYS = classic.snowKeys;
+export const INITIAL_ASH_KEYS = classic.ashKeys;
 
 let lastTerritoryCache = {
   piecesKey: '',
@@ -84,7 +67,7 @@ let lastFallenCache = {
   fallenAsh: []
 };
 
-export function getFallenUnits(pieces, battleFormat = 'classic') {
+export function getFallenUnits(pieces, battleFormat = 'classic9') {
   const { layout } = boardFor({ battleFormat });
   const signature = Array.isArray(pieces)
     ? pieces.map(p => (!p || (typeof p.currentHp === 'number' && p.currentHp <= 0)) ? '' : `${p.team}:${p.key}`).join(',')
@@ -92,8 +75,7 @@ export function getFallenUnits(pieces, battleFormat = 'classic') {
   if (lastLayout === layout && pieces === lastPiecesRef && lastPiecesRef !== null && signature === lastPiecesSignature) {
     return lastFallenCache;
   }
-  const snowKeys = layout?.bottomLayout.map(entry => entry[2]) ?? INITIAL_SNOW_KEYS;
-  const ashKeys = layout?.topLayout.map(entry => entry[2]) ?? INITIAL_ASH_KEYS;
+  const { snowKeys, ashKeys } = layout === QUICK_LAYOUT ? quick : classic;
   const aliveList = (pieces || []).filter(p => p && (typeof p.currentHp !== 'number' || p.currentHp > 0));
   const aliveSnowKeys = new Set(aliveList.filter(p => p.team === 'snow').map(p => p.key));
   const aliveAshKeys = new Set(aliveList.filter(p => p.team === 'ash').map(p => p.key));

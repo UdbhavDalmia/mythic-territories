@@ -111,17 +111,17 @@ describe('Unit: Obsidian Pillar Integration', () => {
     Logic.initGame(gs);
     gs.pieces = [];
 
-    // Place shaper at (0, 8) and enemy at (0, 9). Knockback step is (0, 1), leading to (0, 10) which is out of bounds!
-    const shaper = Logic.createPiece(0, 8, 'ashMagmaShaper', 'ash', gs);
-    const enemy = Logic.createPiece(0, 9, 'snowIceWeaver', 'snow', gs);
+    // Place shaper at (0, 7) and enemy at (0, 8). Knockback step is (0, 1), leading to (0, 9) which is out of bounds!
+    const shaper = Logic.createPiece(0, 7, 'ashMagmaShaper', 'ash', gs);
+    const enemy = Logic.createPiece(0, 8, 'snowIceWeaver', 'snow', gs);
     gs.pieces.push(shaper, enemy);
     gs.currentTurn = 'ash';
 
-    const target = { r: 0, c: 9 };
+    const target = { r: 0, c: 8 };
     const success = Logic.executeAbility(shaper, target, 'ObsidianPillar', gs);
 
     assert.strictEqual(success, true);
-    assert.strictEqual(enemy.col, 9, 'Enemy must remain in place when knockback destination is out of bounds');
+    assert.strictEqual(enemy.col, 8, 'Enemy must remain in place when knockback destination is out of bounds');
     assert.strictEqual(enemy.isDazed, true, 'Enemy must be dazed by collision');
     assert.ok(enemy.dazedFor >= 1, 'Enemy must be dazed for at least 1 turn');
 

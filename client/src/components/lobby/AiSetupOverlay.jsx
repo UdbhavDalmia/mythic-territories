@@ -1,3 +1,4 @@
+import { resolveBudget } from '@shared/ai/levels.js';
 import BattleFormatSelector from './BattleFormatSelector.jsx';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Crosshair, Flame, Play, Shield, Snowflake, Swords } from 'lucide-react';
@@ -5,9 +6,9 @@ import useDialogFocus from '../../hooks/useDialogFocus.js';
 
 const AI_CONFIG_STORAGE_KEY = 'mythic_territories_ai_config';
 const AI_LEVELS = [
-  { id: 'easy', label: 'Easy', meta: '0.5s think' },
-  { id: 'normal', label: 'Normal', meta: '1.5s think' },
-  { id: 'hard', label: 'Hard', meta: '3.0s think' }
+  { id: 'easy', label: 'Easy' },
+  { id: 'normal', label: 'Normal' },
+  { id: 'hard', label: 'Hard' }
 ];
 const AI_STYLES = [
   { id: 'balanced', label: 'Balanced', meta: 'All-round', Icon: Swords },
@@ -39,7 +40,7 @@ function saveAiSetup(cfg) {
   }
 }
 
-export default function AiSetupOverlay({ kind = 'rematch', visible, onBack, onStart, backLabel = 'Back to Modes' }) {
+export default function AiSetupOverlay({ kind = 'rematch', battleFormat = 'classic9', visible, onBack, onStart, backLabel = 'Back to Modes' }) {
   const overlayRef = useRef(null);
   const exitTimerRef = useRef(null);
   const [setup, setSetup] = useState(() => loadSavedAiSetup());
@@ -57,16 +58,22 @@ export default function AiSetupOverlay({ kind = 'rematch', visible, onBack, onSt
   useDialogFocus(visible && !exiting, overlayRef);
 
   const triggerExit = useCallback((cb) => {
-    setExiting((prev) => {
-      if (prev) return prev;
-      exitTimerRef.current = setTimeout(() => {
-        setExiting(false);
-        setEntered(false);
-        cb?.();
-      }, 320);
-      return true;
-    });
+    if (exitTimerRef.current !== null) return;
+    setExiting(true);
+    exitTimerRef.current = setTimeout(() => {
+      exitTimerRef.current = null;
+      setExiting(false);
+      setEntered(false);
+      cb?.();
+    }, 320);
   }, []);
+
+  // Parent rerenders replace onBack while the exit animation is running.
+  // Only hiding or unmounting this dialog should cancel the pending launch.
+  useEffect(() => () => {
+    clearTimeout(exitTimerRef.current);
+    exitTimerRef.current = null;
+  }, [visible]);
 
   useEffect(() => {
     if (!visible) return undefined;
@@ -82,7 +89,6 @@ export default function AiSetupOverlay({ kind = 'rematch', visible, onBack, onSt
       cancelAnimationFrame(raf1);
       if (raf2) cancelAnimationFrame(raf2);
       window.removeEventListener('keydown', handleKey);
-      if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
     };
   }, [visible, onBack, triggerExit]);
 
@@ -257,7 +263,7 @@ export default function AiSetupOverlay({ kind = 'rematch', visible, onBack, onSt
                 Difficulty
               </div>
               <div className="relative grid grid-cols-3">
-                {AI_LEVELS.map(({ id, label, meta }) => {
+                {AI_LEVELS.map(({ id, label }) => {
                   const selected = setup.level === id;
                   return (
                     <button
@@ -272,7 +278,7 @@ export default function AiSetupOverlay({ kind = 'rematch', visible, onBack, onSt
                       <span className="font-label-caps block text-xs font-bold tracking-[0.18em] uppercase sm:text-sm sm:tracking-[0.2em]">
                         {label}
                       </span>
-                      <span className="font-body-md mt-0.5 block text-[10px] opacity-70 sm:text-[11px]">{meta}</span>
+                      <span className="font-body-md mt-0.5 block text-[10px] opacity-70 sm:text-[11px]">{(resolveBudget(id, { battleFormat: kind === 'rematch' ? battleFormat : format }) / 1000).toFixed(1)}s think</span>
                     </button>
                   );
                 })}

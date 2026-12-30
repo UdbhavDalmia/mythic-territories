@@ -162,7 +162,7 @@ export default function Settings({ navigateTo }) {
               </div>
 
               <div className="flex items-center gap-3 w-full sm:w-56 shrink-0">
-                <button type="button" onClick={() => { toggleBgmMute(); if (hapticsEnabled) triggerHaptic('light'); }} className={`min-h-10 min-w-10 p-2 rounded-full border transition-colors cursor-pointer flex items-center justify-center ${bgmMuted || bgmVolume === 0 ? 'border-red-500/40 bg-red-950/30 text-red-400 hover:bg-red-900/40' : 'border-outline/20 bg-white/[0.04] text-ember-gold hover:border-ember-gold/50'}`} title={bgmMuted ? 'Unmute music' : 'Mute music'} aria-label={bgmMuted ? 'Unmute music' : 'Mute music'}>
+                <button type="button" onClick={() => { toggleBgmMute(); if (hapticsEnabled) triggerHaptic('light'); }} className={`min-h-11 min-w-11 p-2 rounded-full border transition-colors cursor-pointer flex items-center justify-center ${bgmMuted || bgmVolume === 0 ? 'border-red-500/40 bg-red-950/30 text-red-400 hover:bg-red-900/40' : 'border-outline/20 bg-white/[0.04] text-ember-gold hover:border-ember-gold/50'}`} title={bgmMuted ? 'Unmute music' : 'Mute music'} aria-label={bgmMuted ? 'Unmute music' : 'Mute music'}>
                   {bgmMuted || bgmVolume === 0 ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
                 </button>
 
@@ -183,7 +183,7 @@ export default function Settings({ navigateTo }) {
               </div>
 
               <div className="flex items-center gap-3 w-full sm:w-56 shrink-0">
-                <button type="button" onClick={() => { toggleSfxMute(); if (hapticsEnabled) triggerHaptic('light'); }} className={`min-h-10 min-w-10 p-2 rounded-full border transition-colors cursor-pointer flex items-center justify-center ${sfxMuted || sfxVolume === 0 ? 'border-red-500/40 bg-red-950/30 text-red-400 hover:bg-red-900/40' : 'border-outline/20 bg-white/[0.04] text-ember-gold hover:border-ember-gold/50'}`} title={sfxMuted ? 'Unmute sound effects' : 'Mute sound effects'} aria-label={sfxMuted ? 'Unmute sound effects' : 'Mute sound effects'}>
+                <button type="button" onClick={() => { toggleSfxMute(); if (hapticsEnabled) triggerHaptic('light'); }} className={`min-h-11 min-w-11 p-2 rounded-full border transition-colors cursor-pointer flex items-center justify-center ${sfxMuted || sfxVolume === 0 ? 'border-red-500/40 bg-red-950/30 text-red-400 hover:bg-red-900/40' : 'border-outline/20 bg-white/[0.04] text-ember-gold hover:border-ember-gold/50'}`} title={sfxMuted ? 'Unmute sound effects' : 'Mute sound effects'} aria-label={sfxMuted ? 'Unmute sound effects' : 'Mute sound effects'}>
                   {sfxMuted || sfxVolume === 0 ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
                 </button>
 

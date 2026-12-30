@@ -64,8 +64,10 @@ describe('AI engine action exactness', () => {
   it('filters out ashSlagMortar attack within minimum range on fractional coords', () => {
     const gs = baseState();
     gs.currentTurn = 'ash';
-    const mortar = gs.pieces.find((p) => p && p.key === 'ashSlagMortar');
-    const enemy = gs.pieces.find((p) => p && p.key === 'snowPermafrostRavager');
+    const mortar = Logic.createPiece(4, 4, 'ashSlagMortar', 'ash', gs);
+    gs.pieces.push(mortar);
+    const enemy = Logic.createPiece(4, 4, 'snowPermafrostRavager', 'snow', gs);
+    gs.pieces.push(enemy);
     assert.ok(mortar && enemy);
     mortar.row = 5.12;
     mortar.col = 6.16;
@@ -90,9 +92,11 @@ describe('AI engine action exactness', () => {
   it('filters out attack whose 0.7-radius occupyingPiece is blocked by LOS', () => {
     const gs = baseState();
     gs.currentTurn = 'ash';
-    const mimic = gs.pieces.find((p) => p && p.key === 'ashAshMimic');
+    const mimic = Logic.createPiece(4, 4, 'ashAshMimic', 'ash', gs);
+    gs.pieces.push(mimic);
     const duelist = gs.pieces.find((p) => p && p.key === 'snowIcebladeDuelist');
-    const ravager = gs.pieces.find((p) => p && p.key === 'snowPermafrostRavager');
+    const ravager = Logic.createPiece(4, 4, 'snowPermafrostRavager', 'snow', gs);
+    gs.pieces.push(ravager);
     assert.ok(mimic && duelist && ravager);
     // Ensure duelist precedes ravager in gs.pieces just like real init order
     const di = gs.pieces.indexOf(duelist);

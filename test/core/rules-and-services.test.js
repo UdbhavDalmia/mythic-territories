@@ -82,7 +82,7 @@ describe('Rules, API, services, audio, and effects behavior', () => {
     const sf = gs.pieces.find((p) => p.key === 'snowFrostArcher');
     const target = gs.pieces.find((p) => p.team === 'ash');
     sf.row = 4; sf.col = 2; sf.agility = 2; sf.range = 3.2;
-    target.row = 4; target.col = 5; target.currentHp = 20; target.maxHp = 20;
+    target.row = 4; target.col = 4; target.currentHp = 20; target.maxHp = 20;
     gs.pieces = [sf, target];
     gs.factionPassives.snow.ascension = { bitingCrosswind: true };
 
@@ -311,7 +311,7 @@ describe('Rules, API, services, audio, and effects behavior', () => {
     const guideSrc = fs.readFileSync(path.resolve(rootDir, 'client/src/data/guideData.jsx'), 'utf8');
     const { PIECE_TYPES } = await import(path.resolve(rootDir, 'shared/constants.js'));
 
-    for (const expected of ['Frost Lord', 'Soul Linker', 'Yeti', 'Glacial Brute', 'Glacial Mage', 'Frost Archer', 'Ice Weaver', 'Ice Wisp']) {
+    for (const expected of ['Frost Lord', 'Soul Linker', 'Yeti', 'Glacial Brute', 'Glacial Mage', 'Frost Archer', 'Glacier Monk', 'Ice Wisp']) {
       assert.ok(guideSrc.includes(`name: "${expected}"`), `UNIT_PROFILES missing ${expected}`);
     }
     assert.ok(guideSrc.includes(`HP: ${PIECE_TYPES.snowFrostLord.stats.hp}, DEF: ${PIECE_TYPES.snowFrostLord.stats.def}, STR: ${PIECE_TYPES.snowFrostLord.stats.strength}`));
@@ -328,12 +328,18 @@ describe('Rules, API, services, audio, and effects behavior', () => {
     assert.ok(guideSrc.includes('6 / (DEF + 6)'));
 
     const llms = fs.readFileSync(path.resolve(rootDir, 'client/public/llms.txt'), 'utf8');
-    assert.match(llms, /Coming Soon/i);
+    assert.match(llms, /Ancient Trials vs AI/i);
+    assert.match(llms, /Quick uses 8×8/);
+    assert.match(llms, /Classic uses 9×9/);
+    for (const retired of ['Ice Weaver', 'Permafrost Ravager', 'Ash Mimic', 'Slag Mortar']) {
+      assert.ok(!guideSrc.includes(`name: "${retired}"`));
+      assert.ok(!llms.includes(retired));
+    }
 
     for (const manifestPath of ['client/public/.well-known/ai-catalog.json', 'client/public/.well-known/ard.json']) {
       const json = JSON.parse(fs.readFileSync(path.resolve(rootDir, manifestPath), 'utf8'));
       const lobby = json.entries.find((e) => e.identifier.endsWith(':lobby'));
-      assert.equal(lobby.capabilities.includes('PlayAIMatch'), false, `${manifestPath} should not advertise PlayAIMatch while disabled`);
+      assert.equal(lobby.capabilities.includes('PlayAIMatch'), true, `${manifestPath} should advertise Solo vs AI`);
     }
   });
 });

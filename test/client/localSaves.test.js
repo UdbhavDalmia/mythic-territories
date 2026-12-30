@@ -46,8 +46,8 @@ describe('localSaves service', () => {
     globalThis.localStorage = createStorageStub();
   });
 
-  it('keeps independent AI and local slots for Quick, Classic and legacy games', () => {
-    for (const format of ['classic', 'quick', 'classic9']) {
+  it('keeps independent AI and local slots for Quick and Classic', () => {
+    for (const format of ['quick', 'classic9']) {
       const gs = makeFreshGame(format);
       const id = getSaveId({ vsAI: true, format });
       saveLocalGame(id, gs, { mode: 'ai', aiLevel: 'normal' });
@@ -55,10 +55,10 @@ describe('localSaves service', () => {
         saveLocalGame(format + i, gs, { mode: 'local', updatedAt: i + 1 });
       }
     }
-    assert.equal(listLocalSaves().length, 9);
-    for (const format of ['classic', 'quick', 'classic9']) {
+    assert.equal(listLocalSaves().length, 6);
+    for (const format of ['quick', 'classic9']) {
       const saved = loadLocalSave(getSaveId({ vsAI: true, format }));
-      assert.equal(parseSavedGameState(saved).battleFormat || 'classic', format);
+      assert.equal(parseSavedGameState(saved).battleFormat, format);
       assert.equal(loadLocalSave(format + 0), null);
       assert.ok(loadLocalSave(format + 1));
       assert.ok(loadLocalSave(format + 2));
@@ -161,5 +161,21 @@ describe('localSaves service', () => {
     assert.equal(formatRelativeTime(now - 5 * 60_000, now), '5m ago');
     assert.equal(formatRelativeTime(now - 3 * 3_600_000, now), '3h ago');
     assert.equal(formatRelativeTime(now - 24 * 3_600_000, now), '1d ago');
+  });
+});
+
+describe('unsupported local battles', () => {
+  it('keeps archived records out of selection and preserves them across new saves', () => {
+    globalThis.localStorage = createStorageStub();
+    const archived = { schemaVersion: SAVE_SCHEMA_VERSION, id: 'old', stateJson: '{}' };
+    globalThis.localStorage.setItem(LOCAL_SAVES_STORAGE_KEY, JSON.stringify([archived]));
+    assert.deepEqual(listLocalSaves(), []);
+    assert.equal(loadLocalSave(archived.id), null);
+    assert.equal(parseSavedGameState(archived), null);
+    assert.ok(saveLocalGame('current', makeFreshGame()));
+    const rows = JSON.parse(globalThis.localStorage.getItem(LOCAL_SAVES_STORAGE_KEY));
+    assert.deepEqual(rows.find(s => s.id === 'old'), archived);
+    assert.deepEqual(listLocalSaves().map(s => s.id), ['current']);
+    assert.equal(parseSavedGameState({ ...loadLocalSave('current'), battleFormat: 'quick' }), null);
   });
 });

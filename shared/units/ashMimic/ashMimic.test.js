@@ -1,15 +1,16 @@
+import { BASE_ROSTERS } from '../registry.js';
 // SECTION: IMPORTS
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { AshMimicUnit } from './index.js';
-import { ASCENSION_CHOICES, PASSIVE_DESCRIPTIONS, PIECE_TYPES, SHAPES } from '../../constants.js';
+import { ASCENSION_CHOICES, PASSIVE_DESCRIPTIONS, PIECE_TYPES } from '../../constants.js';
 import { executeAscensionChoice } from '../../ascension.js';
 import { computeCombatDamage, getEffectiveAgility, getSynergyTier } from '../../utils.js';
-import { handlePieceCapture, initGame, switchTurn } from '../../logic.js';
+import { handlePieceCapture, createPiece, initGame, switchTurn } from '../../logic.js';
 
 // SECTION: REGISTRATION TESTS
 describe('Ash Mimic Unit (ashAshMimic)', () => {
-  it('registers with key ashAshMimic, name Ash Mimic, and Tier-1 Shaper slot', () => {
+  it('registers with key ashAshMimic, name Ash Mimic, and Tier-1 Shaper', () => {
     assert.equal(AshMimicUnit.key, 'ashAshMimic');
     assert.equal(AshMimicUnit.name, 'Ash Mimic');
     assert.equal(getSynergyTier({ key: 'ashAshMimic' }), 'light');
@@ -22,14 +23,14 @@ describe('Ash Mimic Unit (ashAshMimic)', () => {
       agility: 2.4,
       control: 0.5
     });
-    assert.ok(SHAPES.topLayout.some(([r, c, k]) => r === 3 && c === 9 && k === 'ashAshMimic'));
+    assert.ok(BASE_ROSTERS.ash.includes('ashAshMimic'));
   });
 
   // SECTION: SHADOW PROJECTION TESTS
   it('Shadow Projection spawns an Ash Clone (3 HP, 1 Def; 4 HP, 1.5 Def Veteran) that marches toward enemies', () => {
     const gs = {};
     initGame(gs);
-    const mimic = gs.pieces.find((p) => p.key === 'ashAshMimic');
+    const mimic = createPiece(3, 3, 'ashAshMimic', 'ash', gs);
     const enemy = gs.pieces.find((p) => p.team === 'snow');
     assert.ok(mimic && enemy);
 

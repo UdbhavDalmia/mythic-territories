@@ -72,9 +72,9 @@ describe('Combat damage and defense', () => {
     const slowRanged = { id: 'r2', key: 'snowGlacialMage', team: 'snow', agility: 1.4, range: 3.5 };
 
     assert.equal(getPieceMoveRadius(fastRanged, gs), 4);
-    assert.equal(getPieceAttackRadius(fastRanged, gs), 2.5);
+    assert.equal(getPieceAttackRadius(fastRanged, gs), 2.1);
     assert.equal(getPieceMoveRadius(slowRanged, gs), 1.4);
-    assert.equal(getPieceAttackRadius(slowRanged, gs), 3.5);
+    assert.equal(getPieceAttackRadius(slowRanged, gs), 3.1);
   });
 
   it('previewDamage matches dealDamage HP deduction and isCaptureSuccessful resolves via HP', () => {

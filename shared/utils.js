@@ -107,7 +107,7 @@ export function getEffectivePower(
     gameState.factionPassives[piece.team]?.ascension?.HomeFieldAdvantage
   ) {
     if (
-      (piece.team === "snow" ? C.SHAPES.bottomLayout : C.SHAPES.topLayout).some(
+      (piece.team === "snow" ? boardFor(gameState).layout.bottomLayout : boardFor(gameState).layout.topLayout).some(
         ([r, c]) => r === piece.row && c === piece.col
       )
     )
@@ -583,8 +583,8 @@ export function getEffectiveDefense(piece, gameState, formation = null) {
   if (gameState?.factionPassives?.[piece.team]?.ascension?.HomeFieldAdvantage) {
     if (
       (piece.team === "snow"
-        ? C.SHAPES.bottomLayout
-        : C.SHAPES.topLayout
+        ? boardFor(gameState).layout.bottomLayout
+        : boardFor(gameState).layout.topLayout
       ).some(([r, c]) => Math.round(r) === Math.round(piece.row) && Math.round(c) === Math.round(piece.col))
     )
       def += 1;
@@ -921,12 +921,17 @@ export function getPieceAttackRadius(piece, gameState) {
   if (!C.isRangedAttacker(piece)) {
     const base = getPieceMoveRadius(piece, gameState);
     const dynamicStats = getUnitDynamicStats(piece, gameState);
-    return base + (dynamicStats?.rangeBonus || 0);
+    return Math.max(0, base + (dynamicStats?.rangeBonus || 0) - 0.1);
   }
   if (piece.key === "snowGlacierMonk" && piece.isCounterStance) {
-    return Math.max(2.5, typeof piece.range === "number" ? piece.range : 2.5);
+    return Math.max(2.5, piece.range ?? 2.5) - 0.4;
   }
-  return typeof piece.range === "number" ? piece.range : (C.PIECE_TYPES[piece.key]?.stats?.range || 2);
+  return (piece.range ?? C.PIECE_TYPES[piece.key]?.stats?.range ?? 2) - 0.4;
+}
+
+// Include the existing targeting tolerance and absorb rounding at fractional boundaries.
+export function attackLimit(piece, gs, radius = getPieceAttackRadius(piece, gs)) {
+  return radius + (C.isRangedAttacker(piece) ? 0.15 : 0.05) + 1e-9;
 }
 
 // SECTION: MOVE CACHE STATS
@@ -994,7 +999,9 @@ export function getValidMoves(piece, gameState, options = {}) {
   const mortarMinR = piece.key === "ashSlagMortar"
     ? ((piece.isVeteran || piece.isVeteranHeavyPayload) ? 1.2 : 1.5)
     : 0;
-  const reachRadius = isRanged ? Math.max(moveRadius, getPieceAttackRadius(piece, gameState)) : moveRadius;
+  const attackReach = getPieceAttackRadius(piece, gameState);
+  const attackBudget = attackLimit(piece, gameState, attackReach);
+  const reachRadius = Math.max(moveRadius, attackReach);
   const reachPad = piece.isAcrobat || isIcyHighways ? Math.max(reachRadius, 2.2) : reachRadius;
   const minBoxR = Math.max(0, Math.floor(piece.row - reachPad - 1));
   const maxBoxR = Math.min(C.ROWS - 1, Math.ceil(piece.row + reachPad + 1));
@@ -1086,7 +1093,7 @@ export function getValidMoves(piece, gameState, options = {}) {
       }
       localSig = h;
 
-      posKey = `${piece.row},${piece.col},${moveRadius},${reachRadius}`;
+      posKey = `${piece.row},${piece.col},${moveRadius},${attackReach}`;
       flagsKey = `${isRestricted ? 1 : 0},${isIcyHighways ? 1 : 0},${piece.isCounterStance ? 1 : 0},${piece.isAcrobat ? 1 : 0},${pendingHR}`;
       moveCacheKey = `${posKey}|${flagsKey}|${localSig}`;
       if (!bypassMoveCache) {
@@ -1124,7 +1131,7 @@ export function getValidMoves(piece, gameState, options = {}) {
   };
 
   const isFree = (r, c) => {
-    if (board.layout && !insideBoard(gameState, r, c)) return false;
+    if (!insideBoard(gameState, r, c)) return false;
     const gridR = Math.round(r);
     const gridC = Math.round(c);
     if (spatial && !spatial.hasFractionalPiece && gridR >= 0 && gridR < C.ROWS && gridC >= 0 && gridC < C.COLS) {
@@ -1158,20 +1165,19 @@ export function getValidMoves(piece, gameState, options = {}) {
 
   if (piece.isCounterStance) {
     if (!C.isRangedAttacker(piece)) return [];
-    const attackRadius = getPieceAttackRadius(piece, gameState);
     const rangedTargets = [];
     (gameState.pieces || []).forEach((target) => {
       if (!target || target.team === piece.team) return;
       if (typeof target.currentHp === "number" && target.currentHp <= 0) return;
       const dTarget = Math.hypot(target.row - piece.row, target.col - piece.col);
-      if (dTarget > attackRadius + 0.15 || (mortarMinR > 0 && dTarget <= mortarMinR)) return;
+      if (dTarget > attackBudget || (mortarMinR > 0 && dTarget <= mortarMinR)) return;
       if (previewDamage(piece, target, gameState).dmg <= 0) return;
       const los = C.hasLineOfSight(piece.row, piece.col, target.row, target.col, gameState, {
         ignoredPieceId: piece.id,
         targetPieceId: target.id,
         spatial
       });
-      if (los.hasLos) {
+      if (los.hasLos && insideBoard(gameState, Math.round(target.row), Math.round(target.col))) {
         rangedTargets.push({ row: Math.round(target.row), col: Math.round(target.col) });
       }
     });
@@ -1347,6 +1353,7 @@ export function getValidMoves(piece, gameState, options = {}) {
               qR[qLen] = nr; qC[qLen] = nc; qD[qLen] = nextD; qLen++;
             }
           } else if (target.team !== piece.team) {
+            if (Math.hypot(target.row - startR, target.col - startC) > attackBudget) continue;
             const isSlagMortar = piece.key === "ashSlagMortar";
             const hasLos = isSlagMortar
               ? true
@@ -1363,8 +1370,7 @@ export function getValidMoves(piece, gameState, options = {}) {
       }
     }
 
-    if (C.isRangedAttacker(piece)) {
-      const attackRadius = getPieceAttackRadius(piece, gameState);
+    if (isRanged) {
       const isSlagMortar = piece.key === "ashSlagMortar";
       const pcs = gameState.pieces || [];
       for (let i = 0; i < pcs.length; i++) {
@@ -1373,10 +1379,10 @@ export function getValidMoves(piece, gameState, options = {}) {
         if (typeof target.currentHp === "number" && target.currentHp <= 0) continue;
         const tr = Math.round(target.row);
         const tc = Math.round(target.col);
-        if (tr >= 0 && tr < C.ROWS && tc >= 0 && tc < C.COLS && moveGrid[tr * 10 + tc] === 1) continue;
+        if (!insideBoard(gameState, tr, tc) || moveGrid[tr * 10 + tc] === 1) continue;
         const drt = target.row - startR;
         const dct = target.col - startC;
-        const maxR = attackRadius + 0.15;
+        const maxR = attackBudget;
         const dSqTarget = drt * drt + dct * dct;
         if (dSqTarget > maxR * maxR || (mortarMinR > 0 && dSqTarget <= mortarMinR * mortarMinR)) continue;
         const hasLos = isSlagMortar
@@ -1443,6 +1449,7 @@ export function getValidMoves(piece, gameState, options = {}) {
               queue.push({ r: nr, c: nc, d: nextD });
             }
           } else if (target.team !== piece.team) {
+            if (Math.hypot(target.row - startR, target.col - startC) > attackBudget) continue;
             if (previewDamage(piece, target, gameState).dmg > 0) {
               const hasLos = useFastLos
                 ? fastHasLos(target.row, target.col, target.id)
@@ -1456,17 +1463,17 @@ export function getValidMoves(piece, gameState, options = {}) {
       }
     }
 
-    if (C.isRangedAttacker(piece)) {
-      const attackRadius = getPieceAttackRadius(piece, gameState);
+    if (isRanged) {
       (gameState.pieces || []).forEach((target) => {
         if (!target || target.team === piece.team) return;
         if (typeof target.currentHp === "number" && target.currentHp <= 0) return;
         const dTarget = Math.hypot(target.row - startR, target.col - startC);
-        if (dTarget > attackRadius + 0.15 || (mortarMinR > 0 && dTarget <= mortarMinR)) return;
+        if (dTarget > attackBudget || (mortarMinR > 0 && dTarget <= mortarMinR)) return;
         if (previewDamage(piece, target, gameState).dmg <= 0) return;
         const los = C.hasLineOfSight(startR, startC, target.row, target.col, gameState, { ignoredPieceId: piece.id, targetPieceId: target.id, spatial });
         if (los.hasLos) {
           const tr = Math.round(target.row), tc = Math.round(target.col);
+          if (!insideBoard(gameState, tr, tc)) return;
           const key = `${tr},${tc}`;
           if (!normalMovesMap.has(key)) normalMovesMap.set(key, { row: tr, col: tc });
         }

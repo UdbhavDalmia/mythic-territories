@@ -14,3 +14,7 @@ All unit, rendering, and integration tests use `node:test` with `--import ./test
 | `test/helpers/` | — | Shared mocks, fixtures, resolver hooks, and test assertion utilities |
 
 Run everything: `npm test` (with coverage thresholds: `npm run test:coverage`).
+
+## Extended multiplayer validation
+
+Run `MP_EXTENDED=1 npm run test:integration` for 50 seeded matches per format. The default runs one per format. The local Firestore double exercises room commands, transaction retries and reconnect snapshots. The match policy prioritizes attacks to reach wins quickly. Dedicated scenarios exercise abilities and special rules. Reported bytes measure the largest serialized game state, excluding network overhead. These checks do not measure live network latency, actual Firestore billing or browser rendering.

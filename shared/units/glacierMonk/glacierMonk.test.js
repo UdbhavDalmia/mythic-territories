@@ -42,7 +42,7 @@ describe('Glacier Monk Unit (snowGlacierMonk)', () => {
     assert.equal(monk.def, 2.5);
     assert.equal(monk.range, 2.5);
     assert.equal(isRangedAttacker(monk), true);
-    assert.equal(getPieceAttackRadius(monk, gs), 2.5);
+    assert.equal(getPieceAttackRadius(monk, gs), 2.1);
     assert.equal(monk.currentHp, 5.5);
     assert.equal(gs.counterStances[0].reflectDamage, COUNTER_STANCE_VALUES.veteranReflectDamage);
 
@@ -50,7 +50,7 @@ describe('Glacier Monk Unit (snowGlacierMonk)', () => {
     assert.equal(monk.isCounterStance, false);
     assert.equal(monk.range, 1.5);
     assert.equal(isRangedAttacker(monk), false);
-    assert.equal(getPieceAttackRadius(monk, gs), getPieceMoveRadius(monk, gs));
+    assert.equal(getPieceAttackRadius(monk, gs), getPieceMoveRadius(monk, gs) - 0.1);
   });
 
   it('Broken Focus suppresses Counter-Stance Defence bonus when an enemy is within melee range', () => {

@@ -138,11 +138,11 @@ describe('Unit: State Logic & Transitions', () => {
       assert.strictEqual(gsMiss.pieces.length, missCount);
     });
 
-    test('initGame initializes clean game state with 20 pieces and snow starting turn', async () => {
+    test('initGame initializes clean game state with 16 pieces and snow starting turn', async () => {
       const { initGame } = await import(path.resolve(rootDir, 'shared/logic.js'));
       const gs = {};
       initGame(gs);
-      assert.strictEqual(gs.pieces.length, 20);
+      assert.strictEqual(gs.pieces.length, 16);
       assert.strictEqual(gs.currentTurn, 'snow');
       assert.strictEqual(gs.turnCount, 1);
       assert.strictEqual(gs.gameOver, false);

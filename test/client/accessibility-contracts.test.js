@@ -38,8 +38,8 @@ describe('UI contract: modal accessibility and responsive recovery', () => {
 
   test('lobby background becomes inert while any modal is active', () => {
     const source = read('client/src/components/Lobby.jsx');
-    assert.match(source, /aria-hidden=\{showModes \|\| showMultiplayer \|\| showFactionSelection \|\| showAiSetup\}/);
-    assert.match(source, /inert=\{showModes \|\| showMultiplayer \|\| showFactionSelection \|\| showAiSetup/);
+    assert.match(source, /aria-hidden=\{showModes \|\| showMultiplayer \|\| showFactionSelection \|\| Boolean\(showAiSetup\) \|\| showSavedGames\}/);
+    assert.match(source, /inert=\{showModes \|\| showMultiplayer \|\| showFactionSelection \|\| Boolean\(showAiSetup\) \|\| showSavedGames/);
   });
 
   test('mode and multiplayer overlays recover through vertical scrolling', () => {
@@ -71,7 +71,8 @@ describe('UI contract: modal accessibility and responsive recovery', () => {
 
   test('compact game layout accounts for both width and height', () => {
     const game = read('client/src/components/Game.jsx');
-    assert.ok((game.match(/window\.innerHeight <= 700/g) || []).length >= 2);
+    assert.match(game, /window\.innerHeight <= 700/);
+    assert.match(game, /vw <= 1180 \|\| vh <= 700/);
     assert.match(read('client/src/styles/game.css'), /@media \(max-height: 700px\) and \(orientation: landscape\)/);
   });
 });
@@ -137,9 +138,10 @@ describe('UI contract: controls, keyboard access, and touch sizing', () => {
 
   test('Ancient Trials launches local AI mode in the player-facing mode selector', () => {
     const source = read('client/src/components/lobby/ModeSelectModal.jsx');
-    const ancient = source.slice(source.indexOf('Ancient Trials'));
-    assert.match(ancient, /navigateTo\('GAME', \{ mode: 'local', ai: '1' \}\)/);
-    assert.match(ancient, /Available/);
+    const ancient = source.slice(source.indexOf('ANCIENT TRIALS'));
+    assert.match(source, /onOpenAiSetup\(\)/);
+    assert.match(read('client/src/components/Lobby.jsx'), /format: cfg\.format,\s+ai: '1'/);
+    assert.match(ancient, /Solo vs AI/);
     assert.doesNotMatch(ancient.slice(0, 900), /disabled=\{true\}/);
   });
 

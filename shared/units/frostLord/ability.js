@@ -1,3 +1,5 @@
+import { isQuick } from "../../modes/battleConfig.js";
+
 // SECTION: FROSTFALL BLESSING VALUES
 export const FROSTFALL_BLESSING_VALUES = {
   cooldown: 13,
@@ -6,7 +8,7 @@ export const FROSTFALL_BLESSING_VALUES = {
   radius: 1.8,
   damage: 1.5,
   heal: 0.5,
-  maxAllies: 3
+  maxAllies: 2
 };
 
 // SECTION: HELP FROM ABOVE VALUES
@@ -40,6 +42,7 @@ export const FrostfallBlessingAbility = {
   effect: (p, t, gs) => {
     gs.frostfallBlessings = gs.frostfallBlessings || [];
     const radius = FROSTFALL_BLESSING_VALUES.radius;
+    const maxAllies = isQuick(gs) ? 1 : FROSTFALL_BLESSING_VALUES.maxAllies;
     gs.frostfallBlessings.push({
       creatorId: p.id,
       team: p.team,
@@ -49,7 +52,7 @@ export const FrostfallBlessingAbility = {
       radius,
       damage: FROSTFALL_BLESSING_VALUES.damage,
       heal: FROSTFALL_BLESSING_VALUES.heal,
-      maxAllies: FROSTFALL_BLESSING_VALUES.maxAllies
+      maxAllies
     });
 
     gs.shields = gs.shields || [];
@@ -65,11 +68,10 @@ export const FrostfallBlessingAbility = {
         const maxHp = ally.maxHp || 5;
         shieldCandidates.push({ ally, ratio: (ally.currentHp ?? maxHp) / maxHp });
       }
-      // Shield up to 3 most-injured allies in the circle
-      const maxShielded = FROSTFALL_BLESSING_VALUES.maxAllies || 3;
-      if (shieldCandidates.length > maxShielded) {
+      // Prioritize the lowest health ratio.
+      if (shieldCandidates.length > maxAllies) {
         shieldCandidates.sort((a, b) => a.ratio - b.ratio);
-        shieldCandidates.length = maxShielded;
+        shieldCandidates.length = maxAllies;
       }
       for (let i = 0; i < shieldCandidates.length; i++) {
         const ally = shieldCandidates[i].ally;

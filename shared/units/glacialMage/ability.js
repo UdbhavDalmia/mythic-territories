@@ -17,10 +17,6 @@ export const WISP_ENHANCEMENT_VALUES = {
 };
 
 // SECTION: LOCAL HELPERS
-function inBounds(r, c) {
-  return r >= 0 && r < 10 && c >= 0 && c < 10;
-}
-
 function emit(gs, event) {
   if (!gs || gs.quiet) return;
   if (!gs.events) gs.events = [];
@@ -31,7 +27,7 @@ function emit(gs, event) {
 export function executeGlacialFracture(piece, target, gameStateLocal, createPiece, helpers = {}) {
   const flash = helpers.flash || (() => {});
   const emitFn = helpers.emit || emit;
-  const inBoundsFn = helpers.inBounds || inBounds;
+  const inBoundsFn = (r, c) => insideBoard(gameStateLocal, r, c) && (!helpers.inBounds || helpers.inBounds(r, c));
 
   const rad = GLACIAL_FRACTURE_VALUES.radius;
   const radPlusSq = (rad + 0.45) * (rad + 0.45);
@@ -137,8 +133,7 @@ export function executeGlacialFracture(piece, target, gameStateLocal, createPiec
       }
       if (blocked) continue;
 
-      if (gameStateLocal.battleFormat && !insideBoard(gameStateLocal, gridR, gridC)) continue;
-      if (!inBoundsFn(Math.round(gridR), Math.round(gridC))) continue;
+      if (!insideBoard(gameStateLocal, gridR, gridC) || !inBoundsFn(Math.round(gridR), Math.round(gridC))) continue;
 
       if (enemiesCaught.length > 0) {
         let distSum = 0;

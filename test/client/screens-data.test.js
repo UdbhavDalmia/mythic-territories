@@ -46,7 +46,7 @@ describe('Static Screens & Documentation Integrity', () => {
     test('TERRAIN_RULES and STATUS_RULES contain core battlefield conditions', () => {
       const content = fs.readFileSync(guideDataPath, 'utf8');
       assert.ok(content.includes("name: 'Unstable Ground'"));
-      assert.ok(content.includes("name: 'Glacial Wall'"));
+      assert.ok(content.includes("name: 'Obsidian Pillar'"));
       assert.ok(content.includes("name: 'Rooted'"));
       assert.ok(content.includes("name: 'Stuck'"));
       assert.ok(content.includes("name: 'Steadfast'"));

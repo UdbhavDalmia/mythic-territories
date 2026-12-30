@@ -11,6 +11,8 @@ import {
   Play
 } from 'lucide-react';
 import '@/styles/game.css';
+import AscensionModal from '../components/AscensionModal.jsx';
+import { getSaveId, loadLocalSave } from '../services/localSaves.js';
 import Board from '../components/Board.jsx';
 import { getAbilitySummary } from '../services/actionPresentation.js';
 import { previewAttack } from '@shared/preview.js';
@@ -57,12 +59,18 @@ function getCompletionSummary(lessonId, status) {
       return 'You made an opening move on your own. Ready for a full Quick battle!';
     case 'ash-perspective':
       return 'You identified the Frost Lord and moved an Ash unit from the rotated board.';
+    case 'practice-target':
+      return 'You cancelled your aim and landed Frost Shower on the Ashblade.';
+    case 'practice-follow':
+      return 'You resolved the Duelist’s follow-up and passed the turn.';
+    case 'classic-formation':
+      return 'Your Yeti gained strength by moving into formation.';
     case 'classic-territory':
       return 'You moved toward the center to extend your faction territory.';
     case 'classic-shrine':
-      return 'You attacked the enemy on the shrine tile to contest the center boost.';
+      return 'You captured the Ashblade and triggered shrine overload.';
     case 'classic-trap':
-      return 'You inspected a trapped unit. Release frees it safely; Sacrifice is irreversible.';
+      return 'You tried Release and Sacrifice, then chose an ascension path.';
     default:
       return 'Great job! Check the board above to see the result of your action.';
   }
@@ -151,6 +159,12 @@ export default function TutorialScreen({ navigateTo }) {
       callback();
     }, 170);
   }, []);
+
+  function startEasy(format) {
+    const id = getSaveId({ vsAI: true, aiLevel: 'easy', format });
+    if (loadLocalSave(id) && !window.confirm('Replace your saved Easy battle? Cancel to keep your save.')) return;
+    navigateTo('GAME', { mode: 'local', ai: '1', format, team: 'snow', level: 'easy', personality: 'balanced' });
+  }
 
   const startLesson = useCallback((lessonId, stepIndex = 0) => {
     if (isExitingRef.current) return;
@@ -251,8 +265,10 @@ export default function TutorialScreen({ navigateTo }) {
       refreshProgress();
       return;
     }
+    const occupant = session.gameState.pieces.find(p => p.row === Math.floor(r) && p.col === Math.floor(c));
+    if (occupant) return handlePieceClick(occupant);
     if (!session.selectedPieceId) return;
-    if (['move', 'attack', 'win', 'free'].includes(session.step.kind)) {
+    if (['move', 'attack', 'win', 'follow', 'free'].includes(session.step.kind)) {
       const next = dispatchLessonAction(
         session,
         'MOVE',
@@ -266,7 +282,13 @@ export default function TutorialScreen({ navigateTo }) {
       setSession(next);
       refreshProgress();
     }
-  }, [session, refreshProgress]);
+  }, [session, refreshProgress, handlePieceClick]);
+
+  const sendLessonAction = (type, data) => {
+    if (!session || isExitingRef.current) return;
+    setSession(dispatchLessonAction(session, type, data));
+    refreshProgress();
+  };
 
   const handleUseAbility = useCallback(() => {
     if (!session || session.status !== 'active' || isExitingRef.current || !selectedPiece?.ability?.key) return;
@@ -285,7 +307,7 @@ export default function TutorialScreen({ navigateTo }) {
 
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || session?.gameState.pendingAscension) return;
       if (!session || session.status !== 'active' || isExitingRef.current) return;
       if (session.gameState?.abilityContext) {
         e.preventDefault();
@@ -340,7 +362,7 @@ export default function TutorialScreen({ navigateTo }) {
               Learn to Play
             </h1>
             <p className="mt-3 text-sm sm:text-base text-slate-300/85 max-w-xl leading-relaxed">
-              Short local practice positions using real Quick battle controls. No account, timer, or saves affected.
+              Practice Quick and Classic at your own pace. Lessons leave your battle saves untouched.
             </p>
 
             {/* Progress Bar */}
@@ -391,7 +413,7 @@ export default function TutorialScreen({ navigateTo }) {
                     {section.id === 'classic' && (
                       <button
                         type="button"
-                        onClick={() => navigateTo('GAME', { mode: 'local', ai: '1', format: 'classic9' })}
+                        onClick={() => startEasy('classic9')}
                         className="text-[11px] font-label-caps uppercase tracking-[0.16em] text-ember-gold hover:text-amber-200 underline underline-offset-4 cursor-pointer"
                       >
                         Play Classic vs Easy
@@ -450,6 +472,11 @@ export default function TutorialScreen({ navigateTo }) {
   }
 
   // SECTION: ACTIVE LESSON (mirrors live Game UI layout)
+  const specialAction = {
+    release: ['RELEASE', 'Release'],
+    ascend: ['SACRIFICE', 'Sacrifice'],
+    follow: ['CANCEL_HIT_AND_RUN', 'Stay']
+  }[session.step.kind];
   const totalSteps = session.lesson.steps.length;
   const activeHint =
     session.hintLevel > 0 ? session.step.hints?.[Math.min(session.hintLevel - 1, session.step.hints.length - 1)] : null;
@@ -571,18 +598,18 @@ export default function TutorialScreen({ navigateTo }) {
           >
             <div className="min-w-0">
               <div className="text-sm font-semibold text-pure-snow leading-snug">
-                {session.step.prompt}
+                {session.step.kind === 'target' && session.cancelledAim ? 'Cast Frost Shower on the Ashblade.' : session.step.prompt}
               </div>
-              <div className="text-[11px] text-slate-300/80 leading-snug">
+              <div className="text-xs sm:text-[13px] leading-snug mt-0.5">
                 {session.feedback ? (
-                  <span className="text-ember-gold">{session.feedback}</span>
+                  <span className="text-ember-gold font-medium">{session.feedback}</span>
                 ) : !activeHint ? (
-                  session.step.subtext
+                  <span className="text-slate-300/85">{session.step.subtext}</span>
                 ) : null}
                 {activeHint && (
                   <span
                     key={`hint-${session.hintLevel}`}
-                    className={`tutorial-hint-reveal inline-block text-sky-300 ${session.feedback ? 'ml-2' : ''}`}
+                    className={`tutorial-hint-reveal inline-block text-sky-300 font-medium ${session.feedback ? 'ml-2' : ''}`}
                   >
                     Hint: {activeHint}
                   </span>
@@ -600,6 +627,12 @@ export default function TutorialScreen({ navigateTo }) {
                   <span className="mx-1.5 opacity-40">·</span>
                   <span>{fmtStat(selectedPiece.def)} DEF</span>
                 </div>
+                {specialAction && selectedPiece.id === session.step.requiredPieceId && (
+                  <button type="button" className="rounded-full bg-ember-gold px-4 py-2 text-xs font-bold text-void-black cursor-pointer"
+                    onClick={() => sendLessonAction(specialAction[0], { pieceId: selectedPiece.id })}>
+                    {specialAction[1]}
+                  </button>
+                )}
                 {session.gameState?.abilityContext ? (
                   <button
                     type="button"
@@ -610,7 +643,7 @@ export default function TutorialScreen({ navigateTo }) {
                   </button>
                 ) : (
                   selectedPiece.team === session.lesson.learnerSide &&
-                  ['ability', 'free'].includes(session.step.kind) &&
+                  ['ability', 'target', 'free'].includes(session.step.kind) &&
                   selectedPiece.ability?.key
                 ) && (
                   <button
@@ -650,9 +683,6 @@ export default function TutorialScreen({ navigateTo }) {
                     <span>{fmtStat(selectedPiece.strength)} STR</span>
                     <span className="mx-1.5 opacity-40">·</span>
                     <span>{fmtStat(selectedPiece.def)} DEF</span>
-                    {selectedPiece.isTrapped && (
-                      <span className="ml-2 text-ember-gold">· Choices: Release (safe) / Sacrifice (permanent)</span>
-                    )}
                   </div>
                 )}
               </div>
@@ -665,7 +695,7 @@ export default function TutorialScreen({ navigateTo }) {
               >
                 Try again
               </button>
-              {nextLesson ? (
+              {nextLesson && (
                 <button
                   type="button"
                   onClick={() => startLesson(nextLesson.id)}
@@ -673,19 +703,14 @@ export default function TutorialScreen({ navigateTo }) {
                 >
                   Next lesson
                 </button>
-              ) : (
+              )}
+              {(!nextLesson || ['basics-win', 'basics-practice'].includes(session.lesson.id)) && (
                 <button
                   type="button"
-                  onClick={() =>
-                    navigateTo('GAME', {
-                      mode: 'local',
-                      ai: '1',
-                      format: session.lesson.format === 'classic9' ? 'classic9' : 'quick'
-                    })
-                  }
+                  onClick={() => startEasy(session.lesson.format)}
                   className="rounded-full bg-ember-gold px-4 py-1.5 font-label-caps text-[10px] font-bold uppercase tracking-[0.16em] text-void-black hover:bg-amber-300 cursor-pointer"
                 >
-                  {session.lesson.format === 'classic9' ? 'Play Classic vs Easy' : 'Start a new battle'}
+                  {session.lesson.format === 'classic9' ? 'Play Classic vs Easy' : 'Play Quick vs Easy'}
                 </button>
               )}
               <button
@@ -699,6 +724,9 @@ export default function TutorialScreen({ navigateTo }) {
           </div>
         )}
       </footer>
+      {session.status === 'active' && session.gameState.pendingAscension && (
+        <AscensionModal gameState={session.gameState} sendAction={sendLessonAction} />
+      )}
     </div>
   );
 }

@@ -23,7 +23,7 @@ export const UNIT_PROFILES = {
         {
           name: "Frostfall Blessing",
           type: "Active",
-          desc: "Blesses an area (Range 2.5, Radius 1.8, Cooldown 13) for 3 pulses. Each pulse deals 1.5 damage to enemies; on Snow's turn, it heals up to 3 injured non-Leader allies for 0.5 HP. The cast shields up to 3 injured allies (1-HP Frost Shield, 2 turns)."
+          desc: "Blesses an area (Range 2.5, Radius 1.8, Cooldown 13) for 3 pulses. Each pulse deals 1.5 damage to enemies; on Snow's turn, it heals injured non-Leader allies for 0.5 HP. On cast it grants a 1-HP shield for 2 turns. Each effect reaches up to 1 ally in Quick or 2 in Classic."
         },
         {
           name: "Help From Above",
@@ -133,7 +133,7 @@ export const UNIT_PROFILES = {
         {
           name: "Frost Shower",
           type: "Active",
-          desc: "Rains ice arrows (Range 3.2, Radius 1.5), dealing 4 base damage minus target Defence and claiming the center tile for Frost."
+          desc: "Rains ice arrows (Range 3.2, Radius 1.5), dealing 3.8 base damage in Quick or 4 in Classic, minus target Defence and claiming the center tile for Frost."
         },
         {
           name: "Freezing Gale",
@@ -144,29 +144,6 @@ export const UNIT_PROFILES = {
           name: "Eye of the Blizzard",
           type: "Veteran",
           desc: "Expands Frost Shower radius from 1.5 to 2 tiles."
-        }
-      ]
-    },
-    {
-      name: "Ice Weaver",
-      title: "Controller · Builds ice walls & boosts Defence",
-      portrait: "/units/iceWeaver.webp",
-      stats: { HP: 7.5, DEF: 1, STR: 2, RNG: 3, AGI: 1.9 },
-      abilities: [
-        {
-          name: "Glacial Wall",
-          type: "Active",
-          desc: "Select 3 connected points (each within 1.5 tiles of the caster or previous point) to raise an impassable 6-turn ice wall arc."
-        },
-        {
-          name: "Glacial Resonance",
-          type: "Passive",
-          desc: "Friendly units within 1.5 tiles of your active Glacial Wall gain +0.5 Defence."
-        },
-        {
-          name: "Glacial Fortress",
-          type: "Veteran",
-          desc: "Grants Ice Weaver +1 Defense while any Glacial Wall is active and extends cast walls to 8 turns."
         }
       ]
     },
@@ -194,29 +171,6 @@ export const UNIT_PROFILES = {
       ]
     },
     {
-      name: "Permafrost Ravager",
-      title: "Wall breaker · Line charge & Defence shred",
-      portrait: "/units/permafrostRavager.webp",
-      stats: { HP: 8, DEF: 2, STR: 3, RNG: 1.5, AGI: 1.4 },
-      abilities: [
-        {
-          name: "Avalanche Charge",
-          type: "Active",
-          desc: "Charges in a straight line (up to Range 4), smashing Glacial Walls and Obsidian Pillars, dealing 2 damage, and knocking enemies aside 1 tile."
-        },
-        {
-          name: "Shatterfang",
-          type: "Passive",
-          desc: "Basic attacks shred 1 Defence from the target for 2 turns (stacks up to -2 Defence)."
-        },
-        {
-          name: "Bloodlust Frenzy",
-          type: "Veteran",
-          desc: "Avalanche Charge deals 2.5 damage and grants +0.3 Agility per enemy hit for 2 turns; basic attacks deal +0.5 bonus damage against Defence-shredded targets."
-        }
-      ]
-    },
-    {
       name: "Glacier Monk",
       title: "Stance fighter · Reflects hits & Roots foes",
       portrait: "/units/sprites/glacierMonk/idle.webp",
@@ -225,7 +179,7 @@ export const UNIT_PROFILES = {
         {
           name: "Counter-Stance",
           type: "Active",
-          desc: "Toggle stance (Cooldown 5): levitates in place (cannot move or attack melee; attacks become ranged at 2.5 range), gaining +1 Defence and push immunity (Steadfast). Attackers take 1.0 unavoidable damage and are Rooted for 1 turn. Broken Focus: enemies within melee range suppress stance DEF/reflect. Cast again to exit."
+          desc: "Toggle stance (Cooldown 5): levitates in place (cannot move or attack melee; ranged attacks reach 2.1 tiles), gaining +1 Defence and push immunity (Steadfast). Attackers take 1.0 unavoidable damage and are Rooted for 1 turn. Broken Focus: enemies within melee range suppress stance DEF/reflect. Cast again to exit."
         },
         {
           name: "Inner Chill",
@@ -383,24 +337,6 @@ export const UNIT_PROFILES = {
       ]
     },
     {
-      name: "Slag Mortar",
-      title: "Long-range siege · Arcs over walls with splash",
-      portrait: "/units/slagMortar.webp",
-      stats: { HP: 7.5, DEF: 1.5, STR: 3, RNG: 3.5, AGI: 1.2 },
-      abilities: [
-        {
-          name: "High-Arc Shell",
-          type: "Passive",
-          desc: "Attacks arc over walls and pillars but cannot target enemies within 1.5 tiles (1.2 Veteran). After impact, deals 0.8 AoE splash damage (1.2 Veteran) to other enemies within 1.5 tiles of the target."
-        },
-        {
-          name: "Heavy Payload",
-          type: "Veteran",
-          desc: "Splash damage increases from 0.8 to 1.2 and minimum blind-spot range shrinks from 1.5 to 1.2 tiles."
-        }
-      ]
-    },
-    {
       name: "Ashblade",
       title: "Fast melee · Finishes weak foes & steps back",
       portrait: "/units/ashblade.webp",
@@ -419,29 +355,6 @@ export const UNIT_PROFILES = {
       ]
     },
     {
-      name: "Ash Mimic",
-      title: "Trickster · Spawns decoy clones that explode",
-      portrait: "/units/ashMimic.webp",
-      stats: { HP: 7, DEF: 1.5, STR: 2.5, RNG: 1.5, AGI: 2.4 },
-      abilities: [
-        {
-          name: "Shadow Projection",
-          type: "Active",
-          desc: "Spawns an Ash Clone (3 HP, 1 Def, 3 turns; 4 HP, 1.5 Def, 4 turns Veteran) on an adjacent empty tile. The Clone marches 1 tile toward the nearest enemy each turn."
-        },
-        {
-          name: "Backfire",
-          type: "Passive",
-          desc: "Any enemy that destroys Ash Mimic's Clone is Rooted for 1 turn and takes 1.0 unavoidable burn damage (1.5 if Veteran)."
-        },
-        {
-          name: "Double Vision",
-          type: "Veteran",
-          desc: "Ash Clone has 4 HP, 1.5 Def, lasts 4 turns, and Backfire deals 1.5 damage."
-        }
-      ]
-    },
-    {
       name: "Blood Wing",
       title: "Mobile fighter · Piercing wave heal & lunge",
       portrait: "/units/bloodWing.webp",
@@ -455,7 +368,7 @@ export const UNIT_PROFILES = {
         {
           name: "Coiled Strike",
           type: "Passive",
-          desc: "Every 2nd consecutive non-attacking turn charges Coiled Strike, extending melee attack range from 1.5 to 2.5 tiles until Blood Wing attacks."
+          desc: "Every 2nd consecutive non-attacking turn charges Coiled Strike, extending melee attack range by 1 tile until Blood Wing attacks."
         },
         {
           name: "Creepy Harvest",
@@ -476,7 +389,7 @@ export const ASCENSION_ROLES = [
     ash: "Ash Reaper",
     A: {
       name: "Executioner's Edge",
-      desc: "Slag Mortar, Blood Wing, Ash Mimic and Ash units with base Strength 1 or 2 ignore enemy Defense when attacking enemies at 50% or less of their maximum Health."
+      desc: "Blood Wing and Ash units with base Strength 1 or 2 ignore enemy Defense when attacking enemies at 50% or less of their maximum Health."
     },
     B: {
       name: "Soul Tax",
@@ -509,20 +422,6 @@ export const ASCENSION_ROLES = [
     B: {
       name: "Glacial Spread",
       desc: "Faction Passive: All Snow units permanently gain +0.1 Agility and +0.1 Territory Control."
-    }
-  },
-  {
-    unit: "Ice Weaver",
-    faction: "snow",
-    snow: "Ice Weaver",
-    ash: null,
-    A: {
-      name: "Crystalline Armor",
-      desc: "The highest-Defence Snow ally (excluding Frost Lord and Wisps) gains a 2-HP absorb shield that regenerates after 3 turns out of combat."
-    },
-    B: {
-      name: "Permafrost Anchor",
-      desc: "Faction Passive: All Snow units gain a 25% chance to resist Ash team debuffs."
     }
   },
   {
@@ -652,34 +551,6 @@ export const ASCENSION_ROLES = [
     }
   },
   {
-    unit: "Slag Mortar",
-    faction: "ash",
-    snow: null,
-    ash: "Slag Mortar",
-    A: {
-      name: "Shrapnel Shells",
-      desc: "All ranged Ash units (Range ≥ 2.5) deal 0.5 splash damage to 1 adjacent enemy on hit."
-    },
-    B: {
-      name: "Siegebreaker",
-      desc: "Faction Passive: Ash attacks and abilities deal +1.0 bonus damage against Glacial Walls and shielded enemies."
-    }
-  },
-  {
-    unit: "Ash Mimic",
-    faction: "ash",
-    snow: null,
-    ash: "Ash Mimic",
-    A: {
-      name: "Phantom Vanguard",
-      desc: "All Tier-1 Ash units permanently gain +0.3 Agility."
-    },
-    B: {
-      name: "Smokescreen",
-      desc: "Faction Passive: Ash units take 0.5 less damage from ranged attacks (Range ≥ 2.5)."
-    }
-  },
-  {
     unit: "Blood Wing",
     faction: "ash",
     snow: null,
@@ -691,20 +562,6 @@ export const ASCENSION_ROLES = [
     B: {
       name: "Siphoning Embers",
       desc: "Faction Passive: Ash units heal 1 HP whenever they score a kill."
-    }
-  },
-  {
-    unit: "Permafrost Ravager",
-    faction: "snow",
-    snow: "Permafrost Ravager",
-    ash: null,
-    A: {
-      name: "Frozen Fangs",
-      desc: "The two lowest-Strength surviving Snow melee allies (Range <= 1.5, excluding Frost Lord) permanently gain +0.5 Strength."
-    },
-    B: {
-      name: "Armor Shred",
-      desc: "Faction Passive: Enemies hit by Snow melee attacks (Range <= 1.5) lose 0.5 Defence for 1 turn (non-stacking)."
     }
   },
   {
@@ -778,7 +635,7 @@ export const RULEBOOK_TABS = [
 export const COMMON_RULES = [
   {
     title: 'Battle Formats (Quick vs. Classic)',
-    description: 'Quick uses an 8×8 board with 6 units per side and skips shrine overload traps for faster games. Classic uses a 9×9 board with 8 units per side, a 5-tile center shrine cross, and a 25-tile territory threshold for faction passives. Older 10×10 saves keep their original rules.',
+    description: 'Quick uses an 8×8 board with 6 units per side and skips shrine overload traps for faster games. Classic uses a 9×9 board with 8 units per side, a 5-tile center shrine cross, and a 25-tile territory threshold for faction passives.',
     icon: Map,
     accent: 'text-ember-gold border-ember-gold/25 bg-ember-gold/10'
   },
@@ -796,7 +653,7 @@ export const COMMON_RULES = [
   },
   {
     title: 'Territory',
-    description: 'Walking onto empty tiles claims them for your team. Holding enough tiles unlocks your faction’s territory passive in Classic and legacy matches.',
+    description: 'Walking onto empty tiles claims them for your team. Holding enough tiles unlocks your faction’s territory passive in Classic.',
     icon: Map,
     accent: 'text-ember-gold border-ember-gold/25 bg-ember-gold/10'
   },
@@ -822,7 +679,6 @@ export const COMMON_RULES = [
 
 export const TERRAIN_RULES = [
   { name: 'Unstable Ground', color: 'text-red-400', description: 'Deals 1 damage to enemies that step onto it. Lasts 2 turns.' },
-  { name: 'Glacial Wall', color: 'text-slate-300', description: 'Ice barrier that blocks movement and line of sight for 6 turns (8 with Ice Weaver’s Veteran upgrade).' },
   { name: 'Obsidian Pillar', color: 'text-orange-400', description: 'Rock cover that blocks movement and standard ranged attacks. Can be smashed by wall-breaking abilities.' }
 ];
 

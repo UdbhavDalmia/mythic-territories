@@ -1,4 +1,4 @@
-import { shrineTiles } from '../modes/battleConfig.js';
+import { boardFor, shrineTiles } from '../modes/battleConfig.js';
 /**
  * shared/ai/candidates.js
  *
@@ -27,7 +27,7 @@ import {
   getEffectiveDefense,
   getEffectiveStrength,
   getPieceMoveRadius,
-  getPieceAttackRadius
+  attackLimit
 } from '../utils.js';
 import { applyShieldAbsorption } from '../combatHelpers.js';
 import { getAbilityModel } from './abilityModels.js';
@@ -174,7 +174,7 @@ function buildScoringContext(gs, side, contextPriors) {
     moveRad.set(p.id, getPieceMoveRadius(p, gs));
     const isRng = C.isRangedAttacker(p);
     ranged.set(p.id, isRng);
-    atkRad.set(p.id, isRng ? getPieceAttackRadius(p, gs) : moveRad.get(p.id));
+    atkRad.set(p.id, attackLimit(p, gs));
     if (isUnitInvulnerable(p, gs)) invuln.add(p.id);
     board.place(p, alivePieces.length - 1);
     if (p.team === side) {
@@ -212,9 +212,7 @@ function buildScoringContext(gs, side, contextPriors) {
 
   const canReach = (e, targetR, targetC) => {
     const d = dist(e.row, e.col, targetR, targetC);
-    const mr = moveRad.get(e.id) || 0;
-    if (d <= mr + 0.01) return true;
-    return ranged.get(e.id) && d <= (atkRad.get(e.id) || 0);
+    return d <= (atkRad.get(e.id) || 0);
   };
 
   const enemyCanKillAt = (e, targetId, targetR, targetC) => {
@@ -242,7 +240,8 @@ function buildScoringContext(gs, side, contextPriors) {
     }
   }
 
-  const enemyRoster = side === 'snow' ? C.SHAPES.topLayout : C.SHAPES.bottomLayout;
+  const layout = boardFor(gs).layout;
+  const enemyRoster = side === 'snow' ? layout.topLayout : layout.bottomLayout;
   const enemyFraction = Math.min(1, enemies.length / enemyRoster.length);
   const charge = Math.min(1, (gs.shrineChargeLevel || 0) / C.ABILITY_VALUES.Shrine.overloadCharges);
   return {
@@ -344,7 +343,7 @@ function scoreAbility(gs, side, action, ctx) {
   }
 
   const abKey = data.abilityKey;
-  const model = getAbilityModel(abKey);
+  const model = getAbilityModel(abKey, gs);
   const ability = C.ABILITIES[abKey];
   const targetType = ability ? ability.targetType : null;
   const tr = data.target ? (data.target.r ?? data.target.row ?? cp.row) : cp.row;
@@ -668,6 +667,7 @@ function scoreAbility(gs, side, action, ctx) {
       if (fr.id === data.pieceId) continue;
       if (dist(fr.row, fr.col, tr, tc) <= 2 && fr.currentHp < fr.maxHp) allyProtection += 1;
     }
+    if (abKey === 'FrostfallBlessing') allyProtection = Math.min(gs.battleFormat === 'quick' ? 1 : 2, allyProtection);
     allyProtection /= Math.max(1, ourAlive);
   }
 
@@ -747,7 +747,7 @@ function scoreAbility(gs, side, action, ctx) {
     score += Math.min(prox, 1) * 0.15;
   }
 
-  if (abKey === 'ObsidianPillar' && !newWalls && !hits && !allyBuffs) score = -0.45;
+  if (abKey === 'ObsidianPillar' && !newWalls && !hits && !allyBuffs) score = -0.9;
 
   const signature =
     `${abKey}|${targetType}|${hitList.sort().join(',')}|${allyBuffs}|${enemyDebuffs}|${newWalls}|${newTethers}|${newGrounds}`;
@@ -883,7 +883,7 @@ function scoreMove(gs, side, action, ctx) {
       const move = g[k+2], attack = g[k+3], ranged = g[k+4];
       if (dSq < bestDistSq) bestDistSq = dSq;
       if (!ranged && dSq > (move + 0.4) ** 2 && dSq < kiteDistSq) kiteDistSq = dSq;
-      if (dSq <= (move + 0.01) ** 2 || (ranged && dSq <= attack * attack)) reach++;
+      if (dSq <= attack * attack) reach++;
     }
     if (tile >= 0) {
       cache.valid[tile] = 1;
@@ -892,10 +892,9 @@ function scoreMove(gs, side, action, ctx) {
       cache.reach[tile] = reach;
     }
   }
-  const pMove = ctx.moveRad.get(p.id) || 0;
   const pRng = ctx.ranged.get(p.id);
-  const pAtk = ctx.atkRad.get(p.id) || pMove;
-  const attackNext = bestDistSq <= (pMove + 0.01) ** 2 || (pRng && bestDistSq <= pAtk * pAtk);
+  const pAtk = ctx.atkRad.get(p.id) ?? 0;
+  const attackNext = bestDistSq <= pAtk * pAtk;
   const kite = pRng && kiteDistSq <= pAtk * pAtk;
   if (attackNext) {
     const bestDist = Math.sqrt(bestDistSq);
@@ -991,7 +990,7 @@ export function candidates(gs, actions, opts = {}) {
       let attackNext = false;
       for (const e of (gs.pieces || [])) {
         if (!alive(e) || e.team === side) continue;
-        if (dist(r, c, e.row, e.col) <= (hrPiece ? getPieceMoveRadius(hrPiece, gs) : 0) + 0.01 || (C.isRangedAttacker(hrPiece) && dist(r, c, e.row, e.col) <= getPieceAttackRadius(hrPiece, gs))) { attackNext = true; break; }
+        if (hrPiece && dist(r, c, e.row, e.col) <= attackLimit(hrPiece, gs)) { attackNext = true; break; }
       }
       const prior = attackNext ? 0.8 : 0.4;
       out.push({ action: a, prior });

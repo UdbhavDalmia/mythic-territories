@@ -13,10 +13,13 @@ A free, browser-based, turn-based tactical strategy game where two commanders le
 Two commanders battle across an elemental board using faction-specific units with distinct movement ranges, combat stats, and active/passive abilities.
 
 ### Factions
+
+Each faction has a pool of ten units including its leader. Quick deploys six per side on an 8×8 board. Classic deploys eight on a 9×9 board. Both use fixed lineups. The Ice Wisp is a summon. The remaining units are available for future roster variations.
+
 - **Frost (Ice / Control):** Defensive positioning, lane denial, freeze status effects, high survivability, and battlefield manipulation.
-  - *Units:* Frost Lord, Iceblade Duelist, Permafrost Ravager, Glacial Brute, Glacial Mage, Glacier Monk, Ice Weaver, Ice Wisp, Yeti, Frost Archer, Soul Linker.
+  - *Base pool* — Frost Lord, Iceblade Duelist, Permafrost Ravager, Glacial Brute, Glacial Mage, Glacier Monk, Ice Weaver, Yeti, Frost Archer, Soul Linker.
 - **Ash (Fire / Aggression):** High offensive burst, aggressive zone control, burn effects, mobility, and frontline pressure.
-  - *Units:* Ash Tyrant, Ash Reaper, Obsidian Binder, Scorch Priest, Furnace Golem, Slag Mortar, Magma Shaper, Ashblade, Ash Mimic, Blood Wing.
+  - *Base pool* — Ash Tyrant, Ash Reaper, Obsidian Binder, Scorch Priest, Furnace Golem, Slag Mortar, Magma Shaper, Ashblade, Ash Mimic, Blood Wing.
 
 ### Core Features
 - **Turn-Based Grid Combat:** Tactical movement and attacks with terrain, Voronoi territory control, and line-of-sight mechanics.

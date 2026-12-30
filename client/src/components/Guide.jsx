@@ -224,6 +224,8 @@ export default function Guide({ navigateTo }) {
             <div className="max-w-4xl mx-auto relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-on-surface-variant" aria-hidden="true" />
               <input
+                id="rulebook-search"
+                name="rulebook-search"
                 type="search"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
@@ -279,11 +281,11 @@ export default function Guide({ navigateTo }) {
           </div>
 
           {/* Pinned Horizontal Slider Tab Navigation */}
-          <div className={`w-full border-t border-outline/10 px-4 md:px-12 py-1.5 transition-colors duration-300 ${isScrolled ? 'bg-void-black/25' : 'bg-transparent'}`}>
+          <div className={`w-full border-t border-outline/10 px-2 sm:px-4 md:px-12 py-1.5 transition-colors duration-300 ${isScrolled ? 'bg-void-black/25' : 'bg-transparent'}`}>
             <nav
               ref={tabNavRef}
               aria-label="Rulebook sections"
-              className="relative max-w-5xl mx-auto flex items-center gap-2 overflow-x-auto scrollbar-hide py-0.5 px-1 sm:justify-center scroll-smooth"
+              className="relative max-w-5xl mx-auto flex items-center gap-1 sm:gap-2 overflow-x-auto scrollbar-hide py-0.5 px-1 sm:justify-center scroll-smooth"
             >
               {tabPillStyle.ready && (
                 <span
@@ -299,12 +301,15 @@ export default function Guide({ navigateTo }) {
                   <button
                     key={tab.id}
                     ref={(element) => { tabRefs.current[tab.id] = element; }}
-                    className={`relative z-10 shrink-0 whitespace-nowrap flex items-center gap-2 px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors duration-200 cursor-pointer rounded-lg ${selected
+                    className={`relative z-10 shrink-0 whitespace-nowrap flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-sm font-medium transition-colors duration-200 cursor-pointer rounded-lg ${selected
                       ? 'text-amber-400 font-semibold'
                       : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
                       }`}
                     onClick={() => {
                       setActiveTab(tab.id);
+                      if (typeof window !== 'undefined') {
+                        window.scrollTo({ top: 0, behavior: 'auto' });
+                      }
                       tabRefs.current[tab.id]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
                     }}
                     aria-pressed={selected}
@@ -593,7 +598,7 @@ export default function Guide({ navigateTo }) {
                     <div className="space-y-3 text-xs text-slate-300">
                       <div className="flex items-start gap-2.5">
                         <span className="text-amber-400 font-bold">1.</span>
-                        <span className="leading-relaxed">Walk onto an enemy unit to hit them.</span>
+                        <span className="leading-relaxed">Select an enemy inside the red attack ring. Movement and attack reach can differ. Active abilities become available after your first two turns.</span>
                       </div>
                       <div className="flex items-start gap-2.5">
                         <span className="text-amber-400 font-bold">2.</span>

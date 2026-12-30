@@ -1,4 +1,5 @@
 // SECTION: IMPORTS
+import { isBattleFormat } from '@shared/modes/battleConfig.js';
 import { serializeGameStatePayload, rehydrateGameStateObject } from '@shared/gameStateCodec.js';
 
 // SECTION: CONSTANTS
@@ -10,9 +11,9 @@ export const SAVE_LIMIT_DISCLAIMER =
   'Stored locally in this browser. Keeps up to 5 active battles per format (2 Pass & Play, 1 per AI difficulty) — starting a new match in a full slot replaces the oldest save in that slot.';
 
 export const SAVE_IDS = {
-  AI_EASY: 'active-ai-easy',
-  AI_NORMAL: 'active-ai-normal',
-  AI_HARD: 'active-ai-hard',
+  AI_EASY: 'active-ai-easy-classic9',
+  AI_NORMAL: 'active-ai-normal-classic9',
+  AI_HARD: 'active-ai-hard-classic9',
   LOCAL_PREFIX: 'active-local-'
 };
 
@@ -74,11 +75,11 @@ function countAlive(pieces, team) {
 }
 
 export function normalizeFormat(value) {
-  return value === 'quick' || value === 'classic9' ? value : 'classic';
+  return value === 'quick' ? 'quick' : 'classic9';
 }
 
 export function formatLabel(value) {
-  return value === 'quick' ? 'Quick · 8×8' : value === 'classic9' ? 'Classic · 9×9' : 'Legacy · 10×10';
+  return value === 'quick' ? 'Quick · 8×8' : 'Classic · 9×9';
 }
 
 function enforceSlotLimits(saves) {
@@ -94,28 +95,28 @@ function enforceSlotLimits(saves) {
 }
 
 // SECTION: PUBLIC API
-export function getSaveId({ vsAI = false, aiLevel = 'normal', resumeId = null, format = 'classic' } = {}) {
+export function getSaveId({ vsAI = false, aiLevel = 'normal', resumeId = null, format = 'classic9' } = {}) {
   if (resumeId) return resumeId;
   if (vsAI) {
-    const suffix = normalizeFormat(format) === 'classic' ? '' : '-' + format;
-    return `active-ai-${normalizeAiLevel(aiLevel)}${suffix}`;
+    return `active-ai-${normalizeAiLevel(aiLevel)}-${normalizeFormat(format)}`;
   }
   return `${SAVE_IDS.LOCAL_PREFIX}${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
 export function listLocalSaves() {
-  return enforceSlotLimits(readRawSaves());
+  return enforceSlotLimits(readRawSaves().filter(s => isBattleFormat(s.battleFormat)));
 }
 
 export function loadLocalSave(id) {
   if (!id) return null;
-  return readRawSaves().find((s) => s.id === id) || null;
+  return readRawSaves().find((s) => s.id === id && isBattleFormat(s.battleFormat)) || null;
 }
 
 export function parseSavedGameState(save) {
   if (!save?.stateJson) return null;
   try {
     const parsed = JSON.parse(save.stateJson);
+    if (!isBattleFormat(parsed?.battleFormat) || parsed.battleFormat !== save.battleFormat) return null;
     return rehydrateGameStateObject(parsed);
   } catch {
     return null;
@@ -123,7 +124,7 @@ export function parseSavedGameState(save) {
 }
 
 export function saveLocalGame(id, gs, meta = {}) {
-  if (!id || !gs || !gs.gameStarted || gs.gameOver) return false;
+  if (!id || !isBattleFormat(gs?.battleFormat) || !gs.gameStarted || gs.gameOver) return false;
   const stateJson = serializeGameStatePayload(gs, { maxEvents: 0 });
   if (!stateJson) return false;
 
@@ -150,7 +151,10 @@ export function saveLocalGame(id, gs, meta = {}) {
 
   const existing = readRawSaves().filter((s) => s.id !== resolvedId);
   existing.unshift(record);
-  return writeRawSaves(enforceSlotLimits(existing));
+  // Keep incompatible data untouched and out of the playable slot limits.
+  const archived = existing.filter(s => !isBattleFormat(s.battleFormat));
+  const active = existing.filter(s => isBattleFormat(s.battleFormat));
+  return writeRawSaves([...enforceSlotLimits(active), ...archived]);
 }
 
 export function deleteLocalSave(id) {

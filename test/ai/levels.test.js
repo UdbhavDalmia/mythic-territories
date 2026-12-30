@@ -3,6 +3,16 @@ import assert from 'node:assert/strict';
 import { LEVELS, resolveBudget } from '../../shared/ai/levels.js';
 
 describe('AI difficulty levels and clock budget cap', () => {
+  it('uses shorter Quick defaults and respects the active clock in both formats', () => {
+    for (const [level, quick, classic] of [['easy', 300, 500], ['normal', 1000, 1500], ['hard', 2000, 3000]]) {
+      for (const [battleFormat, expected] of [['quick', quick], ['classic9', classic]]) {
+        assert.equal(resolveBudget(level, { battleFormat }), expected);
+        assert.equal(resolveBudget(level, { battleFormat, currentTurn: 'ash', timers: { ash: 2 } }), 200);
+      }
+    }
+    assert.equal(resolveBudget('unknown', { battleFormat: 'quick' }), 1000);
+  });
+
   it('defines easy, normal, and hard with required fields and exact timeMs', () => {
     assert.equal(LEVELS.easy.timeMs, 500);
     assert.equal(LEVELS.normal.timeMs, 1500);

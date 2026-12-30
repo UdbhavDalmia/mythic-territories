@@ -333,3 +333,23 @@ describe('Integration: Multiplayer Networking, Serialization & Room Codes', () =
   });
 
 });
+
+for (const format of ['quick', 'classic9']) {
+  test(format + ' verifies the first piece ID after a remote move', async () => {
+    const { initGame } = await import('../../shared/logic.js');
+    const { getValidMoves } = await import('../../shared/utils.js');
+    const { applyGameAction } = await import('../../shared/actions.js');
+    const { validatePeerAction, serializeGameState, parseAndRehydrateGameState } = await import('../../client/src/services/multiplayer.js');
+    const before = initGame({ quiet: true }, format);
+    before.gameStarted = true;
+    const lord = before.pieces.find(p => p.id === 0);
+    assert.equal(lord.key, 'snowFrostLord');
+    const move = getValidMoves(lord, before)[0];
+    const data = { pieceId: 0, r: move.row, c: move.col };
+    const after = parseAndRehydrateGameState(serializeGameState(before));
+    applyGameAction(after, 'MOVE', data);
+    assert.equal(after.currentTurn, 'ash');
+    assert.deepEqual(validatePeerAction(before, { type: 'MOVE', ...data }, after), { valid: true });
+    assert.equal(validatePeerAction(before, { type: 'MOVE', ...data, pieceId: 9999 }, after).valid, false);
+  });
+}

@@ -19,7 +19,7 @@ export async function getFirestoreDeps() {
   }
   return firestoreDepsPromise;
 }
-import { insideBoard } from '@shared/modes/battleConfig.js';
+import { insideBoard, isBattleFormat } from '@shared/modes/battleConfig.js';
 import * as E from '@shared/utils.js';
 import { RENDER_STATE_KEYS } from '@shared/stateCache.js';
 import {
@@ -151,7 +151,7 @@ export function subscribeToOpenRooms(callback, onError) {
     unsubscribe = onSnapshot(openRooms, (snapshot) => {
       const rooms = snapshot.docs
         .map((document) => ({ id: document.id, ...document.data() }))
-        .filter((room) => room.playerCount === 1)
+        .filter((room) => isBattleFormat(room.battleFormat) && room.playerCount === 1)
         .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
       callback?.(rooms);
     }, onError);
@@ -264,7 +264,7 @@ export function validatePeerAction(prevGameState, lastAction, reportedGameState)
   // 2. Turn validation: acting piece must match current turn in previous state
   const actingTeam = prevGameState.currentTurn;
   const findPiece = (state, id) => state.pieces?.find(p => p.id === id);
-  const prevPiece = pieceId ? findPiece(prevGameState, pieceId) : null;
+  const prevPiece = pieceId !== null && pieceId !== undefined ? findPiece(prevGameState, pieceId) : null;
 
   if (prevPiece && prevPiece.team !== actingTeam) {
     return { valid: false, reason: `Action attempted on unit (${pieceId}) not owned by active team (${actingTeam})` };

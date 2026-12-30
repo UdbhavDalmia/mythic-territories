@@ -5,13 +5,20 @@ power source, runtime and background workload for both sides of a comparison.
 
 ```sh
 npm run bench:resources
+npm run bench:resources -- --format=quick
 npm run --silent bench:resources -- --json > /tmp/ai-hard.json
 npm run bench:resources -- --fresh
 npm run bench:resources -- --level=normal --timeMs=250 --cooldownMs=1000
 ```
 
-One Node process runs one search at a time. The default is Hard with a 3,000 ms
-budget, early exits enabled and no dynamic overtime. The normal search loop
+One Node process runs one search at a time. The default is Classic Hard. The benchmark uses the selected format’s budget with early exits enabled and no dynamic overtime.
+
+| Format | Easy | Normal | Hard |
+|---|---:|---:|---:|
+| Quick | 300 ms | 1,000 ms | 2,000 ms |
+| Classic | 500 ms | 1,500 ms | 3,000 ms |
+
+Quick gameplay also disables dynamic overtime. The normal search loop
 reserves 3% for finalization. Check elapsed time for overhead. The benchmark
 does not change production budgets or run on players' devices.
 
@@ -56,12 +63,10 @@ when testing different engine versions.
 
 ### Board comparisons
 
-Run these separately with the same settings. The default `classic` here
-identifies the existing 10×10 game. Use `classic9` for the 9×9 prototype
-and `quick` for the 8×8 preview.
+Run these separately with the same settings. Use `classic9` for Classic (default) and `quick` for Quick.
 
 ```sh
-npm run bench:resources -- --format=classic --timeMs=250 --cooldownMs=500
+npm run bench:resources -- --format=quick --timeMs=250 --cooldownMs=500
 npm run bench:resources -- --format=classic9 --timeMs=250 --cooldownMs=500
 ```
 

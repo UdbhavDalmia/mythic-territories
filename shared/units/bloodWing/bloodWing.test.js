@@ -1,15 +1,16 @@
+import { BASE_ROSTERS } from '../registry.js';
 // SECTION: IMPORTS
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { BloodWingUnit } from './index.js';
-import { ASCENSION_CHOICES, PASSIVE_DESCRIPTIONS, PIECE_TYPES, SHAPES } from '../../constants.js';
+import { ASCENSION_CHOICES, PASSIVE_DESCRIPTIONS, PIECE_TYPES } from '../../constants.js';
 import { executeAscensionChoice } from '../../ascension.js';
 import { getSynergyTier } from '../../utils.js';
 import { initGame, switchTurn } from '../../logic.js';
 
 // SECTION: REGISTRATION TESTS
 describe('Blood Wing Unit (ashBloodWing)', () => {
-  it('registers with key ashBloodWing, name Blood Wing, and Tier-1 Brawler slot', () => {
+  it('registers with key ashBloodWing, name Blood Wing, and Tier-1 Brawler', () => {
     assert.equal(BloodWingUnit.key, 'ashBloodWing');
     assert.equal(BloodWingUnit.name, 'Blood Wing');
     assert.equal(getSynergyTier({ key: 'ashBloodWing' }), 'light');
@@ -22,7 +23,7 @@ describe('Blood Wing Unit (ashBloodWing)', () => {
       agility: 2.6,
       control: 0.4
     });
-    assert.ok(SHAPES.topLayout.some(([r, c, k]) => r === 2 && c === 8 && k === 'ashBloodWing'));
+    assert.ok(BASE_ROSTERS.ash.includes('ashBloodWing'));
   });
 
   // SECTION: COILED STRIKE TESTS

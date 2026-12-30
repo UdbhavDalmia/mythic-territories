@@ -1,3 +1,4 @@
+import { insideBoard } from "../../modes/battleConfig.js";
 // SECTION: IMPORTS
 import { applyAbilityDamage, applyDebuffToPiece, getEffectiveDefenseSafe } from "../../combatHelpers.js";
 
@@ -60,7 +61,7 @@ export const FireStormAbility = {
 
     const gridR = Math.round(tr);
     const gridC = Math.round(tc);
-    if (gridR >= 0 && gridR < 10 && gridC >= 0 && gridC < 10) {
+    if (insideBoard(gs, gridR, gridC)) {
       gs.unstableGrounds = gs.unstableGrounds || [];
       let existingHazard = null;
       for (let i = 0; i < gs.unstableGrounds.length; i++) {

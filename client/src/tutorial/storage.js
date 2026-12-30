@@ -13,8 +13,7 @@ function createEmptyProgress() {
     completedLessonIds: [],
     skippedLessonIds: [],
     lastLessonId: null,
-    checkpointId: null,
-    helpEnabled: true
+    checkpointId: null
   };
 }
 
@@ -51,8 +50,7 @@ function normalizeProgress(raw) {
     completedLessonIds: normalizeIds(raw.completedLessonIds),
     skippedLessonIds: normalizeIds(raw.skippedLessonIds),
     lastLessonId: staleContent ? null : (typeof raw.lastLessonId === 'string' ? raw.lastLessonId : null),
-    checkpointId: staleContent ? null : (typeof raw.checkpointId === 'string' ? raw.checkpointId : null),
-    helpEnabled: raw.helpEnabled !== false
+    checkpointId: staleContent ? null : (typeof raw.checkpointId === 'string' ? raw.checkpointId : null)
   };
 }
 

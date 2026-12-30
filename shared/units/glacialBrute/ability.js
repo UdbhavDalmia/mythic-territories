@@ -1,3 +1,4 @@
+import { insideBoard } from "../../modes/battleConfig.js";
 // SECTION: IMPORTS
 import { applyAbilityDamage, applyDebuffToPiece, getPushbackDistance } from "../../combatHelpers.js";
 
@@ -9,10 +10,6 @@ export const CHAIN_OF_DEATH_VALUES = {
   rootDuration: 1
 };
 
-const BOARD_ROWS = 10;
-const BOARD_COLS = 10;
-const inBounds = (r, c) => r >= 0 && r < BOARD_ROWS && c >= 0 && c < BOARD_COLS;
-
 // SECTION: LOCAL HELPER
 function getPieceAt(r, c, pieces = []) {
   for (let i = 0; i < pieces.length; i++) {
@@ -23,7 +20,7 @@ function getPieceAt(r, c, pieces = []) {
 }
 
 function isDestinationBlocked(r, c, gs, excludeId = null) {
-  if (!inBounds(r, c)) return true;
+  if (!insideBoard(gs, r, c)) return true;
   const occ = getPieceAt(r, c, gs.pieces);
   if (occ && occ.id !== excludeId) return true;
   const voids = gs.voidSquares || [];

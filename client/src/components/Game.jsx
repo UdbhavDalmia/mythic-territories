@@ -82,8 +82,7 @@ import {
   INACTIVITY_HELP_MS
 } from '../services/feedbackHelpers.js';
 import { previewAttack } from '@shared/preview.js';
-
-const AI_LEVEL_TIME_MS = Object.freeze({ easy: 500, normal: 1500, hard: 3000 });
+import { LEVELS, resolveBudget } from '@shared/ai/levels.js';
 const AI_PERSONALITIES = ['balanced', 'aggressor', 'turtle'];
 const AI_CONFIG_STORAGE_KEY = 'mythic_territories_ai_config';
 
@@ -97,7 +96,7 @@ function loadSavedAiConfig() {
     if (!raw) return { side: 'snow', level: 'normal', personality: 'balanced' };
     const parsed = JSON.parse(raw);
     const side = parsed?.side === 'ash' ? 'ash' : 'snow';
-    const level = AI_LEVEL_TIME_MS[parsed?.level] ? parsed.level : 'normal';
+    const level = Object.hasOwn(LEVELS, parsed?.level) ? parsed.level : 'normal';
     const personality = AI_PERSONALITIES.includes(parsed?.personality) ? parsed.personality : 'balanced';
     return { side, level, personality };
   } catch {
@@ -310,7 +309,7 @@ export default function Game({ navigateTo }) {
     ? normalizeFormat(resumeSaveId ? savedRecord?.battleFormat : params.get('format'))
     : normalizeFormat(gameState?.battleFormat);
   const layout = boardFor({ battleFormat: format }).layout;
-  const armySize = layout?.bottomLayout.length ?? 10;
+  const armySize = layout.bottomLayout.length;
   const activeSaveIdRef = useRef(null);
   const getActiveSaveId = useCallback(() => {
     if (vsAI) {
@@ -330,7 +329,7 @@ export default function Game({ navigateTo }) {
       const vv = window.visualViewport;
       const vw = vv ? vv.width : window.innerWidth;
       const vh = vv ? vv.height : window.innerHeight;
-      const compact = vw <= 1180 || vh <= 640;
+      const compact = vw <= 1180 || vh <= 700;
       setIsCompactLayout(compact);
       if (!compact) {
         const availableH = Math.max(320, vh - 12);
@@ -450,7 +449,7 @@ export default function Game({ navigateTo }) {
         gs = rehydrated;
         if (vsAI) {
           const savedSide = savedRecord.playerTeam === 'ash' ? 'ash' : 'snow';
-          const savedLevel = savedRecord.aiLevel && AI_LEVEL_TIME_MS[savedRecord.aiLevel]
+          const savedLevel = savedRecord.aiLevel && Object.hasOwn(LEVELS, savedRecord.aiLevel)
             ? savedRecord.aiLevel
             : aiSetup.level;
           const savedPersonality = savedRecord.aiPersonality && AI_PERSONALITIES.includes(savedRecord.aiPersonality)
@@ -492,7 +491,8 @@ export default function Game({ navigateTo }) {
         showFlash('Saved battle resumed.', 'neutral');
         return;
       }
-      showFlash('Saved battle unavailable. Starting a new match.', 'neutral');
+      navigateTo('LOBBY');
+      return;
     }
 
     const initialGs = {};
@@ -521,10 +521,10 @@ export default function Game({ navigateTo }) {
       const personalityParam = params.get('personality');
       const hasLobbyConfig = Boolean(
         (teamParam === 'ash' || teamParam === 'snow') &&
-        (levelParam && AI_LEVEL_TIME_MS[levelParam])
+        (levelParam && Object.hasOwn(LEVELS, levelParam))
       );
       const initialSide = teamParam === 'ash' || teamParam === 'snow' ? teamParam : aiSetup.side;
-      const initialLevel = levelParam && AI_LEVEL_TIME_MS[levelParam] ? levelParam : aiSetup.level;
+      const initialLevel = levelParam && Object.hasOwn(LEVELS, levelParam) ? levelParam : aiSetup.level;
       const initialPersonality = personalityParam && AI_PERSONALITIES.includes(personalityParam) ? personalityParam : aiSetup.personality;
       myTeamRef.current = initialSide;
       setMyTeam(initialSide);
@@ -807,7 +807,7 @@ export default function Game({ navigateTo }) {
       fallenBack: aiFallbackTrackerRef.current.isFallbackActive()
     }) || 'easy';
     const personality = AI_PERSONALITIES.includes(activeAiSetup.personality) ? activeAiSetup.personality : 'balanced';
-    const timeMs = AI_LEVEL_TIME_MS[level];
+    const timeMs = resolveBudget(level, workerState);
     const seed = aiGameSeedRef.current;
     const history = aiHistoryRef.current.slice(-24);
     aiRequestStartedAtRef.current = telemetryNowMs();
@@ -881,9 +881,11 @@ export default function Game({ navigateTo }) {
 
     // 1. Apply action via shared dispatcher (keep visual animation flags client-side)
     let turnEnded = false;
+    let moveLogText = null;
     const find = (id) => nextState.pieces.find(x => x.id === id);
 
     {
+      let moveSummary = null;
       const actionResult = applyGameAction(nextState, actionType, data, {
         before: (state, type, payload) => {
           if (type === 'MOVE') {
@@ -901,6 +903,24 @@ export default function Game({ navigateTo }) {
                   defender.fadeAlpha = 1.0;
                   defender.isFading = true;
                 }
+                moveSummary = {
+                  kind: 'attack',
+                  actorId: mp.id,
+                  actorName: mp.name || C.PIECE_TYPES[mp.key]?.name || 'Unit',
+                  actorTeam: mp.team,
+                  defenderId: defender.id,
+                  defenderName: defender.name || C.PIECE_TYPES[defender.key]?.name || 'Enemy',
+                  defenderHpBefore: typeof defender.currentHp === 'number' ? defender.currentHp : defender.maxHp
+                };
+              } else {
+                moveSummary = {
+                  kind: 'move',
+                  actorId: mp.id,
+                  actorName: mp.name || C.PIECE_TYPES[mp.key]?.name || 'Unit',
+                  actorTeam: mp.team,
+                  fromR: mp.row,
+                  fromC: mp.col
+                };
               }
             }
           } else if (type === 'ABILITY' && payload.target) {
@@ -910,7 +930,30 @@ export default function Game({ navigateTo }) {
         }
       });
       turnEnded = actionResult.turnEnded;
+      if (moveSummary) {
+        if (moveSummary.kind === 'attack') {
+          const defAfter = find(moveSummary.defenderId);
+          if (!defAfter || (typeof defAfter.currentHp === 'number' && defAfter.currentHp <= 0)) {
+            moveLogText = { text: `${moveSummary.actorName} defeated ${moveSummary.defenderName}`, team: moveSummary.actorTeam };
+          } else if (typeof defAfter.currentHp === 'number' && typeof moveSummary.defenderHpBefore === 'number') {
+            const dealt = Math.max(0, Math.round((moveSummary.defenderHpBefore - defAfter.currentHp) * 10) / 10);
+            moveLogText = { text: `${moveSummary.actorName} dealt ${dealt} damage to ${moveSummary.defenderName}`, team: moveSummary.actorTeam };
+          }
+        } else if (turnEnded) {
+          const moved = find(moveSummary.actorId);
+          if (moved && (moved.row !== moveSummary.fromR || moved.col !== moveSummary.fromC)) {
+            moveLogText = { text: `${moveSummary.actorName} moved`, team: moveSummary.actorTeam };
+          }
+        }
+      }
       E.updateBoardMap(nextState);
+    }
+
+    if (moveLogText) {
+      setEventLog(prevLog => {
+        const entry = { turn: prev.turnCount || 1, text: moveLogText.text, team: moveLogText.team };
+        return [entry, ...prevLog].slice(0, 50);
+      });
     }
 
     // Sync and retrieve updated state from logic engine
@@ -1277,7 +1320,7 @@ export default function Game({ navigateTo }) {
         const selCenterC = currentGs.selectedPiece.col + 0.5;
         const dist = Math.hypot(r - selCenterR, c - selCenterC);
         const maxRadius = E.getPieceMoveRadius ? E.getPieceMoveRadius(currentGs.selectedPiece, currentGs) : (currentGs.selectedPiece.agility || 2);
-        const attackRadius = E.getPieceAttackRadius ? E.getPieceAttackRadius(currentGs.selectedPiece, currentGs) : maxRadius;
+        const attackRadius = E.attackLimit(currentGs.selectedPiece, currentGs);
 
         const validMoves = E.getValidMoves ? E.getValidMoves(currentGs.selectedPiece, currentGs) : [];
         const matchingLegalCell = validMoves.find(m => {
@@ -1286,13 +1329,18 @@ export default function Game({ navigateTo }) {
           return Math.abs(r - (mr + 0.5)) <= 0.55 && Math.abs(c - (mc + 0.5)) <= 0.55;
         });
 
-        if (dist <= attackRadius + 0.15 || matchingLegalCell) {
+        if (dist <= Math.max(maxRadius + 0.15, attackRadius) || matchingLegalCell) {
           // Check if clicking near an enemy piece to trigger capture/combat
           const defender = currentGs.pieces.find(
             p => p.team !== currentGs.selectedPiece.team && Math.hypot((p.row + 0.5) - r, (p.col + 0.5) - c) <= 0.65
           );
 
           if (defender) {
+            const targetDistance = Math.hypot(defender.row - currentGs.selectedPiece.row, defender.col - currentGs.selectedPiece.col);
+            if (targetDistance > attackRadius && !matchingLegalCell?.isIcyHighway && !matchingLegalCell?.isAcrobatJump) {
+              triggerHaptic('error');
+              return;
+            }
             const los = C.hasLineOfSight(currentGs.selectedPiece.row, currentGs.selectedPiece.col, defender.row, defender.col, currentGs, {
               ignoredPieceId: currentGs.selectedPiece.id,
               targetPieceId: defender.id
@@ -1389,11 +1437,7 @@ export default function Game({ navigateTo }) {
     } else if (currentGs?.selectedPiece) {
       // Initiate attack/lunge checks
       const dist = Math.hypot(piece.row - currentGs.selectedPiece.row, piece.col - currentGs.selectedPiece.col);
-      const attackRadius = E.getPieceAttackRadius
-        ? E.getPieceAttackRadius(currentGs.selectedPiece, currentGs)
-        : (E.getPieceMoveRadius ? E.getPieceMoveRadius(currentGs.selectedPiece, currentGs) : (currentGs.selectedPiece.agility || 2));
-
-      if (dist <= attackRadius + 0.15) {
+      if (dist <= E.attackLimit(currentGs.selectedPiece, currentGs)) {
         const los = C.hasLineOfSight(currentGs.selectedPiece.row, currentGs.selectedPiece.col, piece.row, piece.col, currentGs, {
           ignoredPieceId: currentGs.selectedPiece.id,
           targetPieceId: piece.id
@@ -1706,6 +1750,7 @@ export default function Game({ navigateTo }) {
       )}
 
       <AiSetupOverlay
+        battleFormat={format}
         visible={Boolean(isLocal && !roomId && vsAI && gameState && !gameState.gameOver && (showAiSettings || !gameState.gameStarted))}
         backLabel={showAiSettings ? 'Back to Game' : 'Back to Modes'}
         onBack={() => {
@@ -1943,7 +1988,7 @@ export default function Game({ navigateTo }) {
               {vsAI ? (
                 <div id="aiMatchStatusCard" className="border-t border-outline/20 pt-3.5 pb-1 space-y-3 font-label-caps">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] tracking-[0.26em] text-on-surface-variant uppercase">{format !== 'classic' ? formatLabel(format) : 'Ancient Trials'}</span>
+                    <span className="text-[10px] tracking-[0.26em] text-on-surface-variant uppercase">{formatLabel(format)}</span>
                     <span
                       role="status"
                       aria-live="polite"

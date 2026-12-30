@@ -48,10 +48,11 @@ test('a safe Pillar adds no immediate material and an exposed target gets priori
   const gs = initGame({ quiet: true, testMode: false });
   gs.gameStarted = true;
   gs.currentTurn = 'ash';
+  gs.pieces.find(p => p.key === 'ashMagmaShaper').ability.cooldown = 0;
   const action = legalActions(gs).find(a => a.data?.abilityKey === 'ObsidianPillar' &&
-    a.data.target.r === 0 && a.data.target.c === 7);
+    a.data.target.r === 0 && a.data.target.c === 4);
   assert.ok(action);
-  const target = gs.pieces.find(p => p.row === 0 && p.col === 7);
+  const target = gs.pieces.find(p => p.row === 0 && p.col === 4);
   const score = () => candidates(gs, [action], { raw: true })[0].score;
   const ehp = () => buildCtx(gs).units.find(u => u.id === target.id).ehp;
   const safe = score();
@@ -59,8 +60,8 @@ test('a safe Pillar adds no immediate material and an exposed target gets priori
   gs.shields = [{ name: 'ObsidianPillarShield', pieceId: target.id, duration: 1, hp: 2 }];
   assert.equal(ehp(), base);
   const enemy = gs.pieces.find(p => p.team === 'snow');
-  enemy.row = 1;
-  enemy.col = 7;
+  enemy.row = 0;
+  enemy.col = 3;
   assert.equal(pillarValue(target, gs), 1);
   const exposed = ehp();
   gs.shields = [];
@@ -111,4 +112,18 @@ test('Classic 9 leaders favor pursuit in a lone duel outside enemy range', () =>
   assert.ok(score(3) > score(1));
   delete gs.battleFormat;
   assert.equal(score(3), score(1));
+});
+
+test('Pillar discounts a blocked shot and an ability still charging', () => {
+  const gs = initGame({ quiet: true });
+  const target = gs.pieces.find(p => p.key === 'ashAshTyrant');
+  const archer = gs.pieces.find(p => p.key === 'snowFrostArcher');
+  const blocker = gs.pieces.find(p => p.key === 'ashAshblade');
+  Object.assign(target, { row: 4, col: 4 });
+  Object.assign(archer, { row: 4, col: 6 });
+  Object.assign(blocker, { row: 4, col: 5 });
+  gs.pieces = [target, archer, blocker];
+  assert.equal(pillarValue(target, gs), 0);
+  archer.ability.cooldown = 0;
+  assert.ok(pillarValue(target, gs) > 0 && pillarValue(target, gs) < 1);
 });

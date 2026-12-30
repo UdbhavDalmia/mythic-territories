@@ -1,4 +1,5 @@
 import { useRef, useCallback, useEffect } from 'react';
+import { isBattleFormat } from '@shared/modes/battleConfig.js';
 import * as Logic from '@shared/logic.js';
 import * as E from '@shared/utils.js';
 import { cloneGameState as cloneState } from '../utils/gameStateClone.js';
@@ -40,7 +41,6 @@ export function useMultiplayerSync({
   const heartbeatIntervalRef = useRef(null);
   const disconnectTimerIntervalRef = useRef(null);
   const lastProcessedEventsRef = useRef(null);
-  const lastVerifiedGsRef = useRef(null);
   const prevPlayersCountRef = useRef(1);
 
   const callbacksRef = useRef({
@@ -99,6 +99,7 @@ export function useMultiplayerSync({
     setMyTeam(assignedTeam);
     const playerId = getOrCreatePlayerId();
     let isFirstSync = true;
+    let lastVerified = null;
 
     updatePlayerHeartbeat(roomId, playerId);
     stopHeartbeat();
@@ -122,6 +123,11 @@ export function useMultiplayerSync({
 
       const gs = roomData.gameState;
       if (!gs) return;
+      if (!isBattleFormat(roomData.battleFormat) || gs.battleFormat !== roomData.battleFormat) {
+        stopSync();
+        callbacksRef.current.onDisbanded?.();
+        return;
+      }
       roomMoveIndexRef.current = roomData.moveIndex ?? 0;
       roomTurnStartedAtRef.current = roomData.turnStartedAt || null;
       baseTurnTimersRef.current = {
@@ -131,17 +137,20 @@ export function useMultiplayerSync({
       lastTimeoutSentAtRef.current = 0;
 
       // Anti-Cheat Peer Move Verification
-      if (roomData.lastAction && lastVerifiedGsRef.current) {
+      // Heartbeats repeat the last action. Reconnects may skip several actions.
+      if (roomData.lastAction && lastVerified && roomData.moveIndex === lastVerified.index + 1) {
         const action = roomData.lastAction;
         if (action.senderId !== playerId && ['MOVE', 'ABILITY', 'HANDLE_CLICK', 'SACRIFICE', 'RELEASE', 'DESPAWN'].includes(action.type)) {
-          const verification = validatePeerAction(lastVerifiedGsRef.current, action, gs);
+          const verification = validatePeerAction(lastVerified.state, action, gs);
           if (!verification.valid) {
             console.warn('[Anti-Cheat] Flagged invalid opponent action:', verification.reason);
             callbacksRef.current.showFlash?.(`Anti-Cheat Alert: ${verification.reason}`, 'error');
           }
         }
       }
-      lastVerifiedGsRef.current = cloneState(gs);
+      if (!lastVerified || roomData.moveIndex !== lastVerified.index) {
+        lastVerified = { state: cloneState(gs), index: roomData.moveIndex };
+      }
 
       const players = roomData.players || [];
       setPlayerCount(players.length);

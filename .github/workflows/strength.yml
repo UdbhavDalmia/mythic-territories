@@ -13,14 +13,13 @@ on:
           - hard-vs-normal
           - normal-vs-greedy1ply
       format:
-        description: Board format (quick=8x8, classic9=9x9, original=10x10)
+        description: Board format (quick=8x8, classic9=9x9)
         required: true
         default: 'quick'
         type: choice
         options:
           - quick
           - classic9
-          - original
       games:
         description: Total games (use even counts for both opening orders in self-play)
         required: true

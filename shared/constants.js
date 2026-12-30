@@ -506,18 +506,6 @@ export const PIECE_VALUES = {
 
 // SECTION: MAP GENERATION & ASCENSION LOGIC
 export const SHAPES = {
-  bottomLayout: [
-    [9, 0, "snowFrostLord"],
-    [9, 1, "snowSoulLinker"],
-    [9, 2, "snowYeti"],
-    [9, 3, "snowIceWeaver"],
-    [8, 0, "snowGlacialMage"],
-    [8, 1, "snowFrostArcher"],
-    [8, 2, "snowIcebladeDuelist"],
-    [7, 0, "snowGlacialBrute"],
-    [7, 1, "snowPermafrostRavager"],
-    [6, 0, "snowGlacierMonk"]
-  ],
   riftAreas: [],
   shrineArea: [
     [4, 4],
@@ -525,18 +513,6 @@ export const SHAPES = {
     [5, 4],
     [5, 5]
   ],
-  topLayout: [
-    [0, 9, "ashAshTyrant"],
-    [0, 8, "ashAshReaper"],
-    [0, 7, "ashFurnaceGolem"],
-    [0, 6, "ashMagmaShaper"],
-    [1, 9, "ashObsidianBinder"],
-    [1, 8, "ashScorchPriest"],
-    [1, 7, "ashAshblade"],
-    [2, 9, "ashSlagMortar"],
-    [2, 8, "ashBloodWing"],
-    [3, 9, "ashAshMimic"]
-  ]
 };
 
 export const ASCENSION_CHOICES = {
@@ -817,14 +793,14 @@ export const ABILITY_DESCRIPTIONS = {
   GlacialWall: 'Select 3 connected points (each within 1.5 tiles of the caster or previous point) to raise an impassable 6-turn ice wall arc (8 turns when Veteran). Veteran Passive: +1 Defence while a Glacial Wall is active.',
   ObsidianPillar: 'Spawns an Obsidian Pillar (Range 2, 4 turns): deals 1 damage and pushback to enemies (collisions Daze for 1 turn), works as cover, and grants a 2-HP (3-HP Veteran) Obsidian Shield to allies.',
   UnstableGround: 'Make an empty square within 4 squares hazardous.',
-  FrostfallBlessing: 'Blesses a target area (Range 2.5, Radius 1.8, Cooldown 13) for 3 pulses: deals 1.5 damage/turn to enemies, heals up to 3 injured non-Leader allies 0.5 HP on Snow\'s turn, and grants up to 3 injured allies a 1-HP Frost Shield (2 turns) on cast.',
+  FrostfallBlessing: 'Blesses a target area (Range 2.5, Radius 1.8, Cooldown 13) for 3 pulses: deals 1.5 damage/turn to enemies, heals injured non-Leader allies 0.5 HP on Snow\'s turn, and grants a 1-HP Frost Shield (2 turns) on cast. Each effect targets up to 1 ally in Quick or 3 in Classic.',
   ReignOfFire: 'Directional cone (Range 2.5) deals 3 damage to enemies and grants allies in the cone +2 Strength for 4 turns.',
   FateLink: 'Links an ally and an enemy (both within Range 3) for 4 turns: any damage the ally takes is also dealt directly to the enemy.',
   TheReapersToll: 'Steals 1 Defence and 0.4 Agility from an enemy (Range 3) for 4 turns, transferring the stats to self.',
   GlacialFracture: 'Blasts a target area (Range 2.5, Radius 2) for 2 damage, leaves a 1-turn frost zone (1 damage/turn to enemies), and summons 1 Ice Wisp away from hit enemies only if it hits an enemy (max 2 Wisps).',
   GroundStomp: 'Stomps an enemy target area (Range 1.5, Radius 1.5), dealing 1.5 damage to enemies caught inside, Dazing them for 1 turn, and applying Frostbite (-0.5 Strength, -0.3 Agility for 2 turns).',
   ChainOfDeath: 'Hurls a chained ice hook (Range 3.5), pulling the enemy adjacent to Glacial Brute, dealing 1 damage (1.5 Veteran), and Rooting them for 1 turn.',
-  FrostShower: 'Rains ice arrows (Range 3.2, Radius 1.5; Radius 2.0 Veteran), dealing 4 base damage minus target Defence (min 0) and claiming the center tile for Frost.',
+  FrostShower: 'Rains ice arrows (Range 3.2, Radius 1.5; Radius 2.0 Veteran), dealing 3.8 base damage in Quick or 4 in Classic, minus target Defence (min 0) and claiming the center tile for Frost.',
   FireStorm: 'Calls down sacred fire (Range 3.2, Radius 1.5; Radius 2.0 Veteran), dealing 4 base damage minus target Defence (min 0), scorching -1 Defence for 2 turns, and creating Unstable Ground (2 turns) on the center tile.',
   FurnaceBeam: 'Fires an infinite-range straight-line beam across the board (Cooldown 4, requires ≥1 Heat), dealing (2 + 0.5 × Heat) damage reduced by target Defence (6 / (DEF + 6), min 0.5) to all enemies in the line and consuming all Heat.',
   PressurizedCore: 'Veteran Passive: Max Heat increases from 3 to 4 (up to +2.0 Strength), and Furnace Beam heals 0.5 HP per Heat spent.',

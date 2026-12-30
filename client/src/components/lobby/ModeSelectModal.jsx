@@ -33,7 +33,7 @@ function ModeSelectModal({
       aria-modal="true"
       aria-labelledby="mode-select-title"
       tabIndex={-1}
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-void-black/92 backdrop-blur-md ${showModes && showMultiplayer ? 'pointer-events-none' : ''}`}
+      className={`fixed inset-0 z-50 flex flex-col items-center overflow-x-hidden overflow-y-auto bg-void-black/92 backdrop-blur-md ${showModes && showMultiplayer ? 'pointer-events-none' : ''}`}
       style={{ opacity: 0 }}
       onClick={(e) => {
         if (e.target === modesOverlayRef.current && !isTransitioningRef.current) handleCloseModes();
@@ -68,7 +68,7 @@ function ModeSelectModal({
         />
       </div>
 
-      <div className="modal-content relative z-10 w-full flex flex-col items-center justify-center max-w-5xl mx-auto px-5 py-5 sm:px-10 sm:py-6 -mt-2 sm:-mt-4">
+      <div className="modal-content relative z-10 my-auto w-full shrink-0 flex flex-col items-center justify-center max-w-5xl mx-auto px-5 py-5 sm:px-10 sm:py-6">
         {/* Header */}
         <div className="text-center">
           <p className="font-label-caps text-[10px] tracking-[0.34em] text-ember-gold/80 uppercase">

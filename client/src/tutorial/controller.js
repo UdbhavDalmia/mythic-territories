@@ -81,7 +81,7 @@ function advanceSession(session, persist = true, options = {}) {
     hintLevel: 0,
     attempts: 0,
     completedSteps: nextCompleted,
-    feedback: 'Step complete.'
+    feedback: ''
   };
 }
 
@@ -126,11 +126,60 @@ export function dispatchLessonAction(session, type, data = {}, options = {}) {
   const step = session.step;
 
   if (type === 'SELECT_PIECE') {
+    if (data.pieceId && step.requiredPieceId && data.pieceId !== step.requiredPieceId) {
+      return { ...session, feedback: 'Select the unit named in the lesson.' };
+    }
     return {
       ...session,
       selectedPieceId: data.pieceId || null,
       feedback: ''
     };
+  }
+
+  if (['release', 'ascend', 'follow', 'target'].includes(step.kind)) {
+    const state = clone(session.gameState);
+    const id = step.requiredPieceId;
+    const finish = () => advanceSession({ ...session, gameState: state }, persist);
+    if (step.kind === 'ascend' && state.pendingAscension) {
+      if (type === 'CANCEL_ASCENSION') {
+        applyGameAction(state, type, {});
+        return { ...session, gameState: state };
+      }
+      if (type !== 'ASCENSION_CHOICE' || !['PathA', 'PathB'].includes(data.choice)) return session;
+      applyGameAction(state, type, data);
+      return state.factionPassives.snow.ascension.isChosen ? finish() : session;
+    }
+    if (step.kind === 'target') {
+      if (type === 'ABILITY' && data.pieceId === id && !state.abilityContext) {
+        applyGameAction(state, type, { pieceId: id, abilityKey: 'FrostShower' });
+        return { ...session, gameState: state, feedback: session.cancelledAim ? 'Target the Ashblade.' : 'Choose Cancel to reset your aim.' };
+      }
+      if (!state.abilityContext) return session;
+      if (type === 'CANCEL_TARGETING') {
+        applyGameAction(state, type, {});
+        return { ...session, gameState: state, cancelledAim: true, feedback: 'Aim Frost Shower again and hit the Ashblade.' };
+      }
+      if (type !== 'HANDLE_CLICK' || !session.cancelledAim) return session;
+      const before = findPiece(state, 'ash-target').currentHp;
+      applyGameAction(state, type, data);
+      return (findPiece(state, 'ash-target')?.currentHp ?? 0) < before
+        ? finish() : { ...session, feedback: 'Aim closer to the Ashblade.' };
+    }
+    if (step.kind === 'follow') {
+      if (type !== 'CANCEL_HIT_AND_RUN' && !(type === 'MOVE' && data.pieceId === id)) return session;
+      applyGameAction(state, type, data);
+      return !state.pendingHitAndRun && state.currentTurn === 'ash' ? finish() : session;
+    }
+    if (data.pieceId !== id) return session;
+    if (step.kind === 'release' && type === 'RELEASE') {
+      applyGameAction(state, type, data);
+      return !findPiece(state, id).isTrapped ? finish() : session;
+    }
+    if (step.kind === 'ascend' && type === 'SACRIFICE') {
+      applyGameAction(state, type, data);
+      return { ...session, gameState: state };
+    }
+    return session;
   }
 
   if (type === 'CANCEL_TARGETING') {
@@ -199,6 +248,9 @@ export function dispatchLessonAction(session, type, data = {}, options = {}) {
       };
     }
 
+    if (step.verify && !step.verify(nextState, session.gameState)) {
+      return { ...session, feedback: 'Move closer to your Frost Lord.' };
+    }
     if (step.scriptedReply && !nextState.gameOver) {
       if (options.deferReply) {
         return {
@@ -229,7 +281,7 @@ export function dispatchLessonAction(session, type, data = {}, options = {}) {
   if (step.kind === 'ability' && type === 'ABILITY') {
     const nextState = clone(session.gameState);
     const result = applyGameAction(nextState, 'ABILITY', data);
-    if (typeof step.verify === 'function' && step.verify(nextState, data)) {
+    if (step.verify(nextState, data)) {
       const advanced = advanceSession(
         { ...session, gameState: nextState },
         persist,
@@ -346,6 +398,9 @@ export function restartLessonStep(session) {
   return {
     ...session,
     gameState: clone(session.step.createState()),
+    pendingReply: null,
+    cancelledAim: false,
+    hintLevel: 0,
     selectedPieceId: null,
     attempts: 0,
     status: 'active',
@@ -359,6 +414,7 @@ export function skipLesson(session, options = {}) {
   return {
     ...session,
     status: 'skipped',
+    pendingReply: null,
     selectedPieceId: null,
     feedback: 'Lesson skipped.'
   };

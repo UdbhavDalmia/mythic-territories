@@ -1,5 +1,6 @@
 // Model document reads and commit writes only when the transaction succeeds.
 const documents = new Map();
+let revision = 0;
 
 export function clearDocuments() {
   documents.clear();
@@ -50,7 +51,10 @@ export function getFirestore() {
         }
       };
     },
-    async runTransaction(callback) {
+    async runTransaction(callback, attempt = 0) {
+      // Retry a contended transaction from a fresh snapshot, as Firestore does.
+      // This test double conservatively treats any concurrent write as a conflict.
+      const start = revision;
       const writes = [];
       const set = (ref, value) => writes.push(() => documents.set(ref.path, value));
       const result = await callback({
@@ -62,7 +66,12 @@ export function getFirestore() {
         }),
         delete: (ref) => writes.push(() => documents.delete(ref.path))
       });
+      if (start !== revision) {
+        if (attempt >= 4) throw new Error('Transaction retry limit reached');
+        return this.runTransaction(callback, attempt + 1);
+      }
       for (const write of writes) write();
+      if (writes.length) revision++;
       return result;
     }
   };

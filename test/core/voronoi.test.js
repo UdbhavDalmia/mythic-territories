@@ -118,7 +118,7 @@ describe('Unit: Voronoi Geometry & Polygon Optimization', () => {
       });
     });
 
-    test('computePowerDiagram with 20 pieces generates all valid non-degenerate cell polygons', async () => {
+    test('computePowerDiagram with a synthetic stress fixture generates all valid non-degenerate cell polygons', async () => {
       const { computePowerDiagram } = await import(path.resolve(rootDir, 'shared/voronoi.js'));
       const stressGs = createStressGameState(20);
       const diagram = computePowerDiagram(stressGs.pieces);

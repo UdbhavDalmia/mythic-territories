@@ -12,20 +12,6 @@ Both Hard vs Normal archives contain 40 games. Snow opened every game. Hard play
 
 These medians include only games that crossed each threshold. The difference appears well before the final leader fights. At the end of the separate 200-ply run Snow averaged 38.53 HP and Ash 10.59 HP. Summons contribute to team HP. The archives do not record individual casts, so these measurements cannot identify which ability caused the difference.
 
-## Opening rosters
-
-| Sum across 10 starting units | Snow before | Ash before | Snow trial | Ash trial |
-| --- | ---: | ---: | ---: | ---: |
-| HP | 85 | 80 | 84 | 81.5 |
-| Defense | 18 | 15 | 17.5 | 15.5 |
-| Strength | 28.5 | 26.5 | 28.5 | 27.5 |
-| Control | 8.1 | 7.2 | 8.1 | 7.4 |
-| Agility | 16.7 | 19.2 | 16.7 | 19.2 |
-| Range | 20.1 | 21.1 | 20.1 | 21.1 |
-| Estimated effective HP | 112.13 | 101.83 | 110.21 | 104.42 |
-
-Effective HP sums HP × (6 + defense) / 6 per unit for ordinary attacks. It excludes shields, healing, summons, movement, abilities and damage rounding. Range and agility totals do not measure actual reach.
-
 ## Changes under test
 
 - Glacial Brute and Permafrost Ravager each lose 0.5 HP. Glacial Mage loses 0.5 defense. This reduces Snow's durability while keeping its tougher frontline.

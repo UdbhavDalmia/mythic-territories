@@ -9,10 +9,13 @@
  *   - resolveBudget(level, gameState) -> number (actual timeMs after clock cap)
  */
 
+import { isQuick } from '../modes/battleConfig.js';
+
 export const LEVELS = Object.freeze({
   easy: Object.freeze({
     // Maximum wall-clock search budget per move (ms)
     timeMs: 500,
+    quickTimeMs: 300,
     // Uncapped by default; search runs until timeMs (tests may still pass opts.maxIterations)
     maxIterations: Infinity,
     // Higher exploration makes Easy consider suboptimal lines more often
@@ -33,6 +36,7 @@ export const LEVELS = Object.freeze({
   normal: Object.freeze({
     // Maximum wall-clock search budget per move (ms)
     timeMs: 1500,
+    quickTimeMs: 1000,
     // Uncapped by default; search runs until timeMs (tests may still pass opts.maxIterations)
     maxIterations: Infinity,
     // Balanced exploration vs exploitation
@@ -53,6 +57,7 @@ export const LEVELS = Object.freeze({
   hard: Object.freeze({
     // Maximum wall-clock search budget per move (ms)
     timeMs: 3000,
+    quickTimeMs: 2000,
     // Uncapped by default; search runs until timeMs (tests may still pass opts.maxIterations)
     maxIterations: Infinity,
     // Tighter exploitation for strongest play
@@ -79,8 +84,8 @@ export const LEVELS = Object.freeze({
  * Unknown levels fall back to `LEVELS.normal`.
  */
 export function resolveBudget(level, gameState) {
-  const cfg = LEVELS[level] || LEVELS.normal;
-  const baseMs = cfg.timeMs;
+  const cfg = Object.hasOwn(LEVELS, level) ? LEVELS[level] : LEVELS.normal;
+  const baseMs = isQuick(gameState) ? cfg.quickTimeMs : cfg.timeMs;
   const side = gameState?.currentTurn;
   const timers = gameState?.timers;
   if (!side || !timers || typeof timers[side] !== 'number' || !Number.isFinite(timers[side])) {

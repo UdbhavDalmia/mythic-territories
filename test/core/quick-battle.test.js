@@ -36,8 +36,8 @@ test('Quick starts with mirrored deployments and resets to Classic by default', 
   assert.deepEqual(clone.snowTerritory, gs.snowTerritory);
   assert.deepEqual(clone.ashTerritory, gs.ashTerritory);
   Logic.initGame(gs);
-  assert.equal(gs.pieces.length, 20);
-  assert.equal(gs.battleFormat, undefined);
+  assert.equal(gs.pieces.length, 16);
+  assert.equal(gs.battleFormat, 'classic9');
   assert.throws(() => Logic.initGame(gs, 'unknown'), RangeError);
 });
 
@@ -75,7 +75,8 @@ test('both Quick armies can use opening actions inside the arena', () => {
     const gs = quick();
     gs.currentTurn = side;
     const actions = legalActions(gs);
-    assert.ok(actions.some(a => a.type === 'ABILITY'));
+    assert.ok(actions.some(a => a.type === 'MOVE'));
+    assert.ok(!actions.some(a => a.type === 'ABILITY'));
     for (const action of actions) {
       const target = action.data.target;
       if (target) assert.ok(target.r >= 1 && target.r <= 8 && target.c >= 1 && target.c <= 8);
