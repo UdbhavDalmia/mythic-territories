@@ -27,9 +27,9 @@ describe('Obsidian Binder Unit (ashObsidianBinder)', () => {
   });
 
   // SECTION: MOLTEN TETHER TESTS
-  it('Molten Tether pulls both enemies toward midpoint, collides them for damage + Daze, and slows Agility', () => {
+  it('Molten Tether pulls enemies toward midpoint, collides them for damage + Daze, and slows Agility', () => {
     const ob = { id: 'ob1', key: 'ashObsidianBinder', team: 'ash', row: 2, col: 2, isVeteran: false };
-    const e1 = { id: 'e1', key: 'snowYeti', team: 'snow', row: 4, col: 2, agility: 1.5, currentHp: 11, maxHp: 11 };
+    const e1 = { id: 'e1', key: 'snowIcebladeDuelist', team: 'snow', row: 4, col: 2, agility: 1.5, currentHp: 9, maxHp: 9 };
     const e2 = { id: 'e2', key: 'snowFrostArcher', team: 'snow', row: 4, col: 4, agility: 1.5, currentHp: 7, maxHp: 7 };
     const gs = { pieces: [ob, e1, e2], boardRows: 10, boardCols: 10 };
 
@@ -39,14 +39,32 @@ describe('Obsidian Binder Unit (ashObsidianBinder)', () => {
     assert.equal(res.unitBId, 'e2');
     assert.equal(e1.col, 3);
     assert.equal(e2.col, 4);
-    assert.equal(e1.currentHp, 9.5);
+    assert.equal(e1.currentHp, 7.5);
     assert.equal(e2.currentHp, 5.5);
+    assert.equal(e1.isDazed, true);
+    assert.equal(e1.dazedFor, 1);
     assert.equal(e2.isDazed, true);
     assert.equal(e2.dazedFor, 1);
-    assert.equal(Boolean(e1.isDazed), false); // Yeti is immune to Daze
     assert.equal(gs.moltenTethers.length, 1);
     assert.equal(gs.moltenTethers[0].echoRatio, MOLTEN_TETHER_VALUES.echoRatio);
     assert.equal(getEffectiveAgility(e1, gs), 1.0);
+  });
+
+  it('Molten Tether cannot pull Yeti, keeping it unmoved and Daze-immune while still tethering and slowing Agility', () => {
+    const ob = { id: 'ob1', key: 'ashObsidianBinder', team: 'ash', row: 2, col: 2, isVeteran: false };
+    const yeti = { id: 'y1', key: 'snowYeti', team: 'snow', row: 4, col: 2, agility: 1.5, currentHp: 11, maxHp: 11 };
+    const archer = { id: 'a1', key: 'snowFrostArcher', team: 'snow', row: 4, col: 4, agility: 1.5, currentHp: 7, maxHp: 7 };
+    const gs = { pieces: [ob, yeti, archer], boardRows: 10, boardCols: 10 };
+
+    const res = ObsidianBinderUnit.abilities.MoltenTether.effect(ob, { r: 4, c: 2 }, gs);
+    assert.ok(res);
+    assert.equal(yeti.col, 2); // Yeti is pull-immune
+    assert.equal(archer.col, 3); // Partner still gets pulled
+    assert.equal(yeti.currentHp, 9.5);
+    assert.equal(archer.currentHp, 5.5);
+    assert.equal(Boolean(yeti.isDazed), false); // Yeti is immune to Daze
+    assert.equal(archer.isDazed, true);
+    assert.equal(getEffectiveAgility(yeti, gs), 1.0);
   });
 
   // SECTION: CHAIN SNAP TESTS

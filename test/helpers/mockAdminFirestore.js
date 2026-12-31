@@ -35,19 +35,37 @@ export function getFirestore() {
         where(field, operator, values) {
           if (operator === '==') values = [values];
           else if (operator !== 'in') throw new Error(`Unsupported mock query operator: ${operator}`);
-          return {
+          const buildQuery = (orderSpec = null) => ({
+            orderBy(orderField, direction = 'asc') {
+              if (direction !== 'asc' && direction !== 'desc') {
+                throw new Error(`Unsupported mock orderBy direction: ${direction}`);
+              }
+              return buildQuery({ field: orderField, direction });
+            },
             limit(count) {
               const get = async (after = '') => {
                 const prefix = `${name}/`;
-                const docs = [...documents.keys()].sort()
-                  .filter((path) => path.startsWith(prefix) && path > after && values.includes(documents.get(path)[field]))
+                let paths = [...documents.keys()].sort()
+                  .filter((path) => path.startsWith(prefix) && path > after && values.includes(documents.get(path)[field]));
+                if (orderSpec) {
+                  const dir = orderSpec.direction === 'desc' ? -1 : 1;
+                  paths = paths.sort((a, b) => {
+                    const av = documents.get(a)[orderSpec.field] ?? 0;
+                    const bv = documents.get(b)[orderSpec.field] ?? 0;
+                    if (av < bv) return -1 * dir;
+                    if (av > bv) return 1 * dir;
+                    return a.localeCompare(b);
+                  });
+                }
+                const docs = paths
                   .slice(0, count)
                   .map((path) => ({ ...snapshot(path), ref: doc(path.slice(prefix.length)) }));
                 return { docs, empty: docs.length === 0 };
               };
               return { get, startAfter: (last) => ({ get: () => get(last.ref.path) }) };
             }
-          };
+          });
+          return buildQuery();
         }
       };
     },

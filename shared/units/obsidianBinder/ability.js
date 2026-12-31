@@ -67,6 +67,7 @@ export const MoltenTetherAbility = {
       const midC = (target1.col + target2.col) / 2;
       let anyMoved = false;
       const pullTowardMid = (unit, other) => {
+        if (unit.key === "snowYeti" || unit.isSteadfast || unit.hasPermanentSteadfast) return;
         const dr = Math.sign(midR - unit.row);
         const dc = Math.sign(midC - unit.col);
         if (dr === 0 && dc === 0) return;

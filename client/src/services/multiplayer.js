@@ -136,7 +136,9 @@ export function subscribeToOpenRooms(callback, onError) {
   let unsubscribe = null;
   let cancelled = false;
 
-  getFirestoreDeps().then(({ collection, query, where, limit, onSnapshot, db }) => {
+  getFirestoreDeps().then(async ({ collection, query, where, limit, onSnapshot, db, getAuthUser }) => {
+    if (cancelled) return;
+    await getAuthUser();
     if (cancelled) return;
     const openRooms = query(
       collection(db, 'roomSummaries'),

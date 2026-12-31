@@ -20,10 +20,12 @@ describe('Integration: Firebase security boundaries', () => {
     assert.match(roomBlock, /allow write: if false/);
   });
 
-  test('public summaries are readable but never client-writable', () => {
+  test('public summaries require auth, public waiting status, and deny client writes', () => {
     const rules = read('firestore.rules');
     const summaryBlock = rules.slice(rules.indexOf('match /roomSummaries/'), rules.indexOf('match /{document=**}'));
-    assert.match(summaryBlock, /allow read: if true/);
+    assert.match(summaryBlock, /request\.auth != null/);
+    assert.match(summaryBlock, /resource\.data\.isPublic == true/);
+    assert.match(summaryBlock, /resource\.data\.status == 'WAITING'/);
     assert.match(summaryBlock, /allow write: if false/);
   });
 

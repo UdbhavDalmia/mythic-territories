@@ -246,10 +246,11 @@ export async function joinRoom(uid, input, matchFormat = null) {
 // SECTION: QUICK MATCH
 export async function quickMatch(uid, input) {
   const battleFormat = requestedFormat(input);
-  // Only public, waiting rooms have summaries. Sort in-memory because the test mock
-  // does not implement orderBy and firestore.indexes.json has no composite index yet.
+  // Only public, waiting rooms have summaries. Order by createdAt ascending
+  // (backed by composite index in firestore.indexes.json) so oldest rooms match first.
   const summaries = await getDb().collection('roomSummaries')
     .where('battleFormat', '==', battleFormat)
+    .orderBy('createdAt', 'asc')
     .limit(25)
     .get();
   const candidates = summaries.docs

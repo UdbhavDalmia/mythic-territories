@@ -11,7 +11,9 @@ service cloud.firestore {
     }
 
     match /roomSummaries/{roomId} {
-      allow read: if true;
+      allow read: if request.auth != null
+        && resource.data.isPublic == true
+        && resource.data.status == 'WAITING';
       allow write: if false;
     }
 
