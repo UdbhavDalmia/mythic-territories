@@ -4,7 +4,7 @@ import * as Logic from '../../shared/logic.js';
 import { generatePositions } from '../../sim/lib/positions.mjs';
 import { search } from '../../shared/ai/mcts.js';
 import { positionalKey } from '../../shared/ai/helpers.js';
-import { getStateCache, ensureSpatialGrid } from '../../shared/stateCache.js';
+import { getStateCache, ensureSpatialGrid, releaseSearchCache } from '../../shared/stateCache.js';
 import { canFastPlainMove, cloneForSearch, legalActions, applyAction, isTerminal } from '../../shared/ai/engine.js';
 
 describe('AI engine action invariants', () => {
@@ -132,3 +132,48 @@ it('detaches the move cache when a branch writes or changes global flags', () =>
   assert.equal(getStateCache(gs).moveCache, original);
   assert.deepEqual(legalActions(gs), actions);
 });
+
+it('releases discarded search caches without clearing live or sibling moves', () => {
+  const gs = Logic.initGame({ quiet: true }, 'quick');
+  gs.gameStarted = true;
+  const expected = legalActions(gs);
+  const live = getStateCache(gs);
+  const discarded = cloneForSearch(gs, true);
+  const sibling = cloneForSearch(gs, true);
+  const stale = ensureSpatialGrid(discarded);
+  assert.equal(stale.moveCache, live.moveCache);
+  releaseSearchCache(discarded);
+  releaseSearchCache(discarded);
+  releaseSearchCache(gs);
+  assert.notEqual(getStateCache(discarded), stale);
+  assert.equal(getStateCache(discarded).occGrid, null);
+  assert.equal(getStateCache(gs), live);
+  assert.equal(getStateCache(sibling).moveCache, live.moveCache);
+  assert.ok(live.moveCache.size);
+  assert.deepEqual(legalActions(sibling), expected);
+});
+
+for (const format of ['quick', 'classic9']) {
+  it(format + ' rebuilds a two-action reuse path without repopulating discarded parents', () => {
+    const gs = Logic.initGame({ quiet: true }, format);
+    gs.gameStarted = true;
+    const options = { timeMs: 3000, maxIterations: 128, seed: 4, useTacticalSearch: false };
+    const { tree } = search(gs, options);
+    const parent = tree.root.children.find(c => c.children.length > 0);
+    const target = parent.children[0];
+    const original = JSON.stringify(tree.root.state);
+    let expected = cloneForSearch(tree.root.state);
+    assert.ok(applyAction(expected, parent.action).applied);
+    expected = cloneForSearch(expected);
+    assert.ok(applyAction(expected, target.action).applied);
+    parent.state = null;
+    target.state = null;
+    const next = search(expected, { ...options, prevTree: tree, maxIterations: 8 });
+    assert.ok(next.stats.reused);
+    assert.equal(parent.state, null);
+    assert.equal(JSON.stringify(tree.root.state), original);
+    assert.equal(positionalKey(next.tree.root.state), positionalKey(expected));
+    assert.deepEqual(next.tree.root.state.pieces, expected.pieces);
+    assert.deepEqual(legalActions(next.tree.root.state), legalActions(expected));
+  });
+}

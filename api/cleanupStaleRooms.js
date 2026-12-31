@@ -1,23 +1,26 @@
 // SECTION: IMPORTS
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { runCleanupStaleRooms } from '../server/functions.js';
 
 // SECTION: AUTH STATE
 let expectedAuthValue = null;
-let expectedAuthBuffer = null;
+let expectedAuthDigest = null;
+
+function sha256(value) {
+  return createHash('sha256').update(value).digest();
+}
 
 // SECTION: AUTH HELPER
 function isAuthorizedCron(req) {
   const secret = process.env.CRON_SECRET;
   if (!secret) return false;
   const expected = `Bearer ${secret}`;
-  if (expectedAuthBuffer === null || expectedAuthValue !== expected) {
+  if (expectedAuthDigest === null || expectedAuthValue !== expected) {
     expectedAuthValue = expected;
-    expectedAuthBuffer = Buffer.from(expected);
+    expectedAuthDigest = sha256(expected);
   }
   const provided = typeof req.headers?.authorization === 'string' ? req.headers.authorization : '';
-  const b = Buffer.from(provided);
-  return expectedAuthBuffer.length === b.length && timingSafeEqual(expectedAuthBuffer, b);
+  return timingSafeEqual(expectedAuthDigest, sha256(provided));
 }
 
 // SECTION: HANDLER
@@ -29,9 +32,13 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
   try {
-    await runCleanupStaleRooms();
-    return res.status(200).json({ ok: true });
-  } catch {
+    const summary = await runCleanupStaleRooms();
+    return res.status(200).json({ ok: true, ...summary });
+  } catch (err) {
+    console.error('cleanupStaleRooms failed:', {
+      name: err?.name || 'Error',
+      message: err?.message || 'Unknown error'
+    });
     return res.status(500).json({ error: 'Cleanup failed' });
   }
 }

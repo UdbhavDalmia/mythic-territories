@@ -9,19 +9,20 @@ export const GLACIAL_WALL_DESCRIPTIONS = {
 };
 
 // SECTION: IMPORTS
+import { insideBoard } from "../../modes/battleConfig.js";
 import { bumpBoardVersion, invalidateStatCache, markVoronoiDirty } from "../../stateCache.js";
+import { isAlivePiece } from "../../unitHelpers.js";
 
 // SECTION: WALL VALIDATION
 export function isValidWallPoint(row, col, gs, rows, cols) {
+  if (gs?.battleFormat && !insideBoard(gs, row, col)) return false;
   if (row < 0 || row >= rows || col < 0 || col >= cols) return false;
   const pieces = gs.pieces || [];
   const piecesLen = pieces.length;
   for (let i = 0; i < piecesLen; i++) {
     const p = pieces[i];
-    if (!p) continue;
-    if (typeof p.currentHp !== "number" || p.currentHp > 0) {
-      if (Math.hypot(row - p.row, col - p.col) < 0.45) return false;
-    }
+    if (!p || !isAlivePiece(p)) continue;
+    if (Math.hypot(row - p.row, col - p.col) < 0.45) return false;
   }
   const gridR = Math.floor(row);
   const gridC = Math.floor(col);
@@ -45,6 +46,12 @@ export function executeGlacialWallPlacement(rawRow, rawCol, gs, deps) {
   const col = Math.max(0, Math.min(C.COLS - 1, rawCol - 0.5));
   const piece = gs.selectedPiece;
   if (!piece) return false;
+  if (!insideBoard(gs, row, col)) {
+    if (onInvalidPlacement) return onInvalidPlacement("Invalid wall point.");
+    deselectPiece(gs);
+    gs.wallPoints = [];
+    return false;
+  }
   if (!Array.isArray(gs.wallPoints)) gs.wallPoints = [];
 
   if (isState(GameState.WALL_PLACEMENT_FIRST, gs)) {

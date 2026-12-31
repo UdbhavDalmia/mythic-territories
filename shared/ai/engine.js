@@ -1,4 +1,4 @@
-import { insideBoard, validBoardTarget } from '../modes/battleConfig.js';
+import { insideBoard, shrineTiles, validBoardTarget } from '../modes/battleConfig.js';
 import { occupant } from './compactBoard.js';
 /**
  * Shared browser/Worker-safe AI engine layer built on top of `shared/actions.js`.
@@ -77,6 +77,7 @@ export function isTerminal(gs) {
 }
 
 function isTileBlocked(r, c, gs) {
+  if (gs.battleFormat && !insideBoard(gs, r, c)) return true;
   if (r < 0 || r >= C.ROWS || c < 0 || c >= C.COLS) return true;
   const walls = gs.glacialWalls;
   if (walls) {
@@ -171,7 +172,7 @@ function pushAbilityActions(piece, gs, actions, spatial = null) {
 // Reign of Fire aims at a direction. Its legal aim cells depend on the
 // caster position and format, never on blockers, wards or other units.
 // Cache coordinates only. Callers still own their action and target objects.
-const coneTargets = { quick: [], classic9: [] };
+const coneTargets = { quick: new Map(), classic9: new Map() };
 
 function pushSingleAbilityActions(piece, abilityKey, gs, actions, spatial = null) {
   const ability = C.ABILITIES[abilityKey];
@@ -331,11 +332,13 @@ function pushSingleAbilityActions(piece, abilityKey, gs, actions, spatial = null
   const coneCache = abilityKey === 'ReignOfFire' && !ability.canBeBlocked &&
     ability.name === 'Reign of Fire' && ability.targetType === 'any' &&
     Number.isInteger(piece.row) && Number.isInteger(piece.col) &&
-    (gs.battleFormat === 'quick' || gs.battleFormat === 'classic9') &&
-    insideBoard(gs, piece.row, piece.col) ? coneTargets[gs.battleFormat] : null;
+    insideBoard(gs, piece.row, piece.col)
+    ? (gs.battleFormat === 'quick' ? coneTargets.quick : gs.battleFormat === 'classic9' ? coneTargets.classic9 : null)
+    : null;
   const tile = piece.row * C.COLS + piece.col;
-  if (coneCache && coneCache[tile]?.range === rad) {
-    const cells = coneCache[tile].cells;
+  const cachedCone = coneCache ? coneCache.get(tile) : undefined;
+  if (cachedCone?.range === rad) {
+    const cells = cachedCone.cells;
     for (let i = 0; i < cells.length; i += 2) {
       actions.push({ type: 'ABILITY', data: { pieceId: piece.id, abilityKey,
         target: { r: cells[i], c: cells[i + 1] }, isAiTurn: true } });
@@ -380,7 +383,7 @@ function pushSingleAbilityActions(piece, abilityKey, gs, actions, spatial = null
         }
       }
     }
-    if (cells) coneCache[tile] = { range: rad, cells };
+    if (cells) coneCache.set(tile, { range: rad, cells });
   }
 }
 
@@ -589,7 +592,10 @@ export function canFastPlainMove(gs, action) {
   }
   if (!mover || mover.rootedFor || mover.stuck || mover.isTrapped) return false;
   if (!Number.isInteger(data.r) || !Number.isInteger(data.c)) return false;
-  if (data.r === 4 && (data.c === 4 || data.c === 5) || data.r === 5 && (data.c === 4 || data.c === 5)) return false;
+  const sa = shrineTiles(gs, C.SHAPES.shrineArea);
+  for (let i = 0; i < sa.length; i++) {
+    if (sa[i][0] === data.r && sa[i][1] === data.c) return false;
+  }
   if (target) {
     // Keep the existing fast evaluation eligibility for low-damage attacks.
     if (target.team === mover.team) return false;

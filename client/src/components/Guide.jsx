@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { loadGsap } from '../services/gsap.js';
 import { getMotionPreference } from '../services/motionPreference.js';
 import '@/styles/rules.css';
@@ -6,7 +6,6 @@ import { ArrowDown, ArrowLeft, ArrowUp, Award, GitMerge, Lock, ZapOff } from "lu
 import ThreatBadge from './ThreatBadge.jsx';
 import FrostLordCard from './guide/FrostLordCard.jsx';
 import { BookOpen } from "lucide-react";
-import { Clock3 } from "lucide-react";
 import { Flame } from "lucide-react";
 import { Flag } from "lucide-react";
 import { Footprints } from "lucide-react";
@@ -19,8 +18,6 @@ import { Shield } from "lucide-react";
 import { Snowflake } from "lucide-react";
 import { Sparkles } from "lucide-react";
 import { Swords } from "lucide-react";
-import { Target } from "lucide-react";
-import { Users } from "lucide-react";
 import { X } from "lucide-react";
 import { Zap } from "lucide-react";
 
@@ -48,10 +45,63 @@ const BADGE_ICON_MAP = {
   award: Award
 };
 
+function BadgesLegend({ id }) {
+  return (
+    <section id={id} className="border-t border-slate-800 pt-8 space-y-6 scroll-mt-36">
+      <div>
+        <h2 className="font-almendra text-xl sm:text-2xl font-bold text-white tracking-wide">
+          Threat Badges &amp; Status Icons
+        </h2>
+        <p className="mt-1 text-xs sm:text-sm text-slate-300 leading-relaxed max-w-3xl">
+          Every piece displays its live <span className="text-sky-300 font-semibold">Threat Tier (0–7)</span> and up to 3 active{' '}
+          <span className="text-amber-300 font-semibold">Status &amp; Shield Badges</span> in a single line along its top-right corner.
+        </p>
+      </div>
+
+      <div className="space-y-3 rounded-lg border border-slate-700/60 bg-slate-800/40 p-4">
+        <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          Threat / Tier Rating (0–7) — Unit Tier + Live Buffs, Veteran, Shield &amp; Low-HP Modifiers
+        </div>
+        <div className="space-y-2.5">
+          {['snow', 'ash'].map((team) => (
+            <div key={team} className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+              <span className={`sm:w-12 shrink-0 text-xs font-bold uppercase tracking-wider ${team === 'snow' ? 'text-sky-300' : 'text-orange-300'}`}>
+                {team}
+              </span>
+              <div className="flex-1 grid grid-cols-8 place-items-center gap-1 sm:gap-2">
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((tier) => (
+                  <ThreatBadge key={`${team}-${tier}`} tier={tier} team={team} className="w-7 h-7 sm:w-9 sm:h-9 lg:w-10 lg:h-10" />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        {BADGE_LEGEND.map((item) => {
+          const Icon = BADGE_ICON_MAP[item.icon] || Shield;
+          return (
+            <div key={item.name} className="flex items-start gap-2.5 rounded-lg border border-slate-700/60 bg-slate-800/35 px-3 py-2.5">
+              <div className={`mt-0.5 h-5 min-w-5 px-1 rounded-full border flex items-center justify-center gap-0.5 shrink-0 ${item.cls}`}>
+                <Icon className="w-3 h-3 shrink-0" strokeWidth={2.5} aria-hidden="true" />
+                {item.label && <span className="text-[9px] font-black leading-none pr-0.5">{item.label}</span>}
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-white">{item.name}</div>
+                <div className="text-[11px] text-slate-300 leading-snug">{item.description}</div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export default function Guide({ navigateTo }) {
   const [activeTab, setActiveTab] = useState('QUICK');
   const [activeFaction, setActiveFaction] = useState('snow');
-  const [ascFaction, setAscFaction] = useState('snow');
   const [searchQuery, setSearchQuery] = useState('');
   const [isScrolled, setIsScrolled] = useState(false);
   const headerRef = useRef(null);
@@ -310,7 +360,8 @@ export default function Guide({ navigateTo }) {
                       if (typeof window !== 'undefined') {
                         window.scrollTo({ top: 0, behavior: 'auto' });
                       }
-                      tabRefs.current[tab.id]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                      const reduceMotion = getMotionPreference() === 'reduced' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                      tabRefs.current[tab.id]?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest', inline: 'center' });
                     }}
                     aria-pressed={selected}
                   >
@@ -452,55 +503,7 @@ export default function Guide({ navigateTo }) {
               </section>
 
               {/* Threat Badges & Status Icons Legend */}
-              <section id="rule-badges-legend" className="border-t border-slate-800 pt-8 space-y-6 scroll-mt-36">
-                <div>
-                  <h2 className="font-almendra text-xl sm:text-2xl font-bold text-white tracking-wide">
-                    Threat Badges &amp; Status Icons
-                  </h2>
-                  <p className="mt-1 text-xs sm:text-sm text-slate-300 leading-relaxed max-w-3xl">
-                    Every piece displays its live <span className="text-sky-300 font-semibold">Threat Tier (0–7)</span> and up to 3 active{' '}
-                    <span className="text-amber-300 font-semibold">Status &amp; Shield Badges</span> in a single line along its top-right corner.
-                  </p>
-                </div>
-
-                <div className="space-y-3 rounded-lg border border-slate-700/60 bg-slate-800/40 p-4">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Threat / Tier Rating (0–7) — Unit Tier + Live Buffs, Veteran, Shield &amp; Low-HP Modifiers
-                  </div>
-                  <div className="space-y-2.5">
-                    {['snow', 'ash'].map((team) => (
-                      <div key={team} className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
-                        <span className={`sm:w-12 shrink-0 text-xs font-bold uppercase tracking-wider ${team === 'snow' ? 'text-sky-300' : 'text-orange-300'}`}>
-                          {team}
-                        </span>
-                        <div className="flex-1 grid grid-cols-8 place-items-center gap-1 sm:gap-2">
-                          {[0, 1, 2, 3, 4, 5, 6, 7].map((tier) => (
-                            <ThreatBadge key={`${team}-${tier}`} tier={tier} team={team} className="w-7 h-7 sm:w-9 sm:h-9 lg:w-10 lg:h-10" />
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                  {BADGE_LEGEND.map((item) => {
-                    const Icon = BADGE_ICON_MAP[item.icon] || Shield;
-                    return (
-                      <div key={item.name} className="flex items-start gap-2.5 rounded-lg border border-slate-700/60 bg-slate-800/35 px-3 py-2.5">
-                        <div className={`mt-0.5 h-5 min-w-5 px-1 rounded-full border flex items-center justify-center gap-0.5 shrink-0 ${item.cls}`}>
-                          <Icon className="w-3 h-3 shrink-0" strokeWidth={2.5} aria-hidden="true" />
-                          {item.label && <span className="text-[9px] font-black leading-none pr-0.5">{item.label}</span>}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold text-white">{item.name}</div>
-                          <div className="text-[11px] text-slate-300 leading-snug">{item.description}</div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
+              <BadgesLegend id="quick-badges-legend" />
             </div>
           )}
 
@@ -529,7 +532,7 @@ export default function Guide({ navigateTo }) {
                 </h2>
 
                 <div className="divide-y divide-slate-800/80">
-                  {COMMON_RULES.filter((rule) => rule.title !== '3-Tier Formation Synergy').map((rule) => {
+                  {COMMON_RULES.map((rule) => {
                     const Icon = rule.icon;
                     return (
                       <article id={`rule-${toRulebookId(rule.title)}`} key={rule.title} className="py-4.5 flex items-start gap-4 scroll-mt-36">
@@ -644,7 +647,7 @@ export default function Guide({ navigateTo }) {
                     <h3 className="font-almendra text-xl font-bold text-amber-300 tracking-wide">The Center Shrine</h3>
                   </div>
                   <p className="text-xs leading-relaxed text-slate-300">
-                    A 2×2 zone in the exact center of the arena. Slaying an enemy here empowers your unit with permanent <span className="font-semibold text-amber-300">+1 Power</span> and adds 1 sacrificial charge.
+                    In Classic 9×9, the Shrine forms a 5-tile cross in the exact center of the arena. Slaying an enemy here empowers your unit with permanent <span className="font-semibold text-amber-300">+1 Power</span> and adds 1 sacrificial charge. Quick 8×8 omits shrine overload traps for faster matches.
                   </p>
                   <div className="space-y-2 text-xs">
                     <div className="border-l-2 border-amber-400/50 pl-3 py-0.5">
@@ -701,55 +704,7 @@ export default function Guide({ navigateTo }) {
               </section>
 
               {/* Threat Badges & Status Icons Legend */}
-              <section id="rule-badges-legend" className="border-t border-slate-800 pt-8 space-y-6 scroll-mt-36">
-                <div>
-                  <h2 className="font-almendra text-xl sm:text-2xl font-bold text-white tracking-wide">
-                    Threat Badges &amp; Status Icons
-                  </h2>
-                  <p className="mt-1 text-xs sm:text-sm text-slate-300 leading-relaxed max-w-3xl">
-                    Every piece displays its live <span className="text-sky-300 font-semibold">Threat Tier (0–7)</span> and up to 3 active{' '}
-                    <span className="text-amber-300 font-semibold">Status &amp; Shield Badges</span> in a single line along its top-right corner.
-                  </p>
-                </div>
-
-                <div className="space-y-3 rounded-lg border border-slate-700/60 bg-slate-800/40 p-4">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Threat / Tier Rating (0–7) — Unit Tier + Live Buffs, Veteran, Shield &amp; Low-HP Modifiers
-                  </div>
-                  <div className="space-y-2.5">
-                    {['snow', 'ash'].map((team) => (
-                      <div key={team} className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
-                        <span className={`sm:w-12 shrink-0 text-xs font-bold uppercase tracking-wider ${team === 'snow' ? 'text-sky-300' : 'text-orange-300'}`}>
-                          {team}
-                        </span>
-                        <div className="flex-1 grid grid-cols-8 place-items-center gap-1 sm:gap-2">
-                          {[0, 1, 2, 3, 4, 5, 6, 7].map((tier) => (
-                            <ThreatBadge key={`${team}-${tier}`} tier={tier} team={team} className="w-7 h-7 sm:w-9 sm:h-9 lg:w-10 lg:h-10" />
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                  {BADGE_LEGEND.map((item) => {
-                    const Icon = BADGE_ICON_MAP[item.icon] || Shield;
-                    return (
-                      <div key={item.name} className="flex items-start gap-2.5 rounded-lg border border-slate-700/60 bg-slate-800/35 px-3 py-2.5">
-                        <div className={`mt-0.5 h-5 min-w-5 px-1 rounded-full border flex items-center justify-center gap-0.5 shrink-0 ${item.cls}`}>
-                          <Icon className="w-3 h-3 shrink-0" strokeWidth={2.5} aria-hidden="true" />
-                          {item.label && <span className="text-[9px] font-black leading-none pr-0.5">{item.label}</span>}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold text-white">{item.name}</div>
-                          <div className="text-[11px] text-slate-300 leading-snug">{item.description}</div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
+              <BadgesLegend id="rule-badges-legend" />
             </div>
           )}
 
@@ -797,8 +752,10 @@ export default function Guide({ navigateTo }) {
                           <span className="text-xs font-semibold text-white">{r.A.name}</span>
                         </div>
                         <p className="text-xs text-slate-300 leading-relaxed pt-1">
-                          {ascFaction === 'snow' ? r.A.snowDesc || r.A.desc
-                            : ascFaction === 'ash' ? r.A.ashDesc || r.A.desc
+                          {r.faction === 'snow'
+                            ? r.A.snowDesc || r.A.desc
+                            : r.faction === 'ash'
+                              ? r.A.ashDesc || r.A.desc
                               : r.A.desc}
                         </p>
                       </div>

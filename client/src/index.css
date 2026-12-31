@@ -65,12 +65,43 @@
   --font-rye: "Rye", cursive;
 }
 
+:root {
+  --z-board: 10;
+  --z-hud: 40;
+  --z-banner: 1100;
+  --z-toast: 1150;
+  --z-modal: 10000;
+  --z-tooltip: 10050;
+}
+
 /* Additional utility overrides or adjustments for the React structure can go here */
 #root {
   width: 100%;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+}
+
+/* Shared typography and visual utility classes */
+.font-almendra {
+  font-family: 'Almendra SC', serif;
+}
+
+.glass-obsidian {
+  background: rgba(11, 16, 25, 0.7);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 @keyframes fadeIn {

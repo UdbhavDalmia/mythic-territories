@@ -1,4 +1,3 @@
-// SECTION: IMPORTS
 // SECTION: CORS CONFIG
 const ALLOWED_ORIGINS = new Set([
   'https://mythicterritories.web.app',
@@ -14,7 +13,7 @@ const ALLOWED_ORIGINS = new Set([
 ]);
 
 // SECTION: AUTH CONFIG
-const FIREBASE_PROJECT_ID = 'mythic-territories-game';
+const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'mythic-territories-game';
 const FIREBASE_JWKS_URL = new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com');
 let jwksCache = null;
 
@@ -27,7 +26,8 @@ const STATUS_MAP = {
   'failed-precondition': 412,
   'already-exists': 409,
   aborted: 409,
-  'resource-exhausted': 429
+  'resource-exhausted': 429,
+  'data-loss': 500
 };
 
 // SECTION: CORS HELPER
@@ -95,6 +95,13 @@ export default async function handler(req, res) {
   } catch (err) {
     const status = STATUS_MAP[err?.code] || 500;
     const isClientError = status < 500;
+    if (!isClientError) {
+      console.error('roomCommand failed:', {
+        code: err?.code || 'internal',
+        name: err?.name || 'Error',
+        message: err?.message || 'Unknown error'
+      });
+    }
     return res.status(status).json({
       error: {
         code: isClientError ? err.code : 'internal',

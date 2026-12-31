@@ -1,24 +1,3 @@
-let firestoreDepsPromise = null;
-let cachedTimestamp = null;
-
-export async function getFirestoreDeps() {
-  if (!firestoreDepsPromise) {
-    firestoreDepsPromise = (async () => {
-      const [firestore, { getDb, getAuthUser }] = await Promise.all([
-        import('firebase/firestore'),
-        import('./firebase.js')
-      ]);
-      const db = await getDb();
-      cachedTimestamp = firestore.Timestamp;
-      return {
-        db,
-        getAuthUser,
-        ...firestore
-      };
-    })();
-  }
-  return firestoreDepsPromise;
-}
 import { insideBoard, isBattleFormat } from '@shared/modes/battleConfig.js';
 import * as E from '@shared/utils.js';
 import { RENDER_STATE_KEYS } from '@shared/stateCache.js';
@@ -27,6 +6,7 @@ import {
   rehydrateGameStateObject,
   parseAndRehydrateState
 } from '@shared/gameStateCodec.js';
+import { roomTtlMs } from '../../../shared/roomConfig.js';
 import {
   REALM_WORDS,
   INACTIVITY_TIMEOUT_MS,
@@ -54,27 +34,43 @@ export {
   clearActiveSession
 };
 
+const RENDER_STATE_KEY_SET = new Set(RENDER_STATE_KEYS);
+
+let firestoreDepsPromise = null;
+let cachedTimestamp = null;
+
+export async function getFirestoreDeps() {
+  if (!firestoreDepsPromise) {
+    firestoreDepsPromise = (async () => {
+      const [firestore, { getDb, getAuthUser }] = await Promise.all([
+        import('firebase/firestore'),
+        import('./firebase.js')
+      ]);
+      const db = await getDb();
+      cachedTimestamp = firestore.Timestamp;
+      return {
+        db,
+        getAuthUser,
+        ...firestore
+      };
+    })().catch((err) => {
+      firestoreDepsPromise = null;
+      throw err;
+    });
+  }
+  return firestoreDepsPromise;
+}
+
 // Automated TTL (Time-To-Live) generator for native Cloud Firestore retention policies
 export const getRoomTtl = (status = 'WAITING') => {
-  const now = Date.now();
-  const ts = cachedTimestamp;
-  if (ts) {
-    if (status === 'DISBANDED') return ts.fromMillis(now + 60 * 60 * 1000); // 1 hour for disbanded rooms
-    if (status === 'FINISHED') return ts.fromMillis(now + 2 * 60 * 60 * 1000); // 2 hours for finished games
-    if (status === 'PLAYING') return ts.fromMillis(now + 6 * 60 * 60 * 1000); // 6 hours for active games
-    return ts.fromMillis(now + 24 * 60 * 60 * 1000); // 24 hours for waiting rooms
-  }
-  if (status === 'DISBANDED') return new Date(now + 60 * 60 * 1000);
-  if (status === 'FINISHED') return new Date(now + 2 * 60 * 60 * 1000);
-  if (status === 'PLAYING') return new Date(now + 6 * 60 * 60 * 1000);
-  return new Date(now + 24 * 60 * 60 * 1000);
+  const millis = roomTtlMs(status);
+  return cachedTimestamp ? cachedTimestamp.fromMillis(millis) : new Date(millis);
 };
 
 // Serialize GameState to JSON string for Firestore (bypassing Firestore nested-array restrictions)
 export const serializeGameState = (gs) => {
   if (!gs) return null;
   const { images: _images, boardImgs: _boardImgs, ...rest } = gs;
-  const RENDER_STATE_KEY_SET = new Set(RENDER_STATE_KEYS);
   for (const key of RENDER_STATE_KEY_SET) {
     delete rest[key];
   }
@@ -251,7 +247,7 @@ export async function checkRoomStatus(roomId, playerId) {
 // ── Peer Move Verification (Anti-Cheat) ───────────────────────────────────────
 export function validatePeerAction(prevGameState, lastAction, reportedGameState) {
   if (!prevGameState || !lastAction || !reportedGameState) {
-    return { valid: true };
+    return { valid: false, reason: 'Missing action verification state' };
   }
 
   const { type, pieceId, r, c, abilityKey } = lastAction;

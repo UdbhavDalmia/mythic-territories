@@ -11,8 +11,8 @@ describe('Glacial Brute Unit (snowGlacialBrute)', () => {
     assert.equal(GlacialBruteUnit.key, 'snowGlacialBrute');
     assert.equal(GlacialBruteUnit.name, 'Glacial Brute');
     assert.deepEqual(PIECE_TYPES.snowGlacialBrute.stats, {
-      hp: 9,
-      def: 2,
+      hp: 10,
+      def: 2.5,
       strength: 3,
       range: 1.5,
       agility: 1.5,

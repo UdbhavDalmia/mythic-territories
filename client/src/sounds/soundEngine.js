@@ -4,7 +4,7 @@
  * - 1:30 Full Orchestral Background Music (BGM) with sample-accurate Web Audio looping
  * - Zero-latency audio hardware looping (0 ms gap)
  * - Autoplay unlocking across all user gesture events
- * - Real-time volume control, persistent localStorage preferences, and reactive hooks
+ * - Real-time volume control, persistent cookie preferences (cookies.js), and reactive hooks
  */
 
 import { getSetting, setSetting } from '../services/cookies.js';
@@ -60,6 +60,9 @@ class SoundEngine {
     this.shouldPlayBgm = false;
     this.subscribers = new Set();
     this.isUnlocked = false;
+    this._cleanupAutoplay = null;
+    this._stopBgmTimeoutId = null;
+    this._maxBufferCache = 48;
 
     // Load initial persisted volume preferences
     this.bgmVolume = this._loadFloat(STORAGE_KEYS.BGM_VOLUME, 0.5);
@@ -123,13 +126,24 @@ class SoundEngine {
     return this.ctx;
   }
 
+  _clearStopBgmTimeout() {
+    if (this._stopBgmTimeoutId !== null) {
+      clearTimeout(this._stopBgmTimeoutId);
+      this._stopBgmTimeoutId = null;
+    }
+  }
+
   _initAutoplayListeners() {
     const events = ['pointerdown', 'pointerup', 'keydown', 'click', 'touchstart', 'touchend', 'wheel'];
     const cleanup = () => {
       events.forEach((event) => {
         window.removeEventListener(event, unlock, true);
       });
+      if (this._cleanupAutoplay === cleanup) {
+        this._cleanupAutoplay = null;
+      }
     };
+    this._cleanupAutoplay = cleanup;
     const unlock = () => {
       const ctx = this._getAudioContext();
       if (ctx && ctx.state === 'suspended') {
@@ -189,6 +203,7 @@ class SoundEngine {
         const arrayBuffer = await response.arrayBuffer();
         const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
         this.audioBufferCache.set(src, audioBuffer);
+        this._enforceBufferCacheCap();
         return audioBuffer;
       } catch (err) {
         this.missingAudioSrcs.add(src);
@@ -203,11 +218,36 @@ class SoundEngine {
     return loadPromise;
   }
 
-  async _preloadTrack(trackKey) {
-    const track = BGM_TRACKS[trackKey];
-    if (track) {
-      await this._loadBuffer(track.src);
+  _enforceBufferCacheCap() {
+    if (this.audioBufferCache.size <= this._maxBufferCache) return;
+    const activeBgm = this.currentTrackKey ? BGM_TRACKS[this.currentTrackKey] : null;
+    for (const key of this.audioBufferCache.keys()) {
+      if (this.audioBufferCache.size <= this._maxBufferCache) break;
+      if (activeBgm && (key === activeBgm.src || key === activeBgm.fallback)) continue;
+      this.audioBufferCache.delete(key);
     }
+  }
+
+  releaseBgmBuffers() {
+    const activeBgm = this.currentTrackKey ? BGM_TRACKS[this.currentTrackKey] : null;
+    Object.values(BGM_TRACKS).forEach((track) => {
+      if (activeBgm && track === activeBgm && this.bgmSource) return;
+      if (track.src) this.audioBufferCache.delete(track.src);
+      if (track.fallback) this.audioBufferCache.delete(track.fallback);
+    });
+  }
+
+  async _loadTrackBuffer(track) {
+    if (!track) return null;
+    let buffer = this.audioBufferCache.get(track.src) ||
+      (track.fallback && this.missingAudioSrcs.has(track.src) ? this.audioBufferCache.get(track.fallback) : null);
+    if (!buffer) {
+      buffer = await this._loadBuffer(track.src);
+      if (!buffer && track.fallback) {
+        buffer = this.audioBufferCache.get(track.fallback) || await this._loadBuffer(track.fallback);
+      }
+    }
+    return buffer;
   }
 
   _getEffectiveBgmVolume() {
@@ -226,21 +266,20 @@ class SoundEngine {
       return;
     }
 
+    this._clearStopBgmTimeout();
     this.currentTrackKey = trackKey;
     await this._startWebAudioSource(trackKey, fadeDuration);
   }
 
   async _startWebAudioSource(trackKey, fadeDuration = 1.8) {
+    this._clearStopBgmTimeout();
     const ctx = this._getAudioContext();
     if (!ctx || ctx.state === 'suspended') return;
 
     const track = BGM_TRACKS[trackKey];
     if (!track) return;
 
-    let buffer = await this._loadBuffer(track.src);
-    if (!buffer && track.fallback) {
-      buffer = await this._loadBuffer(track.fallback);
-    }
+    const buffer = await this._loadTrackBuffer(track);
     if (!buffer || !this.shouldPlayBgm || this.currentTrackKey !== trackKey || ctx.state === 'suspended') {
       return;
     }
@@ -286,6 +325,7 @@ class SoundEngine {
   stopBgm(fadeDuration = 0.5) {
     this.shouldPlayBgm = false;
     this.currentTrackKey = null;
+    this._clearStopBgmTimeout();
 
     if (!this.bgmSource || !this.ctx) {
       this._notify();
@@ -300,18 +340,19 @@ class SoundEngine {
       this.bgmGain.gain.cancelScheduledValues(now);
       this.bgmGain.gain.setValueAtTime(this.bgmGain.gain.value, now);
       this.bgmGain.gain.linearRampToValueAtTime(0.0001, now + fadeDuration);
-      setTimeout(() => {
+      this._stopBgmTimeoutId = setTimeout(() => {
+        this._stopBgmTimeoutId = null;
         try {
           src.stop();
           src.disconnect();
         } catch {/* empty */}
       }, fadeDuration * 1000 + 50);
-} else {
-        try {
-          src.stop();
-          src.disconnect();
-        } catch {/* empty */}
-      }
+    } else {
+      try {
+        src.stop();
+        src.disconnect();
+      } catch {/* empty */}
+    }
 
     this._notify();
   }
@@ -377,14 +418,7 @@ class SoundEngine {
     }
     const track = SFX_TRACKS[sfxKey];
     if (!track) return;
-    let buffer = this.audioBufferCache.get(track.src) ||
-      (track.fallback && this.missingAudioSrcs.has(track.src) ? this.audioBufferCache.get(track.fallback) : null);
-    if (!buffer) {
-      buffer = await this._loadBuffer(track.src);
-      if (!buffer && track.fallback) {
-        buffer = await this._loadBuffer(track.fallback);
-      }
-    }
+    const buffer = await this._loadTrackBuffer(track);
     if (!buffer || this.sfxMuted || this.sfxVolume <= 0) return;
     const trackGain = Number.isFinite(track.volume) ? track.volume : 1;
     this._playBuffer(buffer, this.sfxGain, volumeScale * trackGain, options);
@@ -403,10 +437,7 @@ class SoundEngine {
 
     this.loopingSfx.set(sfxKey, { pending: true });
 
-    let buffer = this.audioBufferCache.get(track.src) || await this._loadBuffer(track.src);
-    if (!buffer && track.fallback) {
-      buffer = this.audioBufferCache.get(track.fallback) || await this._loadBuffer(track.fallback);
-    }
+    const buffer = await this._loadTrackBuffer(track);
     const entry = this.loopingSfx.get(sfxKey);
     if (!buffer || !entry || entry.cancelled || this.sfxMuted || this.sfxVolume <= 0) {
       this.loopingSfx.delete(sfxKey);
@@ -465,6 +496,9 @@ class SoundEngine {
       await ctx.resume().catch(() => {});
     }
     this.isUnlocked = true;
+    if (this._cleanupAutoplay) {
+      this._cleanupAutoplay();
+    }
     if (this.shouldPlayBgm && !this.bgmSource) {
       await this._startWebAudioSource(this.currentTrackKey || 'mainMenu', 1.8);
     }

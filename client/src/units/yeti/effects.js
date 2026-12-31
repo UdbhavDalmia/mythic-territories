@@ -1,5 +1,6 @@
 // SECTION: IMPORTS
 import * as C from '@shared/constants.js';
+import { clampDtScale } from '../../effects/units/helpers.js';
 
 const STOMP_MASS_PROFILES = {
   snowGlacialBrute: { liftPx: 9, durationRatio: 0.48, tiltDeg: 2 },
@@ -40,7 +41,6 @@ export function spawnGroundStompEffect(targetRow, targetCol, gameState) {
   if (!gameState) return;
   gameState.groundStompAnimations = gameState.groundStompAnimations || [];
   const cracks = Array.from({ length: 10 }, (_, idx) => ({ angle: (idx / 10) * Math.PI * 2 + (Math.random() - 0.5) * 0.25, len: C.CELL_SIZE * (0.9 + Math.random() * 0.65) }));
-  const particles = Array.from({ length: 16 }, () => ({ angle: Math.random() * Math.PI * 2, dist: C.CELL_SIZE * (0.4 + Math.random() * 1.15), size: 2.5 + Math.random() * 3.5, peakY: 12 + Math.random() * 18 }));
   const stoneChips = Array.from({ length: 32 }, () => {
     const angle = Math.random() * Math.PI * 2;
     const dist = C.CELL_SIZE * (0.15 + Math.random() * 0.9);
@@ -57,13 +57,13 @@ export function spawnGroundStompEffect(targetRow, targetCol, gameState) {
     const dist = Math.hypot(dx, dy);
     if (dist <= 1.6) { liftedPieces.push({ id: p.id, isCounterStance: Boolean(p.isCounterStance), ...getGroundStompLiftProfile(p, dist) }); }
   }
-  gameState.groundStompAnimations.push({ x: (targetCol + 0.5) * C.CELL_SIZE, y: (targetRow + 0.5) * C.CELL_SIZE, radius: C.CELL_SIZE * 1.5, progress: 0, speed: 0.0055, cracks, particles, stoneChips, liftedPieces });
+  gameState.groundStompAnimations.push({ x: (targetCol + 0.5) * C.CELL_SIZE, y: (targetRow + 0.5) * C.CELL_SIZE, radius: C.CELL_SIZE * 1.5, progress: 0, speed: 0.0055, cracks, stoneChips, liftedPieces });
 }
 
 // SECTION: DRAW GROUND STOMP ANIMATIONS
 export function drawGroundStompAnimations(ctx, gameState, dt = 16.67) {
   if (!gameState?.groundStompAnimations?.length) return;
-  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
+  const dtScale = clampDtScale(dt);
   for (let i = gameState.groundStompAnimations.length - 1; i >= 0; i--) {
     const anim = gameState.groundStompAnimations[i];
     anim.progress = Math.min(1, anim.progress + anim.speed * dtScale);
@@ -103,9 +103,9 @@ export function drawGroundStompAnimations(ctx, gameState, dt = 16.67) {
       const arcY = t < 0.35 ? Math.sin(travelT * Math.PI) * sc.peakY : 0; const sy = baseY - arcY;
       const chipAlpha = t < 0.35 ? 0.95 : Math.max(0, 1 - (t - 0.35) / 0.65);
       ctx.save(); ctx.globalAlpha = chipAlpha; ctx.fillStyle = sc.color;
-      ctx.fillRect(sx - sc.w / 2, sy - sc.w / 2, sc.w, sc.w);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)'; ctx.fillRect(sx - sc.w / 2, sy - sc.w / 2, sc.w * 0.45, sc.w * 0.45);
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)'; ctx.fillRect(sx, sy, sc.w * 0.5, sc.w * 0.5); ctx.restore();
+      ctx.fillRect(sx - sc.w / 2, sy - sc.h / 2, sc.w, sc.h);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)'; ctx.fillRect(sx - sc.w / 2, sy - sc.h / 2, sc.w * 0.45, sc.h * 0.45);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)'; ctx.fillRect(sx, sy, sc.w * 0.5, sc.h * 0.5); ctx.restore();
     }
     ctx.restore();
     if (anim.progress >= 1) gameState.groundStompAnimations.splice(i, 1);

@@ -138,7 +138,7 @@ export function buildPolicyContext(gs, side) {
 }
 
 /**
- * Extract a fixed 16-float feature vector for a single (state, action).
+ * Extract a fixed 22-float feature vector for a single (state, action).
  * Pass a pre-allocated Float32Array(NUM_FEATURES) as `out` to avoid GC churn.
  */
 export function extractActionFeatures(gs, side, action, basePrior = 0, ctx = null, out = null) {

@@ -106,7 +106,7 @@ describe('Integration: Cross-Feature Interactions', () => {
     const config = (await import(path.resolve(rootDir, 'client/vite.config.js'))).default;
     assert.strictEqual(config.build?.target, 'es2020');
     assert.strictEqual(config.build?.minify, 'esbuild');
-    const { Swords } = await import(path.resolve(rootDir, 'client/node_modules/lucide-react/dist/esm/lucide-react.mjs'));
+    const { default: Swords } = await import(path.resolve(rootDir, 'client/node_modules/lucide-react/dist/esm/icons/swords.mjs'));
     assert.ok(Swords);
   });
 

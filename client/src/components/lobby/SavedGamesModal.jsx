@@ -21,6 +21,7 @@ function SavedGamesModal({
 }) {
   const overlayRef = useRef(null);
   const exitTimerRef = useRef(null);
+  const exitingRef = useRef(false);
   const deleteTimersRef = useRef(new Map());
   const [entered, setEntered] = useState(false);
   const [exiting, setExiting] = useState(false);
@@ -57,19 +58,23 @@ function SavedGamesModal({
   }, []);
 
   const triggerExit = useCallback((cb) => {
-    setExiting((prev) => {
-      if (prev) return prev;
-      exitTimerRef.current = setTimeout(() => {
-        setExiting(false);
-        setEntered(false);
-        cb?.();
-      }, 340);
-      return true;
-    });
+    if (exitingRef.current) return;
+    exitingRef.current = true;
+    setExiting(true);
+    exitTimerRef.current = setTimeout(() => {
+      exitTimerRef.current = null;
+      exitingRef.current = false;
+      setExiting(false);
+      setEntered(false);
+      cb?.();
+    }, 340);
   }, []);
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open) {
+      exitingRef.current = false;
+      return undefined;
+    }
     let raf2 = 0;
     const raf1 = requestAnimationFrame(() => {
       raf2 = requestAnimationFrame(() => setEntered(true));
@@ -82,7 +87,11 @@ function SavedGamesModal({
       cancelAnimationFrame(raf1);
       if (raf2) cancelAnimationFrame(raf2);
       window.removeEventListener('keydown', handleKey);
-      if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
+      if (exitTimerRef.current) {
+        clearTimeout(exitTimerRef.current);
+        exitTimerRef.current = null;
+      }
+      exitingRef.current = false;
     };
   }, [open, onClose, triggerExit]);
 
@@ -225,7 +234,7 @@ function SavedGamesModal({
                       onClick={() => handleDeleteRow(save.id)}
                       disabled={isDeleting}
                       className="inline-flex items-center justify-center rounded-full p-2 text-on-surface-variant/80 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer disabled:pointer-events-none"
-                      aria-label={`Delete saved ${formatLabel(save.battleFormat)} · {title} battle`}
+                      aria-label={`Delete saved ${formatLabel(save.battleFormat)} · ${title} battle`}
                       title="Delete save"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />

@@ -1,4 +1,7 @@
+// SECTION: IMPORTS
 import { isQuick } from "../../modes/battleConfig.js";
+import { invalidateStatCache, markVoronoiDirty } from "../../stateCache.js";
+import { emitEvent, isAlivePiece } from "../../unitHelpers.js";
 
 // SECTION: FROSTFALL BLESSING VALUES
 export const FROSTFALL_BLESSING_VALUES = {
@@ -98,13 +101,18 @@ export const FrostfallBlessingAbility = {
           });
         }
       }
+      if (shieldCandidates.length > 0) {
+        invalidateStatCache(gs);
+        markVoronoiDirty(gs);
+      }
     }
   }
 };
 
 // SECTION: HELP FROM ABOVE PASSIVE
 export function handleHelpFromAboveLethal(piece, gs, flashOrContext) {
-  if (piece.key !== 'snowFrostLord') return false;
+  if (!piece || piece.key !== 'snowFrostLord') return false;
+  if (isQuick(gs)) return false;
   const flash = typeof flashOrContext === 'function' ? flashOrContext : flashOrContext?.flash;
 
   if (piece.hasHelpFromAboveActive) {
@@ -131,7 +139,7 @@ export function handleHelpFromAboveLethal(piece, gs, flashOrContext) {
       const pid = piece.id;
       for (let i = 0; i < pieces.length; i++) {
         const p2 = pieces[i];
-        if (!p2 || p2.team !== piece.team || p2.id === pid) continue;
+        if (!p2 || p2.team !== piece.team || p2.id === pid || !isAlivePiece(p2)) continue;
         const dx = p2.row - pr;
         const dy = p2.col - pc;
         if (dx * dx + dy * dy > radSq) continue;
@@ -144,12 +152,14 @@ export function handleHelpFromAboveLethal(piece, gs, flashOrContext) {
       }
     }
 
+    invalidateStatCache(gs);
+    markVoronoiDirty(gs);
+
     if (flash) {
       flash(`Help From Above! Frost Lord is shielded and bolsters nearby allies.`, piece.team, gs);
     }
 
-    if (!gs.events) gs.events = [];
-    gs.events.push({
+    emitEvent(gs, {
       type: 'ANIMATION',
       name: 'GuardianSave',
       pieceId: piece.id,

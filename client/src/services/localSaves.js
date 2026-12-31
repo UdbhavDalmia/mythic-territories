@@ -1,12 +1,14 @@
 // SECTION: IMPORTS
 import { isBattleFormat } from '@shared/modes/battleConfig.js';
 import { serializeGameStatePayload, rehydrateGameStateObject } from '@shared/gameStateCodec.js';
+import { getStorage } from './feedbackHelpers.js';
 
 // SECTION: CONSTANTS
 export const LOCAL_SAVES_STORAGE_KEY = 'mythic_local_saves_v1';
 export const SAVE_SCHEMA_VERSION = 1;
 export const MAX_LOCAL_MODE_SAVES = 2;
 export const MAX_LOCAL_SAVES = 5;
+const MAX_ARCHIVED_SAVES = 5;
 export const SAVE_LIMIT_DISCLAIMER =
   'Stored locally in this browser. Keeps up to 5 active battles per format (2 Pass & Play, 1 per AI difficulty) — starting a new match in a full slot replaces the oldest save in that slot.';
 
@@ -20,16 +22,6 @@ export const SAVE_IDS = {
 const VALID_AI_LEVELS = new Set(['easy', 'normal', 'hard']);
 
 // SECTION: INTERNAL HELPERS
-function getStorage() {
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) return window.localStorage;
-    if (typeof globalThis !== 'undefined' && globalThis.localStorage) return globalThis.localStorage;
-  } catch {
-    return null;
-  }
-  return null;
-}
-
 function normalizeAiLevel(level) {
   const key = String(level || 'normal').toLowerCase();
   return VALID_AI_LEVELS.has(key) ? key : 'normal';
@@ -151,8 +143,11 @@ export function saveLocalGame(id, gs, meta = {}) {
 
   const existing = readRawSaves().filter((s) => s.id !== resolvedId);
   existing.unshift(record);
-  // Keep incompatible data untouched and out of the playable slot limits.
-  const archived = existing.filter(s => !isBattleFormat(s.battleFormat));
+  // Keep incompatible data out of playable slot limits and prune old archives.
+  const archived = existing
+    .filter(s => !isBattleFormat(s.battleFormat))
+    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+    .slice(0, MAX_ARCHIVED_SAVES);
   const active = existing.filter(s => isBattleFormat(s.battleFormat));
   return writeRawSaves([...enforceSlotLimits(active), ...archived]);
 }

@@ -1,4 +1,4 @@
-import { allocateSimulationGrid } from './ai/compactBoard.js';
+import { allocateSimulationGrid } from './spatial.js';
 
 // SECTION: RENDER STATE KEYS
 export const RENDER_STATE_KEYS = Object.freeze([
@@ -139,6 +139,7 @@ function createEmptyCache(moves = new Map()) {
     indexedPieces: null,
     blockerGrid: null,
     obsCount: 0,
+    obsOverflow: false,
     obsR: null,
     obsC: null,
     obsId: null,
@@ -165,6 +166,12 @@ export function getStateCache(gs) {
     STATE_CACHE_MAP.set(gs, cache);
   }
   return cache;
+}
+
+// Only for discarded, private search states. Shared move entries may
+// still be in use by siblings, so detach the cache without clearing it.
+export function releaseSearchCache(gs) {
+  if (gs?.searchMode) STATE_CACHE_MAP.delete(gs);
 }
 
 export const SHARED_MOVE_CACHE_MAX = 4096;
@@ -269,86 +276,6 @@ export function isVoronoiDirty(gs) {
   return !gs.voronoiData || !Array.isArray(gs.voronoiData.cells);
 }
 
-// SECTION: STAT SIGNATURE
-export function computeStatSignature(gs) {
-  const pieces = gs?.pieces || [];
-  let h = (gs?.turnCount || 0) * 31 + (gs?.currentTurn === 'ash' ? 17 : 7);
-  h = (h * 31 + pieces.length) | 0;
-  for (let i = 0; i < pieces.length; i++) {
-    const p = pieces[i];
-    if (!p) continue;
-    h = (h * 31 + (p.id | 0)) | 0;
-    h = (h * 31 + Math.round((p.row || 0) * 100)) | 0;
-    h = (h * 31 + Math.round((p.col || 0) * 100)) | 0;
-    h = (h * 31 + Math.round((p.currentHp ?? 0) * 10)) | 0;
-    h = (h * 31 + Math.round((p.strength ?? 0) * 10)) | 0;
-    h = (h * 31 + Math.round((p.def ?? 0) * 10)) | 0;
-    h = (h * 31 + Math.round((p.agility ?? 0) * 100)) | 0;
-    h = (h * 31 + Math.round((p.control ?? 0) * 100)) | 0;
-    h = (h * 31 + (p.stuck || 0) + (p.isTrapped ? 16 : 0) + (p.isRooted ? 32 : 0) + (p.isVeteran ? 64 : 0) + (p.innerChillActive ? 128 : 0) + (p.isCounterStance ? 256 : 0) + ((p.heat || 0) << 9) + ((p.coiledCharges || 0) << 12)) | 0;
-    h = (h * 31 + Math.round(((p.shrineBoost || 0) + (p.anchorBoost || 0)) * 10)) | 0;
-    h = (h * 31 + (p.charges || 0)) | 0;
-  }
-  const boosts = gs?.temporaryBoosts;
-  if (boosts) {
-    h = (h * 31 + boosts.length) | 0;
-    for (let i = 0; i < boosts.length; i++) {
-      const b = boosts[i];
-      if (!b) continue;
-      h = (h * 31 + (b.pieceId | 0) + Math.round((b.amount || 0) * 10) + (b.duration || 0) * 7) | 0;
-      if (b.name) h = (h * 31 + b.name.charCodeAt(0) + b.name.length) | 0;
-    }
-  }
-  const debuffs = gs?.debuffs;
-  if (debuffs) {
-    h = (h * 31 + debuffs.length) | 0;
-    for (let i = 0; i < debuffs.length; i++) {
-      const d = debuffs[i];
-      if (!d) continue;
-      h = (h * 31 + (d.pieceId | 0) + Math.round((d.amount || 0) * 10) + (d.duration || 0) * 7) | 0;
-      if (d.name) h = (h * 31 + d.name.charCodeAt(0) + d.name.length) | 0;
-    }
-  }
-  const shields = gs?.shields;
-  if (shields) {
-    h = (h * 31 + shields.length) | 0;
-    for (let i = 0; i < shields.length; i++) {
-      const s = shields[i];
-      if (!s) continue;
-      h = (h * 31 + (s.pieceId | 0) + Math.round((s.hp ?? 0) * 10)) | 0;
-    }
-  }
-  const marks = gs?.markedPieces;
-  if (marks) {
-    h = (h * 31 + marks.length) | 0;
-    for (let i = 0; i < marks.length; i++) {
-      if (marks[i]) h = (h * 31 + (marks[i].targetId | 0)) | 0;
-    }
-  }
-  const walls = gs?.glacialWalls;
-  if (walls) h = (h * 31 + walls.length) | 0;
-  const grounds = gs?.unstableGrounds;
-  if (grounds) h = (h * 31 + grounds.length) | 0;
-  const tethers = gs?.moltenTethers;
-  if (tethers) h = (h * 31 + tethers.length) | 0;
-  const fp = gs?.factionPassives;
-  if (fp) {
-    const snowA = fp.snow?.ascension;
-    const ashA = fp.ash?.ascension;
-    if (snowA) {
-      h = (h * 31 + (snowA.GlacialSpread ? 1 : 0) + (snowA.HomeFieldAdvantage ? 2 : 0) + (snowA.TargetedWeakness ? 4 : 0) + ((snowA.BrittleImpact || snowA.brittleImpact) ? 8 : 0) + ((snowA.ShatteredGuard || snowA.shatteredGuard) ? 16 : 0)) | 0;
-    }
-    if (ashA) {
-      h = (h * 31 + (ashA.ruthlessPursuit ? 1 : 0) + (ashA.phantomVanguard ? 2 : 0) + (ashA.nightLunge ? 4 : 0) + (ashA.HomeFieldAdvantage ? 8 : 0) + (ashA.TargetedWeakness ? 16 : 0) + (ashA.wildfire ? 32 : 0) + (ashA.ironShackles ? 64 : 0) + (ashA.smokescreen ? 128 : 0) + (ashA.siegebreaker ? 256 : 0)) | 0;
-    }
-    if (fp.snow?.territory?.IcyHighways) h = (h * 31 + 101) | 0;
-    if (fp.ash?.territory?.ScorchedEarth) h = (h * 31 + 103) | 0;
-  }
-  const cache = getStateCache(gs);
-  const v = cache ? cache.statVersion : 0;
-  return `${v}:${h}`;
-}
-
 // SECTION: SPATIAL GRID
 export function ensureSpatialGrid(gs) {
   const cache = getStateCache(gs);
@@ -374,6 +301,15 @@ export function ensureSpatialGrid(gs) {
     const w = walls[i];
     if (!w || (w.duration !== undefined && w.duration <= 0)) continue;
     sig = (sig * 31 + ((w.row | 0) << 4) + (w.col | 0) + (w.type === 'glacialArc' ? 256 : 0)) | 0;
+    if (w.type === 'glacialArc' && Array.isArray(w.points)) {
+      sig = (sig * 31 + w.points.length) | 0;
+      for (let s = 0; s < w.points.length; s++) {
+        const pt = w.points[s];
+        if (!pt) continue;
+        sig = (sig * 31 + Math.round((pt.row || 0) * 100)) | 0;
+        sig = (sig * 31 + Math.round((pt.col || 0) * 100)) | 0;
+      }
+    }
   }
   sig = (sig * 31 + voids.length) | 0;
   for (let i = 0; i < voids.length; i++) {
@@ -420,6 +356,8 @@ export function ensureSpatialGrid(gs) {
   const arcWalls = cache.arcWalls;
   arcWalls.length = 0;
   let obsN = 0;
+  let obsOverflow = false;
+  const obsCap = cache.obsR.length;
   const obsR = cache.obsR;
   const obsC = cache.obsC;
   const obsId = cache.obsId;
@@ -436,12 +374,14 @@ export function ensureSpatialGrid(gs) {
     } else if (gr >= 0 && gr < 10 && gc >= 0 && gc < 10) {
       occ[gr * 10 + gc] = cache.indexedPieces ? i + 1 : p;
     }
-    if (obsN < 128) {
+    if (obsN < obsCap) {
       obsR[obsN] = p.row;
       obsC[obsN] = p.col;
       obsId[obsN] = p.id | 0;
       obsKind[obsN] = 0;
       obsN++;
+    } else {
+      obsOverflow = true;
     }
   }
   cache.hasFractionalPiece = hasFrac;
@@ -459,12 +399,14 @@ export function ensureSpatialGrid(gs) {
     if (gr >= 0 && gr < 10 && gc >= 0 && gc < 10) {
       blk[gr * 10 + gc] |= 1;
     }
-    if (obsN < 128) {
+    if (obsN < obsCap) {
       obsR[obsN] = w.row;
       obsC[obsN] = w.col;
       obsId[obsN] = -2147483648;
       obsKind[obsN] = 1;
       obsN++;
+    } else {
+      obsOverflow = true;
     }
   }
   for (let i = 0; i < voids.length; i++) {
@@ -475,12 +417,14 @@ export function ensureSpatialGrid(gs) {
     if (gr >= 0 && gr < 10 && gc >= 0 && gc < 10) {
       blk[gr * 10 + gc] |= 2;
     }
-    if (obsN < 128) {
+    if (obsN < obsCap) {
       obsR[obsN] = v.row;
       obsC[obsN] = v.col;
       obsId[obsN] = -2147483648;
       obsKind[obsN] = 1;
       obsN++;
+    } else {
+      obsOverflow = true;
     }
   }
   for (let i = 0; i < terrains.length; i++) {
@@ -491,22 +435,25 @@ export function ensureSpatialGrid(gs) {
     if (gr >= 0 && gr < 10 && gc >= 0 && gc < 10) {
       blk[gr * 10 + gc] |= 4;
     }
-    if (obsN < 128) {
+    if (obsN < obsCap) {
       obsR[obsN] = t.row;
       obsC[obsN] = t.col;
       obsId[obsN] = -2147483648;
       obsKind[obsN] = 2;
       obsN++;
+    } else {
+      obsOverflow = true;
     }
   }
   cache.obsCount = obsN;
+  cache.obsOverflow = obsOverflow;
 
   return cache;
 }
 
 // SECTION: CACHED STAT ACCESSOR
 export function getCachedStat(gs, statName, piece, opponent, computeFn) {
-  if (!gs || !piece || piece.id === null) return computeFn();
+  if (!gs || !piece || piece.id === null || piece.id === undefined) return computeFn();
   if (gs._rev === undefined) return computeFn();
   const cache = getStateCache(gs);
   if (!cache) return computeFn();

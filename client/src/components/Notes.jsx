@@ -1,13 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { loadGsap } from '../services/gsap.js';
+import { useState, useEffect } from 'react';
 import { getMotionPreference } from '../services/motionPreference.js';
 import '@/styles/notes.css';
-import { ArrowLeft } from "lucide-react";
-import { BookOpen } from "lucide-react";
-import { ChevronDown } from "lucide-react";
-import { ScrollText } from "lucide-react";
-import { Settings as SettingsIcon } from "lucide-react";
-
+import { ChevronDown } from 'lucide-react';
+import MenuPageShell from './MenuPageShell.jsx';
 import {
   UPCOMING_PATCHES,
   PATCHES,
@@ -27,12 +22,10 @@ const resolveTargetPatch = () => {
 
   const allPatches = [...UPCOMING_PATCHES, ...PATCHES, ...HISTORICAL_PATCHES];
   const clean = candidate.trim().toLowerCase().replace(/^v/, '').replace(/^version-/, '');
-  
-  // 1. Direct match on version
+
   const exact = allPatches.find(p => p.version.toLowerCase() === candidate.toLowerCase() || p.version.toLowerCase() === clean);
   if (exact) return exact;
 
-  // 2. Normalized numerical match
   const cleanNum = clean.replace(/[^0-9.]+/g, '');
   if (cleanNum) {
     const numMatch = allPatches.find(p => {
@@ -42,9 +35,7 @@ const resolveTargetPatch = () => {
     if (numMatch) return numMatch;
   }
 
-  // 3. ID match
-  const idMatch = allPatches.find(p => versionId(p.version) === candidate.toLowerCase() || versionId(p.version) === `version-${clean}`);
-  return idMatch || null;
+  return allPatches.find(p => versionId(p.version) === candidate.toLowerCase() || versionId(p.version) === `version-${clean}`) || null;
 };
 
 export default function Notes({ navigateTo }) {
@@ -52,17 +43,8 @@ export default function Notes({ navigateTo }) {
   const archivedVersionRequested = initialTarget ? HISTORICAL_PATCHES.some((patch) => patch.version === initialTarget.version) : false;
   const initialVersion = initialTarget ? initialTarget.version : PATCHES[0]?.version;
   const [showArchive, setShowArchive] = useState(archivedVersionRequested);
-  const [isScrolled, setIsScrolled] = useState(false);
-
-  useEffect(() => {
-    const onScroll = () => setIsScrolled(window.scrollY > 24);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
   const [expandedVersions, setExpandedVersions] = useState(() => new Set(initialVersion ? [initialVersion] : []));
   const [targetedVersion, setTargetedVersion] = useState(initialTarget ? initialTarget.version : null);
-  const pageRef = useRef(null);
 
   const scrollToVersion = (version) => {
     if (!version) return () => {};
@@ -91,31 +73,10 @@ export default function Notes({ navigateTo }) {
   }, []);
 
   useEffect(() => {
-    let active = true;
-    let entrance = null;
-    if (getMotionPreference() === 'reduced' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      if (pageRef.current) pageRef.current.style.opacity = '1';
-      return;
-    }
-    loadGsap().then(gsap => {
-      if (!active || !pageRef.current) return;
-      entrance = gsap.fromTo(pageRef.current,
-        { opacity: 0, y: 15 },
-        { opacity: 1, y: 0, duration: 0.4, ease: 'power2.out', clearProps: 'transform' }
-      );
-    }).catch(() => {
-      if (active && pageRef.current) pageRef.current.style.opacity = '1';
-    });
-    return () => {
-      active = false;
-      if (entrance) entrance.kill();
-    };
-  }, []);
-
-  useEffect(() => {
     if (targetedVersion) {
       return scrollToVersion(targetedVersion);
     }
+    return undefined;
   }, [targetedVersion]);
 
   useEffect(() => {
@@ -137,23 +98,6 @@ export default function Notes({ navigateTo }) {
       window.removeEventListener('hashchange', handleUrlChange);
     };
   }, []);
-
-  const handleNavigate = (dest) => {
-    if (getMotionPreference() === 'reduced' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      navigateTo(dest);
-      return;
-    }
-    loadGsap().then(gsap => {
-      if (pageRef.current) {
-        gsap.to(pageRef.current, {
-          opacity: 0, y: -15, duration: 0.25, ease: 'power2.in',
-          onComplete: () => navigateTo(dest)
-        });
-      } else {
-        navigateTo(dest);
-      }
-    }).catch(() => navigateTo(dest));
-  };
 
   const openVersion = (version, archived = false) => {
     if (archived) setShowArchive(true);
@@ -180,175 +124,100 @@ export default function Notes({ navigateTo }) {
   };
 
   return (
-    <>
-      {/* Viewport-fixed background rendered outside the page container to prevent any height shifting */}
-      <div
-        className="fixed inset-0 z-0 pointer-events-none overflow-hidden"
-        style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          width: '100vw',
-          height: '100vh',
-          zIndex: 0
-        }}
-      >
-        <img
-          src="/images/menu-bg.webp"
-          alt=""
-          className="w-full h-full object-cover object-center pointer-events-none select-none opacity-25"
-          style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center' }}
-          fetchPriority="high"
-          decoding="async"
-        />
-        <div className="absolute inset-0 bg-void-black/82" />
-        <div className="absolute inset-y-0 left-0 w-1/2 bg-[radial-gradient(circle_at_0%_50%,rgba(56,189,248,0.14),transparent_62%)]" />
-        <div className="absolute inset-y-0 right-0 w-1/2 bg-[radial-gradient(circle_at_100%_50%,rgba(249,115,22,0.14),transparent_62%)]" />
-      </div>
-
-      <div
-        ref={pageRef}
-        className="relative z-10 min-h-screen flex flex-col justify-between text-pure-snow select-text font-sans"
-        style={{ opacity: 0 }}
-      >
-        {/* Top Header */}
-        <header className={`w-full h-[52px] flex items-center border-b backdrop-blur-md fixed top-0 inset-x-0 z-40 transition-colors duration-300 ${isScrolled ? 'bg-void-black/48 border-outline/15' : 'bg-void-black/90 border-outline/20'}`}>
-          <div className="w-full max-w-2xl lg:max-w-4xl xl:max-w-5xl mx-auto px-6 flex items-center justify-between">
-            <a
-              href="/"
-              onClick={(e) => { e.preventDefault(); handleNavigate('LOBBY'); }}
-              className="group flex items-center gap-2 font-label-caps text-xs tracking-[0.22em] uppercase text-on-surface-variant hover:text-ember-gold transition-colors cursor-pointer"
-            >
-              <ArrowLeft className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-1" />
-              <span>Back</span>
-            </a>
-            <span className="font-label-caps text-[10px] uppercase tracking-[0.3em] text-on-surface-variant/80">Changelog</span>
-          </div>
-        </header>
-
-      {/* Main Content Area */}
-      <main className="relative z-10 flex-1 max-w-2xl lg:max-w-4xl xl:max-w-5xl w-full mx-auto px-6 sm:px-8 pt-[100px] pb-16 flex flex-col">
-        {/* Cinematic Page Heading */}
-        <div className="mb-14 relative">
-          <div className="flex items-center gap-2 mb-3">
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
-            <span className="text-[10px] uppercase font-bold tracking-[0.25em] text-amber-400">Chronicles of the Realm</span>
-          </div>
-          <h1 className="font-almendra text-3xl sm:text-4xl lg:text-5xl font-bold text-white tracking-wide">
-            Patch Notes &amp; Updates
-          </h1>
-        </div>
-
-        {/* Released Updates List: Minimal Line-Separated Entries */}
-        <section aria-label="Released updates">
-          {UPCOMING_PATCHES.length > 0 && (
-            <section className="mb-14 pb-8 border-b border-outline/25">
-              <div className="mb-4 font-label-caps text-[10px] tracking-[0.28em] uppercase text-sky-300/90">
-                Upcoming
-              </div>
-              <div className="divide-y divide-slate-800/80">
-                {UPCOMING_PATCHES.map((patch) => (
-                  <ReleaseCard
-                    key={patch.version}
-                    patch={patch}
-                    upcoming
-                    expanded={expandedVersions.has(patch.version)}
-                    targeted={targetedVersion === patch.version}
-                    onToggle={() => openVersion(patch.version)}
-                    onViewRules={() => handleNavigate('GUIDE')}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
-          <div className="mb-4 font-label-caps text-[10px] tracking-[0.28em] uppercase text-on-surface-variant/80">
-            Releases
-          </div>
-          <div className="divide-y divide-slate-800/90">
-            {PATCHES.map((patch, index) => (
-              <ReleaseCard
-                key={patch.version}
-                patch={patch}
-                featured={index === 0}
-                targeted={targetedVersion === patch.version}
-                expanded={expandedVersions.has(patch.version)}
-                onToggle={() => openVersion(patch.version)}
-                onViewRules={() => handleNavigate('GUIDE')}
-              />
-            ))}
-          </div>
-        </section>
-
-        {/* Historical Archive */}
-        <section className="mt-14 pt-10 border-t border-slate-800/90" aria-label="Historical release archive">
-          <div className="flex items-center justify-between">
-            <span className="text-sm text-slate-300">Earlier releases</span>
-            <button
-              className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition-colors cursor-pointer"
-              onClick={() => setShowArchive((current) => !current)}
-              aria-expanded={showArchive}
-            >
-              <span>{showArchive ? 'Hide archive' : `View ${HISTORICAL_PATCHES.length} older updates`}</span>
-              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showArchive ? 'rotate-180' : ''}`} aria-hidden="true" />
-            </button>
+    <MenuPageShell
+      activeRoute="NOTES"
+      headerLabel="Changelog"
+      containerWidthClass="max-w-2xl lg:max-w-4xl xl:max-w-5xl"
+      fixedHeader
+      selectText
+      navigateTo={navigateTo}
+    >
+      {({ handleNavigate }) => (
+        <main className="relative z-10 flex-1 max-w-2xl lg:max-w-4xl xl:max-w-5xl w-full mx-auto px-6 sm:px-8 pt-[100px] pb-16 flex flex-col">
+          <div className="mb-14 relative">
+            <div className="flex items-center gap-2 mb-3">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+              <span className="text-[10px] uppercase font-bold tracking-[0.25em] text-amber-400">Chronicles of the Realm</span>
+            </div>
+            <h1 className="font-almendra text-3xl sm:text-4xl lg:text-5xl font-bold text-white tracking-wide">
+              Patch Notes &amp; Updates
+            </h1>
           </div>
 
-          <div className={`note-accordion-wrapper -mx-4 ${showArchive ? 'open' : ''}`}>
-            <div className="note-accordion-inner px-4 py-2">
-              <div className="note-accordion-content pt-4">
-                <div className="divide-y divide-slate-800">
-                  {HISTORICAL_PATCHES.map((patch) => (
+          <section aria-label="Released updates">
+            {UPCOMING_PATCHES.length > 0 && (
+              <section className="mb-14 pb-8 border-b border-outline/25">
+                <div className="mb-4 font-label-caps text-[10px] tracking-[0.28em] uppercase text-sky-300/90">
+                  Upcoming
+                </div>
+                <div className="divide-y divide-slate-800/80">
+                  {UPCOMING_PATCHES.map((patch) => (
                     <ReleaseCard
                       key={patch.version}
                       patch={patch}
-                      archived
-                      targeted={targetedVersion === patch.version}
+                      upcoming
                       expanded={expandedVersions.has(patch.version)}
-                      onToggle={() => openVersion(patch.version, true)}
+                      targeted={targetedVersion === patch.version}
+                      onToggle={() => openVersion(patch.version)}
                       onViewRules={() => handleNavigate('GUIDE')}
                     />
                   ))}
                 </div>
+              </section>
+            )}
+            <div className="mb-4 font-label-caps text-[10px] tracking-[0.28em] uppercase text-on-surface-variant/80">
+              Releases
+            </div>
+            <div className="divide-y divide-slate-800/90">
+              {PATCHES.map((patch, index) => (
+                <ReleaseCard
+                  key={patch.version}
+                  patch={patch}
+                  featured={index === 0}
+                  targeted={targetedVersion === patch.version}
+                  expanded={expandedVersions.has(patch.version)}
+                  onToggle={() => openVersion(patch.version)}
+                  onViewRules={() => handleNavigate('GUIDE')}
+                />
+              ))}
+            </div>
+          </section>
+
+          <section className="mt-14 pt-10 border-t border-slate-800/90" aria-label="Historical release archive">
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-slate-300">Earlier releases</span>
+              <button
+                className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition-colors cursor-pointer"
+                onClick={() => setShowArchive((current) => !current)}
+                aria-expanded={showArchive}
+              >
+                <span>{showArchive ? 'Hide archive' : `View ${HISTORICAL_PATCHES.length} older updates`}</span>
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showArchive ? 'rotate-180' : ''}`} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className={`note-accordion-wrapper -mx-4 ${showArchive ? 'open' : ''}`}>
+              <div className="note-accordion-inner px-4 py-2">
+                <div className="note-accordion-content pt-4">
+                  <div className="divide-y divide-slate-800">
+                    {HISTORICAL_PATCHES.map((patch) => (
+                      <ReleaseCard
+                        key={patch.version}
+                        patch={patch}
+                        archived
+                        targeted={targetedVersion === patch.version}
+                        expanded={expandedVersions.has(patch.version)}
+                        onToggle={() => openVersion(patch.version, true)}
+                        onViewRules={() => handleNavigate('GUIDE')}
+                      />
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
-        </section>
-      </main>
-
-      {/* Minimal Footer */}
-      <footer className="relative z-10 w-full border-t border-outline/20 bg-void-black/60 backdrop-blur-xs py-5 font-label-caps text-[11px] tracking-[0.18em] uppercase text-on-surface-variant">
-        <div className="max-w-2xl lg:max-w-4xl xl:max-w-5xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <span className="text-on-surface-variant/70">Mythic Territories</span>
-          <div className="flex gap-6">
-            <a
-              href="/rules"
-              onClick={(e) => { e.preventDefault(); handleNavigate('GUIDE'); }}
-              className="hover:text-pure-snow transition-colors cursor-pointer flex items-center gap-1.5"
-            >
-              <BookOpen className="h-3.5 w-3.5" />
-              <span>Rules</span>
-            </a>
-            <a
-              href="/notes"
-              onClick={(e) => { e.preventDefault(); handleNavigate('NOTES'); }}
-              className="text-ember-gold transition-colors cursor-pointer flex items-center gap-1.5 font-semibold"
-            >
-              <ScrollText className="h-3.5 w-3.5" />
-              <span>Updates</span>
-            </a>
-            <button
-              onClick={() => handleNavigate('SETTINGS')}
-              className="hover:text-pure-snow transition-colors cursor-pointer flex items-center gap-1.5"
-            >
-              <SettingsIcon className="h-3.5 w-3.5" />
-              <span>Settings</span>
-            </button>
-          </div>
-        </div>
-      </footer>
-    </div>
-  </>
+          </section>
+        </main>
+      )}
+    </MenuPageShell>
   );
 }

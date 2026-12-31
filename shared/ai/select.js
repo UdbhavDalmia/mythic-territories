@@ -13,7 +13,13 @@
  *     only while ability budget B_ab is not used up (at most B_ab total).
  *   - quiet moves: up to R (best quiet move of up to R different pieces),
  *     plus up to 2 safe retreats for threatened units (if marked).
+ *
+ * Options:
+ *   - sortedRest: when true, caller guarantees quiet moves and each ability
+ *     group in `pool` are already sorted descending by rank, skipping re-sorts.
  */
+
+import { alive, isLeader } from './helpers.js';
 
 const ALWAYS_KEEP_TYPES = new Set([
   'SACRIFICE',
@@ -22,11 +28,6 @@ const ALWAYS_KEEP_TYPES = new Set([
   'DESPAWN',
   'CANCEL_HIT_AND_RUN'
 ]);
-
-const isLeader = (p) =>
-  Boolean(p && (p.isLeader === true || (typeof p.key === 'string' && (p.key.includes('Lord') || p.key.includes('Tyrant')))));
-
-const alive = (p) => p && (typeof p.currentHp !== 'number' || p.currentHp > 0);
 
 function getPieceAt(r, c, pieces) {
   if (!pieces) return null;
@@ -127,7 +128,7 @@ export function selectCandidates(pool, opts = {}) {
 
   // Reserve up to 3 COMBINED safe-retreat + quiet-move slots BEFORE extra abilities
   // so ready abilities never crowd out escapes, and quiet moves never crowd out abilities.
-  quietMoves.sort((a, b) => rankOf(b) - rankOf(a));
+  if (!opts.sortedRest) quietMoves.sort((a, b) => rankOf(b) - rankOf(a));
   const seenPieces = new Set();
   const reservedQuietTotal = Math.min(3, R);
   let retreatCount = 0;
@@ -160,7 +161,7 @@ export function selectCandidates(pool, opts = {}) {
   const extras = [];
   let abCount = 0;
   for (const group of abilitiesByKey.values()) {
-    group.sort((a, b) => rankOf(b) - rankOf(a));
+    if (!opts.sortedRest) group.sort((a, b) => rankOf(b) - rankOf(a));
     const best = group[0];
     if (best && !keptSet.has(best) && kept.length < maxKeep) {
       kept.push(best);
@@ -244,6 +245,7 @@ export function selectCandidates(pool, opts = {}) {
     }
   }
 
+  if (opts.skipStats) return out;
   Object.defineProperty(out, 'meta', {
     value: {
       alwaysCount: always.length,

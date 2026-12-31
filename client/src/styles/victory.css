@@ -1,6 +1,6 @@
 .v-root {
   position: fixed; inset: 0; width: 100vw; height: 100vh; max-height: 100vh; max-height: 100dvh;
-  z-index: 10000; display: flex; align-items: center; justify-content: center;
+  z-index: var(--z-modal, 10000); display: flex; align-items: center; justify-content: center;
   padding: clamp(16px, 3vh, 36px) clamp(16px, 4vw, 40px); overflow-x: hidden; overflow-y: auto;
   color: var(--light);
   font-family: 'Fira Sans', system-ui, sans-serif;
@@ -23,7 +23,7 @@
   max-width: 920px; width: 100%; min-height: min-content; margin: auto;
 }
 
-.v-root .v-banner {
+.v-root .v-stage > .v-banner {
   width: 100%; aspect-ratio: 220 / 430; max-height: min(420px, 68vh); transform-origin: top center;
   filter: drop-shadow(0 16px 36px rgba(var(--accent-rgb), .32));
   will-change: transform, opacity;
@@ -140,7 +140,7 @@
 
 @media (max-width: 760px) {
   .v-stage { grid-template-columns: 1fr; text-align: center; justify-items: center; gap: 14px; }
-  .v-root .v-banner { max-width: 105px; max-height: 20vh; }
+  .v-root .v-stage > .v-banner { max-width: 105px; max-height: 20vh; }
   .v-content { align-items: center; text-align: center; }
   .v-title-reveal { font-size: 2.2rem; }
   .v-sub { font-size: 0.85rem; margin-bottom: 12px; max-width: 36ch; }
@@ -191,6 +191,7 @@
 
 /* Banner artwork keyframes live in banners.css */
 .reduced-motion .v-root,
+.reduced-motion .v-root .v-stage > .v-banner,
 .reduced-motion .v-banner-wing,
 .reduced-motion .v-title-reveal,
 .reduced-motion .v-sub,
@@ -201,7 +202,7 @@
 .reduced-motion .v-bar-win { transition: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  .v-root, .v-banner-wing, .v-title-reveal, .v-sub, .v-kicker-wrap, .v-dominion, .v-actions { animation: none !important; }
+  .v-root, .v-root .v-stage > .v-banner, .v-banner-wing, .v-title-reveal, .v-sub, .v-kicker-wrap, .v-dominion, .v-actions { animation: none !important; }
   .v-particles { display: none !important; }
   .v-bar-win { transition: none !important; }
 }
@@ -224,7 +225,7 @@
   transition: opacity 0.52s cubic-bezier(0.4, 0, 0.2, 1), filter 0.52s ease-in;
 }
 
-.v-root.v-exiting .v-banner {
+.v-root.v-exiting .v-stage > .v-banner {
   animation: none !important;
   transform: translate3d(0, -90px, 0) scale(0.88) rotate(-3deg) !important;
   opacity: 0 !important;

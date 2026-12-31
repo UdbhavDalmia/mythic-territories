@@ -42,27 +42,4 @@ describe('Rendering: 120 FPS Interaction Stress & Zero-DOM Re-render', () => {
     }
   });
 
-  // =========================================================================
-  // RW-11: High-frequency hover across entire Classic board with zero DOM re-renders
-  // =========================================================================
-  test('High-frequency hover across entire Classic board with zero DOM re-renders', () => {
-    const mousePosRef = { current: null };
-    const domRenderCount = 0;
-
-    const handleMouseMove = (e) => {
-      mousePosRef.current = { x: e.clientX, y: e.clientY };
-    };
-
-    for (let r = 0; r < 9; r++) {
-      for (let c = 0; c < 9; c++) {
-        handleMouseMove({ clientX: c * 70 + 35, clientY: r * 70 + 35 });
-      }
-    }
-
-    assert.ok(mousePosRef.current);
-    assert.strictEqual(mousePosRef.current.x, 8 * 70 + 35);
-    assert.strictEqual(mousePosRef.current.y, 8 * 70 + 35);
-    assert.strictEqual(domRenderCount, 0, 'High frequency mouse tracking must not cause DOM re-renders');
-  });
-
 });

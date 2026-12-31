@@ -1,5 +1,6 @@
 // SECTION: IMPORTS
 import { invalidateStatCache, markVoronoiDirty } from './stateCache.js';
+import { emitEvent, isUnitInvulnerable } from './unitHelpers.js';
 
 // SECTION: DETERMINISTIC RNG
 export function nextRandom(gs) {
@@ -16,45 +17,38 @@ export function nextRandom(gs) {
 }
 
 // SECTION: SHIELD ABSORPTION
+function consumeShieldPass(shields, defenderId, remaining, totalAbsorbed, isPermanent, mutate, depletedIndices) {
+  for (let i = 0; i < shields.length && remaining > 0; i++) {
+    const shield = shields[i];
+    if (shield?.pieceId !== defenderId || Boolean(shield.permanent) !== isPermanent) continue;
+    const currentHp = shield.hp ?? 1;
+    const absorbed = Math.min(remaining, currentHp);
+    remaining = Math.max(0, Math.round((remaining - absorbed) * 10) / 10);
+    totalAbsorbed = Math.round((totalAbsorbed + absorbed) * 10) / 10;
+    if (mutate) {
+      shield.hp = Math.max(0, Math.round((currentHp - absorbed) * 10) / 10);
+      if (shield.hp <= 0) depletedIndices.push(i);
+    }
+  }
+  return { remaining, totalAbsorbed };
+}
+
 export function applyShieldAbsorption(defender, incomingDmg, gameState, { mutate = true } = {}) {
   if (!defender || incomingDmg <= 0 || !Array.isArray(gameState?.shields)) {
     return { remainingDmg: Math.max(0, incomingDmg), absorbed: 0 };
   }
 
-  let remaining = incomingDmg;
-  let totalAbsorbed = 0;
   const depletedIndices = [];
-
-  // SECTION: TEMPORARY SHIELDS FIRST (two-pass avoids sort)
-  for (let i = 0; i < gameState.shields.length && remaining > 0; i++) {
-    const shield = gameState.shields[i];
-    if (shield?.pieceId !== defender.id || shield.permanent) continue;
-    const currentHp = shield.hp ?? 1;
-    const absorbed = Math.min(remaining, currentHp);
-    remaining = Math.max(0, Math.round((remaining - absorbed) * 10) / 10);
-    totalAbsorbed = Math.round((totalAbsorbed + absorbed) * 10) / 10;
-    if (mutate) {
-      shield.hp = Math.max(0, Math.round((currentHp - absorbed) * 10) / 10);
-      if (shield.hp <= 0) depletedIndices.push(i);
-    }
-  }
-
-  // SECTION: PERMANENT SHIELDS SECOND
-  for (let i = 0; i < gameState.shields.length && remaining > 0; i++) {
-    const shield = gameState.shields[i];
-    if (shield?.pieceId !== defender.id || !shield.permanent) continue;
-    const currentHp = shield.hp ?? 1;
-    const absorbed = Math.min(remaining, currentHp);
-    remaining = Math.max(0, Math.round((remaining - absorbed) * 10) / 10);
-    totalAbsorbed = Math.round((totalAbsorbed + absorbed) * 10) / 10;
-    if (mutate) {
-      shield.hp = Math.max(0, Math.round((currentHp - absorbed) * 10) / 10);
-      if (shield.hp <= 0) depletedIndices.push(i);
-    }
-  }
+  let pass = consumeShieldPass(gameState.shields, defender.id, incomingDmg, 0, false, mutate, depletedIndices);
+  pass = consumeShieldPass(gameState.shields, defender.id, pass.remaining, pass.totalAbsorbed, true, mutate, depletedIndices);
+  const remaining = pass.remaining;
+  const totalAbsorbed = pass.totalAbsorbed;
 
   // SECTION: DEPLETED SHIELD SIDE EFFECTS
   if (mutate && depletedIndices.length > 0) {
+    // Temporary shields are consumed first, even when a permanent shield
+    // precedes them in the array. Remove by descending original index.
+    if (depletedIndices.length > 1) depletedIndices.sort((a, b) => a - b);
     for (let i = depletedIndices.length - 1; i >= 0; i--) {
       const shield = gameState.shields[depletedIndices[i]];
       if (shield.name === "ObsidianPillarShield" || shield.onBreak === "magmaShards") {
@@ -66,8 +60,7 @@ export function applyShieldAbsorption(defender, incomingDmg, gameState, { mutate
           duration: 2,
           age: 0
         });
-        gameState.events = gameState.events || [];
-        gameState.events.push({
+        emitEvent(gameState, {
           type: "ANIMATION",
           name: "ObsidianShatter",
           r: defender.row,
@@ -97,10 +90,7 @@ export function getPushbackDistance(target, baseDistance, gs) {
 // SECTION: ABILITY DAMAGE
 export function applyAbilityDamage(target, amount, gameState, { bypassShields = false, mirrorFateLink = true } = {}) {
   if (!target || amount <= 0) return { actualDmg: 0, absorbed: 0 };
-  if (
-    (target.key === "snowFrostLord" && target.hasHelpFromAboveActive) ||
-    (target.key === "ashAshTyrant" && target.hasDeathMeteorInvincibility)
-  ) {
+  if (isUnitInvulnerable(target)) {
     return { actualDmg: 0, absorbed: 0 };
   }
 
@@ -126,16 +116,15 @@ export function applyAbilityDamage(target, amount, gameState, { bypassShields = 
 
   if (mirrorFateLink && actualDmg > 0 && Array.isArray(gameState?.fateLinks) && Array.isArray(gameState?.pieces)) {
     for (const fl of gameState.fateLinks) {
-      if (fl.sourceId !== target.id) continue;
-      const boundEnemy = gameState.pieces.find((p) => p.id === fl.targetId);
+      if (!fl || fl.sourceId !== target.id) continue;
+      const boundEnemy = gameState.pieces.find((p) => p && p.id === fl.targetId);
       if (!boundEnemy || (typeof boundEnemy.currentHp === "number" && boundEnemy.currentHp <= 0)) continue;
       applyAbilityDamage(boundEnemy, actualDmg, gameState, { bypassShields: true, mirrorFateLink: false });
       if (boundEnemy.currentHp <= 0) {
         gameState.pendingCaptures = gameState.pendingCaptures || [];
         gameState.pendingCaptures.push({ capturedId: boundEnemy.id, attackerId: null });
       }
-      gameState.events = gameState.events || [];
-      gameState.events.push({
+      emitEvent(gameState, {
         type: "ANIMATION",
         name: "FateLinkMirror",
         sourceId: target.id,
@@ -144,7 +133,7 @@ export function applyAbilityDamage(target, amount, gameState, { bypassShields = 
     }
   }
 
-  if (actualDmg > 0 || absorbed > 0) {
+  if (mirrorFateLink && (actualDmg > 0 || absorbed > 0)) {
     invalidateStatCache(gameState);
     markVoronoiDirty(gameState);
   }
@@ -162,8 +151,7 @@ export function applyDebuffToPiece(target, sourceTeam, debuffSpec = {}, gs) {
     gs.factionPassives?.snow?.ascension?.PermafrostAnchor
   ) {
     if (nextRandom(gs) < 0.25) {
-      if (!gs.events) gs.events = [];
-      gs.events.push({ type: "ANIMATION", name: "PermafrostResist", pieceId: target.id, r: target.row, c: target.col });
+      emitEvent(gs, { type: "ANIMATION", name: "PermafrostResist", pieceId: target.id, r: target.row, c: target.col });
       return false;
     }
   }
@@ -209,7 +197,7 @@ export function applyDebuffToPiece(target, sourceTeam, debuffSpec = {}, gs) {
     gs.debuffs = gs.debuffs || [];
     const entryName = debuffSpec.name || "Debuff";
     const existingEntry = gs.debuffs.find((d) => d && d.pieceId === target.id && d.name === entryName);
-    isRefresh = Boolean(existingEntry && (existingEntry.duration || 0) > 0);
+    isRefresh = Boolean(!debuffSpec.stackable && existingEntry && (existingEntry.duration || 0) > 0);
     if (existingEntry && debuffSpec.refresh !== false && !debuffSpec.stackable) {
       existingEntry.duration = Math.max(existingEntry.duration || 0, debuffSpec.duration || 1);
       if (debuffSpec.amount !== undefined) existingEntry.amount = debuffSpec.amount;

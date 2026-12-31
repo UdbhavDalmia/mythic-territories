@@ -1,6 +1,6 @@
-export const name = 'shrineAscension';
+import { clamp01, SUMMON_KEYS } from '../helpers.js';
 
-const clamp01 = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
+export const name = 'shrineAscension';
 
 function teamScore(ctx, team) {
   const chosen = Boolean(ctx.ascensionChosen[team]);
@@ -16,7 +16,7 @@ function teamScore(ctx, team) {
   let bestDist = Infinity;
   for (let k = 0; k < idxs.length; k++) {
     const u = ctx.units[idxs[k]];
-    if (u.isLeader || u.key === 'snowIceWisp' || u.key === 'ashAshClone') continue;
+    if (u.isLeader || SUMMON_KEYS.has(u.key)) continue;
     const d = Math.hypot(u.row - shrine.row, u.col - shrine.col);
     if (d < bestDist) bestDist = d;
   }

@@ -17,7 +17,7 @@ export function applyGameAction(state, type, data = {}, hooks = {}) {
   // SECTION: ACTION DISPATCH
   switch (type) {
     case 'SELECT_PIECE': {
-      if (state.pendingHitAndRun) break;
+      if (state.gameOver || state.pendingHitAndRun) break;
       const p = find(data.pieceId);
       if (p) Logic.selectPiece(p, state);
       else Logic.deselectPiece(state);
@@ -28,15 +28,19 @@ export function applyGameAction(state, type, data = {}, hooks = {}) {
       Logic.deselectPiece(state);
       break;
 
-    case 'CANCEL_HIT_AND_RUN':
-      if (Logic.cancelHitAndRun(state)) turnEnded = true;
+    case 'CANCEL_HIT_AND_RUN': {
+      const hrTeam = state.pendingHitAndRun?.team ?? find(state.pendingHitAndRun?.pieceId)?.team;
+      if (!state.gameOver && !state.pendingAscension && hrTeam === state.currentTurn && Logic.cancelHitAndRun(state)) {
+        turnEnded = true;
+      }
       break;
+    }
 
     case 'MOVE': {
       const mp = find(data.pieceId);
       const r = Number(data.r);
       const c = Number(data.c);
-      if (mp && Number.isFinite(r) && Number.isFinite(c) && !state.pendingAscension) {
+      if (mp && Number.isFinite(r) && Number.isFinite(c) && !state.gameOver && !state.pendingAscension) {
         turnEnded = Logic.movePiece(mp, r, c, Boolean(data.isHighway), state);
       }
       break;
@@ -44,7 +48,7 @@ export function applyGameAction(state, type, data = {}, hooks = {}) {
 
     case 'ABILITY': {
       const cp = find(data.pieceId);
-      if (cp && !state.pendingAscension) {
+      if (cp && !state.gameOver && !state.pendingAscension && cp.team === state.currentTurn) {
         if (data.target) {
           turnEnded = Logic.executeAbility(cp, data.target, data.abilityKey, state, Boolean(data.isAiTurn));
         } else {
@@ -57,35 +61,49 @@ export function applyGameAction(state, type, data = {}, hooks = {}) {
     case 'HANDLE_CLICK': {
       const r = Number(data.r);
       const c = Number(data.c);
-      if (Number.isFinite(r) && Number.isFinite(c) && !state.pendingAscension) {
+      if (Number.isFinite(r) && Number.isFinite(c) && !state.gameOver && !state.pendingAscension) {
         turnEnded = Logic.handleAbilityClick(r, c, state);
       }
       break;
     }
 
     case 'SWITCH_TURN':
-      turnEnded = true;
+      if (!state.gameOver && !state.pendingAscension) {
+        turnEnded = true;
+      }
       break;
 
     case 'ASCENSION_CHOICE':
-      turnEnded = Logic.executeAscensionChoice(data.choice, state);
+      if (!state.gameOver && state.pendingAscension) {
+        turnEnded = Logic.executeAscensionChoice(data.choice, state);
+      }
       break;
 
     case 'CANCEL_ASCENSION':
-      Logic.cancelAscensionChoice(state);
+      if (!state.gameOver && state.pendingAscension) {
+        Logic.cancelAscensionChoice(state);
+      }
       break;
 
-    case 'SACRIFICE':
-      turnEnded = Logic.executeSacrifice(find(data.pieceId), state);
+    case 'SACRIFICE': {
+      const target = find(data.pieceId);
+      if (!state.gameOver && !state.pendingAscension && target && target.team === state.currentTurn) {
+        turnEnded = Logic.executeSacrifice(target, state);
+      }
       break;
+    }
 
-    case 'RELEASE':
-      turnEnded = Logic.executeRelease(find(data.pieceId), state);
+    case 'RELEASE': {
+      const target = find(data.pieceId);
+      if (!state.gameOver && !state.pendingAscension && target && target.team === state.currentTurn) {
+        turnEnded = Logic.executeRelease(target, state);
+      }
       break;
+    }
 
     case 'DESPAWN': {
       const target = find(data.pieceId);
-      if (target && target.key === 'snowIceWisp') {
+      if (!state.gameOver && !state.pendingAscension && target && target.key === 'snowIceWisp' && target.team === state.currentTurn) {
         Logic.despawnPiece(target, state);
         turnEnded = true;
       }
@@ -93,7 +111,9 @@ export function applyGameAction(state, type, data = {}, hooks = {}) {
     }
 
     case 'TIMEOUT':
-      Logic.endGame(data.team === 'snow' ? 'ash' : 'snow', state);
+      if (!state.gameOver) {
+        Logic.endGame(data.team === 'snow' ? 'ash' : 'snow', state);
+      }
       break;
 
     default:

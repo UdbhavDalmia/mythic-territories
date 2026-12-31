@@ -20,10 +20,13 @@ export function getCookie(name) {
   return null;
 }
 
+const isSecureProtocol = () =>
+  typeof window !== 'undefined' && window.location?.protocol === 'https:';
+
 export function setCookie(name, value, maxAgeSeconds = ONE_YEAR_SECONDS) {
   if (typeof document === 'undefined') return;
   try {
-    const secure = typeof window !== 'undefined' && window.location?.protocol === 'https:' ? '; Secure' : '';
+    const secure = isSecureProtocol() ? '; Secure' : '';
     document.cookie = `${encodeURIComponent(name)}=${encodeURIComponent(String(value))}; Max-Age=${maxAgeSeconds}; Path=/; SameSite=Lax${secure}`;
   } catch {
     // Graceful no-op on restricted cookie contexts
@@ -33,7 +36,7 @@ export function setCookie(name, value, maxAgeSeconds = ONE_YEAR_SECONDS) {
 export function deleteCookie(name) {
   if (typeof document === 'undefined') return;
   try {
-    const secure = (typeof location !== 'undefined' && location.protocol === 'https:') ? '; Secure' : '';
+    const secure = isSecureProtocol() ? '; Secure' : '';
     document.cookie = `${encodeURIComponent(name)}=; Max-Age=0; Path=/; SameSite=Lax${secure}`;
   } catch {
     // Graceful no-op on restricted cookie contexts

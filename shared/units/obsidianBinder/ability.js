@@ -1,7 +1,8 @@
-import { insideBoard } from '../../modes/battleConfig.js';
 // SECTION: IMPORTS
+import { insideBoard } from '../../modes/battleConfig.js';
 import { applyAbilityDamage, applyDebuffToPiece } from "../../combatHelpers.js";
 import { bumpBoardVersion, invalidateStatCache, markVoronoiDirty } from "../../stateCache.js";
+import { isTileBlocked } from "../../unitHelpers.js";
 
 // SECTION: MOLTEN TETHER VALUES
 export const MOLTEN_TETHER_VALUES = {
@@ -64,31 +65,27 @@ export const MoltenTetherAbility = {
       const cols = gs?.boardCols || 10;
       const midR = (target1.row + target2.row) / 2;
       const midC = (target1.col + target2.col) / 2;
+      let anyMoved = false;
       const pullTowardMid = (unit, other) => {
         const dr = Math.sign(midR - unit.row);
         const dc = Math.sign(midC - unit.col);
         if (dr === 0 && dc === 0) return;
         const pullR = unit.row + dr;
         const pullC = unit.col + dc;
-        if (gs.battleFormat && !insideBoard(gs, pullR, pullC)) return;
+        if (!insideBoard(gs, pullR, pullC)) return;
         if (pullR < 0 || pullR >= rows || pullC < 0 || pullC >= cols) return;
         if (pullR === other.row && pullC === other.col) return;
-        for (let i = 0; i < pieces.length; i++) {
-          const u = pieces[i];
-          if (!u || u.id === unit.id) continue;
-          if (Math.round(u.row) === pullR && Math.round(u.col) === pullC && (u.currentHp === undefined || u.currentHp > 0)) {
-            return;
-          }
-        }
+        if (isTileBlocked(pullR, pullC, gs, { checkPieces: true, excludeId: unit.id })) return;
         unit.row = pullR;
         unit.col = pullC;
+        anyMoved = true;
       };
       // Pull BOTH enemies 1 tile toward their midpoint
       pullTowardMid(target1, target2);
       pullTowardMid(target2, target1);
 
       // Collision check: slam damage + Dazed if pulled adjacent
-      if (Math.hypot(target1.row - target2.row, target1.col - target2.col) <= 1.55) {
+      if (anyMoved && Math.hypot(target1.row - target2.row, target1.col - target2.col) <= 1.55) {
         const colDmg = isVet ? MOLTEN_TETHER_VALUES.veteranCollisionDamage : MOLTEN_TETHER_VALUES.collisionDamage;
         const dazeTurns = isVet ? MOLTEN_TETHER_VALUES.veteranDazeDuration : MOLTEN_TETHER_VALUES.dazeDuration;
         applyAbilityDamage(target1, colDmg, gs);

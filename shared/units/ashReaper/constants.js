@@ -15,4 +15,4 @@ export const ASH_REAPER_STATS = {
 export const ASH_REAPER_IMAGE = "units/ashReaper.webp";
 export const ASH_REAPER_VALUE = 700;
 export const ASH_REAPER_PASSIVE_DESCRIPTION =
-  "Ashes To Ashes — When The Reaper's Toll expires, the stolen stats return and the enemy has a 30% chance to take 1 unavoidable damage.";
+  "Ashes To Ashes — When The Reaper's Toll expires, the stolen stats return and the enemy has a 30% chance (40% if Veteran) to take 1 unavoidable damage.";

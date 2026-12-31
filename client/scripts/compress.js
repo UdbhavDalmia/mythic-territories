@@ -1,10 +1,27 @@
+import crypto from 'node:crypto';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'node:url';
 import zlib from 'zlib';
 
-const DIST_DIR = fs.existsSync(path.resolve('dist'))
-  ? path.resolve('dist')
-  : path.resolve('client/dist');
+const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const DIST_DIR = path.resolve(SCRIPT_DIR, '../dist');
+const FIREBASE_CONFIG_PATH = path.resolve(SCRIPT_DIR, '../../firebase.json');
+
+const INLINE_CSS_SCRIPT = "(function(){var l=document.getElementById('mt-async-css');if(!l)return;if(l.sheet){l.media='all';return;}l.addEventListener('load',function(){l.media='all';});})();";
+const INLINE_CSS_SCRIPT_HASH = `'sha256-${crypto.createHash('sha256').update(INLINE_CSS_SCRIPT).digest('base64')}'`;
+
+function assertCspHashMatches() {
+  if (!fs.existsSync(FIREBASE_CONFIG_PATH)) {
+    throw new Error(`firebase.json not found at ${FIREBASE_CONFIG_PATH}; cannot verify inline script CSP hash.`);
+  }
+  const config = JSON.parse(fs.readFileSync(FIREBASE_CONFIG_PATH, 'utf8'));
+  const globalHeaders = config.hosting?.headers?.find((entry) => entry.source === '**')?.headers || [];
+  const csp = globalHeaders.find((header) => header.key === 'Content-Security-Policy')?.value || '';
+  if (!csp.includes(INLINE_CSS_SCRIPT_HASH)) {
+    throw new Error(`Inline async CSS script hash ${INLINE_CSS_SCRIPT_HASH} is missing from firebase.json Content-Security-Policy.`);
+  }
+}
 
 function getAllFiles(dir, fileList = []) {
   if (!fs.existsSync(dir)) return fileList;
@@ -25,18 +42,46 @@ const EXTENSIONS = new Set(['.js', '.css', '.html', '.json', '.svg', '.webmanife
 console.log('⚡ Generating Brotli (level 11) and Gzip (level 9) pre-compressed assets...');
 
 const indexPath = path.join(DIST_DIR, 'index.html');
-if (fs.existsSync(indexPath)) {
-  let html = fs.readFileSync(indexPath, 'utf8');
-  html = html.replace(
-    /<link rel="stylesheet" crossorigin href="(\/assets\/index-[^"]+\.css)">/,
-    '<link rel="preload" as="style" href="$1" crossorigin><link id="mt-async-css" rel="stylesheet" href="$1" crossorigin media="print"><noscript><link rel="stylesheet" href="$1" crossorigin></noscript><script>(function(){var l=document.getElementById(\'mt-async-css\');if(!l)return;if(l.sheet){l.media=\'all\';return;}l.addEventListener(\'load\',function(){l.media=\'all\';});})();</script>'
-  );
+let html = null;
+let indexFd = null;
+try {
+  indexFd = fs.openSync(indexPath, fs.constants.O_RDWR | (fs.constants.O_NOFOLLOW || 0));
+  html = fs.readFileSync(indexFd, 'utf8');
+  const cssPattern = /<link rel="stylesheet" crossorigin href="(\/assets\/index-[^"]+\.css)">/;
+  if (cssPattern.test(html)) {
+    assertCspHashMatches();
+    html = html.replace(
+      cssPattern,
+      `<link rel="preload" as="style" href="$1" crossorigin><link id="mt-async-css" rel="stylesheet" href="$1" crossorigin media="print"><noscript><link rel="stylesheet" href="$1" crossorigin></noscript><script>${INLINE_CSS_SCRIPT}</script>`
+    );
+  } else if (html.includes('id="mt-async-css"')) {
+    assertCspHashMatches();
+  } else {
+    throw new Error('Expected Vite entry stylesheet tag in index.html; tag format may have changed.');
+  }
   // Match entry module script tag and add modulepreload hint immediately before it to eliminate critical request chain warning
-  html = html.replace(
-    /<script(?:\s+async)?\s+type="module"\s+crossorigin\s+src="(\/assets\/index-[^"]+\.js)"><\/script>/,
-    '<link rel="modulepreload" crossorigin href="$1">\n  <script type="module" async crossorigin src="$1"></script>'
-  );
-  fs.writeFileSync(indexPath, html);
+  const jsPattern = /<script(?:\s+async)?\s+type="module"\s+crossorigin\s+src="(\/assets\/index-[^"]+\.js)"><\/script>/;
+  if (jsPattern.test(html)) {
+    html = html.replace(
+      jsPattern,
+      '<link rel="modulepreload" crossorigin href="$1">\n  <script type="module" async crossorigin src="$1"></script>'
+    );
+  } else if (!/<script\s+type="module"\s+async\s+crossorigin\s+src="\/assets\/index-[^"]+\.js"><\/script>/.test(html)) {
+    throw new Error('Expected Vite entry module script tag in index.html; tag format may have changed.');
+  }
+  const updated = Buffer.from(html, 'utf8');
+  fs.ftruncateSync(indexFd, 0);
+  let written = 0;
+  while (written < updated.length) {
+    written += fs.writeSync(indexFd, updated, written, updated.length - written, written);
+  }
+} catch (err) {
+  if (err?.code !== 'ENOENT') throw err;
+} finally {
+  if (indexFd !== null) fs.closeSync(indexFd);
+}
+
+if (html !== null) {
   console.log('  ✓ Optimized dist/index.html: Made CSS non-render-blocking & entry JS async');
 
   const STATIC_ROUTES = [
@@ -115,7 +160,10 @@ for (const file of files) {
   }
 }
 
+const formatSavings = (compressed) => (
+  totalOriginal > 0 ? Math.round((1 - compressed / totalOriginal) * 100) : 0
+);
 console.log(`\n🎉 Pre-compressed ${count} files:`);
 console.log(`  Original: ${(totalOriginal / 1024).toFixed(1)} kB`);
-console.log(`  Gzip (lvl 9):   ${(totalGzip / 1024).toFixed(1)} kB (${Math.round((1 - totalGzip / totalOriginal) * 100)}% savings)`);
-console.log(`  Brotli (lvl 11): ${(totalBrotli / 1024).toFixed(1)} kB (${Math.round((1 - totalBrotli / totalOriginal) * 100)}% savings)\n`);
+console.log(`  Gzip (lvl 9):   ${(totalGzip / 1024).toFixed(1)} kB (${formatSavings(totalGzip)}% savings)`);
+console.log(`  Brotli (lvl 11): ${(totalBrotli / 1024).toFixed(1)} kB (${formatSavings(totalBrotli)}% savings)\n`);

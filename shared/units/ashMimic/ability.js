@@ -35,7 +35,10 @@ export const ShadowProjectionAbility = {
     const clone = createPieceFn
       ? createPieceFn(t.r, t.c, "ashAshClone", p.team)
       : {
-          id: `clone_${p.id}_${Date.now()}`,
+          id: (() => {
+            gs._cloneSeq = (gs._cloneSeq || 0) + 1;
+            return `clone_${p.id}_${gs._cloneSeq}`;
+          })(),
           key: "ashAshClone",
           name: "Ash Clone",
           team: p.team,

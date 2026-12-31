@@ -1,5 +1,7 @@
 // SECTION: IMPORTS
-import { applyAbilityDamage } from "../../combatHelpers.js";
+import { applyAbilityDamage, applyDebuffToPiece } from "../../combatHelpers.js";
+import { bumpBoardVersion, invalidateStatCache, markVoronoiDirty } from "../../stateCache.js";
+import { claimTerritory, emitEvent, isAlivePiece } from "../../unitHelpers.js";
 
 // SECTION: VALUES
 export const A_COLD_FAREWELL_VALUES = {
@@ -15,13 +17,6 @@ export const SUMMON_ICE_WISP_VALUES = {
   cooldown: 4,
   range: 4
 };
-
-// SECTION: LOCAL HELPER
-function emit(gs, event) {
-  if (!gs || gs.quiet) return;
-  if (!gs.events) gs.events = [];
-  gs.events.push(event);
-}
 
 // SECTION: A COLD FAREWELL DEATH HANDLER
 export function handleColdFarewellDeath(capturedPiece, attacker, gs, helpers = {}) {
@@ -50,18 +45,18 @@ export function handleColdFarewellDeath(capturedPiece, attacker, gs, helpers = {
       if (p.currentHp <= 0) {
         killedEnemies.push(p);
       } else {
-        gs.debuffs.push({
-          pieceId: p.id,
-          duration: A_COLD_FAREWELL_VALUES.duration,
+        applyDebuffToPiece(p, capturedPiece.team, {
+          type: "debuffEntry",
+          name: "ColdFarewellAgi",
           amount: A_COLD_FAREWELL_VALUES.agilityDebuff,
-          name: "ColdFarewellAgi"
-        });
-        gs.debuffs.push({
-          pieceId: p.id,
-          duration: A_COLD_FAREWELL_VALUES.duration,
+          duration: A_COLD_FAREWELL_VALUES.duration
+        }, gs);
+        applyDebuffToPiece(p, capturedPiece.team, {
+          type: "debuffEntry",
+          name: "ColdFarewellControlLock",
           amount: 0,
-          name: "ColdFarewellControlLock"
-        });
+          duration: A_COLD_FAREWELL_VALUES.duration
+        }, gs);
       }
     } else {
       gs.temporaryBoosts.push({
@@ -73,7 +68,7 @@ export function handleColdFarewellDeath(capturedPiece, attacker, gs, helpers = {
     }
   }
 
-  const emitFn = helpers.emit || emit;
+  const emitFn = helpers.emit || emitEvent;
   const killedLen = killedEnemies.length;
   for (let i = 0; i < killedLen; i++) {
     const dead = killedEnemies[i];
@@ -87,6 +82,7 @@ export function handleColdFarewellDeath(capturedPiece, attacker, gs, helpers = {
           break;
         }
       }
+      bumpBoardVersion(gs);
     }
     emitFn(gs, {
       type: "ANIMATION",
@@ -135,43 +131,44 @@ export const SummonIceWispAbility = {
   effect: (p, t, gs, createPiece) => {
     if (!createPiece) return;
 
+    const team = p.team || "snow";
     let wispCount = 0;
     const pieces = gs.pieces || [];
     for (let i = 0; i < pieces.length; i++) {
       const x = pieces[i];
-      if (x && x.key === "snowIceWisp" && x.team === "snow" && (x.currentHp === undefined || x.currentHp > 0)) {
+      if (x && x.key === "snowIceWisp" && x.team === team && isAlivePiece(x)) {
         wispCount++;
       }
     }
     if (wispCount >= 2) return;
 
-    const wisp = createPiece(t.r, t.c, "snowIceWisp", "snow", gs);
+    const wisp = createPiece(t.r, t.c, "snowIceWisp", team, gs);
 
     let hasVeteranMage = false;
     for (let i = 0; i < pieces.length; i++) {
       const m = pieces[i];
-      if (m && m.team === "snow" && m.key === "snowGlacialMage" && (m.isVeteran || m.isVeteranWispEnhancement) && (m.currentHp === undefined || m.currentHp > 0)) {
+      if (m && m.team === team && m.key === "snowGlacialMage" && (m.isVeteran || m.isVeteranWispEnhancement) && isAlivePiece(m)) {
         hasVeteranMage = true;
         break;
       }
     }
-    const hasWispEnhancement = Boolean(p.isVeteranWispEnhancement || hasVeteranMage);
+    const hasWispEnhancement = Boolean(p.isVeteran || p.isVeteranWispEnhancement || hasVeteranMage);
     wisp.strength = 1;
     if (hasWispEnhancement) {
       wisp.maxHp = (wisp.maxHp || 2) + 1;
       wisp.currentHp = wisp.maxHp;
       wisp.def = (wisp.def ?? 1) + 1;
     }
-    if (gs.factionPassives?.snow?.ascension?.WispShepherd) {
+    if (gs.factionPassives?.[team]?.ascension?.WispShepherd) {
       wisp.maxHp = (wisp.maxHp || 2) + 1;
       wisp.currentHp = wisp.maxHp;
     }
     gs.pieces.push(wisp);
-    emit(gs, { type: "ANIMATION", name: "SummonWisp", r: t.r, c: t.c, wispId: wisp.id });
+    bumpBoardVersion(gs);
+    invalidateStatCache(gs);
+    markVoronoiDirty(gs);
+    emitEvent(gs, { type: "ANIMATION", name: "SummonWisp", r: t.r, c: t.c, wispId: wisp.id });
 
-    const pos = `${t.r},${t.c}`;
-    if (gs.snowTerritory) gs.snowTerritory.add(pos);
-    if (gs.ashTerritory) gs.ashTerritory.delete(pos);
-    if (gs.territoryCaptureTurn) gs.territoryCaptureTurn[pos] = gs.turnCount;
+    claimTerritory(t.r, t.c, team, gs);
   }
 };

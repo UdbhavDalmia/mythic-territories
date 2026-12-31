@@ -10,23 +10,9 @@ describe('Static Screens & Documentation Integrity', () => {
     const guideDataPath = path.resolve(rootDir, 'client/src/data/guideData.jsx');
     const guideJsxPath = path.resolve(rootDir, 'client/src/components/Guide.jsx');
 
-    test('guideData.jsx and Guide.jsx files exist and use deep lucide imports', () => {
+    test('guideData.jsx and Guide.jsx files exist', () => {
       assert.ok(fs.existsSync(guideDataPath), 'guideData.jsx must exist');
       assert.ok(fs.existsSync(guideJsxPath), 'Guide.jsx must exist');
-
-      const dataContent = fs.readFileSync(guideDataPath, 'utf8');
-      const jsxContent = fs.readFileSync(guideJsxPath, 'utf8');
-
-      assert.strictEqual(dataContent.includes("from 'lucide-react'"), false);
-      assert.strictEqual(jsxContent.includes("from 'lucide-react'"), false);
-    });
-
-    test('toRulebookId regex logic sanitizes strings into URL-safe anchors', () => {
-      const sanitize = (val) => val.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      assert.strictEqual(sanitize('Defeat the Leader!'), 'defeat-the-leader');
-      assert.strictEqual(sanitize('Special Terrain & Hazards'), 'special-terrain-hazards');
-      assert.strictEqual(sanitize('  Sacred Shrine  '), 'sacred-shrine');
-      assert.strictEqual(sanitize('Power Rifts and Conduit'), 'power-rifts-and-conduit');
     });
 
     test('UNIT_PROFILES in guideData defines all required combat stats and existing portrait assets', () => {

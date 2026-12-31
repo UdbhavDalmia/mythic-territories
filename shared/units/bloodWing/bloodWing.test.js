@@ -81,3 +81,19 @@ describe('Blood Wing Unit (ashBloodWing)', () => {
     assert.equal(gsB.factionPassives.ash.ascension.siphoningEmbers, true);
   });
 });
+
+it('Cinder Swarm reduces leader damage and applies Quick reduction once per hit', () => {
+  for (const battleFormat of ['quick', 'classic9']) {
+    for (const isVeteran of [false, true]) {
+      const wing = { team: 'ash', row: 3, col: 3, currentHp: 3, maxHp: 8.5, isVeteran };
+      const lord = { team: 'snow', key: 'snowFrostLord', row: 3, col: 4, currentHp: 10 };
+      const ally = { ...lord, col: 5, key: 'snowYeti' };
+      const gs = { battleFormat, pieces: [wing, lord, ally] };
+      BloodWingUnit.abilities.CinderSwarm.effect(wing, { r: 3, c: 5 }, gs);
+      const damage = (battleFormat === 'quick' ? 1.5 : 2) + (isVeteran ? 0.5 : 0);
+      assert.equal(ally.currentHp, 10 - damage);
+      assert.equal(lord.currentHp, 10 - damage + 0.5);
+      assert.equal(wing.currentHp, isVeteran ? 6 : 5);
+    }
+  }
+});

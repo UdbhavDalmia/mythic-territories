@@ -48,14 +48,9 @@ export const UNIT_REGISTRY = {
 
 // Faction pools include the leader. Summons never occupy a starting slot.
 const pool = team => Object.freeze(Object.keys(UNIT_REGISTRY).filter(
-  key => key.startsWith(team) && key !== 'snowIceWisp' && key !== 'ashAshClone'
+  key => key.startsWith(team) && key !== 'snowIceWisp'
 ));
 export const BASE_ROSTERS = Object.freeze({ snow: pool('snow'), ash: pool('ash') });
-
-// SECTION: UNIT LOOKUP
-export function getUnit(key) {
-  return UNIT_REGISTRY[key] || null;
-}
 
 // SECTION: INVULNERABILITY CHECK
 export function isUnitInvulnerable(piece, gs) {

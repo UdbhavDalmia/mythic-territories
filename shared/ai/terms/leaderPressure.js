@@ -10,9 +10,9 @@
  * Pure: reads only `ctx`, no hardcoded unit keys.
  */
 
-export const name = 'leaderPressure';
+import { clamp01 } from '../helpers.js';
 
-const clamp01 = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
+export const name = 'leaderPressure';
 
 function teamScore(ctx, team, enemyTeam) {
   const enemyLeaderIdx = ctx.leaders[enemyTeam];

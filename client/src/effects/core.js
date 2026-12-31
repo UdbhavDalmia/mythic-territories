@@ -26,7 +26,7 @@ export function getEffectsCtx() {
 // SECTION: PARTICLE / PROJECTILE DRAWING
 export const drawAttackTexts = (gs, dt) => Particles.drawAttackTexts(ctx, gs, dt);
 export const drawGroundEffectParticles = gs => Terrain.drawGroundEffectParticles(ctx, gs);
-export const drawParticles = (gs, dt) => Particles.drawParticles(ctx, gs, dt);
+export const drawParticles = (gs, dt, options) => Particles.drawParticles(ctx, gs, dt, options);
 export const drawProjectiles = (gs, dt) => Particles.drawProjectiles(ctx, gs, dt);
 export const drawShockwaves = (gs, dt) => Particles.drawShockwaves(ctx, gs, dt);
 export const initParticles = gs => Particles.initParticles(gs);

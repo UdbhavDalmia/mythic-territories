@@ -1,5 +1,3 @@
-import React from 'react';
-
 export default function BattleFormatSelector({ format, setFormat, local = false, disabled = false }) {
   return (
     <div role="group" aria-label="Battle format"

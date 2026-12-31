@@ -1,4 +1,5 @@
 import * as C from '@shared/constants.js';
+import { clampDtScale } from './helpers.js';
 
 export function spawnShieldBreakEffect(r, c, faction, gameState) {
   if (!gameState) return;
@@ -36,7 +37,7 @@ export function spawnShieldBreakEffect(r, c, faction, gameState) {
 
 export function drawShieldBreakAnimations(ctx, gameState, dt = 16.67) {
   if (!gameState || !gameState.shieldBreakAnimations) return;
-  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
+  const dtScale = clampDtScale(dt);
 
   for (let i = gameState.shieldBreakAnimations.length - 1; i >= 0; i--) {
     const anim = gameState.shieldBreakAnimations[i];

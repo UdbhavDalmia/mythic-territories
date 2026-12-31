@@ -3,7 +3,12 @@ let gsapPromise = null;
 
 export const loadGsap = () => {
   if (!gsapPromise) {
-    gsapPromise = import('gsap').then(m => m.default || m);
+    gsapPromise = import('gsap')
+      .then(m => m.default || m)
+      .catch((err) => {
+        gsapPromise = null;
+        throw err;
+      });
   }
   return gsapPromise;
 };

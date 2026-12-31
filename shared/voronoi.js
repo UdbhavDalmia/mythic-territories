@@ -1,7 +1,8 @@
-import { boardFor, insideBoard } from './modes/battleConfig.js';
+import { boardFor, insideBoard, isQuick } from './modes/battleConfig.js';
 // SECTION: IMPORTS
 import { getUnitDynamicStats } from "./units/registry.js";
-import { getFormationSynergy, boardFormationBonuses, getEffectiveControl, getEffectiveStrength } from "./utils.js";
+import { ZERO_SYNERGY_BONUS, boardFormationBonuses, getEffectiveControl, getEffectiveStrength } from "./utils.js";
+import { isLeaderPiece } from "./unitHelpers.js";
 
 // SECTION: CONSTANTS
 export const MAP_BOUNDS = {
@@ -26,7 +27,7 @@ for (let i = 0; i < 24; i++) {
 // SECTION: INFLUENCE RADIUS
 export function getPieceInfluenceRadius(piece, synergy = null, gameState = null) {
   if (!piece) return 1.4;
-  const rawCtrl = Number(piece.stats?.control ?? piece.control);
+  const rawCtrl = Number(piece.control ?? piece.stats?.control);
   const control = gameState
     ? getEffectiveControl(piece, gameState)
     : (Number.isFinite(rawCtrl) ? rawCtrl : 0.1);
@@ -36,7 +37,7 @@ export function getPieceInfluenceRadius(piece, synergy = null, gameState = null)
 function influenceRadius(piece, synergy, control) {
   const rawStr = Number(piece.strength ?? piece.stats?.strength);
   const strength = Number.isFinite(rawStr) ? rawStr : 2;
-  const isLeader = piece.isLeader === true || (piece.key && (piece.key.includes('Lord') || piece.key.includes('Tyrant')));
+  const isLeader = isLeaderPiece(piece);
 
   let r = 1.0 + (strength * 0.22) + (control * 0.4);
   if (isLeader) r += 0.8;
@@ -65,7 +66,7 @@ export function createBoundedPolygon(cx, cy, radius, numSides = 16, bounds = MAP
 // SECTION: TERRITORY WEIGHT
 export function getPieceTerritoryWeight(piece, synergy = null, gameState = null) {
   if (!piece) return 1.0;
-  const rawCtrl = Number(piece.stats?.control ?? piece.control);
+  const rawCtrl = Number(piece.control ?? piece.stats?.control);
   const control = gameState
     ? getEffectiveControl(piece, gameState)
     : (Number.isFinite(rawCtrl) ? rawCtrl : 0.1);
@@ -77,7 +78,7 @@ export function getPieceTerritoryWeight(piece, synergy = null, gameState = null)
 }
 
 function territoryWeight(piece, synergy, control, strength) {
-  const isLeader = piece.isLeader === true || (piece.key && (piece.key.includes('Lord') || piece.key.includes('Tyrant')));
+  const isLeader = isLeaderPiece(piece);
 
   const base = (strength * 2.2) + (control * 4.0);
   const leaderBonus = isLeader ? 3.0 : 0.0;
@@ -171,16 +172,17 @@ export function computePowerDiagram(pieces = [], bounds = MAP_BOUNDS, gameState 
     }
   }
   const activeLen = activePieces.length;
+  const formations = isQuick(gameState) ? null : boardFormationBonuses(activePieces, gameState);
 
   const sites = new Array(activeLen);
   for (let i = 0; i < activeLen; i++) {
     const p = activePieces[i];
     const x = p.col + 0.5;
     const y = p.row + 0.5;
-    const synergy = getFormationSynergy(p, { pieces: activePieces, battleFormat: gameState?.battleFormat });
+    const synergy = formations ? formations[i] : ZERO_SYNERGY_BONUS;
     const weight = getPieceTerritoryWeight(p, synergy, gameState);
     const radius = getPieceInfluenceRadius(p, synergy, gameState);
-    const isLeader = p.isLeader || (p.key && (p.key.includes('Lord') || p.key.includes('Tyrant')));
+    const isLeader = isLeaderPiece(p);
     const numSides = isLeader ? 24 : 16;
     const basePoly = createBoundedPolygon(x, y, radius, numSides, bounds);
     sites[i] = {
@@ -294,8 +296,11 @@ export function computePowerDiagram(pieces = [], bounds = MAP_BOUNDS, gameState 
 // SECTION: CONTESTED FRONTLINES
 function extractContestedFrontlines(cells) {
   const frontlines = [];
+  const frontlineBuckets = new Map();
   const frostCells = [];
   const ashCells = [];
+  const dupDistSq = 0.05 * 0.05;
+  const bucketKey = (bx, by) => `${bx},${by}`;
 
   for (let i = 0; i < cells.length; i++) {
     const c = cells[i];
@@ -418,26 +423,45 @@ function extractContestedFrontlines(cells) {
 
           if (maxD <= 0.0064) continue;
 
+          const midX = Math.floor((bx1 + bx2) * 5);
+          const midY = Math.floor((by1 + by2) * 5);
           let exists = false;
-          for (let k = 0; k < frontlines.length; k++) {
-            const fl = frontlines[k];
-            const d1a = Math.hypot(fl.p1.x - bx1, fl.p1.y - by1);
-            const d1b = Math.hypot(fl.p2.x - bx2, fl.p2.y - by2);
-            const d2a = Math.hypot(fl.p1.x - bx2, fl.p1.y - by2);
-            const d2b = Math.hypot(fl.p2.x - bx1, fl.p2.y - by1);
-            if ((d1a < 0.05 && d1b < 0.05) || (d2a < 0.05 && d2b < 0.05)) {
-              exists = true;
-              break;
+          for (let ox = -1; ox <= 1 && !exists; ox++) {
+            for (let oy = -1; oy <= 1 && !exists; oy++) {
+              const bucket = frontlineBuckets.get(bucketKey(midX + ox, midY + oy));
+              if (!bucket) continue;
+              for (let k = 0; k < bucket.length; k++) {
+                const fl = bucket[k];
+                const d1ax = fl.p1.x - bx1, d1ay = fl.p1.y - by1;
+                const d1bx = fl.p2.x - bx2, d1by = fl.p2.y - by2;
+                const d2ax = fl.p1.x - bx2, d2ay = fl.p1.y - by2;
+                const d2bx = fl.p2.x - bx1, d2by = fl.p2.y - by1;
+                if (
+                  ((d1ax * d1ax + d1ay * d1ay) < dupDistSq && (d1bx * d1bx + d1by * d1by) < dupDistSq) ||
+                  ((d2ax * d2ax + d2ay * d2ay) < dupDistSq && (d2bx * d2bx + d2by * d2by) < dupDistSq)
+                ) {
+                  exists = true;
+                  break;
+                }
+              }
             }
           }
 
           if (!exists) {
-            frontlines.push({
+            const seg = {
               p1: { x: bx1, y: by1 },
               p2: { x: bx2, y: by2 },
               frostPieceId: fc.pieceId,
               ashPieceId: ac.pieceId
-            });
+            };
+            frontlines.push(seg);
+            const key = bucketKey(midX, midY);
+            let bucket = frontlineBuckets.get(key);
+            if (!bucket) {
+              bucket = [];
+              frontlineBuckets.set(key, bucket);
+            }
+            bucket.push(seg);
           }
         }
       }
@@ -456,7 +480,7 @@ export function isPointInPolygon(px, py, poly) {
     const xi = poly[i].x, yi = poly[i].y;
     const xj = poly[j].x, yj = poly[j].y;
     const intersect = ((yi > py) !== (yj > py)) &&
-      (px < (xj - xi) * (py - yi) / (yj - yi + 1e-12) + xi);
+      (px < (xj - xi) * (py - yi) / (yj - yi) + xi);
     if (intersect) inside = !inside;
   }
   return inside;
@@ -646,7 +670,7 @@ export function syncTerritorySetsDirect(gameState) {
   }
   const activeLen = _dirActivePieces.length;
   ensureDirBuffers(activeLen);
-  const formations = boardFormationBonuses(_dirActivePieces, gameState);
+  const formations = isQuick(gameState) ? null : boardFormationBonuses(_dirActivePieces, gameState);
   // Compare actual geometry, including bonuses, rather than move types. The
   // last result may belong to an unrelated branch or a different match.
   let changes = previousSiteCount === activeLen ? 0 : MAX_SITE_EDITS + 1;
@@ -656,7 +680,7 @@ export function syncTerritorySetsDirect(gameState) {
     const p = _dirActivePieces[i];
     const x = p.col + 0.5;
     const y = p.row + 0.5;
-    const synergy = formations[i];
+    const synergy = formations ? formations[i] : ZERO_SYNERGY_BONUS;
     // The same formation and control apply to both calculations on this board.
     const stats = getUnitDynamicStats(p, gameState);
     const control = getEffectiveControl(p, gameState, synergy, stats);
@@ -701,6 +725,7 @@ export function syncTerritorySetsDirect(gameState) {
     if (t === 1) gameState.snowTerritory.add(DIRECT_TILE_KEYS[idx]);
     else if (t === 2) gameState.ashTerritory.add(DIRECT_TILE_KEYS[idx]);
   }
+  _dirActivePieces.length = 0;
 }
 
 function canReplayClaims(i, changes) {

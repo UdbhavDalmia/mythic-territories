@@ -5,10 +5,7 @@ import Piece from './Piece.jsx';
 import * as C from '@shared/constants.js';
 import * as Effects from '@/effects';
 import { Snowflake } from "lucide-react";
-import { getValidMoves, getPieceMoveRadius } from '@shared/utils.js';
-import { computePowerDiagram, isPointInPolygon } from '@shared/voronoi.js';
 import {
-  isPointInTeamTerritory,
   renderTerritoryLayer,
   renderInteractiveReticles,
   renderEnvironmentalEffects,
@@ -39,6 +36,7 @@ function Board({
   const gradCacheRef = useRef(new Map());
   const lastBgDrawRef = useRef(0);
   const hadActiveFracturesRef = useRef(false);
+  const screenshakeRef = useRef({ source: null, remaining: 0 });
   const [keyboardIndex, setKeyboardIndex] = useState(0);
 
   const playerTeam = gameState?.playerTeam || myTeam || 'snow';
@@ -115,18 +113,26 @@ function Board({
       // Render background territory & terrain layers only when invalidated or dynamic ground effects active
       if (bgCtx) {
         const pieces = currentGs?.pieces || [];
-        const piecesKey = currentGs?._piecesKey || (currentGs ? (currentGs._piecesKey = pieces
+        const piecesKey = pieces
           .map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.isVeteran ? 1 : 0}`)
-          .join('|')) : '');
+          .join('|');
         let terrainKey = '';
         const st = currentGs.specialTerrains;
         if (st && st.length > 0) {
           for (let ti = 0; ti < st.length; ti++) {
             const t = st[ti];
-            terrainKey += (ti > 0 ? ';' : '') + t.type + ':' + t.row + ',' + t.col;
+            terrainKey += (ti > 0 ? ';' : '') + t.type + ':' + t.row + ',' + t.col + ',' + (t.duration ?? '');
           }
         }
-        const newKey = `${piecesKey}_${currentGs?.gameStarted ? 1 : 0}_${terrainKey}`;
+        let wallKey = '';
+        const gw = currentGs.glacialWalls;
+        if (gw && gw.length > 0) {
+          for (let wi = 0; wi < gw.length; wi++) {
+            const w = gw[wi];
+            wallKey += (wi > 0 ? ';' : '') + (w.type || '') + ':' + w.row + ',' + w.col + ',' + (w.duration ?? '');
+          }
+        }
+        const newKey = `${isAshLocal ? 1 : 0}_${piecesKey}_${currentGs?.gameStarted ? 1 : 0}_${terrainKey}_${wallKey}`;
         const hasActiveFractures = !!(currentGs.glacialFractureAnimations && currentGs.glacialFractureAnimations.length > 0);
         const fracturesJustEnded = hadActiveFracturesRef.current && !hasActiveFractures;
         hadActiveFracturesRef.current = hasActiveFractures;
@@ -153,13 +159,21 @@ function Board({
       }
 
       ctx.save();
-      // Apply screenshake if active
-      if (currentGs.screenshake && currentGs.screenshake.duration > 0) {
-        const intensity = currentGs.screenshake.intensity || 5;
-        const dx = (Math.random() - 0.5) * intensity;
-        const dy = (Math.random() - 0.5) * intensity;
-        ctx.translate(dx, dy);
-        currentGs.screenshake.duration -= dt;
+      // Apply screenshake if active (track remaining duration locally instead of mutating currentGs)
+      const shake = currentGs.screenshake;
+      if (shake && shake.duration > 0) {
+        if (screenshakeRef.current.source !== shake) {
+          screenshakeRef.current = { source: shake, remaining: shake.duration };
+        }
+        if (screenshakeRef.current.remaining > 0) {
+          const intensity = shake.intensity || 5;
+          const dx = (Math.random() - 0.5) * intensity;
+          const dy = (Math.random() - 0.5) * intensity;
+          ctx.translate(dx, dy);
+          screenshakeRef.current.remaining -= dt;
+        }
+      } else if (screenshakeRef.current.source !== null) {
+        screenshakeRef.current = { source: null, remaining: 0 };
       }
 
       // Rotate canvas 180 degrees if playing as Ash
@@ -314,35 +328,24 @@ function Board({
     return cells;
   }, [gameState, getCellCoords, keyboardIndex, min, size]);
 
-  // 5. SVG PATHS RENDERING (Active Fate Links / tethers)
-  const renderSVGOverlays = () => {
-    if (!gameState || !gameState.pieces) return null;
-
-    const lines = [];
-    const toPctX = (col) => (isAsh ? 95 - col * 10 : col * 10 + 5);
-    const toPctY = (row) => (isAsh ? 95 - row * 10 : row * 10 + 5);
-
-    return (
-      <svg className="absolute inset-0 w-full h-full pointer-events-none z-10">
-        {lines}
-      </svg>
-    );
-  };
-
-  // 6. EVENT HANDLERS
+  // 5. EVENT HANDLERS
   const boardPoint = e => {
+    if (!layerRef.current) return null;
     const rect = layerRef.current.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
     const visualCol = (e.clientX - rect.left) * 10 / rect.width;
     const visualRow = (e.clientY - rect.top) * 10 / rect.height;
     const logical = v => Math.max(min, Math.min(end - 0.01, Number((isAsh ? 10 - v : v).toFixed(2))));
     return { r: logical(visualRow), c: logical(visualCol), visualCol, visualRow, active: true };
   };
   const handleBoardContainerClick = e => {
-    const { r, c } = boardPoint(e);
-    onBoardClick?.(r, c);
+    const pt = boardPoint(e);
+    if (!pt) return;
+    onBoardClick?.(pt.r, pt.c);
   };
   const handlePointerMove = e => {
-    mousePosRef.current = boardPoint(e);
+    const pt = boardPoint(e);
+    if (pt) mousePosRef.current = pt;
   };
 
   const handlePointerLeave = () => {
@@ -411,9 +414,6 @@ function Board({
         className="absolute inset-0 w-full h-full pointer-events-none"
         style={{ zIndex: 5 }}
       />
-
-      {/* SVG Tether & Ley Line Connections Overlay */}
-      {renderSVGOverlays()}
 
       {/* Canvas Layer for high-performance particle animation effects (above pieces) */}
       <canvas

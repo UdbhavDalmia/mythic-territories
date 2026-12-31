@@ -1,6 +1,6 @@
-export const name = 'exposure';
+import { clamp01 } from '../helpers.js';
 
-const clamp01 = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
+export const name = 'exposure';
 
 function teamScore(ctx, team, enemyTeam) {
   const own = ctx.byTeam[team];

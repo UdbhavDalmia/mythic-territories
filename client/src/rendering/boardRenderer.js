@@ -1,4 +1,4 @@
-import { boardFor } from '@shared/modes/battleConfig.js';
+import { boardFor, insideBoard } from '@shared/modes/battleConfig.js';
 // SECTION: IMPORTS
 import * as C from '@shared/constants.js';
 import { computePowerDiagram, isPointInPolygon } from '@shared/voronoi.js';
@@ -6,7 +6,30 @@ import { getPieceMoveRadius, getPieceAttackRadius, attackLimit } from '@shared/u
 import { getPushbackDistance } from '@shared/combatHelpers.js';
 import * as Effects from '@/effects';
 import { drawCastAnimations } from '../services/spriteAnimator.js';
-import { drawAllShrineEffects } from '../effects/shrineEffects.js';
+import { drawAllShrineEffects } from '../effects/shrine.js';
+import { buildPiecesKey } from '../services/gameTerritory.js';
+import { getMotionPreference } from '../services/motionPreference.js';
+import { clampDtScale } from '../effects/units/helpers.js';
+
+const MAX_CRATER_CACHE = 32;
+const MAX_RETICLE_GRAD_CACHE = 64;
+
+function drawCornerBrackets(ctx, cx, cy, halfSize, bracketLen) {
+  ctx.beginPath();
+  ctx.moveTo(cx - halfSize, cy - halfSize + bracketLen);
+  ctx.lineTo(cx - halfSize, cy - halfSize);
+  ctx.lineTo(cx - halfSize + bracketLen, cy - halfSize);
+  ctx.moveTo(cx + halfSize - bracketLen, cy - halfSize);
+  ctx.lineTo(cx + halfSize, cy - halfSize);
+  ctx.lineTo(cx + halfSize, cy - halfSize + bracketLen);
+  ctx.moveTo(cx - halfSize, cy + halfSize - bracketLen);
+  ctx.lineTo(cx - halfSize, cy + halfSize);
+  ctx.lineTo(cx - halfSize + bracketLen, cy + halfSize);
+  ctx.moveTo(cx + halfSize - bracketLen, cy + halfSize);
+  ctx.lineTo(cx + halfSize, cy + halfSize);
+  ctx.lineTo(cx + halfSize, cy + halfSize - bracketLen);
+  ctx.stroke();
+}
 
 // SECTION: TERRITORY POINT TEST (bbox-cached polygon hit test)
 export function isPointInTeamTerritory(px, py, cells, CS) {
@@ -72,17 +95,25 @@ function getAmbientParticleSprite(kind, coreColor, glowColor) {
   return c;
 }
 
-const reticleGradCache = new Map();
+const reticleGradCache = new WeakMap();
 function getCachedRadialGrad(ctx, key, x0, y0, r0, x1, y1, r1, stops) {
-  let grad = reticleGradCache.get(key);
+  let ctxCache = reticleGradCache.get(ctx);
+  if (!ctxCache) {
+    ctxCache = new Map();
+    reticleGradCache.set(ctx, ctxCache);
+  }
+  let grad = ctxCache.get(key);
   if (!grad) {
     grad = ctx.createRadialGradient(x0, y0, r0, x1, y1, r1);
     const stopsLen = stops.length;
     for (let i = 0; i < stopsLen; i++) {
       grad.addColorStop(stops[i][0], stops[i][1]);
     }
-    if (reticleGradCache.size > 64) reticleGradCache.clear();
-    reticleGradCache.set(key, grad);
+    if (ctxCache.size >= MAX_RETICLE_GRAD_CACHE) {
+      const oldestKey = ctxCache.keys().next().value;
+      if (oldestKey !== undefined) ctxCache.delete(oldestKey);
+    }
+    ctxCache.set(key, grad);
   }
   return grad;
 }
@@ -162,7 +193,7 @@ export function renderTerritoryLayer(bgCtx, currentGs, isAshLocal, arg4, arg5, a
       const tCtx = terrCacheRef.current.getContext('2d');
       tCtx.clearRect(0, 0, C.CANVAS_SIZE, C.CANVAS_SIZE);
 
-      const voronoi = currentGs?.voronoiData || computePowerDiagram(pieces, undefined, currentGs);
+      const voronoi = currentGs?.voronoiData || computePowerDiagram(pieces, boardFor(currentGs).bounds, currentGs);
       if (currentGs) currentGs.voronoiData = voronoi;
 
       const cells = voronoi.cells || [];
@@ -223,16 +254,6 @@ export function renderTerritoryLayer(bgCtx, currentGs, isAshLocal, arg4, arg5, a
   bgCtx.restore();
 }
 
-function buildPiecesKey(pieces) {
-  const piecesLen = pieces.length;
-  const parts = new Array(piecesLen);
-  for (let i = 0; i < piecesLen; i++) {
-    const p = pieces[i];
-    parts[i] = `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.isVeteran ? 1 : 0}`;
-  }
-  return parts.join('|');
-}
-
 function drawDeathMeteors(ctx, gs, CS) {
   const meteors = gs.deathMeteors;
   if (!meteors || meteors.length === 0) return;
@@ -248,7 +269,7 @@ function drawDeathMeteors(ctx, gs, CS) {
         if (dist > radius) continue;
         const tr = m.r + dr;
         const tc = m.c + dc;
-        if (tr < 0 || tr >= 10 || tc < 0 || tc >= 10) continue;
+        if (!insideBoard(gs, tr, tc)) continue;
         const alpha = Math.max(0.08, (0.65 - dist * 0.16) * decay);
         ctx.save();
         ctx.fillStyle = `rgba(30, 8, 2, ${alpha * 0.85})`;
@@ -285,6 +306,11 @@ function drawSpecialTerrains(ctx, gs, CS, craterCache) {
       const seed = (Math.round(t.row) * 73 + Math.round(t.col) * 179);
       const craterKey = `${t.row},${t.col}_${CS}`;
       let offscreenCrater = craterCache.get(craterKey);
+      if (offscreenCrater) {
+        // Refresh insertion order for LRU eviction.
+        craterCache.delete(craterKey);
+        craterCache.set(craterKey, offscreenCrater);
+      }
 
       if (!offscreenCrater && typeof document !== 'undefined') {
         offscreenCrater = document.createElement('canvas');
@@ -338,6 +364,10 @@ function drawSpecialTerrains(ctx, gs, CS, craterCache) {
         cCtx.fillStyle = '#010000';
         cCtx.fillRect(ocx - innerPitW / 2, ocy - innerPitH / 2, innerPitW, innerPitH);
 
+        if (craterCache.size >= MAX_CRATER_CACHE) {
+          const oldestKey = craterCache.keys().next().value;
+          if (oldestKey !== undefined) craterCache.delete(oldestKey);
+        }
         craterCache.set(craterKey, offscreenCrater);
       }
 
@@ -776,30 +806,7 @@ function renderMoveReticle(ctx, gs, CS, mousePos) {
         ctx.lineWidth = 1.6;
         ctx.shadowColor = 'rgba(239, 68, 68, 0.5)';
         ctx.shadowBlur = 3;
-
-        ctx.beginPath();
-        ctx.moveTo(enCx - effR, enCy - effR + bracketLen);
-        ctx.lineTo(enCx - effR, enCy - effR);
-        ctx.lineTo(enCx - effR + bracketLen, enCy - effR);
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(enCx + effR - bracketLen, enCy - effR);
-        ctx.lineTo(enCx + effR, enCy - effR);
-        ctx.lineTo(enCx + effR, enCy - effR + bracketLen);
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(enCx - effR, enCy + effR - bracketLen);
-        ctx.lineTo(enCx - effR, enCy + effR);
-        ctx.lineTo(enCx - effR + bracketLen, enCy + effR);
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(enCx + effR - bracketLen, enCy + effR);
-        ctx.lineTo(enCx + effR, enCy + effR);
-        ctx.lineTo(enCx + effR, enCy + effR - bracketLen);
-        ctx.stroke();
+        drawCornerBrackets(ctx, enCx, enCy, effR, bracketLen);
       } else {
         const spotRadius = CS * 0.38;
         const spotGrad = ctx.createRadialGradient(mCx, mCy, 0, mCx, mCy, spotRadius);
@@ -927,8 +934,9 @@ function renderAbilityReticle(ctx, gs, CS, mousePos, hoveredAbilityKey) {
     let isVisionBlocked = false;
     let blockerInfo = null;
     if (isValidTarget && !isSkyAbility && ability.canBeBlocked !== false) {
-      const targetTileR = Math.max(0, Math.min(9, Math.floor(mR)));
-      const targetTileC = Math.max(0, Math.min(9, Math.floor(mC)));
+      const { min, max } = boardFor(gs);
+      const targetTileR = Math.max(min, Math.min(max, Math.floor(mR)));
+      const targetTileC = Math.max(min, Math.min(max, Math.floor(mC)));
       const targetR = targetPiece ? targetPiece.row : targetTileR;
       const targetC = targetPiece ? targetPiece.col : targetTileC;
       const losResult = C.hasLineOfSight(caster.row, caster.col, targetR, targetC, gs, {
@@ -989,7 +997,7 @@ function renderAbilityReticle(ctx, gs, CS, mousePos, hoveredAbilityKey) {
       const textW = ctx.measureText(reason).width;
       const pillW = textW + 14;
       const pillH = 20;
-      const boardPx = 10 * CS;
+      const boardPx = C.CANVAS_SIZE;
       const px = Math.max(6, Math.min(boardPx - pillW - 6, mCx + 12));
       const py = Math.max(6, Math.min(boardPx - pillH - 6, mCy - 26));
       ctx.fillStyle = 'rgba(69, 10, 10, 0.88)';
@@ -1219,9 +1227,10 @@ function renderAbilityReticle(ctx, gs, CS, mousePos, hoveredAbilityKey) {
       ctx.restore();
     } else if (abilityKey === 'ObsidianPillar') {
       if (isValidTarget) {
+        const { min, max } = boardFor(gs);
         const targetPiece = C.getPieceAt(mR - 0.5, mC - 0.5, gs.pieces);
-        const tileR = Math.max(0, Math.min(9, Math.floor(mR)));
-        const tileC = Math.max(0, Math.min(9, Math.floor(mC)));
+        const tileR = Math.max(min, Math.min(max, Math.floor(mR)));
+        const tileC = Math.max(min, Math.min(max, Math.floor(mC)));
         const walls = gs.glacialWalls || [];
         const wallsLen = walls.length;
         let isWall = false;
@@ -1281,20 +1290,7 @@ function renderAbilityReticle(ctx, gs, CS, mousePos, hoveredAbilityKey) {
             ctx.shadowBlur = 6;
 
             const bLen = CS * 0.14;
-            ctx.beginPath();
-            ctx.moveTo(mCx - tgtR, mCy - tgtR + bLen);
-            ctx.lineTo(mCx - tgtR, mCy - tgtR);
-            ctx.lineTo(mCx - tgtR + bLen, mCy - tgtR);
-            ctx.moveTo(mCx + tgtR - bLen, mCy - tgtR);
-            ctx.lineTo(mCx + tgtR, mCy - tgtR);
-            ctx.lineTo(mCx + tgtR, mCy - tgtR + bLen);
-            ctx.moveTo(mCx - tgtR, mCy + tgtR - bLen);
-            ctx.lineTo(mCx - tgtR, mCy + tgtR);
-            ctx.lineTo(mCx - tgtR + bLen, mCy + tgtR);
-            ctx.moveTo(mCx + tgtR - bLen, mCy + tgtR);
-            ctx.lineTo(mCx + tgtR, mCy + tgtR);
-            ctx.lineTo(mCx + tgtR, mCy + tgtR - bLen);
-            ctx.stroke();
+            drawCornerBrackets(ctx, mCx, mCy, tgtR, bLen);
 
             const pushDist = getPushbackDistance(targetPiece, 1, gs);
             const dr = targetPiece.row - caster.row;
@@ -1313,7 +1309,7 @@ function renderAbilityReticle(ctx, gs, CS, mousePos, hoveredAbilityKey) {
               ctx.shadowBlur = 2;
               ctx.fillText('STEADFAST (SLAM)', mCx, mCy + tgtR + 12);
             } else {
-              const canMove = destR >= 0 && destR < 10 && destC >= 0 && destC < 10 &&
+              const canMove = insideBoard(gs, destR, destC) &&
                 !C.getPieceAt(destR, destC, gs.pieces) &&
                 !(gs.glacialWalls || []).some(w => Math.round(w.row) === destR && Math.round(w.col) === destC) &&
                 !(gs.voidSquares || []).some(v => Math.round(v.row) === destR && Math.round(v.col) === destC) &&
@@ -1351,20 +1347,7 @@ function renderAbilityReticle(ctx, gs, CS, mousePos, hoveredAbilityKey) {
           const cLen = CS * 0.08;
           ctx.strokeStyle = '#f8fafc';
           ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(mCx - pW, mCy - pH + cLen);
-          ctx.lineTo(mCx - pW, mCy - pH);
-          ctx.lineTo(mCx - pW + cLen, mCy - pH);
-          ctx.moveTo(mCx + pW - cLen, mCy - pH);
-          ctx.lineTo(mCx + pW, mCy - pH);
-          ctx.lineTo(mCx + pW, mCy - pH + cLen);
-          ctx.moveTo(mCx - pW, mCy + pH - cLen);
-          ctx.lineTo(mCx - pW, mCy + pH);
-          ctx.lineTo(mCx - pW + cLen, mCy + pH);
-          ctx.moveTo(mCx + pW - cLen, mCy + pH);
-          ctx.lineTo(mCx + pW, mCy + pH);
-          ctx.lineTo(mCx + pW, mCy + pH - cLen);
-          ctx.stroke();
+          drawCornerBrackets(ctx, mCx, mCy, pW, cLen);
 
           ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
           ctx.beginPath();
@@ -1417,13 +1400,7 @@ function renderAbilityReticle(ctx, gs, CS, mousePos, hoveredAbilityKey) {
         const effR = CS * 0.44;
         const bracketLen = CS * 0.14;
         ctx.lineWidth = 1.6;
-
-        ctx.beginPath();
-        ctx.moveTo(lockX - effR, lockY - effR + bracketLen); ctx.lineTo(lockX - effR, lockY - effR); ctx.lineTo(lockX - effR + bracketLen, lockY - effR);
-        ctx.moveTo(lockX + effR - bracketLen, lockY - effR); ctx.lineTo(lockX + effR, lockY - effR); ctx.lineTo(lockX + effR, lockY - effR + bracketLen);
-        ctx.moveTo(lockX - effR, lockY + effR - bracketLen); ctx.lineTo(lockX - effR, lockY + effR); ctx.lineTo(lockX - effR + bracketLen, lockY + effR);
-        ctx.moveTo(lockX + effR - bracketLen, lockY + effR); ctx.lineTo(lockX + effR, lockY + effR); ctx.lineTo(lockX + effR, lockY + effR - bracketLen);
-        ctx.stroke();
+        drawCornerBrackets(ctx, lockX, lockY, effR, bracketLen);
       } else {
         ctx.lineWidth = 1.8;
         ctx.beginPath();
@@ -1438,10 +1415,10 @@ function renderAbilityReticle(ctx, gs, CS, mousePos, hoveredAbilityKey) {
 
 // SECTION: ENVIRONMENTAL EFFECTS RENDERER
 export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, ambientSnowRef, ambientEmbersRef) {
-  const envDtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
+  const envDtScale = clampDtScale(dt);
   const now = performance.now();
 
-  if (Effects.drawParticles) Effects.drawParticles(currentGs, dt);
+  if (Effects.drawParticles) Effects.drawParticles(currentGs, dt, { skipAmbient: true });
   if (Effects.drawGroundEffectParticles) Effects.drawGroundEffectParticles(currentGs, dt);
   if (Effects.drawProjectiles) Effects.drawProjectiles(currentGs, dt);
   if (Effects.drawSummonWispAnimations) Effects.drawSummonWispAnimations(currentGs, dt);
@@ -1585,10 +1562,11 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
   if (Effects.drawShrineEffects) Effects.drawShrineEffects(currentGs, dt);
   drawCastAnimations(ctx, currentGs, CS, dt);
 
-  const isReducedMotion = typeof window !== 'undefined' && (
-    (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) ||
-    document.documentElement.classList.contains('reduced-motion') ||
-    document.body.classList.contains('reduced-motion')
+  const isReducedMotion = getMotionPreference() === 'reduced' || (
+    typeof document !== 'undefined' && (
+      document.documentElement?.classList?.contains('reduced-motion') ||
+      document.body?.classList?.contains('reduced-motion')
+    )
   );
 
   if (!isReducedMotion && currentGs.voronoiData) {
@@ -1652,7 +1630,7 @@ export function renderEnvironmentalEffects(ctx, currentGs, isAshLocal, CS, dt, a
       ctx.restore();
     }
 
-    const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
+    const dtScale = clampDtScale(dt);
     const snowSprite = getAmbientParticleSprite('snow', 'rgba(240, 249, 255, 1)', 'rgba(186, 230, 253, 0.55)');
     const snowCells = voronoi._snowCells || (voronoi._snowCells = cells.filter(c => c.team === 'snow' && c.polygon && c.polygon.length >= 3));
     ctx.save();

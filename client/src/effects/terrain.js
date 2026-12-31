@@ -1,5 +1,5 @@
 // SECTION: IMPORTS
-import * as C from '@shared/constants.js';
+import { boardFor } from '@shared/modes/battleConfig.js';
 
 // SECTION: GROUND EFFECT PARTICLES
 export function drawGroundEffectParticles(_ctx, gameState, _dt = 16.67) {
@@ -8,22 +8,7 @@ export function drawGroundEffectParticles(_ctx, gameState, _dt = 16.67) {
   }
 }
 
-// SECTION: BURNING GROUND PARTICLE SPAWN
-export function spawnBurningGroundParticle(row, col, gameState) {
-  if (Math.random() > 0.3) return;
-  const x = col * C.CELL_SIZE + Math.random() * C.CELL_SIZE;
-  const y = row * C.CELL_SIZE + C.CELL_SIZE - 5;
-  gameState.groundEffectParticles.push({
-    x,
-    y,
-    vy: -(Math.random() * 1.5 + 0.5),
-    alpha: 1,
-    radius: Math.random() * 2.5 + 1,
-    color: '255, 100, 0'
-  });
-}
-
-// SECTION: SEeded RANDOM
+// SECTION: SEEDED RANDOM
 function getSeededRandom(r, c, index, rFactor = 2000, cFactor = 300) {
   const seed = ((r + 1) * rFactor) + ((c + 1) * cFactor) + index;
   const val = Math.sin(seed) * 10000;
@@ -85,10 +70,10 @@ export function drawBurningGroundBlock(ctx, row, col, cellSize, duration, maxDur
 }
 
 // SECTION: TRANSPARENT IMAGE CACHE
-const transparentCache = new Map();
+const transparentCache = new WeakMap();
 
 function getTransparentImage(img) {
-  if (!img) return null;
+  if (!img || typeof img !== 'object') return null;
   if (transparentCache.has(img)) return transparentCache.get(img);
 
   const tempCanvas = document.createElement('canvas');
@@ -205,32 +190,27 @@ export function drawGlacialWallBlock(ctx, row, col, cellSize, gameState, duratio
     return;
   }
 
+  const { min, max } = boardFor(gameState);
   let minRow = row;
-  while (minRow > 0 && hasNeighbor(minRow - 1, col)) {
+  while (minRow > min && hasNeighbor(minRow - 1, col)) {
     minRow--;
   }
   let maxRow = row;
-  while (maxRow < 9 && hasNeighbor(maxRow + 1, col)) {
+  while (maxRow < max && hasNeighbor(maxRow + 1, col)) {
     maxRow++;
   }
 
   const startY = minRow * cellSize;
   const endY = (maxRow + 1) * cellSize;
   const gradient = ctx.createLinearGradient(0, startY, 0, endY);
-  if (isObsidian) {
-    gradient.addColorStop(0, 'rgba(28, 33, 40, 0.95)');
-    gradient.addColorStop(0.5, 'rgba(15, 18, 22, 0.95)');
-    gradient.addColorStop(1, 'rgba(6, 8, 10, 0.98)');
-  } else {
-    gradient.addColorStop(0, 'rgba(200, 255, 255, 0.9)');
-    gradient.addColorStop(0.5, 'rgba(100, 200, 255, 0.7)');
-    gradient.addColorStop(1, 'rgba(20, 100, 180, 0.8)');
-  }
+  gradient.addColorStop(0, 'rgba(28, 33, 40, 0.95)');
+  gradient.addColorStop(0.5, 'rgba(15, 18, 22, 0.95)');
+  gradient.addColorStop(1, 'rgba(6, 8, 10, 0.98)');
 
   ctx.fillStyle = gradient;
   ctx.fillRect(x, y, cellSize, cellSize);
 
-  ctx.strokeStyle = isObsidian ? 'rgba(200, 215, 230, 0.45)' : 'rgba(255, 255, 255, 0.5)';
+  ctx.strokeStyle = 'rgba(200, 215, 230, 0.45)';
   ctx.lineWidth = 1.5;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -258,7 +238,7 @@ export function drawGlacialWallBlock(ctx, row, col, cellSize, gameState, duratio
   const left = hasNeighbor(row, col - 1);
   const right = hasNeighbor(row, col + 1);
 
-  ctx.strokeStyle = isObsidian ? 'rgba(148, 163, 184, 0.55)' : 'rgba(200, 255, 255, 0.6)';
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   if (!up) ctx.moveTo(x, y), ctx.lineTo(x + cellSize, y);

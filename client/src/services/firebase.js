@@ -19,6 +19,8 @@ let dbPromise = null;
 let authPromiseInit = null;
 
 // SECTION: APP & AUTH
+const ROOM_COMMAND_TIMEOUT_MS = 15_000;
+
 async function getFirebaseApp() {
   if (appInstance) return appInstance;
   if (!appPromise) {
@@ -34,7 +36,10 @@ async function getFirebaseApp() {
         });
       }
       return appInstance;
-    })();
+    })().catch((err) => {
+      appPromise = null;
+      throw err;
+    });
   }
   return appPromise;
 }
@@ -61,14 +66,29 @@ export async function callRoomCommand(payload) {
       throw err;
     }
     const token = await user.getIdToken();
-    const res = await fetch(`${functionsUrl.replace(/\/$/, '')}/api/roomCommand`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`
-      },
-      body: JSON.stringify(payload)
-    });
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), ROOM_COMMAND_TIMEOUT_MS) : null;
+    let res;
+    try {
+      res = await fetch(`${functionsUrl.replace(/\/$/, '')}/api/roomCommand`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify(payload),
+        signal: controller?.signal
+      });
+    } catch (fetchErr) {
+      if (fetchErr?.name === 'AbortError') {
+        const err = new Error('Room command timed out.');
+        err.code = 'deadline-exceeded';
+        throw err;
+      }
+      throw fetchErr;
+    } finally {
+      if (timeoutId !== null) clearTimeout(timeoutId);
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const err = new Error(data?.error?.message || 'Room command failed.');
@@ -98,7 +118,10 @@ export async function getDb() {
       ]);
       dbInstance = initializeFirestore(app, { ignoreUndefinedProperties: true });
       return dbInstance;
-    })();
+    })().catch((err) => {
+      dbPromise = null;
+      throw err;
+    });
   }
   return dbPromise;
 }
@@ -113,7 +136,10 @@ export async function getAuth() {
       ]);
       authInstance = getFirebaseAuth(app);
       return authInstance;
-    })();
+    })().catch((err) => {
+      authPromiseInit = null;
+      throw err;
+    });
   }
   return authPromiseInit;
 }
@@ -131,15 +157,12 @@ export async function getFirebaseServices() {
 }
 
 // SECTION: AUTH USER
-let cachedAuthUser = null;
 let authPromise = null;
 
 export async function getAuthUser() {
-  if (cachedAuthUser) return cachedAuthUser;
   const auth = await getAuth();
   if (auth.currentUser) {
-    cachedAuthUser = auth.currentUser;
-    return cachedAuthUser;
+    return auth.currentUser;
   }
   if (authPromise) return authPromise;
 
@@ -147,8 +170,7 @@ export async function getAuthUser() {
     try {
       const { signInAnonymously } = await import('firebase/auth');
       const cred = await signInAnonymously(auth);
-      cachedAuthUser = cred.user;
-      return cachedAuthUser;
+      return cred.user;
     } catch (err) {
       console.info('[Mythic Auth] Anonymous Auth initializing or disabled in console:', err.code || err.message);
       return null;

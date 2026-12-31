@@ -60,6 +60,7 @@ export const ABILITY_MODELS = Object.freeze({
   // Leader AoE ultimates
   ReignOfFire: {
     shape: 'cone',
+    range: REIGN_OF_FIRE_VALUES.range, // 2.5
     radius: REIGN_OF_FIRE_VALUES.radius, // 2
     damageMult: 0,
     flatDamage: REIGN_OF_FIRE_VALUES.damage,
@@ -70,9 +71,9 @@ export const ABILITY_MODELS = Object.freeze({
   },
   FrostfallBlessing: {
     shape: 'circle',
-    radius: FROSTFALL_BLESSING_VALUES.radius, // 2
+    radius: FROSTFALL_BLESSING_VALUES.radius, // 1.8
     damageMult: 0,
-    flatDamage: FROSTFALL_BLESSING_VALUES.damage, // 2
+    flatDamage: FROSTFALL_BLESSING_VALUES.damage, // 1.5
     hitsAllies: false,
     allyProtection: true,
     effectValue: 0.5
@@ -153,7 +154,7 @@ export const ABILITY_MODELS = Object.freeze({
     flatDamage: CINDER_SWARM_VALUES.damage, // 2.0
     veteranFlatDamage: CINDER_SWARM_VALUES.veteranDamage, // 2.5
     healPerHit: CINDER_SWARM_VALUES.healPerHit, // 1.0
-    veteranHealPerHit: CINDER_SWARM_VALUES.veteranHealPerHit, // 1.3
+    veteranHealPerHit: CINDER_SWARM_VALUES.veteranHealPerHit, // 1.5
     hitsAllies: false,
     effectValue: 0
   },
@@ -208,6 +209,8 @@ export const ABILITY_MODELS = Object.freeze({
 
   // Hybrid / utility / wall / summon / self abilities
   ObsidianPillar: {
+    shieldHp: OBSIDIAN_PILLAR_VALUES.shieldHp,
+    shieldTurns: OBSIDIAN_PILLAR_VALUES.shieldDuration - 1,
     shape: 'single',
     radius: 0,
     damageMult: 0,
@@ -275,8 +278,4 @@ export function getAbilityModel(abilityKey, gs) {
     console.warn(`[abilityModels] No model for ability key: ${abilityKey} (using fallback prior)`);
   }
   return FALLBACK_ABILITY_MODEL;
-}
-
-export function getLoggedUnknownAbilities() {
-  return Array.from(_loggedUnknown);
 }

@@ -30,7 +30,7 @@ export function serializeGameStatePayload(gs, { maxEvents = 20 } = {}) {
     const { piece, ...restCtx } = gs.abilityContext;
     abilityContext = {
       ...restCtx,
-      piece: piece?.id !== null && piece?.id !== undefined ? { id: piece.id } : (piece || null)
+      piece: piece?.id !== null && piece?.id !== undefined ? { id: piece.id } : null
     };
   }
 
@@ -111,6 +111,18 @@ export function rehydrateGameStateObject(state) {
   }
   state.territoryCaptureTurn = state.territoryCaptureTurn || {};
   state.ascensionHolders = state.ascensionHolders || {};
+  state.timers = state.timers || { snow: 600, ash: 600 };
+  const fp = state.factionPassives && typeof state.factionPassives === 'object' ? state.factionPassives : {};
+  state.factionPassives = {
+    snow: {
+      ascension: { ...(fp.snow?.ascension || {}) },
+      territory: { ...(fp.snow?.territory || {}) }
+    },
+    ash: {
+      ascension: { ...(fp.ash?.ascension || {}) },
+      territory: { ...(fp.ash?.territory || {}) }
+    }
+  };
   state.rngCounter = state.rngCounter || 0;
 
   if (Array.isArray(state.snowTerritory)) state.snowTerritory = new Set(state.snowTerritory);
@@ -120,19 +132,23 @@ export function rehydrateGameStateObject(state) {
   else if (!(state.ashTerritory instanceof Set)) state.ashTerritory = new Set();
 
   const pieceMap = new Map(state.pieces.filter(Boolean).map((piece) => [piece.id, piece]));
-  if (state.pieceIdCounter === undefined) {
+  if (!Number.isFinite(state.pieceIdCounter)) {
     let maxId = -1;
     pieceMap.forEach((_, id) => {
-      if (typeof id === 'number' && id > maxId) maxId = id;
+      if (typeof id === 'number' && Number.isFinite(id) && id > maxId) maxId = id;
     });
     state.pieceIdCounter = maxId + 1;
   }
 
-  if (state.selectedPiece?.id !== null && state.selectedPiece?.id !== undefined) {
-    state.selectedPiece = pieceMap.get(state.selectedPiece.id) || null;
+  if (state.selectedPiece) {
+    state.selectedPiece = (state.selectedPiece.id !== null && state.selectedPiece.id !== undefined)
+      ? (pieceMap.get(state.selectedPiece.id) || null)
+      : null;
   }
-  if (state.abilityContext?.piece?.id !== null && state.abilityContext?.piece?.id !== undefined) {
-    state.abilityContext.piece = pieceMap.get(state.abilityContext.piece.id) || null;
+  if (state.abilityContext?.piece) {
+    state.abilityContext.piece = (state.abilityContext.piece.id !== null && state.abilityContext.piece.id !== undefined)
+      ? (pieceMap.get(state.abilityContext.piece.id) || null)
+      : null;
   }
 
   const relink = (items, idField, objectField) => {

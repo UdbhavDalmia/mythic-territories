@@ -9,9 +9,9 @@
  * Pure: reads only `ctx`, no hardcoded unit keys.
  */
 
-export const name = 'leaderDanger';
+import { clamp01 } from '../helpers.js';
 
-const clamp01 = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
+export const name = 'leaderDanger';
 
 const DIRS = [
   [-1, -1], [-1, 0], [-1, 1],

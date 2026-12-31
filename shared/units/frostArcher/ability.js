@@ -1,6 +1,7 @@
-import { isQuick } from "../../modes/battleConfig.js";
 // SECTION: IMPORTS
+import { isQuick } from "../../modes/battleConfig.js";
 import { applyAbilityDamage, getEffectiveDefenseSafe } from "../../combatHelpers.js";
+import { claimTerritory } from "../../unitHelpers.js";
 
 // SECTION: FROST SHOWER VALUES
 export const FROST_SHOWER_VALUES = {
@@ -45,15 +46,6 @@ export const FrostShowerAbility = {
       applyAbilityDamage(u, dmg > 0 ? dmg : 0, gs);
     }
 
-    const gridR = Math.round(tr);
-    const gridC = Math.round(tc);
-    const pos = `${gridR},${gridC}`;
-    if (gs.snowTerritory && gs.ashTerritory) {
-      (p.team === "snow" ? gs.snowTerritory : gs.ashTerritory).add(pos);
-      (p.team === "snow" ? gs.ashTerritory : gs.snowTerritory).delete(pos);
-    }
-    if (gs.territoryCaptureTurn) {
-      gs.territoryCaptureTurn[pos] = gs.turnCount;
-    }
+    claimTerritory(tr, tc, p.team, gs);
   }
 };

@@ -3,15 +3,9 @@ import * as C from './constants.js';
 import * as E from './utils.js';
 import { applyShieldAbsorption } from './combatHelpers.js';
 import { shrineTiles } from './modes/battleConfig.js';
+import { isUnitInvulnerable, round1 } from './unitHelpers.js';
 
 // SECTION: FORMATTING HELPERS
-function round1(value) {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return 0;
-  const r = Math.round(n * 10) / 10;
-  return Object.is(r, -0) ? 0 : r;
-}
-
 function getUnitName(piece) {
   if (!piece) return 'Unit';
   return piece.name || C.PIECE_TYPES?.[piece.key]?.name || piece.key || 'Unit';
@@ -38,6 +32,17 @@ function listVisibleAttackers(piece, r, c, gameState) {
     if (attackRange <= 0) continue;
     const d = distance(enemy.row, enemy.col, r, c);
     if (d <= attackRange + 0.05) {
+      if (enemy.key === 'ashSlagMortar') {
+        const minR = (enemy.isVeteran || enemy.isVeteranHeavyPayload) ? 1.2 : 1.5;
+        if (d <= minR) continue;
+      } else {
+        const los = C.hasLineOfSight(enemy.row, enemy.col, r, c, gameState, {
+          ignoredPieceId: enemy.id,
+          targetPieceId: piece.id,
+          booleanOnly: true
+        });
+        if (!los.hasLos) continue;
+      }
       attackers.push({ id: enemy.id, name: getUnitName(enemy), key: enemy.key });
     }
   }
@@ -63,27 +68,18 @@ function getTerrainNotes(r, c, gameState) {
 }
 
 // SECTION: ATTACK PREVIEW
-function isInvulnerable(piece) {
-  if (!piece) return false;
-  return Boolean(
-    (piece.key === 'snowFrostLord' && piece.hasHelpFromAboveActive) ||
-    (piece.key === 'ashAshTyrant' && piece.hasDeathMeteorInvincibility)
-  );
-}
-
 export function previewAttack(attacker, defender, gameState) {
   if (!attacker || !defender || !gameState) {
     return null;
   }
 
-  const invulnerable = isInvulnerable(defender);
+  const invulnerable = isUnitInvulnerable(defender);
   const beforeHp = getUnitHp(defender);
-  const result = E.previewDamage(attacker, defender, gameState);
-  const damage = round1(result.dmg);
   const rawDamage = invulnerable
     ? 0
     : round1(E.computeCombatDamage(attacker, defender, gameState));
   const shieldRes = applyShieldAbsorption(defender, rawDamage, gameState, { mutate: false });
+  const damage = round1(shieldRes.remainingDmg);
   const absorbed = round1(shieldRes.absorbed);
   const afterHp = round1(Math.max(0, beforeHp - damage));
 
@@ -94,18 +90,16 @@ export function previewAttack(attacker, defender, gameState) {
   if (Array.isArray(gameState.fateLinks) && gameState.fateLinks.some((fl) => fl?.sourceId === defender.id)) {
     conditionalReasons.push('Fate Link shares damage');
   }
-  if (gameState.factionPassives?.snow?.ascension?.ChiResonance && defender.team === 'snow') {
+  const snowAsc = gameState.factionPassives?.snow?.ascension;
+  if ((snowAsc?.ChiResonance || snowAsc?.chiResonance) && defender.team === 'snow') {
     conditionalReasons.push('Chi Resonance may reflect damage');
   }
-  if (defender.key === 'ashAshTyrant' && defender.hasDeathMeteorInvincibility) {
-    conditionalReasons.push('Invulnerable');
-  }
-  if (defender.key === 'snowFrostLord' && defender.hasHelpFromAboveActive) {
+  if (invulnerable) {
     conditionalReasons.push('Invulnerable');
   }
 
   const conditional = conditionalReasons.length > 0;
-  const lethal = Boolean(result.isFatal) && !invulnerable;
+  const lethal = damage >= beforeHp && !invulnerable;
   const defenderName = getUnitName(defender);
 
   let compactLine;
@@ -219,16 +213,13 @@ export function previewAbility(piece, abilityKey, target, gameState) {
     };
   }
 
+  const abVals = C.ABILITY_VALUES?.[abilityKey];
   const radius =
-    abilityKey === 'FrostShower' || abilityKey === 'FireStorm'
-      ? (piece.isVeteran ? 2.0 : 1.5)
-      : abilityKey === 'GroundStomp'
-        ? 1.5
-        : abilityKey === 'GlacialFracture'
-          ? 2.0
-          : abilityKey === 'FrostfallBlessing'
-            ? 1.8
-            : 0;
+    abilityKey === 'FrostShower'
+      ? ((piece.isVeteran || piece.isVeteranEyeOfTheBlizzard) ? (abVals?.veteranRadius ?? 2.0) : (abVals?.radius ?? 1.5))
+      : abilityKey === 'FireStorm'
+        ? ((piece.isVeteran || piece.isVeteranHeartOfTheInferno) ? (abVals?.veteranRadius ?? 2.0) : (abVals?.radius ?? 1.5))
+        : (abVals?.radius ?? def.radius ?? 0);
 
   let affectedEnemies = 0;
   let affectedAllies = 0;

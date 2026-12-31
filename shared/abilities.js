@@ -1,8 +1,6 @@
 // SECTION: IMPORTS
-import {
-  getPieceAt,
-  inBounds
-} from './constants.js';
+import { insideBoard } from './modes/battleConfig.js';
+import { isTileBlocked } from './unitHelpers.js';
 
 import {
   FrostfallBlessingAbility,
@@ -112,19 +110,18 @@ export const ABILITY_VALUES = {
 
 // SECTION: TARGETING HELPERS
 const glacialWallTargeting = (p, t, gs) => {
-  if (!inBounds(t.r, t.c)) return false;
+  if (!insideBoard(gs, t.r, t.c)) return false;
   if (Math.max(Math.abs(p.row - t.r), Math.abs(p.col - t.c)) !== 1) return false;
-  if (getPieceAt(t.r, t.c, gs.pieces)) return false;
-  if ((gs.voidSquares || []).some((v) => v.row === t.r && v.col === t.c)) return false;
-  return !(gs.glacialWalls || []).some((w) => w.row === t.r && w.col === t.c);
+  return !isTileBlocked(t.r, t.c, gs, { checkPieces: true });
 };
 
 const unstableGroundEffect = (p, t, gs) => {
+  gs.unstableGrounds = gs.unstableGrounds || [];
   gs.unstableGrounds.push({
     row: t.r,
     col: t.c,
     duration: ABILITY_VALUES.UnstableGround.duration,
-    creator: p,
+    creatorId: p.id,
     creatorTeam: p.team
   });
 };
@@ -140,6 +137,7 @@ export const ABILITIES = {
     specialTargeting: glacialWallTargeting,
     effect: (p, t, gs) => {
       if (t) {
+        gs.glacialWalls = gs.glacialWalls || [];
         gs.glacialWalls.push({
           row: t.r,
           col: t.c,

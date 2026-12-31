@@ -1,11 +1,13 @@
-import { insideBoard } from '../../modes/battleConfig.js';
 /**
  * Ash Tyrant Abilities & Passive Logic
  * - Active: Reign of Fire
  * - Passive: Death Meteor (Lethal blow save & counter-eruption)
  */
 
+// SECTION: IMPORTS
+import { insideBoard, isQuick } from '../../modes/battleConfig.js';
 import { applyAbilityDamage } from "../../combatHelpers.js";
+import { isAlivePiece, isTileBlocked, isUnitInvulnerable } from "../../unitHelpers.js";
 
 export const REIGN_OF_FIRE_VALUES = {
   cooldown: 11,
@@ -60,11 +62,11 @@ export const ReignOfFireAbility = {
     const fireAngle = Math.atan2(t.r - p.row, t.c - p.col);
 
     gs.pieces.forEach(target => {
-      if (target.id === p.id) return;
+      if (!target || target.id === p.id || !isAlivePiece(target)) return;
       const dr = target.row - p.row;
       const dc = target.col - p.col;
       const dist = Math.hypot(dr, dc);
-      if (dist > coneRange + 0.45) return;
+      if (dist < 1e-6 || dist > coneRange + 0.45) return;
 
       const targetAngle = Math.atan2(dr, dc);
       let angleDiff = targetAngle - fireAngle;
@@ -72,12 +74,7 @@ export const ReignOfFireAbility = {
       while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
 
       if (Math.abs(angleDiff) <= arcSpread) {
-        if (target.key === 'snowFrostLord' && target.hasHelpFromAboveActive) {
-          return; // Immune to damage
-        }
-        if (target.key === 'ashAshTyrant' && target.hasDeathMeteorInvincibility) {
-          return; // Immune to damage
-        }
+        if (isUnitInvulnerable(target)) return;
         if (target.team !== p.team) {
           applyAbilityDamage(target, dmg, gs);
           if (target.currentHp <= 0) toRemove.push({ piece: target });
@@ -110,7 +107,8 @@ export const ReignOfFireAbility = {
  * Intercepts lethal damage, triggers an eruption AoE, creates a crater, and relocates Ash Tyrant.
  */
 export function handleDeathMeteorLethal(piece, gs, flashOrContext, optContext) {
-  if (piece.key !== 'ashAshTyrant') return false;
+  if (!piece || piece.key !== 'ashAshTyrant') return false;
+  if (isQuick(gs)) return false;
   const context = (optContext && optContext.emit) ? optContext : (typeof flashOrContext === 'object' && flashOrContext !== null ? flashOrContext : {});
   const flash = typeof flashOrContext === 'function' ? flashOrContext : context.flash;
 
@@ -132,21 +130,16 @@ export function handleDeathMeteorLethal(piece, gs, flashOrContext, optContext) {
     // 1. AoE Damage to all units within Radius 2 (enemies take 4 dmg, allies take 2 dmg)
     if (gs.pieces) {
       gs.pieces.forEach(p => {
-        if (cellIntersectsCircle(p.row, p.col, currentR, currentC, DEATH_METEOR_VALUES.radius) && p.id !== piece.id) {
-          if (p.key === 'snowFrostLord' && p.hasHelpFromAboveActive) {
-            return; // Skip damage due to active Help From Above protective state
-          }
-          if (p.key === 'ashAshTyrant' && p.hasDeathMeteorInvincibility) {
-            return;
-          }
-          const dmg = p.team !== piece.team ? DEATH_METEOR_VALUES.enemyDamage : DEATH_METEOR_VALUES.allyDamage;
-          applyAbilityDamage(p, dmg, gs);
-        }
+        if (!p || p.id === piece.id || !isAlivePiece(p)) return;
+        if (!cellIntersectsCircle(p.row, p.col, currentR, currentC, DEATH_METEOR_VALUES.radius)) return;
+        if (isUnitInvulnerable(p)) return;
+        const dmg = p.team !== piece.team ? DEATH_METEOR_VALUES.enemyDamage : DEATH_METEOR_VALUES.allyDamage;
+        applyAbilityDamage(p, dmg, gs);
       });
     }
 
     if (flash) {
-      flash(`Death Meteor strikes! 4 AoE damage dealt to nearby enemies.`, piece.team, gs);
+      flash(`Death Meteor strikes! ${DEATH_METEOR_VALUES.enemyDamage} AoE damage dealt to nearby enemies.`, piece.team, gs);
     }
 
     // 2. Create the permanent crater and scorched ground at original position
@@ -163,13 +156,14 @@ export function handleDeathMeteorLethal(piece, gs, flashOrContext, optContext) {
 
     // Secondary explosive payload logic: spawn Unstable Ground with isBurningGround on center position
     gs.unstableGrounds = gs.unstableGrounds || [];
-    if (!gs.unstableGrounds.some(g => Math.hypot(g.row - currentR, g.col - currentC) < 0.4)) {
+    if (!gs.unstableGrounds.some(g => g && Math.hypot(g.row - currentR, g.col - currentC) < 0.4)) {
       gs.unstableGrounds.push({
         row: currentR,
         col: currentC,
         duration: 3,
         isBurningGround: true,
-        creator: piece
+        creatorId: piece.id,
+        creatorTeam: piece.team
       });
     }
 
@@ -177,13 +171,14 @@ export function handleDeathMeteorLethal(piece, gs, flashOrContext, optContext) {
     const rows = context.ROWS || 10;
     const cols = context.COLS || 10;
     const isCandidateValid = cand => {
-      if (gs.battleFormat && !insideBoard(gs, cand.r, cand.c)) return false;
+      if (!insideBoard(gs, cand.r, cand.c)) return false;
       if (cand.r < 0 || cand.r >= rows || cand.c < 0 || cand.c >= cols) return false;
-      if ((gs.voidSquares || []).some(v => Math.hypot(v.row - cand.r, v.col - cand.c) < 0.6)) return false;
-      if ((gs.glacialWalls || []).some(w => Math.hypot(w.row - cand.r, w.col - cand.c) < 0.6)) return false;
-      if ((gs.specialTerrains || []).some(t => t.type === 'crater' && Math.hypot(t.row - cand.r, t.col - cand.c) < 0.6 && !(Math.hypot(t.row - currentR, t.col - currentC) < 0.2))) return false;
-      if ((gs.pieces || []).some(p => p.id !== piece.id && Math.hypot(p.row - cand.r, p.col - cand.c) < 0.7)) return false;
-      return true;
+      return !isTileBlocked(cand.r, cand.c, gs, {
+        checkPieces: true,
+        excludeId: piece.id,
+        craterRound: false,
+        ignoreCraterNear: { r: currentR, c: currentC }
+      });
     };
 
     const candidates = [];

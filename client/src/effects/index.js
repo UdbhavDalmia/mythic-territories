@@ -1,6 +1,6 @@
 // SECTION: IMPORTS & CORE RE-EXPORTS
 import * as Core from './core.js';
-import { clearShrineEffects } from './shrineEffects.js';
+import { clearShrineEffects } from './shrine.js';
 
 export * from './core.js';
 
@@ -11,12 +11,9 @@ let unitEffectsPromise = null;
 export async function loadUnitEffects() {
   if (unitEffectsModule) return unitEffectsModule;
   if (!unitEffectsPromise) {
-    unitEffectsPromise = import('./unitEffects.js')
-      .then(async (m) => {
+    unitEffectsPromise = import('./unitEffectsImpl.js')
+      .then((m) => {
         unitEffectsModule = m;
-        if (typeof m.loadUnitEffects === 'function') {
-          await m.loadUnitEffects().catch(() => null);
-        }
         return m;
       })
       .catch(() => {
@@ -35,11 +32,9 @@ if (typeof window !== 'undefined') {
 // SECTION: ANIMATED UNITS PRELOAD
 const ANIMATED_UNITS_REGEX = /Lord|Tyrant|Glacial|Wisp|Yeti|Weaver|Shaper|Reaper|Archer|Duelist|Ravager|Monk|Brute|SoulLinker|ScorchPriest|FurnaceGolem|ObsidianBinder|SlagMortar|Ashblade|AshMimic|BloodWing/;
 
-// Preload unit effects if active units on board have custom abilities
 export function checkAndPreloadUnitEffects(gs) {
   if (unitEffectsModule || !gs?.pieces) return;
-  const hasAnimatedUnits = gs.pieces.some(p => ANIMATED_UNITS_REGEX.test(p?.key || ''));
-  if (hasAnimatedUnits) {
+  if (gs.pieces.some(p => ANIMATED_UNITS_REGEX.test(p?.key || ''))) {
     loadUnitEffects().catch(() => null);
   }
 }
@@ -80,7 +75,7 @@ const makeDrawProxy = (fnName) => (first, second, third) => {
   loadUnitEffects().catch(() => null);
 };
 
-// SECTION: PROXY EXPORTS
+// SECTION: UNIT EFFECT EXPORTS
 export const spawnSummonWispEffect = makeSpawnProxy('spawnSummonWispEffect');
 export const drawSummonWispAnimations = makeDrawProxy('drawSummonWispAnimations');
 export const spawnGlacialWallEffect = makeSpawnProxy('spawnGlacialWallEffect');
@@ -113,27 +108,23 @@ export const drawGlacialBoltAnimations = makeDrawProxy('drawGlacialBoltAnimation
 export const spawnMagmaBoltAttackEffect = makeSpawnProxy('spawnMagmaBoltAttackEffect');
 export const drawMagmaBoltAnimations = makeDrawProxy('drawMagmaBoltAnimations');
 export const spawnWallShatterEffect = makeSpawnProxy('spawnWallShatterEffect');
-
 export const spawnFrostfallBlessingEffect = makeSpawnProxy('spawnFrostfallBlessingEffect');
 export const drawFrostfallBlessingAnimations = makeDrawProxy('drawFrostfallBlessingAnimations');
-
 export const spawnVentEffect = makeSpawnProxy('spawnVentEffect');
 export const drawVentAnimations = makeDrawProxy('drawVentAnimations');
-
 export const spawnGlacialFractureEffect = makeSpawnProxy('spawnGlacialFractureEffect');
 export const drawGlacialFractureAnimations = makeDrawProxy('drawGlacialFractureAnimations');
 export const spawnAColdFarewellEffect = makeSpawnProxy('spawnAColdFarewellEffect');
 export const drawAColdFarewellAnimations = makeDrawProxy('drawAColdFarewellAnimations');
-
 export const spawnGuardianSaveEffect = makeSpawnProxy('spawnGuardianSaveEffect');
 export const drawGuardianSaveAnimations = makeDrawProxy('drawGuardianSaveAnimations');
-
 export const spawnObsidianPillarCastEffect = makeSpawnProxy('spawnObsidianPillarCastEffect');
 export const drawObsidianPillarAnimations = makeDrawProxy('drawObsidianPillarAnimations');
 export const spawnReignOfFireEffect = makeSpawnProxy('spawnReignOfFireEffect');
 export const drawReignOfFireAnimations = makeDrawProxy('drawReignOfFireAnimations');
 export const spawnDeathMeteorEffect = makeSpawnProxy('spawnDeathMeteorEffect');
 export const drawDeathMeteorAnimations = makeDrawProxy('drawDeathMeteorAnimations');
+export const spawnDeathMeteorCast = makeSpawnProxy('spawnDeathMeteorCast');
 export const drawDeathMeteorShield = (ctxParam, piece, gs) => {
   if (unitEffectsModule?.drawDeathMeteorShield) return unitEffectsModule.drawDeathMeteorShield(ctxParam, piece, gs);
   loadUnitEffects().catch(() => null);

@@ -1,20 +1,24 @@
 // SECTION: REALM WORDS & CONSTANTS
-export const REALM_WORDS = [
-  'FROST',
-  'EMBER'
-];
+import {
+  ROOM_WORDS as REALM_WORDS,
+  INVITE_ALPHABET,
+  VALID_CODE,
+  INACTIVITY_TIMEOUT_MS,
+  LOBBY_WAIT_TIMEOUT_MS
+} from '../../../shared/roomConfig.js';
 
-export const INACTIVITY_TIMEOUT_MS = 90 * 1000;
-export const LOBBY_WAIT_TIMEOUT_MS = 3 * 60 * 1000;
-const INVITE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export { REALM_WORDS, INACTIVITY_TIMEOUT_MS, LOBBY_WAIT_TIMEOUT_MS };
 
 // SECTION: CODE GENERATION
 export function generateRoomCode() {
-  const word = REALM_WORDS[Math.floor(Math.random() * REALM_WORDS.length)];
-  const random = new Uint32Array(8);
+  const random = new Uint32Array(9);
   if (globalThis.crypto?.getRandomValues) crypto.getRandomValues(random);
   else for (let i = 0; i < random.length; i++) random[i] = Math.floor(Math.random() * 0x100000000);
-  const suffix = Array.from(random, value => INVITE_ALPHABET[value % INVITE_ALPHABET.length]).join('');
+  const word = REALM_WORDS[random[0] % REALM_WORDS.length];
+  let suffix = '';
+  for (let i = 1; i < random.length; i++) {
+    suffix += INVITE_ALPHABET[random[i] % INVITE_ALPHABET.length];
+  }
   return `${word}-${suffix.slice(0, 4)}-${suffix.slice(4)}`;
 }
 
@@ -59,7 +63,7 @@ export function formatRoomCodeInput(raw, prev = '') {
 export function isValidRoomCode(code) {
   if (!code) return false;
   const upper = code.trim().toUpperCase();
-  return /^(FROST|EMBER)-(?:\d{3}|[A-HJ-KM-NP-Z2-9]{4}-[A-HJ-KM-NP-Z2-9]{4})$/.test(upper);
+  return VALID_CODE.test(upper);
 }
 
 // SECTION: PLAYER ID & SESSION
@@ -125,6 +129,9 @@ export function getActiveSession() {
     }
     return data;
   } catch {
+    try {
+      localStorage.removeItem('mythic_active_room_session');
+    } catch { /* ignore */ }
     return null;
   }
 }

@@ -1,76 +1,3 @@
-.font-almendra {
-    font-family: 'Almendra SC', serif;
-}
-
-.pulse-glow {
-    animation: pulse-glow-anim 3s infinite ease-in-out;
-}
-
-@keyframes pulse-glow-anim {
-    0%,
-    100% {
-        filter: drop-shadow(0 0 5px rgba(232, 193, 94, 0.3));
-    }
-
-    50% {
-        filter: drop-shadow(0 0 15px rgba(232, 193, 94, 0.6));
-    }
-}
-
-.glow-ice {
-    border: 1px solid rgba(165, 243, 252, 0.2);
-    transition: all 0.4s ease;
-}
-
-.glow-ice:hover {
-    border-color: rgba(165, 243, 252, 0.6);
-    box-shadow: 0 0 30px rgba(165, 243, 252, 0.15);
-}
-
-.glow-magma {
-    border: 1px solid rgba(239, 68, 68, 0.2);
-    transition: all 0.4s ease;
-}
-
-.glow-magma:hover {
-    border-color: rgba(239, 68, 68, 0.6);
-    box-shadow: 0 0 30px rgba(239, 68, 68, 0.15);
-}
-
-.scrollbar-hide::-webkit-scrollbar {
-    display: none;
-}
-
-.scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-}
-
-.hero-gradient {
-    background: linear-gradient(to bottom, rgba(14, 19, 29, 0) 0%, rgba(14, 19, 29, 0.8) 80%, #0e131d 100%);
-}
-
-.text-gradient-dual {
-    background: linear-gradient(to right, #A5F3FC, #E8C15E, #EF4444);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-size: 200% auto;
-    animation: textShimmer 8s linear infinite;
-}
-
-@keyframes textShimmer {
-    0% {
-        background-position: 0% 50%;
-    }
-    50% {
-        background-position: 100% 50%;
-    }
-    100% {
-        background-position: 0% 50%;
-    }
-}
-
 /* ── Note Card Accordion Animations ────────────────────────────── */
 .note-accordion-wrapper {
     display: grid;
@@ -99,47 +26,15 @@
     transform: translateY(0);
 }
 
-/* Summary preview accordion (smoothly hides when card is opened) */
-.note-summary-wrapper {
-    display: grid;
-    grid-template-rows: 1fr;
-    opacity: 1;
-    transform: translateY(0);
-    transition: grid-template-rows 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease, transform 0.25s ease;
-}
-
-.note-summary-wrapper.collapsed {
-    grid-template-rows: 0fr;
-    opacity: 0;
-    transform: translateY(-4px);
-    pointer-events: none;
-}
-
-.note-summary-inner {
-    overflow: hidden;
-    min-height: 0;
-}
-
-/* Card hover and expanded state */
-.note-card-expanded {
-    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5), 0 0 25px rgba(232, 193, 94, 0.08);
-}
-
 .reduced-motion .note-accordion-wrapper,
-.reduced-motion .note-accordion-content,
-.reduced-motion .note-summary-wrapper,
-.reduced-motion .text-gradient-dual,
-.reduced-motion .pulse-glow {
+.reduced-motion .note-accordion-content {
     transition: none !important;
     animation: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
     .note-accordion-wrapper,
-    .note-accordion-content,
-    .note-summary-wrapper,
-    .text-gradient-dual,
-    .pulse-glow {
+    .note-accordion-content {
         transition: none !important;
         animation: none !important;
     }

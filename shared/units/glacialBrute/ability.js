@@ -1,6 +1,7 @@
-import { insideBoard } from "../../modes/battleConfig.js";
 // SECTION: IMPORTS
 import { applyAbilityDamage, applyDebuffToPiece, getPushbackDistance } from "../../combatHelpers.js";
+import { bumpBoardVersion, invalidateStatCache, markVoronoiDirty } from "../../stateCache.js";
+import { claimTerritory, getPieceAt, isTileBlocked } from "../../unitHelpers.js";
 
 // SECTION: CONSTANTS
 export const CHAIN_OF_DEATH_VALUES = {
@@ -9,45 +10,6 @@ export const CHAIN_OF_DEATH_VALUES = {
   damage: 1,
   rootDuration: 1
 };
-
-// SECTION: LOCAL HELPER
-function getPieceAt(r, c, pieces = []) {
-  for (let i = 0; i < pieces.length; i++) {
-    const p = pieces[i];
-    if (p && Math.hypot(p.row - r, p.col - c) < 0.7) return p;
-  }
-  return null;
-}
-
-function isDestinationBlocked(r, c, gs, excludeId = null) {
-  if (!insideBoard(gs, r, c)) return true;
-  const occ = getPieceAt(r, c, gs.pieces);
-  if (occ && occ.id !== excludeId) return true;
-  const voids = gs.voidSquares || [];
-  for (let i = 0; i < voids.length; i++) {
-    const v = voids[i];
-    if (v && Math.hypot(v.row - r, v.col - c) < 0.6) return true;
-  }
-  const terrains = gs.specialTerrains || [];
-  for (let i = 0; i < terrains.length; i++) {
-    const st = terrains[i];
-    if (st && st.type === "crater" && Math.round(st.row) === Math.round(r) && Math.round(st.col) === Math.round(c)) return true;
-  }
-  const walls = gs.glacialWalls || [];
-  for (let i = 0; i < walls.length; i++) {
-    const w = walls[i];
-    if (!w || (w.duration !== undefined && w.duration <= 0)) continue;
-    if (w.type === "glacialArc" && Array.isArray(w.points)) {
-      for (let s = 0; s < w.points.length; s++) {
-        const pt = w.points[s];
-        if (pt && Math.hypot(pt.row - r, pt.col - c) < 0.65) return true;
-      }
-      continue;
-    }
-    if (Math.hypot(w.row - r, w.col - c) < 0.65) return true;
-  }
-  return false;
-}
 
 // SECTION: CHAIN OF DEATH ABILITY
 export const ChainOfDeathAbility = {
@@ -63,6 +25,9 @@ export const ChainOfDeathAbility = {
 
     const chainDmg = CHAIN_OF_DEATH_VALUES.damage + ((p.isVeteran || p.isVeteranExecutionersChill) ? 0.5 : 0);
     applyAbilityDamage(enemy, chainDmg, gs);
+    if (typeof enemy.currentHp === "number" && enemy.currentHp <= 0) {
+      return;
+    }
 
     const fromR = enemy.row;
     const fromC = enemy.col;
@@ -76,18 +41,14 @@ export const ChainOfDeathAbility = {
       const scale = moveDist / dist;
       const destR = Math.round((enemy.row + vecR * scale) * 100) / 100;
       const destC = Math.round((enemy.col + vecC * scale) * 100) / 100;
-      if (!isDestinationBlocked(destR, destC, gs)) {
+      if (!isTileBlocked(destR, destC, gs, { checkPieces: true, excludeId: enemy.id, wallTolerance: 0.65, arcTolerance: 0.65 })) {
         enemy.row = destR;
         enemy.col = destC;
         pulled = true;
-        const pos = `${Math.round(destR)},${Math.round(destC)}`;
-        if (gs.snowTerritory && gs.ashTerritory) {
-          (enemy.team === "snow" ? gs.snowTerritory : gs.ashTerritory).add(pos);
-          (enemy.team === "snow" ? gs.ashTerritory : gs.snowTerritory).delete(pos);
-        }
-        if (gs.territoryCaptureTurn) {
-          gs.territoryCaptureTurn[pos] = gs.turnCount;
-        }
+        bumpBoardVersion(gs);
+        invalidateStatCache(gs);
+        markVoronoiDirty(gs);
+        claimTerritory(destR, destC, enemy.team, gs);
       }
     }
     gs.lastChainPull = {

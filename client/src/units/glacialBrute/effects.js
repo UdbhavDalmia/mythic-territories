@@ -1,5 +1,6 @@
 // SECTION: IMPORTS
 import * as C from '@shared/constants.js';
+import { clampDtScale } from '../../effects/units/helpers.js';
 
 // SECTION: SPAWN CHAIN OF DEATH
 export function spawnChainOfDeathEffect(sourceRow, sourceCol, targetRow, targetCol, gameState, targetId = null) {
@@ -35,7 +36,7 @@ export function spawnChainOfDeathEffect(sourceRow, sourceCol, targetRow, targetC
 // SECTION: DRAW CHAIN OF DEATH ANIMATIONS
 export function drawChainOfDeathAnimations(ctx, gameState, dt = 16.67) {
   if (!gameState?.chainOfDeathAnimations?.length) return;
-  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
+  const dtScale = clampDtScale(dt);
   for (let i = gameState.chainOfDeathAnimations.length - 1; i >= 0; i--) {
     const anim = gameState.chainOfDeathAnimations[i];
     anim.progress = Math.min(1, anim.progress + anim.speed * dtScale);
@@ -95,6 +96,10 @@ export function drawChainOfDeathAnimations(ctx, gameState, dt = 16.67) {
     ctx.restore();
     ctx.restore();
     if (anim.progress >= 1) {
+      if (anim.pulledEnemy && typeof document !== 'undefined') {
+        const el = document.querySelector(`[data-piece-id="${anim.pulledEnemy.id}"]`);
+        if (el) el.style.transform = '';
+      }
       gameState.chainOfDeathAnimations.splice(i, 1);
     }
   }

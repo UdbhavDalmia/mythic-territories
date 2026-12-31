@@ -9,7 +9,19 @@ import { Sparkles } from "lucide-react";
 import { Swords } from "lucide-react";
 import { Target } from "lucide-react";
 import { Users } from "lucide-react";
-import { X } from "lucide-react";
+import { PIECE_TYPES } from "@shared/constants.js";
+
+function statsFromRegistry(key, overrides = {}) {
+  const s = PIECE_TYPES[key]?.stats || {};
+  return {
+    HP: s.hp,
+    DEF: s.def,
+    STR: s.strength,
+    RNG: s.range,
+    AGI: s.agility,
+    ...overrides
+  };
+}
 
 // ─── Accurate unit profiles matching constants.js ───────────────────────────
 export const UNIT_PROFILES = {
@@ -18,7 +30,7 @@ export const UNIT_PROFILES = {
       name: "Frost Lord",
       title: "Frost leader · Team heal, shield & revive",
       portrait: "/units/frostLord.webp",
-      stats: { HP: 12.5, DEF: 3, STR: 4.5, RNG: 1.5, AGI: 1.8 },
+      stats: statsFromRegistry("snowFrostLord"),
       abilities: [
         {
           name: "Frostfall Blessing",
@@ -36,7 +48,7 @@ export const UNIT_PROFILES = {
       name: "Soul Linker",
       title: "Support · Links ally damage onto an enemy",
       portrait: "/units/soulLinker.webp",
-      stats: { HP: 9, DEF: 2, STR: 3, RNG: 1.4, AGI: 1.8 },
+      stats: statsFromRegistry("snowSoulLinker"),
       abilities: [
         {
           name: "Fate Link",
@@ -59,7 +71,7 @@ export const UNIT_PROFILES = {
       name: "Yeti",
       title: "Frontline tank · AoE slow & anti-ranged",
       portrait: "/units/yeti.webp",
-      stats: { HP: 10, DEF: 2.5, STR: 3, RNG: 1.5, AGI: 1.3 },
+      stats: statsFromRegistry("snowYeti"),
       abilities: [
         {
           name: "Ground Stomp",
@@ -82,7 +94,7 @@ export const UNIT_PROFILES = {
       name: "Glacial Brute",
       title: "Bruiser · Hook pull & executes low-HP foes",
       portrait: "/units/glacialBrute.webp",
-      stats: { HP: 9, DEF: 2, STR: 3, RNG: 1.5, AGI: 1.5 },
+      stats: statsFromRegistry("snowGlacialBrute"),
       abilities: [
         {
           name: "Chain of Death",
@@ -105,7 +117,7 @@ export const UNIT_PROFILES = {
       name: "Glacial Mage",
       title: "Ranged mage · AoE blast & Wisp summoner",
       portrait: "/units/glacialMage.webp",
-      stats: { HP: 7, DEF: 1.5, STR: 2.5, RNG: 3.5, AGI: 1.4 },
+      stats: statsFromRegistry("snowGlacialMage"),
       abilities: [
         {
           name: "Glacial Fracture",
@@ -128,7 +140,7 @@ export const UNIT_PROFILES = {
       name: "Frost Archer",
       title: "Ranged attacker · AoE arrows & slow",
       portrait: "/units/frostArcher.webp",
-      stats: { HP: 7, DEF: 1, STR: 2.5, RNG: 3.2, AGI: 2 },
+      stats: statsFromRegistry("snowFrostArcher"),
       abilities: [
         {
           name: "Frost Shower",
@@ -151,7 +163,7 @@ export const UNIT_PROFILES = {
       name: "Iceblade Duelist",
       title: "Fast melee · Ignores Defence & hit-and-run",
       portrait: "/units/icebladeDuelist.webp",
-      stats: { HP: 7, DEF: 1, STR: 2.5, RNG: 1.5, AGI: 2.3 },
+      stats: statsFromRegistry("snowIcebladeDuelist"),
       abilities: [
         {
           name: "Shatterstrike",
@@ -174,7 +186,7 @@ export const UNIT_PROFILES = {
       name: "Glacier Monk",
       title: "Stance fighter · Reflects hits & Roots foes",
       portrait: "/units/sprites/glacierMonk/idle.webp",
-      stats: { HP: 6.5, DEF: 1.5, STR: 2, RNG: 1.5, AGI: 1.3 },
+      stats: statsFromRegistry("snowGlacierMonk"),
       abilities: [
         {
           name: "Counter-Stance",
@@ -197,7 +209,7 @@ export const UNIT_PROFILES = {
       name: "Ice Wisp",
       title: "Summoned unit · Explodes into a buff storm on death",
       portrait: "/units/wisp.webp",
-      stats: { HP: 2, DEF: 1, STR: 0, RNG: 1, AGI: 2 },
+      stats: statsFromRegistry("snowIceWisp", { STR: 0 }),
       abilities: [
         {
           name: "A Cold Farewell",
@@ -212,7 +224,7 @@ export const UNIT_PROFILES = {
       name: "Ash Tyrant",
       title: "Ash leader · Cone buff/damage & death blast",
       portrait: "/units/ashTyrant.webp",
-      stats: { HP: 12, DEF: 3, STR: 5, RNG: 1.5, AGI: 1.8 },
+      stats: statsFromRegistry("ashAshTyrant"),
       abilities: [
         {
           name: "Reign of Fire",
@@ -230,7 +242,7 @@ export const UNIT_PROFILES = {
       name: "Ash Reaper",
       title: "Skirmisher · Steals Defence & Agility",
       portrait: "/units/ashReaper.webp",
-      stats: { HP: 9.5, DEF: 2, STR: 3.5, RNG: 1.4, AGI: 1.8 },
+      stats: statsFromRegistry("ashAshReaper"),
       abilities: [
         {
           name: "The Reaper's Toll",
@@ -253,12 +265,12 @@ export const UNIT_PROFILES = {
       name: "Magma Shaper",
       title: "Support · Creates cover pillars & ally shields",
       portrait: "/units/magmaShaper.webp",
-      stats: { HP: 7.5, DEF: 1, STR: 2.5, RNG: 3, AGI: 1.9 },
+      stats: statsFromRegistry("ashMagmaShaper"),
       abilities: [
         {
           name: "Obsidian Pillar",
           type: "Active",
-          desc: "Spawns an Obsidian Pillar: deals damage and pushback to enemies, works as cover, and forms an Obsidian Shield when targeting allies."
+          desc: "Spawns an Obsidian Pillar: deals damage and pushback to enemies, works as cover, and gives an ally a 2 HP shield through the next two enemy turns."
         },
         {
           name: "Obsidian Bastion",
@@ -276,7 +288,7 @@ export const UNIT_PROFILES = {
       name: "Scorch Priest",
       title: "Ranged attacker · AoE burn & Defence shred",
       portrait: "/units/scorchPriest.webp",
-      stats: { HP: 7, DEF: 1, STR: 2.5, RNG: 3.2, AGI: 2 },
+      stats: statsFromRegistry("ashScorchPriest"),
       abilities: [
         {
           name: "Fire Storm",
@@ -299,7 +311,7 @@ export const UNIT_PROFILES = {
       name: "Furnace Golem",
       title: "Heavy tank · Builds Heat for line beam",
       portrait: "/units/furnaceGolem.webp",
-      stats: { HP: 10.5, DEF: 2.5, STR: 2, RNG: 1.5, AGI: 1.5 },
+      stats: statsFromRegistry("ashFurnaceGolem"),
       abilities: [
         {
           name: "Furnace Beam",
@@ -322,7 +334,7 @@ export const UNIT_PROFILES = {
       name: "Obsidian Binder",
       title: "Controller · Tethers enemies & echoes damage",
       portrait: "/units/obsidianBinder.webp",
-      stats: { HP: 8.5, DEF: 2, STR: 2.5, RNG: 2.5, AGI: 1.5 },
+      stats: statsFromRegistry("ashObsidianBinder"),
       abilities: [
         {
           name: "Molten Tether",
@@ -340,7 +352,7 @@ export const UNIT_PROFILES = {
       name: "Ashblade",
       title: "Fast melee · Finishes weak foes & steps back",
       portrait: "/units/ashblade.webp",
-      stats: { HP: 7, DEF: 1, STR: 2.5, RNG: 1.5, AGI: 2.5 },
+      stats: statsFromRegistry("ashAshblade"),
       abilities: [
         {
           name: "Closing Strike & Fade Into Ash",
@@ -358,12 +370,12 @@ export const UNIT_PROFILES = {
       name: "Blood Wing",
       title: "Mobile fighter · Piercing wave heal & lunge",
       portrait: "/units/bloodWing.webp",
-      stats: { HP: 8.5, DEF: 1.5, STR: 2.5, RNG: 1.5, AGI: 2.6 },
+      stats: statsFromRegistry("ashBloodWing"),
       abilities: [
         {
           name: "Cinder Swarm",
           type: "Active",
-          desc: "Fires a wide piercing wave of night-embers (Range 3.5, Cooldown 5), dealing 2.0 damage (2.5 Veteran) to every enemy hit and healing 1.0 HP (1.5 Veteran) per enemy hit."
+          desc: "Fires a wide piercing wave of night-embers (Range 3.5, Cooldown 5), dealing 2 damage in Classic or 1.5 in Quick. Leaders take 0.5 less. Heals 1 HP per enemy hit."
         },
         {
           name: "Coiled Strike",
@@ -373,7 +385,7 @@ export const UNIT_PROFILES = {
         {
           name: "Creepy Harvest",
           type: "Veteran",
-          desc: "Cinder Swarm deals 2.5 damage and heals 1.5 HP per enemy hit."
+          desc: "Cinder Swarm gains 0.5 damage and heals 1.5 HP per enemy hit."
         }
       ]
     }

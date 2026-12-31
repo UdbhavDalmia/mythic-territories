@@ -65,3 +65,19 @@ describe('AI intelligence: conversion, defensive readiness, format tuning', () =
     assert.ok(injuredVal > healthyVal, `expected ${injuredVal} > ${healthyVal}`);
   });
 });
+
+test('reused evaluation slots match independent contexts across format and roster changes', () => {
+  const classic = makeFormatState('classic9');
+  const quick = makeFormatState('quick');
+  quick.pieces[0].currentHp = 1;
+  quick.pieces[1].isTrapped = true;
+  quick.shields = [{ pieceId: quick.pieces[0].id, hp: 2 }];
+  const saved = buildCtx(classic);
+  const before = JSON.stringify(saved.units);
+  for (const gs of [classic, quick, classic, quick]) {
+    for (const side of ['ash', 'snow']) {
+      assert.equal(evaluate(gs, side), explain(gs, side).total);
+    }
+  }
+  assert.equal(JSON.stringify(saved.units), before);
+});

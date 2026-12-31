@@ -183,3 +183,61 @@ for (const side of ['snow', 'ash']) {
     assert.ok(score() > alone);
   });
 }
+
+test('tactical probes leave parent cooldowns unchanged and public successors are independent', async () => {
+  const { getForcingMoves, runTacticalSearch } = await import('../../shared/ai/tacticalSearch.js');
+  const gs = duel();
+  const original = gs.pieces.map(p => p.ability.cooldown);
+  const moves = getForcingMoves(gs, gs.currentTurn);
+  assert.ok(moves.length);
+  for (const p of moves[0].state.pieces) p.ability.cooldown = 77;
+  runTacticalSearch(gs, { timeMs: 500, team: gs.currentTurn });
+  assert.deepEqual(gs.pieces.map(p => p.ability.cooldown), original);
+});
+
+for (const side of ['snow', 'ash']) {
+  test(side + ' lone healthy leader detects a lethal hit and respects absorption', async () => {
+    const { getForcingMoves, runTacticalSearch } = await import('../../shared/ai/tacticalSearch.js');
+    const gs = duel();
+    gs.currentTurn = side;
+    gs.pieces.find(p => p.team === side).currentHp = 8;
+    const target = gs.pieces.find(p => p.team !== side);
+    target.deathMeteorCooldown = 9;
+    target.helpFromAboveCooldown = 9;
+    const wins = () => getForcingMoves(gs, side).some(m => m.score === 10000);
+    assert.ok(wins());
+    assert.ok(runTacticalSearch(gs, { winsOnly: true }).forcedWin);
+    gs.shields = [{ name: 'ObsidianPillarShield', pieceId: target.id, duration: 2, hp: 10 }];
+    assert.ok(!wins());
+  });
+}
+
+test('Frost starts with greater HP and defense in both formats', () => {
+  for (const format of ['quick', 'classic9']) {
+    const gs = initGame({ quiet: true }, format);
+    const total = (team, stat) => gs.pieces.filter(p => p.team === team).reduce((sum, p) => sum + p[stat], 0);
+    for (const stat of ['maxHp', 'def']) assert.ok(total('snow', stat) > total('ash', stat));
+  }
+});
+
+test('Pillar prioritizes an ally it can save over an equally exposed healthy ally', () => {
+  const gs = initGame({ quiet: true }, 'classic9');
+  gs.currentTurn = 'ash';
+  gs.gameStarted = true;
+  const unit = key => gs.pieces.find(p => p.key === key);
+  const caster = unit('ashMagmaShaper'), ally = unit('ashAshblade'), foe = unit('snowFrostLord');
+  gs.pieces = [caster, ally, foe, unit('ashAshTyrant')];
+  Object.assign(caster, { row: 4, col: 4 });
+  caster.ability.cooldown = 0;
+  Object.assign(ally, { row: 4, col: 5 });
+  Object.assign(foe, { row: 4, col: 6 });
+  const action = legalActions(gs).find(a => a.data?.abilityKey === 'ObsidianPillar' &&
+    a.data.target.r === 4 && a.data.target.c === 5);
+  assert.ok(action);
+  const score = hp => {
+    ally.currentHp = hp;
+    return candidates(gs, [action], { raw: true })[0].score;
+  };
+  assert.ok(score(3) > score(7));
+  assert.ok(score(3) > score(0.5));
+});

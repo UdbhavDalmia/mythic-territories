@@ -66,7 +66,7 @@ function AscensionModal({ gameState, sendAction, isLocal = true, myTeam = null }
       aria-modal="true"
       aria-labelledby="ascension-title"
       tabIndex={-1}
-      className={`fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4 sm:p-6 backdrop-blur-md transition-opacity duration-200 ${
+      className={`fixed inset-0 z-[var(--z-modal)] flex items-center justify-center overflow-y-auto p-4 sm:p-6 backdrop-blur-md transition-opacity duration-200 ${
         isShown ? 'opacity-100' : 'opacity-0'
       }`}
       style={{ background: backdropGlow }}

@@ -12,7 +12,10 @@ async function openWorker(t) {
     const { parentPort, workerData } = require('node:worker_threads');
     globalThis.self = { postMessage: (message) => parentPort.postMessage(message) };
     import(workerData).then(() => {
-      parentPort.on('message', (data) => self.onmessage({ data }));
+      parentPort.on('message', (data) => {
+        if (data && data.__rawEvent) self.onmessage(data.__rawEvent);
+        else self.onmessage({ data, origin: '' });
+      });
     });
   `, {
     eval: true,
@@ -20,16 +23,20 @@ async function openWorker(t) {
     workerData: new URL('../../client/src/workers/ai.worker.js', import.meta.url).href
   });
   t.after(() => worker.terminate());
-  return async (message) => {
-    const reply = once(worker, 'message');
-    worker.postMessage(message);
-    return (await reply)[0];
+  return {
+    send: async (message) => {
+      const reply = once(worker, 'message');
+      worker.postMessage(message);
+      return (await reply)[0];
+    },
+    post: (message) => worker.postMessage(message)
   };
 }
 
 test('AI worker returns correlated reset and invalid-state replies and keeps accepting messages', { timeout: 5000 }, async (t) => {
-  const send = await openWorker(t);
+  const { send, post } = await openWorker(t);
   assert.deepEqual(await send({ type: 'RESET', requestId: 10 }), { requestId: 10, ok: true });
+  post({ __rawEvent: { origin: 'https://evil.example', data: { type: 'RESET', requestId: 99 } } });
   assert.deepEqual(await send({ requestId: 11, gameState: { pieces: null } }), {
     requestId: 11,
     bestAction: null,
@@ -39,7 +46,7 @@ test('AI worker returns correlated reset and invalid-state replies and keeps acc
 });
 
 test('AI worker replies with a legal action for a live match and no action after game over', { timeout: 5000 }, async (t) => {
-  const send = await openWorker(t);
+  const { send } = await openWorker(t);
   const initial = { testMode: false };
   Logic.initGame(initial);
   initial.gameStarted = true;
@@ -49,12 +56,16 @@ test('AI worker replies with a legal action for a live match and no action after
   ));
   const aiConfig = { level: 'easy', personality: 'balanced', timeMs: 25, seed: 42, reuseTree: true };
 
+  aiConfig.replyHistory = {
+    opponent: gameState.currentTurn === 'snow' ? 'ash' : 'snow', ply: 0, recent: []
+  };
   const reply = await send({ requestId: 20, gameState, aiConfig });
   assert.equal(reply.requestId, 20);
   assert.ok(reply.bestAction);
   assert.notEqual(reply.bestAction.type, 'SWITCH_TURN');
   assert.ok(legalActions(gameState).some((action) => actionSig(action) === actionSig(reply.bestAction)),
     'worker action should be legal on the submitted board');
+  assert.match(reply.info.note, /^mcts-/);
   assert.ok(Number.isFinite(reply.info.ms));
   assert.ok(Number.isInteger(reply.info.iterations));
 

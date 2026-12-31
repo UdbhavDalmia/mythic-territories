@@ -1,9 +1,3 @@
 {
-  "buildCommand": "mkdir -p public && echo 'ok' > public/index.html",
-  "crons": [
-    {
-      "path": "/api/cleanupStaleRooms",
-      "schedule": "0 0 * * *"
-    }
-  ]
+  "buildCommand": "mkdir -p public && echo 'ok' > public/index.html"
 }

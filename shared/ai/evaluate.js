@@ -118,11 +118,17 @@ function leaderReserve(ctx, side) {
   return (leader.protected ? 0.11 : leader.saveReady ? 0.075 : 0) * vulnerability;
 }
 
-function applyConversionBonus(score, ctx, team, opp) {
-  let adjusted = score + leaderReserve(ctx, team) - leaderReserve(ctx, opp);
+function applyConversionBonus(score, ctx, team, opp, details = null) {
+  const reserveDelta = leaderReserve(ctx, team) - leaderReserve(ctx, opp);
+  let adjusted = score + reserveDelta;
+  let quickDelta = 0;
   // In Quick there is no leader save. An army HP lead can vanish on
   // the very next action. Value the mover's strongest single reply only.
   if (ctx.quick) {
+    const own = ctx.units[ctx.leaders[team]];
+    const enemy = ctx.units[ctx.leaders[opp]];
+    // Prefer preserving leader HP over trading it for non-leader material.
+    if (own && enemy) quickDelta += 0.12 * (own.hp / Math.max(1, own.maxHp) - enemy.hp / Math.max(1, enemy.maxHp));
     const victim = ctx.leaders[ctx.side === team ? opp : team];
     const leader = ctx.units[victim];
     if (leader && !leader.protected && (leader.hp <= leader.maxHp * 0.5 || ctx.units.length <= 5)) {
@@ -133,8 +139,9 @@ function applyConversionBonus(score, ctx, team, opp) {
         const damage = u.str * 6 / (leader.def + 6) - leader.shieldHp;
         danger = Math.max(danger, Math.min(1, damage / Math.max(0.1, leader.hp)));
       }
-      adjusted += (team === ctx.side ? 1 : -1) * 0.16 * danger * danger;
+      quickDelta += (team === ctx.side ? 1 : -1) * 0.16 * danger * danger;
     }
+    adjusted += quickDelta;
   }
   const ahead = adjusted > 0 ? team : opp;
   const behind = adjusted > 0 ? opp : team;
@@ -166,7 +173,15 @@ function applyConversionBonus(score, ctx, team, opp) {
       bonus = Math.sign(adjusted) * pressure * Math.min(cap, Math.abs(adjusted) * 0.25);
     }
   }
-  return Math.max(-0.99, Math.min(0.99, adjusted + bonus));
+  const total = Math.max(-0.99, Math.min(0.99, adjusted + bonus));
+  if (details) {
+    details.base = score;
+    details.leaderReserve = reserveDelta;
+    details.quick = quickDelta;
+    details.conversion = bonus;
+    details.delta = total - score;
+  }
+  return total;
 }
 
 const scratch = new EvaluationBoard();
@@ -220,6 +235,7 @@ export function explain(gs, team = gs?.currentTurn || 'snow', profile = 'balance
       scale,
       raw: null,
       total,
+      adjustments: null,
       terms: {}
     };
   }
@@ -248,6 +264,8 @@ export function explain(gs, team = gs?.currentTurn || 'snow', profile = 'balance
     };
   }
 
+  const adjustments = {};
+  const total = applyConversionBonus(Math.tanh(raw / scale), ctx, team, opp, adjustments);
   return {
     team,
     profile: prof.name || 'custom',
@@ -255,7 +273,8 @@ export function explain(gs, team = gs?.currentTurn || 'snow', profile = 'balance
     winner: null,
     scale,
     raw,
-    total: applyConversionBonus(Math.tanh(raw / scale), ctx, team, opp),
+    total,
+    adjustments,
     terms
   };
 }

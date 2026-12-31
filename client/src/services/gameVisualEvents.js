@@ -6,20 +6,43 @@ import { spawnCastAnimation } from './spriteAnimator.js';
 import { getSpriteSheetConfig, getSpriteSheetDurationMs } from './spriteSheets.js';
 import { getMotionPreference } from './motionPreference.js';
 
+// SECTION: TIMER TRACKING
+const activeVisualEventTimers = new Set();
+
+function scheduleVisualEventTimer(fn, delayMs) {
+  const id = setTimeout(() => {
+    activeVisualEventTimers.delete(id);
+    fn();
+  }, delayMs);
+  activeVisualEventTimers.add(id);
+  return id;
+}
+
+export function clearVisualEventTimers() {
+  for (const id of activeVisualEventTimers) {
+    clearTimeout(id);
+  }
+  activeVisualEventTimers.clear();
+}
+
 // SECTION: VISUAL EVENT DISPATCHER
 export function playVisualParticleAnimation(anim, gs, { setGameState } = {}) {
+  if (!anim || !gs) return;
+  const pieces = Array.isArray(gs.pieces) ? gs.pieces : [];
+  const findPiece = (pred) => pieces.find(pred);
+
   switch (anim.name) {
     case 'VentEffect':
       Effects.spawnVentEffect(anim.r, anim.c, anim.team, gs);
       break;
     case 'GuardianSave': {
-      const savedPiece = gs.pieces.find(p => p.id === anim.pieceId);
+      const savedPiece = findPiece(p => p.id === anim.pieceId);
       Effects.spawnGuardianSaveEffect(savedPiece, gs);
       soundEngine.playSfx('HelpFromAbove');
       break;
     }
     case 'SummonWisp': {
-      const wisp = gs.pieces.find(p => p.id === anim.wispId);
+      const wisp = findPiece(p => p.id === anim.wispId);
       Effects.spawnSummonWispEffect(anim.r, anim.c, wisp, gs);
       soundEngine.playSfx('WispSummon');
       break;
@@ -35,7 +58,7 @@ export function playVisualParticleAnimation(anim, gs, { setGameState } = {}) {
           gs._lastGlacialWallSfx = now;
           soundEngine.playSfx('GlacialWall');
         }
-        const casterGW = gs.pieces.find(p => p.id === anim.pieceId);
+        const casterGW = findPiece(p => p.id === anim.pieceId);
         if (casterGW) spawnCastAnimation(casterGW, 'GlacialWall', gs);
       }
       break;
@@ -77,7 +100,7 @@ export function playVisualParticleAnimation(anim, gs, { setGameState } = {}) {
               };
             });
             if (deathCfg) {
-              setTimeout(() => {
+              scheduleVisualEventTimer(() => {
                 setGameState(prev => {
                   if (!prev?.dyingPieces?.length) return prev;
                   return {
@@ -90,7 +113,7 @@ export function playVisualParticleAnimation(anim, gs, { setGameState } = {}) {
           }
         };
       }
-      const casterRanged = gs.pieces.find(p => p.id === anim.pieceId);
+      const casterRanged = findPiece(p => p.id === anim.pieceId);
       if (anim.name === 'IceShardsAttack') {
         Effects.spawnIceShardsAttackEffect(anim.sourceR, anim.sourceC, anim.targetR, anim.targetC, gs, onImpact);
       } else if (anim.name === 'FrostArrowAttack') {
@@ -129,8 +152,8 @@ export function playVisualParticleAnimation(anim, gs, { setGameState } = {}) {
       break;
     case 'FrostShower':
       soundEngine.playSfx('frostShower', 0.9, { pitchJitter: 0.04, pan: -0.15 });
-      setTimeout(() => soundEngine.playSfx('frostShower', 0.85, { playbackRate: 1.06, pitchJitter: 0.05, pan: 0.15 }), 260);
-      setTimeout(() => soundEngine.playSfx('frostShower', 0.75, { playbackRate: 0.96, pitchJitter: 0.05, pan: 0 }), 540);
+      scheduleVisualEventTimer(() => soundEngine.playSfx('frostShower', 0.85, { playbackRate: 1.06, pitchJitter: 0.05, pan: 0.15 }), 260);
+      scheduleVisualEventTimer(() => soundEngine.playSfx('frostShower', 0.75, { playbackRate: 0.96, pitchJitter: 0.05, pan: 0 }), 540);
       if (Effects.spawnFrostShowerEffect) {
         Effects.spawnFrostShowerEffect(anim.targetR, anim.targetC, gs, anim.radius || 1.5);
       }
@@ -152,13 +175,13 @@ export function playVisualParticleAnimation(anim, gs, { setGameState } = {}) {
       if (Effects.spawnShatterstrikeEffect) {
         Effects.spawnShatterstrikeEffect(anim.targetR, anim.targetC, gs, anim.sourceR, anim.sourceC);
       }
-      const casterSS = gs.pieces.find(p => p.id === anim.pieceId);
+      const casterSS = findPiece(p => p.id === anim.pieceId);
       if (casterSS) spawnCastAnimation(casterSS, 'Shatterstrike', gs);
       break;
     }
     case 'CounterStance': {
       soundEngine.playSfx('counterStance');
-      const monkCS = gs.pieces.find(p => p.id === anim.pieceId);
+      const monkCS = findPiece(p => p.id === anim.pieceId);
       const r = anim.r ?? monkCS?.row;
       const c = anim.c ?? monkCS?.col;
       if (Effects.spawnCounterStanceEffect && r !== null && r !== undefined && c !== null && c !== undefined) {
@@ -179,7 +202,7 @@ export function playVisualParticleAnimation(anim, gs, { setGameState } = {}) {
           gs.dyingPieces.push({ ...anim.capturedPiece, isDyingPreview: true });
         }
       }
-      const meleeAttacker = gs.pieces.find(p => p.id === anim.pieceId);
+      const meleeAttacker = findPiece(p => p.id === anim.pieceId);
       if (meleeAttacker) {
         const victimHasDeathSheet = Boolean(
           anim.isFatal &&
@@ -206,7 +229,7 @@ export function playVisualParticleAnimation(anim, gs, { setGameState } = {}) {
           capturedPiece: anim.isFatal ? anim.capturedPiece : null
         };
       }
-      const meleeTarget = gs.pieces.find(p => Math.round(p.row) === Math.round(anim.targetR) && Math.round(p.col) === Math.round(anim.targetC))
+      const meleeTarget = findPiece(p => Math.round(p.row) === Math.round(anim.targetR) && Math.round(p.col) === Math.round(anim.targetC))
         || (anim.isFatal ? anim.capturedPiece : null);
       if (meleeAttacker && meleeTarget) {
         Effects.spawnBattleParticles(meleeAttacker, meleeTarget, gs);
@@ -224,15 +247,15 @@ export function playVisualParticleAnimation(anim, gs, { setGameState } = {}) {
     case 'FrostfallBlessing': {
       Effects.spawnFrostfallBlessingEffect(anim.targetR, anim.targetC, gs);
       soundEngine.playSfx('FrostfallBlessing');
-      const casterFB = gs.pieces.find(p => p.id === anim.pieceId);
+      const casterFB = findPiece(p => p.id === anim.pieceId);
       if (casterFB) spawnCastAnimation(casterFB, 'FrostfallBlessing', gs);
       break;
     }
     case 'FateLink':
     case 'FateLinkCast': {
-      const casterFL = anim.casterId ? gs.pieces.find(p => p.id === anim.casterId) : null;
-      const src = gs.pieces.find(p => p.id === anim.sourceId);
-      const dst = gs.pieces.find(p => p.id === anim.targetId);
+      const casterFL = anim.casterId ? findPiece(p => p.id === anim.casterId) : null;
+      const src = findPiece(p => p.id === anim.sourceId);
+      const dst = findPiece(p => p.id === anim.targetId);
       Effects.spawnFateLinkCast(src, dst, gs, casterFL);
       soundEngine.playSfx('FateLinkCast');
       if (casterFL || src) spawnCastAnimation(casterFL || src, 'FateLinkCast', gs);
@@ -247,10 +270,10 @@ export function playVisualParticleAnimation(anim, gs, { setGameState } = {}) {
     case 'GlacialFracture': {
       Effects.spawnGlacialFractureEffect(anim.targetR, anim.targetC, gs);
       soundEngine.playSfx('GlacialFracture');
-      const casterGF = gs.pieces.find(p => p.id === anim.pieceId);
+      const casterGF = findPiece(p => p.id === anim.pieceId);
       if (casterGF) spawnCastAnimation(casterGF, 'GlacialFracture', gs);
       if (anim.wispId) {
-        const spawnedWisp = gs.pieces.find(p => p.id === anim.wispId);
+        const spawnedWisp = findPiece(p => p.id === anim.wispId);
         if (spawnedWisp) {
           soundEngine.playSfx('WispSummon');
           const wispId = spawnedWisp.id;
@@ -274,19 +297,19 @@ export function playVisualParticleAnimation(anim, gs, { setGameState } = {}) {
     case 'AColdFarewell': {
       Effects.spawnAColdFarewellEffect(anim.r, anim.c, gs);
       soundEngine.playSfx('AColdFarewell');
-      const casterAC = gs.pieces.find(p => p.id === anim.pieceId);
+      const casterAC = findPiece(p => p.id === anim.pieceId);
       if (casterAC) spawnCastAnimation(casterAC, 'AColdFarewell', gs);
       break;
     }
     case 'ReignOfFire': {
-      const tyrant = gs.pieces.find(p => p.id === anim.pieceId);
+      const tyrant = findPiece(p => p.id === anim.pieceId);
       if (tyrant) Effects.spawnReignOfFireEffect(tyrant, anim.targetR, anim.targetC, gs);
       if (tyrant) spawnCastAnimation(tyrant, 'ReignOfFire', gs);
       soundEngine.playSfx('ReignOfFire');
       break;
     }
     case 'DeathMeteor': {
-      const ashTyrant = (gs.pieces || []).find(p => p.id === anim.pieceId) || (gs.pieces || []).find(p => p.key === 'ashAshTyrant');
+      const ashTyrant = findPiece(p => p.id === anim.pieceId) || findPiece(p => p.key === 'ashAshTyrant');
       if (ashTyrant) Effects.spawnDeathMeteorEffect(ashTyrant, gs, anim.originR, anim.originC, anim.targetR, anim.targetC);
       if (ashTyrant) spawnCastAnimation(ashTyrant, 'DeathMeteor', gs);
       soundEngine.playSfx('DeathMeteor');
@@ -304,7 +327,7 @@ export function playVisualParticleAnimation(anim, gs, { setGameState } = {}) {
       } else {
         soundEngine.playSfx('ObsidianPillarCast');
       }
-      const casterOP = gs.pieces.find(p => p.id === anim.pieceId);
+      const casterOP = findPiece(p => p.id === anim.pieceId);
       if (casterOP) spawnCastAnimation(casterOP, 'ObsidianPillar', gs);
       break;
     }
@@ -312,7 +335,7 @@ export function playVisualParticleAnimation(anim, gs, { setGameState } = {}) {
       soundEngine.playSfx('ObsidianShatter');
       break;
     case 'TheReapersToll': {
-      const reaper = gs.pieces.find(p => p.id === anim.pieceId);
+      const reaper = findPiece(p => p.id === anim.pieceId);
       if (Effects.spawnTheReapersTollEffect) Effects.spawnTheReapersTollEffect(reaper, anim.targetR, anim.targetC, gs);
       soundEngine.playSfx('TheReapersToll');
       if (reaper) spawnCastAnimation(reaper, 'TheReapersToll', gs);

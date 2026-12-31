@@ -1,27 +1,15 @@
 /**
  * sim/bots/approach.mjs
  * Baseline bot: attack if possible, else ability (30%), else move toward enemy Leader.
+ * Note: distinct from `sim/lib/approach.mjs` (`approachAction()`), which is a
+ * lightweight simulation helper (75% attack, 85% move toward nearest enemy, no abilities).
  * Implements BOT INTERFACE:
  *   chooseAction(gs, opts) -> { action, info: { ms, iterations, note? } }
  */
 
 import * as C from '../../shared/constants.js';
 import { legalActions } from '../../shared/ai/engine.js';
-
-const alive = (p) => p && (typeof p.currentHp !== 'number' || p.currentHp > 0);
-const isLeader = (p) =>
-  Boolean(p && (p.isLeader === true || (typeof p.key === 'string' && (p.key.includes('Lord') || p.key.includes('Tyrant')))));
-
-function seededRng(seed) {
-  let a = (seed ?? 1) >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+import { alive, isLeader, seededRng } from '../../shared/ai/helpers.js';
 
 export function chooseAction(gs, opts = {}) {
   const t0 = Number(process.hrtime.bigint()) / 1e6;

@@ -26,4 +26,3 @@ export const SlagMortarUnit = {
 };
 
 export * from "./constants.js";
-export * from "./ability.js";

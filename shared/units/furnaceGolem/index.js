@@ -1,4 +1,5 @@
 // SECTION: IMPORTS
+import { applyAbilityDamage } from "../../combatHelpers.js";
 import {
   FURNACE_GOLEM_STATS,
   FURNACE_GOLEM_IMAGE,
@@ -62,10 +63,9 @@ export const FurnaceGolemUnit = {
         if (dx * dx + dy * dy > radiusSq) continue;
 
         if (context.applyDamage) {
-          context.applyDamage(enemy, dmg, { attacker: piece, bypassShields: true });
+          context.applyDamage(enemy, dmg, { bypassShields: true });
         } else {
-          const hpBefore = enemy.currentHp ?? enemy.maxHp ?? 5;
-          enemy.currentHp = Math.max(0, Math.round((hpBefore - dmg) * 10) / 10);
+          applyAbilityDamage(enemy, dmg, gs, { bypassShields: true });
         }
       }
     }

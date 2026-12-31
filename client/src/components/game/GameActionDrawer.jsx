@@ -8,6 +8,7 @@ import { Skull } from "lucide-react";
 import { Zap } from "lucide-react";
 import * as C from '@shared/constants.js';
 import * as E from '@shared/utils.js';
+import { formatHp } from './PieceTooltip.jsx';
 
 // SECTION: COMPONENT
 function GameActionDrawer({
@@ -28,6 +29,7 @@ function GameActionDrawer({
   setHoveredAbilityKey,
   fallenSnow = [],
   fallenAsh = [],
+  armySize = 10,
   pendingHitAndRun = null,
   actionPresentation = null
 }) {
@@ -41,14 +43,6 @@ function GameActionDrawer({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedPiece?.id]);
-
-  const fmtStat = (v) => {
-    if (v === null || v === undefined || v === '') return '?';
-    const n = typeof v === 'number' ? v : parseFloat(v);
-    if (isNaN(n)) return v;
-    const r = Math.round(n * 10) / 10;
-    return Number.isInteger(r) ? Math.round(r) : parseFloat(r.toFixed(1));
-  };
 
   return (
     <>
@@ -68,14 +62,15 @@ function GameActionDrawer({
               const turnNum = typeof log === 'object' && log.turn ? log.turn : 1;
               const message = typeof log === 'object' && log.text ? log.text : log;
               const team = typeof log === 'object' && log.team ? log.team : 'neutral';
+              const entryKey = typeof log === 'object' && log.id !== undefined ? log.id : i;
               const badgeColor = team === 'snow'
                 ? 'border-sky-400/40 bg-sky-500/15 text-sky-300'
                 : team === 'ash'
-                ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
-                : 'border-ember-gold/40 bg-ember-gold/15 text-amber-300';
+                  ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
+                  : 'border-ember-gold/40 bg-ember-gold/15 text-amber-300';
 
-  return (
-                <li key={i} className="event-log-item">
+              return (
+                <li key={entryKey} className="event-log-item">
                   <span className={`event-turn-badge ${badgeColor}`}>
                     T{turnNum}
                   </span>
@@ -139,8 +134,8 @@ function GameActionDrawer({
                     {actionPresentation && (actionPresentation.state === 'TARGETING' || actionPresentation.state === 'FOLLOW_UP' || actionPresentation.state === 'FORCED_CHOICE') ? (
                       <span className="text-ember-gold">{actionPresentation.prompt}</span>
                     ) : (() => {
-                      const hp = fmtStat(selectedPiece.currentHp !== null && selectedPiece.currentHp !== undefined ? selectedPiece.currentHp : selectedPiece.maxHp);
-                      const maxHp = fmtStat(selectedPiece.maxHp);
+                      const hp = formatHp(selectedPiece.currentHp !== null && selectedPiece.currentHp !== undefined ? selectedPiece.currentHp : selectedPiece.maxHp);
+                      const maxHp = formatHp(selectedPiece.maxHp);
                       const effStr = gameState ? E.getEffectiveStrength(selectedPiece, gameState) : selectedPiece.strength;
                       const effDef = gameState ? E.getEffectiveDefense(selectedPiece, gameState) : selectedPiece.def;
                       const effAgi = gameState ? E.getEffectiveAgility(selectedPiece, gameState) : selectedPiece.agility;
@@ -148,11 +143,11 @@ function GameActionDrawer({
                         <div className="peek-stats-row">
                           <span className="peek-stat"><span className="stat-val stat-hp">{hp}/{maxHp}</span> HP</span>
                           <span className="peek-separator">✦</span>
-                          <span className="peek-stat"><span className="stat-val">{fmtStat(effStr)}</span> STR</span>
+                          <span className="peek-stat"><span className="stat-val">{formatHp(effStr)}</span> STR</span>
                           <span className="peek-separator">✦</span>
-                          <span className="peek-stat"><span className="stat-val">{fmtStat(effDef)}</span> DEF</span>
+                          <span className="peek-stat"><span className="stat-val">{formatHp(effDef)}</span> DEF</span>
                           <span className="peek-separator">✦</span>
-                          <span className="peek-stat"><span className="stat-val">{fmtStat(effAgi)}</span> AGI</span>
+                          <span className="peek-stat"><span className="stat-val">{formatHp(effAgi)}</span> AGI</span>
                         </div>
                       );
                     })()}
@@ -328,14 +323,15 @@ function GameActionDrawer({
                         const turnNum = typeof log === 'object' && log.turn ? log.turn : 1;
                         const message = typeof log === 'object' && log.text ? log.text : log;
                         const team = typeof log === 'object' && log.team ? log.team : 'neutral';
+                        const entryKey = typeof log === 'object' && log.id !== undefined ? log.id : i;
                         const badgeColor = team === 'snow'
                           ? 'border-sky-400/40 bg-sky-500/15 text-sky-300'
                           : team === 'ash'
-                          ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
-                          : 'border-ember-gold/40 bg-ember-gold/15 text-amber-300';
+                            ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
+                            : 'border-ember-gold/40 bg-ember-gold/15 text-amber-300';
 
-  return (
-                          <li key={i} className="event-log-item">
+                        return (
+                          <li key={entryKey} className="event-log-item">
                             <span className={`event-turn-badge ${badgeColor}`}>
                               T{turnNum}
                             </span>
@@ -372,18 +368,18 @@ function GameActionDrawer({
                 <div className="fallen-units-columns drawer-fallen-columns">
                   {/* Frost Casualties */}
                   <div className="fallen-column snow-column">
-                    <div className="fallen-column-label">Frost Vanguard ({10 - fallenSnow.length}/10 Active)</div>
+                    <div className="fallen-column-label">Frost Vanguard ({armySize - fallenSnow.length}/{armySize} Active)</div>
                     <div className="fallen-list">
                       {fallenSnow.length === 0 ? (
                         <div className="fallen-empty-card">
                           <span className="empty-sub">Vanguard Intact</span>
-                          <span className="empty-count">10 Active Units</span>
+                          <span className="empty-count">{armySize} Active Units</span>
                         </div>
                       ) : (
                         fallenSnow.map(key => {
                           const info = C.PIECE_TYPES[key] || {};
                           const imgPath = C.IMAGES[key] ? `/${C.IMAGES[key]}` : null;
-  return (
+                          return (
                             <div key={key} className="fallen-unit-card snow" title={info.name || key}>
                               {imgPath && <img src={imgPath} alt={info.name || key} className="fallen-unit-avatar" />}
                               <span className="fallen-unit-name">{info.name || key}</span>
@@ -396,18 +392,18 @@ function GameActionDrawer({
 
                   {/* Ash Casualties */}
                   <div className="fallen-column ash-column">
-                    <div className="fallen-column-label">Ash Vanguard ({10 - fallenAsh.length}/10 Active)</div>
+                    <div className="fallen-column-label">Ash Vanguard ({armySize - fallenAsh.length}/{armySize} Active)</div>
                     <div className="fallen-list">
                       {fallenAsh.length === 0 ? (
                         <div className="fallen-empty-card">
                           <span className="empty-sub">Vanguard Intact</span>
-                          <span className="empty-count">10 Active Units</span>
+                          <span className="empty-count">{armySize} Active Units</span>
                         </div>
                       ) : (
                         fallenAsh.map(key => {
                           const info = C.PIECE_TYPES[key] || {};
                           const imgPath = C.IMAGES[key] ? `/${C.IMAGES[key]}` : null;
-  return (
+                          return (
                             <div key={key} className="fallen-unit-card ash" title={info.name || key}>
                               {imgPath && <img src={imgPath} alt={info.name || key} className="fallen-unit-avatar" />}
                               <span className="fallen-unit-name">{info.name || key}</span>

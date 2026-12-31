@@ -1,5 +1,5 @@
 // SECTION: IMPORTS
-import React, { useId } from 'react';
+import { useId } from 'react';
 import { PIECE_TYPES, PIECE_VALUES } from '@shared/constants.js';
 import { getEffectiveDefense, getEffectiveStrength } from '@shared/utils.js';
 

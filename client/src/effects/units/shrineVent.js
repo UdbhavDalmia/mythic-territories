@@ -1,4 +1,5 @@
 import * as C from '@shared/constants.js';
+import { clampDtScale } from './helpers.js';
 
 export function spawnVentEffect(row, col, team, gameState) {
   gameState.ventAnimations = gameState.ventAnimations || [];
@@ -16,7 +17,7 @@ export function spawnVentEffect(row, col, team, gameState) {
 
 export function drawVentAnimations(ctx, gameState, dt = 16.67) {
   if (!ctx || !gameState?.ventAnimations) return;
-  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
+  const dtScale = clampDtScale(dt);
   for (let i = gameState.ventAnimations.length - 1; i >= 0; i--) {
     const anim = gameState.ventAnimations[i];
     anim.ticks += dtScale;

@@ -39,6 +39,13 @@ export function deepClone(obj) {
   linkArray(newState.markedPieces, 'targetId', 'target');
   linkArray(newState.shields, 'pieceId', 'piece');
 
+  if (newState.selectedPiece?.id !== null && newState.selectedPiece?.id !== undefined && pieceMap.has(newState.selectedPiece.id)) {
+    newState.selectedPiece = pieceMap.get(newState.selectedPiece.id);
+  }
+  if (newState.abilityContext?.piece?.id !== null && newState.abilityContext?.piece?.id !== undefined && pieceMap.has(newState.abilityContext.piece.id)) {
+    newState.abilityContext.piece = pieceMap.get(newState.abilityContext.piece.id);
+  }
+
   if (Array.isArray(newState.unstableGrounds)) {
     for (let i = 0; i < newState.unstableGrounds.length; i++) {
       const g = newState.unstableGrounds[i];
@@ -68,6 +75,10 @@ function clonePieceRefArr(arr, pieces, idField, objField) {
   const out = new Array(len);
   for (let i = 0; i < len; i++) {
     const item = arr[i];
+    if (!item) {
+      out[i] = item;
+      continue;
+    }
     const id = item[idField];
     out[i] = {
       ...item,
@@ -83,6 +94,10 @@ function cloneUnstableGrounds(arr, pieces) {
   const out = new Array(len);
   for (let i = 0; i < len; i++) {
     const g = arr[i];
+    if (!g) {
+      out[i] = g;
+      continue;
+    }
     const creatorId = (typeof g.creator === 'object' && g.creator !== null) ? g.creator.id : g.creator;
     out[i] = {
       ...g,
@@ -198,7 +213,7 @@ function finishSimulationClone(gameState, base) {
   for (const key in gameState) {
     if (!Object.hasOwn(gameState, key)) continue;
     if (Object.hasOwn(base, key) || isRenderStateKey(key)) continue;
-    if (key === 'voronoiData' || key === '_voronoiKey' || key === '_piecesKey') continue;
+    if (key === 'voronoiData' || key === '_voronoiKey' || key === '_piecesKey' || key === 'boardMap') continue;
     base[key] = gameState[key];
   }
   inheritMoveCache(gameState, base);

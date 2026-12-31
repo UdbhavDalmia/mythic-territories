@@ -85,3 +85,75 @@ search decisions. The sampled peaks are specific to this workload.
 Run `npm run bench:resources -- --format=quick --iterations=1200 --json` and repeat with `--format=classic9`. Use the same format, positions, time cap and reuse setting on both builds. The requested count covers new iterations per lookup. Inherited visits are reported separately. The benchmark disables confidence exits and dynamic time in this mode. A deadline or tactical exit that prevents a full sample aborts the comparison. Production budgets are unchanged.
 
 Compare CPU time, elapsed time, garbage collection and peak RSS across repeated runs in alternating order. Check the position signatures and inherited visits before combining samples. RSS includes runtime memory and may vary substantially across processes.
+
+### Adaptive search and device limits
+
+Timed searches check fresh support for the leading action and recent mean
+depth every 128 iterations. Three consecutive stable comparisons are needed.
+A deeper plateau permits an earlier exit if the visit lead or evaluation
+advantage is decisive. Fixed-iteration benchmarks bypass this policy.
+Worker replies expose `info.exitReason`, `info.ms`, `info.depthAvg` and
+`info.iterations`. Search deadlines allow for some finalization overhead.
+
+The experimental client controller is off by default. Set
+`VITE_AI_ADAPTIVE_LIMITS=true` in the client environment before startup or
+build to enable it. Three consecutive slow samples (under 1,000 iterations/s
+or over budget by more than the larger of 100 ms and 12%) pause pondering.
+Each further three reduce the normal allowance by ten percentage points,
+down to 70%. The clock cap always wins. Five consecutive on-time samples at
+1,400 iterations/s or more restore one step. The thresholds are provisional.
+Complex positions can reduce throughput even on fast devices. This is not
+a temperature measurement. The controller keeps no history across matches.
+
+### 31 December 2026 fixed-work check
+
+One sequential pass against 880f7fb before changing timed stopping. Five
+matched positions per format, 25 measured lookups per build per format,
+1,200 new iterations per lookup, zero cooldown, TT and tree reuse enabled.
+
+| Format | Build | Mean ms | CPU ms/lookup | Mean inherited visits | Peak RSS MiB | Total GC ms |
+|---|---|---:|---:|---:|---:|---:|
+| Quick | 880f7fb | 136.9 | 208.4 | 809.6 | 229.6 | 190.8 |
+| Quick | working tree | 156.7 | 231.3 | 809.6 | 226.5 | 181.0 |
+| Classic | 880f7fb | 152.3 | 246.8 | 458.6 | 230.3 | 197.5 |
+| Classic | working tree | 181.9 | 266.2 | 458.6 | 227.8 | 224.3 |
+
+The working tree includes tactical and simulation changes. This single
+pass cannot isolate their individual costs or control for machine load.
+
+### Speed recovery follow-up
+
+Repeated the same fixed-work protocol with the optimized search and a fresh
+880f7fb reference. The five position signatures matched within each format.
+The default MCTS tactical pass only consumes proven wins. It can skip
+nonterminal opponent branches with more legal replies than its six-reply
+limit because incomplete reply sets cannot establish forced losses.
+Explicit blunder analysis retains the full path. Interior move selection
+also avoids redundant sorts and unused diagnostic objects.
+
+| Format | Build | Mean ms | CPU ms/lookup | Mean depth | Mean inherited visits | Peak RSS MiB |
+|---|---|---:|---:|---:|---:|---:|
+| Quick | 880f7fb | 156.4 | 220.0 | 6.46 | 809.6 | 221.3 |
+| Quick | optimized | 99.5 | 153.4 | 6.46 | 809.6 | 380.0 |
+| Classic | 880f7fb | 155.6 | 252.2 | 4.32 | 458.6 | 228.7 |
+| Classic | optimized | 134.4 | 218.4 | 4.32 | 458.6 | 222.7 |
+
+Quick peaked at 224 MiB of sampled heap and ended within 0.1 MiB of
+baseline heap after releasing the tree and collecting garbage. Earlier
+optimization passes also showed elevated transient RSS. Investigate peak
+allocation pressure before enabling device limits broadly. These short Node
+runs do not measure mobile memory, full-budget strength or thermal behavior.
+
+### Quick transient memory follow-up
+
+Discarding a private MCTS board now removes its WeakMap cache entry immediately.
+Sibling move maps stay intact. No forced collection was added to gameplay.
+
+With the same 1,200-iteration protocol, three Quick runs had sampled peak
+RSS of 228.5, 206.9 and 213.0 MiB, down from 380.0 MiB. Peak sampled heap
+was 89–109 MiB. Process lifetime peak RSS including setup was 221–246 MiB.
+Mean lookup times were 109.3, 121.0 and 101.0 ms versus 99.5 ms in the
+previous speed pass. Classic measured 223.8 MiB and 129.6 ms.
+Every position signature, iteration count, depth, inherited visit count,
+TT restore count and TT hit count matched the previous pass in both formats.
+These results cover short fixed-work Node runs only.

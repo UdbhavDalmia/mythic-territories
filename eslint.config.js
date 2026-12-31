@@ -9,14 +9,10 @@ export default [
     ignores: ['node_modules/', 'dist/', 'client/dist/', 'coverage/', 'test-results/', 'playwright-report/'],
   },
   {
-    files: ['**/*.js', '**/*.mjs'],
+    files: ['**/*.js', '**/*.mjs', '**/*.jsx'],
     languageOptions: {
       ecmaVersion: 2024,
       sourceType: 'module',
-      globals: {
-        ...globals.browser,
-        ...globals.node,
-      },
       parserOptions: {
         ecmaFeatures: { jsx: true },
       },
@@ -33,8 +29,7 @@ export default [
       'react-hooks/set-state-in-effect': 'warn',
       'react-hooks/immutability': 'warn',
       'react-hooks/refs': 'warn',
-      'react/react-in-jsx-scope': 'off',
-      'prop-types': 'off',
+      'react/jsx-uses-vars': 'error',
       'no-console': ['warn', { allow: ['warn', 'error', 'info'] }],
       'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true }],
       'eqeqeq': ['error', 'always'],
@@ -43,37 +38,45 @@ export default [
     },
   },
   {
-    files: ['**/*.jsx'],
+    files: ['client/src/**/*.{js,jsx,mjs}', 'client/vite.config.js'],
     languageOptions: {
-      ecmaVersion: 2024,
-      sourceType: 'module',
+      globals: {
+        ...globals.browser,
+      },
+    },
+  },
+  {
+    files: ['client/public/sw.js'],
+    languageOptions: {
+      globals: {
+        ...globals.serviceworker,
+      },
+    },
+  },
+  {
+    files: ['shared/**/*.js'],
+    languageOptions: {
       globals: {
         ...globals.browser,
         ...globals.node,
       },
-      parserOptions: {
-        ecmaFeatures: { jsx: true },
+    },
+  },
+  {
+    files: ['server/**/*.js', 'api/**/*.js', 'client/scripts/**/*.js', 'sim/**/*.mjs', 'bench/**/*.mjs', 'playwright.config.js', 'eslint.config.js'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
       },
     },
-    settings: {
-      react: { version: '19' },
-    },
-    plugins: {
-      react: reactPlugin,
-      'react-hooks': reactHooksPlugin,
-    },
-    rules: {
-      ...reactHooksPlugin.configs.recommended.rules,
-      'react-hooks/set-state-in-effect': 'warn',
-      'react-hooks/immutability': 'warn',
-      'react-hooks/refs': 'warn',
-      'react/react-in-jsx-scope': 'off',
-      'prop-types': 'off',
-      'no-console': ['warn', { allow: ['warn', 'error', 'info'] }],
-      'no-unused-vars': 'off',
-      'eqeqeq': ['error', 'always'],
-      'prefer-const': 'error',
-      'no-var': 'error',
+  },
+  {
+    files: ['test/**/*.js'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+        ...globals.browser,
+      },
     },
   },
   {

@@ -1,3 +1,5 @@
+import { SUMMON_KEYS } from '../helpers.js';
+
 export const name = 'formation';
 
 function teamScore(ctx, team) {
@@ -8,7 +10,7 @@ function teamScore(ctx, team) {
   let eligible = 0;
   for (let k = 0; k < n; k++) {
     const u = ctx.units[idxs[k]];
-    if (u.isLeader || u.key === 'snowIceWisp' || u.key === 'ashAshClone' || u.key === 'snowSoulLinker' || u.key === 'snowGlacialMage' || u.key === 'ashAshReaper' || u.key === 'ashObsidianBinder') {
+    if (u.isLeader || SUMMON_KEYS.has(u.key) || u.key === 'snowSoulLinker' || u.key === 'snowGlacialMage' || u.key === 'ashAshReaper' || u.key === 'ashObsidianBinder') {
       continue;
     }
     eligible++;

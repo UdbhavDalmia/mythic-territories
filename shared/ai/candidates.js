@@ -20,6 +20,7 @@ import { boardFor, isQuick, shrineTiles } from '../modes/battleConfig.js';
  */
 
 import { cellIntersectsCircle as blessingShieldCovers } from '../units/frostLord/ability.js';
+import { swarmDamage } from '../units/bloodWing/ability.js';
 import { pillarValue, saveReady } from './tactics.js';
 import { CompactBoard } from './compactBoard.js';
 import * as C from '../constants.js';
@@ -34,13 +35,7 @@ import {
 import { applyShieldAbsorption } from '../combatHelpers.js';
 import { getAbilityModel } from './abilityModels.js';
 import { selectCandidates } from './select.js';
-
-const nowMs = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
-
-const isLeader = (p) =>
-  Boolean(p && (p.isLeader === true || (typeof p.key === 'string' && (p.key.includes('Lord') || p.key.includes('Tyrant')))));
-
-const alive = (p) => p && (typeof p.currentHp !== 'number' || p.currentHp > 0);
+import { alive, isLeader, nowMs, pointToSegDist, sumActiveShields } from './helpers.js';
 
 // Integer offsets recur across the entire tree. Keep exact Math.hypot
 // results for those offsets and never round a displaced unit to a cell.
@@ -170,14 +165,7 @@ function buildScoringContext(gs, side, contextPriors) {
     return value;
   };
   const invuln = new Set();
-  const shieldHp = gs.shields?.length ? new Map() : null;
-  // Sum shield HP per piece once.
-  const shields = gs.shields || [];
-  for (let i = 0; i < shields.length; i++) {
-    const s = shields[i];
-    if (!s || s.pieceId === null) continue;
-    shieldHp.set(s.pieceId, (shieldHp.get(s.pieceId) || 0) + (s.hp ?? 1));
-  }
+  const shieldHp = sumActiveShields(gs);
 
   let leader = null;
   let enemyLeader = null;
@@ -208,8 +196,8 @@ function buildScoringContext(gs, side, contextPriors) {
   const dmgTable = new Map();
   const ZERO_DMG = { dmg: 0, isFatal: false };
   const getDmg = (atkId, defId) => {
-    const k = (typeof atkId === 'number' && typeof defId === 'number')
-      ? ((atkId << 10) | (defId & 1023))
+    const k = (Number.isInteger(atkId) && Number.isInteger(defId) && atkId >= 0 && atkId < 1024 && defId >= 0 && defId < 1024)
+      ? ((atkId << 10) | defId)
       : `${atkId}:${defId}`;
     const cached = dmgTable.get(k);
     if (cached) return cached;
@@ -338,23 +326,6 @@ function leaderWillBeKilledFast(ctx, lr, lc, killedIds) {
   return false;
 }
 
-function pointToSegmentDist(px, py, x1, y1, x2, y2) {
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const lenSq = dx * dx + dy * dy;
-  if (lenSq === 0) {
-    const ax = px - x1;
-    const ay = py - y1;
-    return Math.sqrt(ax * ax + ay * ay);
-  }
-  let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
-  if (t < 0) t = 0;
-  else if (t > 1) t = 1;
-  const bx = px - (x1 + t * dx);
-  const by = py - (y1 + t * dy);
-  return Math.sqrt(bx * bx + by * by);
-}
-
 // SECTION: ABILITY SCORING (zero-clone model evaluation)
 function scoreAbility(gs, side, action, ctx) {
   const { data } = action;
@@ -369,7 +340,7 @@ function scoreAbility(gs, side, action, ctx) {
   const targetType = ability ? ability.targetType : null;
   const tr = data.target ? (data.target.r ?? data.target.row ?? cp.row) : cp.row;
   const tc = data.target ? (data.target.c ?? data.target.col ?? cp.col) : cp.col;
-  const isVet = Boolean(cp.isVeteran);
+  const isVet = Boolean(cp.isVeteran || (abKey === 'CinderSwarm' && cp.isVeteranCreepyHarvest));
 
   const wildfireBonus = (side === 'ash' && gs?.factionPassives?.ash?.ascension?.wildfire && (model.flatDamage || model.heatScaled) && (abKey === 'FireStorm' || abKey === 'FurnaceBeam' || abKey === 'CinderSwarm')) ? 0.5 : 0;
 
@@ -382,6 +353,7 @@ function scoreAbility(gs, side, action, ctx) {
   let allyBuffs = 0;
   let shieldTarget = null;
   let shieldGain = 0;
+  let score = W.abilityFlat;
   let enemyDebuffs = 0;
   let newWalls = 0;
   let newTethers = 0;
@@ -416,9 +388,10 @@ function scoreAbility(gs, side, action, ctx) {
     } else if (tp.team !== side) {
       applyHit(tp, (model.flatDamage || 1) + wildfireBonus);
     } else {
-      const shieldHp = 2 + (isVet || cp.isVeteranVolcanicBastion ? 1 : 0);
+      const shieldHp = model.shieldHp + (isVet || cp.isVeteranVolcanicBastion ? 1 : 0);
       const curShield = gs.shields?.find(s => s.pieceId === tp.id && s.name === 'ObsidianPillarShield')?.hp ?? 0;
-      const threatScale = pillarValue(tp, gs);
+      const pressure = { damage: 0 };
+      const threatScale = pillarValue(tp, gs, model.shieldTurns, pressure);
       if (curShield < shieldHp && threatScale > 0) {
         shieldTarget = tp;
         shieldGain = shieldHp - curShield;
@@ -426,12 +399,17 @@ function scoreAbility(gs, side, action, ctx) {
         const tDef = ctx.defense(tp) || 0;
         // A speculative spell is worth less than immediate combat. Avoid
         // multiplying an uncertain shield by both defense and low HP.
-        const gainShield = threatScale < 1 ? shieldGain * 0.25 : shieldGain;
+        const gainShield = threatScale < 1 ? shieldGain * 0.25
+          : Math.min(shieldGain, Math.max(0, pressure.damage - curShield));
         const curHp = ctx.hpMap.get(tp.id) ?? tp.currentHp ?? 1;
         const maxHp = (typeof tp.maxHp === 'number' && tp.maxHp > 0) ? tp.maxHp : Math.max(curHp, 1);
         const hpFrac = Math.max(0, Math.min(1, curHp / maxHp));
         const lowHpScale = hpFrac < 0.5 ? (1 + (0.5 - hpFrac) * 1.6) : 1.0;
         const leaderScale = isLeader(tp) && hpFrac < 0.75 ? 1.3 : 1.0;
+        // Only reward a rescue if the strongest direct hit actually
+        // crosses the lethal threshold without this extra shield.
+        const lethal = pressure.damage >= curHp + curShield;
+        if (lethal && pressure.damage < curHp + shieldHp) score += W.kill;
         dmgFrac += gainShield * (tDef + 6) / 6 * threatScale * lowHpScale * leaderScale;
       }
     }
@@ -488,7 +466,7 @@ function scoreAbility(gs, side, action, ctx) {
   } else if (model.shape === 'cone') {
     // Exact cone geometry matching shared/units/ashTyrant/ability.js (ReignOfFire):
     // origin = caster (cp.row, cp.col), range = 2.5 + 0.45, arcSpread = PI / 6.
-    const coneRange = 2.5 + 0.45;
+    const coneRange = (model.range ?? 2.5) + 0.45;
     const arcSpread = Math.PI / 6;
     const fireAngle = Math.atan2(tr - cp.row, tc - cp.col);
     const enemies = ctx.enemies;
@@ -591,7 +569,7 @@ function scoreAbility(gs, side, action, ctx) {
         let beamHits = 0;
         for (let i = 0; i < enemies.length; i++) {
           const e = enemies[i];
-          if (pointToSegmentDist(e.row, e.col, cp.row, cp.col, endR, endC) <= rad) {
+          if (pointToSegDist(e.row, e.col, cp.row, cp.col, endR, endC) <= rad) {
             const def = Math.max(0, ctx.defense(e) || 0);
             const beamDmg = Math.max(model.minDamage || 0.5, Math.round(rawBeam * (6 / (def + 6)) * 10) / 10);
             applyHit(e, beamDmg);
@@ -650,8 +628,9 @@ function scoreAbility(gs, side, action, ctx) {
       let lineHits = 0;
       for (let i = 0; i < enemies.length; i++) {
         const e = enemies[i];
-        if (pointToSegmentDist(e.row, e.col, cp.row, cp.col, endR, endC) <= rad) {
-          applyHit(e, flat + wildfireBonus);
+        if (pointToSegDist(e.row, e.col, cp.row, cp.col, endR, endC) <= rad) {
+          const damage = abKey === 'CinderSwarm' ? swarmDamage(flat, e, gs) : flat;
+          applyHit(e, damage + wildfireBonus);
           lineHits++;
         }
       }
@@ -672,7 +651,7 @@ function scoreAbility(gs, side, action, ctx) {
     allyBuffs = 1;
   }
 
-  let score = W.abilityFlat;
+
   // Wisp summon value (GlacialFracture / SummonIceWisp): add wisp EHP when below cap
   // (GlacialFracture only summons when it actually hits an enemy).
   if (model.summonWisp && (abKey !== 'GlacialFracture' || hits > 0)) {
@@ -717,7 +696,7 @@ function scoreAbility(gs, side, action, ctx) {
       if (fr.id === data.pieceId) continue;
       if (dist(fr.row, fr.col, tr, tc) <= 2 && fr.currentHp < fr.maxHp) allyProtection += 1;
     }
-    if (abKey === 'FrostfallBlessing') allyProtection = Math.min(gs.battleFormat === 'quick' ? 1 : 2, allyProtection);
+    if (abKey === 'FrostfallBlessing') allyProtection = Math.min(2, allyProtection);
     allyProtection /= Math.max(1, ourAlive);
   }
 
@@ -794,7 +773,7 @@ function scoreAbility(gs, side, action, ctx) {
         const d = dist(tr, tc, enemies[i].row, enemies[i].col);
         if (d <= 3) prox += 1 - d / 3;
       }
-      if (tile >= 0) proximity[tile] = prox;
+      if (tile >= 0) proximity.fill(prox, tile, tile + 1);
     }
     if (nearbyEnemy || hasCombatEffect) {
       const allies = ctx.allies;
@@ -939,7 +918,7 @@ function scoreMove(gs, side, action, ctx) {
   const tile = Number.isInteger(r) && Number.isInteger(c) && r >= 0 && r < 10 && c >= 0 && c < 10
     ? r * 10 + c : -1;
   let bestDistSq = Infinity, kiteDistSq = Infinity, reach = 0;
-  if (cache.valid[tile]) {
+  if (tile >= 0 && cache.valid[tile]) {
     bestDistSq = cache.nearest[tile];
     kiteDistSq = cache.kite[tile];
     reach = cache.reach[tile];
@@ -991,7 +970,24 @@ function scoreMove(gs, side, action, ctx) {
   if (reach && gs.turnCount <= 3 && enemies.length >= 5 && !threatened && !isLeaderPiece) {
     const covered = ctx.allies.some(a => a !== p && !a.isTrapped && !a.stuck && !a.rootedFor &&
       !a.dazedFor && ctx.canReach(a, r, c));
-    if (!covered) score -= 0.35;
+    if (!covered) {
+      score -= 0.35;
+      // A ranged unit stepping into an immediate counterattack has no
+      // guaranteed follow-up. Discount the largest unshielded reply.
+      if (pRng && isQuick(gs)) {
+        let loss = 0;
+        const projected = { ...p, row: r, col: c };
+        for (const e of enemies) {
+          if (e.isTrapped || e.stuck || e.rootedFor || e.dazedFor || !ctx.canReach(e, r, c)) continue;
+          if (!C.hasLineOfSight(e.row, e.col, r, c, gs, {
+            ignoredPieceId: e.id, targetPieceId: p.id, booleanOnly: true
+          }).hasLos) continue;
+          const damage = computeCombatDamage(e, projected, gs);
+          loss = Math.max(loss, applyShieldAbsorption(projected, damage, gs, { mutate: false }).remainingDmg);
+        }
+        score -= Math.min(1, loss / Math.max(0.1, p.currentHp));
+      }
+    }
   }
   if (kite) score += W.kite;
   score -= W.enemyReachPen * Math.min(reach, 3);
@@ -1031,8 +1027,9 @@ function movePreventsThreat(gs, side, action, ctx) {
 }
 
 export function candidates(gs, actions, opts = {}) {
-  const t0 = nowMs();
   const log = Array.isArray(opts.log) ? opts.log : null;
+  const skipStats = opts.skipStats && !log;
+  const t0 = skipStats ? 0 : nowMs();
   const minKeep = typeof opts.minKeep === 'number' ? opts.minKeep : MIN_KEEP;
   const maxKeep = typeof opts.maxKeep === 'number' ? opts.maxKeep : MAX_KEEP;
   const side = gs.currentTurn;
@@ -1153,7 +1150,7 @@ export function candidates(gs, actions, opts = {}) {
   // ------------------------------------------------------------------
   if (leader && leaderThreatened) {
     for (const s of scored) {
-      if (s.mustKeep || s.index === null) continue;
+      if (s.mustKeep) continue;
       const a = list[s.index];
       if (a.type !== 'MOVE') continue;
       if (movePreventsThreat(gs, side, a, ctx)) {
@@ -1266,7 +1263,7 @@ export function candidates(gs, actions, opts = {}) {
   }
 
   // ------------------------------------------------------------------
-  // Trim: use selectCandidates by default (legacy trim behind opts.legacyKeep).
+  // Trim: use selectCandidates unless maxKeep >= 9999 requests the full pool.
   // ------------------------------------------------------------------
   const must = [];
   let rest = [];
@@ -1287,7 +1284,7 @@ export function candidates(gs, actions, opts = {}) {
     }
   }
 
-  if (!opts.legacyKeep && maxKeep < 9999) {
+  if (maxKeep < 9999) {
     const pool = new Array(must.length + rest.length);
     for (let i = 0; i < pool.length; i++) {
       const s = i < must.length ? must[i] : rest[i - must.length];
@@ -1295,7 +1292,8 @@ export function candidates(gs, actions, opts = {}) {
       s.prior = Math.max(s.score, s.mustKeep ? 1e-3 : 0);
       pool[i] = s;
     }
-    const out = selectCandidates(pool, { gs, A: 5, B_ab: 8, R: 5, minKeep, maxKeep });
+    // Non-mandatory entries are already descending, including any fallback tail.
+    const out = selectCandidates(pool, { gs, A: 5, B_ab: 8, R: 5, minKeep, maxKeep, sortedRest: true, skipStats });
     if (Array.isArray(opts.outTail) && out.length < list.length) {
       const keptActions = new Set();
       for (let i = 0; i < out.length; i++) keptActions.add(out[i].action);
@@ -1305,6 +1303,7 @@ export function candidates(gs, actions, opts = {}) {
         if (!keptActions.has(a)) opts.outTail.push(a);
       }
     }
+    if (skipStats) return out;
     const stats = { calls: 1, actions: list.length, kept: out.length, mustKeep: must.length, preFallbackCount, ms: nowMs() - t0 };
     if (log) log.push({ kind: 'CANDIDATES_STATS', ...stats });
     Object.defineProperty(out, 'stats', { value: stats, enumerable: false, writable: false });

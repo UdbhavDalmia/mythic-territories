@@ -117,14 +117,36 @@ export function getSpriteFrameStyle(config, frameIndex, flipX = false) {
  * @param {function} [opts.onComplete] – called once when durationMs elapses
  * @returns {function} cancel function
  */
+function getFrameSequenceInfo(config) {
+  const customFrames = Array.isArray(config?.frames) && config.frames.length > 0 ? config.frames : null;
+  const totalFrames = customFrames
+    ? customFrames.length
+    : Math.max(1, config?.frameCount || (config?.cols || 1) * (config?.rows || 1));
+  return { customFrames, totalFrames };
+}
+
+function resolveSequenceFrame(config, rawIndex, reverse = false) {
+  const { customFrames, totalFrames } = getFrameSequenceInfo(config);
+  const seqIdx = config?.loop
+    ? ((rawIndex % totalFrames) + totalFrames) % totalFrames
+    : Math.max(0, Math.min(totalFrames - 1, rawIndex));
+  const orderedIdx = reverse ? totalFrames - 1 - seqIdx : seqIdx;
+  return customFrames ? customFrames[orderedIdx] : orderedIdx;
+}
+
+function resolveAmbientFrame(config, now, phaseOffsetMs) {
+  const { totalFrames } = getFrameSequenceInfo(config);
+  const frameMs = 1000 / Math.max(1, config.fps || 3);
+  const rawIndex = Math.floor((now + phaseOffsetMs) / frameMs) % totalFrames;
+  return resolveSequenceFrame(config, rawIndex, false);
+}
+
 export function getSpriteSheetDurationMs(config) {
   if (!config) return 0;
   if (Array.isArray(config.frameDurations) && config.frameDurations.length > 0) {
     return config.frameDurations.reduce((sum, ms) => sum + ms, 0);
   }
-  const totalFrames = Array.isArray(config.frames) && config.frames.length > 0
-    ? config.frames.length
-    : Math.max(1, config.frameCount || (config.cols || 1) * (config.rows || 1));
+  const { totalFrames } = getFrameSequenceInfo(config);
   const fps = Math.max(0.1, config.fps || 10);
   return Math.round((totalFrames / fps) * 1000);
 }
@@ -132,8 +154,7 @@ export function getSpriteSheetDurationMs(config) {
 export function playSpriteSheet({ config, durationMs, stepCount, reverse = false, onFrame, onComplete }) {
   if (!config || !onFrame) return () => {};
 
-  const customFrames = Array.isArray(config.frames) && config.frames.length > 0 ? config.frames : null;
-  const totalFrames = customFrames ? customFrames.length : Math.max(1, config.frameCount || config.cols * config.rows);
+  const { totalFrames } = getFrameSequenceInfo(config);
   const frameDurations = !stepCount && Array.isArray(config.frameDurations) && config.frameDurations.length === totalFrames
     ? config.frameDurations
     : null;
@@ -151,15 +172,8 @@ export function playSpriteSheet({ config, durationMs, stepCount, reverse = false
   let cancelled = false;
   let rafId = null;
   let lastFrame = -1;
-  const startTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
-
-  const resolveFrame = (rawIndex) => {
-    const seqIdx = config.loop
-      ? rawIndex % totalFrames
-      : Math.min(totalFrames - 1, rawIndex);
-    const orderedIdx = reverse ? totalFrames - 1 - seqIdx : seqIdx;
-    return customFrames ? customFrames[orderedIdx] : orderedIdx;
-  };
+  // Anchor startTime on the first rAF timestamp so clock epochs always match.
+  let startTime = null;
 
   const resolveRawIndex = (elapsed) => {
     if (!frameDurations) return Math.floor(elapsed / frameDurationMs);
@@ -173,7 +187,11 @@ export function playSpriteSheet({ config, durationMs, stepCount, reverse = false
 
   const step = (now) => {
     if (cancelled) return;
-    const elapsed = Math.max(0, now - startTime);
+    const ts = typeof now === 'number' && Number.isFinite(now)
+      ? now
+      : (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    if (startTime === null) startTime = ts;
+    const elapsed = Math.max(0, ts - startTime);
 
     if (elapsed >= totalDuration) {
       if (onComplete) onComplete();
@@ -181,7 +199,7 @@ export function playSpriteSheet({ config, durationMs, stepCount, reverse = false
     }
 
     const rawIndex = resolveRawIndex(elapsed);
-    const frameIndex = resolveFrame(rawIndex);
+    const frameIndex = resolveSequenceFrame(config, rawIndex, reverse);
 
     if (frameIndex !== lastFrame) {
       lastFrame = frameIndex;
@@ -194,11 +212,13 @@ export function playSpriteSheet({ config, durationMs, stepCount, reverse = false
   };
 
   // Emit initial frame immediately
-  const initialFrame = resolveFrame(0);
+  const initialFrame = resolveSequenceFrame(config, 0, reverse);
   lastFrame = initialFrame;
   onFrame(initialFrame);
   if (typeof requestAnimationFrame === 'function') {
     rafId = requestAnimationFrame(step);
+  } else if (onComplete) {
+    onComplete();
   }
 
   return () => {
@@ -215,10 +235,22 @@ const ambientSubscribers = new Set();
 let ambientTimerId = null;
 let ambientVisibilityBound = false;
 
+function handleAmbientVisibilityChange() {
+  if (typeof document !== 'undefined' && !document.hidden) {
+    tickAmbientSubscribers();
+  }
+}
+
 function stopAmbientTickerIfEmpty() {
-  if (ambientSubscribers.size === 0 && ambientTimerId !== null) {
-    clearInterval(ambientTimerId);
-    ambientTimerId = null;
+  if (ambientSubscribers.size === 0) {
+    if (ambientTimerId !== null) {
+      clearInterval(ambientTimerId);
+      ambientTimerId = null;
+    }
+    if (ambientVisibilityBound && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      document.removeEventListener('visibilitychange', handleAmbientVisibilityChange);
+      ambientVisibilityBound = false;
+    }
   }
 }
 
@@ -226,9 +258,7 @@ function tickAmbientSubscribers() {
   if (typeof document !== 'undefined' && document.hidden) return;
   const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
   for (const sub of ambientSubscribers) {
-    const totalFrames = Math.max(1, sub.config.frameCount || sub.config.cols * sub.config.rows);
-    const frameMs = 1000 / Math.max(1, sub.config.fps || 3);
-    const frameIndex = Math.floor((now + sub.phaseOffsetMs) / frameMs) % totalFrames;
+    const frameIndex = resolveAmbientFrame(sub.config, now, sub.phaseOffsetMs);
     if (frameIndex !== sub.lastFrame) {
       sub.lastFrame = frameIndex;
       sub.onFrame(frameIndex);
@@ -262,9 +292,7 @@ export function subscribeAmbientIdle({ config, unitId, onFrame }) {
 
   // Emit initial frame immediately
   const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-  const totalFrames = Math.max(1, config.frameCount || config.cols * config.rows);
-  const frameMs = 1000 / Math.max(1, config.fps || 3);
-  sub.lastFrame = Math.floor((now + phaseOffsetMs) / frameMs) % totalFrames;
+  sub.lastFrame = resolveAmbientFrame(config, now, phaseOffsetMs);
   onFrame(sub.lastFrame);
 
   if (ambientTimerId === null && typeof setInterval === 'function') {
@@ -273,9 +301,7 @@ export function subscribeAmbientIdle({ config, unitId, onFrame }) {
 
   if (!ambientVisibilityBound && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     ambientVisibilityBound = true;
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) tickAmbientSubscribers();
-    });
+    document.addEventListener('visibilitychange', handleAmbientVisibilityChange);
   }
 
   return () => {

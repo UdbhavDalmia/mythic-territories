@@ -1,5 +1,5 @@
 // SECTION: IMPORTS
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   formatRoomCodeInput,
   isValidRoomCode,
@@ -19,7 +19,8 @@ export function useLobbyMatchmaking({
   setShowFactionSelection,
   setShowMultiplayer,
   setShowModes,
-  navigateTo
+  navigateTo,
+  onNotify
 }) {
   const [roomCode, setRoomCode] = useState('');
   const [currentMode, setCurrentMode] = useState(null);
@@ -38,12 +39,27 @@ export function useLobbyMatchmaking({
   const [copiedLink, setCopiedLink] = useState(false);
   const [disbandCountdown, setDisbandCountdown] = useState(180);
   const [recoverableSession, setRecoverableSession] = useState(null);
+  const [lobbyNotice, setLobbyNotice] = useState(null);
 
   const mountedRef = useRef(true);
   const roomUnsubRef = useRef(null);
   const openRoomsUnsubRef = useRef(null);
+  const copiedTimerRef = useRef(null);
+  const didAutoJoinRef = useRef(false);
   const playersListRef = useRef([]);
   const mySelectedFactionRef = useRef(null);
+
+  const notify = useCallback((message, type = 'error', copyText = null) => {
+    if (onNotify) {
+      onNotify(message, type, copyText);
+    } else if (mountedRef.current) {
+      setLobbyNotice({ message, type, copyText });
+    }
+  }, [onNotify]);
+
+  const clearLobbyNotice = useCallback(() => {
+    setLobbyNotice(null);
+  }, []);
 
   // SECTION: ACTIVE BATTLE RECOVERY
   useEffect(() => {
@@ -102,6 +118,10 @@ export function useLobbyMatchmaking({
         openRoomsUnsubRef.current();
         openRoomsUnsubRef.current = null;
       }
+      if (copiedTimerRef.current) {
+        clearTimeout(copiedTimerRef.current);
+        copiedTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -144,7 +164,7 @@ export function useLobbyMatchmaking({
   }, [showMultiplayer]);
 
   // SECTION: ROOM SUBSCRIPTION ATTACH
-  const attachRoomSubscription = (code, playerId) => {
+  const attachRoomSubscription = useCallback((code, playerId) => {
     if (roomUnsubRef.current) {
       roomUnsubRef.current();
       roomUnsubRef.current = null;
@@ -163,7 +183,7 @@ export function useLobbyMatchmaking({
           const reasonText = roomData.disbandReason === 'HOST_LEFT'
             ? 'The host has left the realm. The battle has been disbanded.'
             : 'This realm was disbanded due to inactivity.';
-          alert(reasonText);
+          notify(reasonText, 'error');
           setShowFactionSelection(false);
           setMySelectedFaction(null);
           setCurrentRoomId(null);
@@ -198,13 +218,13 @@ export function useLobbyMatchmaking({
         console.error('Room subscription error:', err);
       });
     });
-  };
+  }, [navigateTo, notify, setShowFactionSelection, setShowModes]);
 
   // SECTION: JOIN SPECIFIC ROOM
-  const handleJoinSpecificRoom = async (rawCode) => {
+  const handleJoinSpecificRoom = useCallback(async (rawCode) => {
     const code = (rawCode || '').trim().toUpperCase();
     if (!isValidRoomCode(code)) {
-      alert('Please enter a valid realm code (e.g. FROST-K7M4-Q9PX).');
+      notify('Please enter a valid realm code (e.g. FROST-K7M4-Q9PX).', 'error');
       return;
     }
 
@@ -216,7 +236,7 @@ export function useLobbyMatchmaking({
       const res = await joinOrCreateRoom(code, playerId);
       if (!res.success) {
         setCurrentRoomId(null);
-        alert(res.error || 'Failed to enter realm.');
+        notify(res.error || 'Failed to enter realm.', 'error');
         return;
       }
 
@@ -237,22 +257,23 @@ export function useLobbyMatchmaking({
       setShowFactionSelection(true);
     } catch (err) {
       console.error('Join room error:', err);
-      alert('Failed to connect to the realm.');
+      notify('Failed to connect to the realm.', 'error');
       setCurrentRoomId(null);
     }
-  };
+  }, [attachRoomSubscription, navigateTo, notify, setShowFactionSelection, setShowModes, setShowMultiplayer]);
 
   // SECTION: URL INVITE JOIN
   useEffect(() => {
+    if (didAutoJoinRef.current) return;
     const p = new URLSearchParams(window.location.search);
     const roomFromUrl = p.get('room');
     if (roomFromUrl && !p.get('team')) {
+      didAutoJoinRef.current = true;
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setCurrentMode('online');
       handleJoinSpecificRoom(roomFromUrl);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [handleJoinSpecificRoom]);
 
   // SECTION: HEARTBEAT & INACTIVITY COUNTDOWN
   useEffect(() => {
@@ -289,7 +310,7 @@ export function useLobbyMatchmaking({
           roomUnsubRef.current();
           roomUnsubRef.current = null;
         }
-        alert('Realm was disbanded due to inactivity (no opponent joined within 3 minutes).');
+        notify('Realm was disbanded due to inactivity (no opponent joined within 3 minutes).', 'error');
         setShowFactionSelection(false);
         setMySelectedFaction(null);
         setCurrentRoomId(null);
@@ -331,12 +352,12 @@ export function useLobbyMatchmaking({
         setShowMultiplayer(false);
         setShowFactionSelection(true);
       } else {
-        alert('Matchmaking failed. Please try again.');
+        notify('Matchmaking failed. Please try again.', 'error');
         setIsMatching(false);
       }
     } catch (err) {
       console.error('QuickMatch Error:', err);
-      alert('Error finding a match.');
+      notify('Error finding a match.', 'error');
       setIsMatching(false);
     }
   };
@@ -346,7 +367,7 @@ export function useLobbyMatchmaking({
     triggerHaptic('medium');
     const codeToUse = hostAutoCode;
     if (!isValidRoomCode(codeToUse)) {
-      alert('A secure realm code is still being generated. Please try again.');
+      notify('A secure realm code is still being generated. Please try again.', 'error');
       return;
     }
 
@@ -375,10 +396,10 @@ export function useLobbyMatchmaking({
         setShowMultiplayer(false);
         setShowFactionSelection(true);
       } else {
-        alert(res.error || 'Failed to create realm.');
+        notify(res.error || 'Failed to create realm.', 'error');
       }
     } catch {
-      alert('Could not establish realm. Please check connectivity.');
+      notify('Could not establish realm. Please check connectivity.', 'error');
     } finally {
       setIsHosting(false);
     }
@@ -414,13 +435,18 @@ export function useLobbyMatchmaking({
     const url = `${window.location.origin}/?room=${encodeURIComponent(target)}`;
     if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(url).then(() => {
+        if (!mountedRef.current) return;
         setCopiedLink(true);
-        setTimeout(() => setCopiedLink(false), 2200);
+        if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+        copiedTimerRef.current = setTimeout(() => {
+          copiedTimerRef.current = null;
+          if (mountedRef.current) setCopiedLink(false);
+        }, 2200);
       }).catch(() => {
-        prompt('Copy invite link:', url);
+        notify('Copy this invite link to share:', 'info', url);
       });
     } else {
-      prompt('Copy invite link:', url);
+      notify('Copy this invite link to share:', 'info', url);
     }
   };
 
@@ -437,7 +463,7 @@ export function useLobbyMatchmaking({
         const { selectFaction, getOrCreatePlayerId } = await loadMultiplayer();
         await selectFaction(currentRoomId, getOrCreatePlayerId(), faction);
       } catch (err) {
-        alert(err.message || 'Failed to claim faction.');
+        notify(err.message || 'Failed to claim faction.', 'error');
         mySelectedFactionRef.current = null;
         setMySelectedFaction(null);
       }
@@ -505,6 +531,8 @@ export function useLobbyMatchmaking({
     copiedLink,
     disbandCountdown,
     recoverableSession,
+    lobbyNotice,
+    clearLobbyNotice,
     handleResumeSession,
     handleAbandonSession,
     handleJoinSpecificRoom,

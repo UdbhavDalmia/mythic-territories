@@ -1,12 +1,3 @@
-.glass-obsidian {
-  background: rgba(14, 19, 29, 0.85);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  transform: translateZ(0);
-  backface-visibility: hidden;
-}
-
-
 /* Pulse Glow Effect */
 @keyframes pulse-glow {
   0%,
@@ -149,52 +140,25 @@
 }
 
 .reduced-motion .animate-title-shimmer,
-.reduced-motion .animate-pulse-glow,
-.reduced-motion .animate-slow-zoom,
-.reduced-motion .pulse-glow {
+.reduced-motion .animate-slow-zoom {
   animation: none !important;
 }
 
 .reduced-motion .home-play-button::before,
-.reduced-motion .home-resource-link,
-.reduced-motion .card-frost,
-.reduced-motion .card-fire,
-.reduced-motion .card-gold {
+.reduced-motion .home-resource-link {
   transition-duration: 0.01ms !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-title-shimmer,
-  .animate-pulse-glow,
-  .animate-slow-zoom,
-  .pulse-glow {
+  .animate-slow-zoom {
     animation: none !important;
   }
 
   .home-play-button::before,
-  .home-resource-link,
-  .card-frost,
-  .card-fire,
-  .card-gold {
+  .home-resource-link {
     transition-duration: 0.01ms !important;
   }
-}
-
-.animate-pulse-glow::after {
-  content: '';
-  position: absolute;
-  top: -50%;
-  left: -50%;
-  width: 200%;
-  height: 200%;
-  background: linear-gradient(
-    60deg,
-    transparent 40%,
-    rgba(255, 255, 255, 0.15) 50%,
-    transparent 60%
-  );
-  animation: buttonRaySweep 4.5s ease-in-out infinite;
-  pointer-events: none;
 }
 
 /* Background Zoom */
@@ -233,98 +197,6 @@
 
 body {
   background-color: #0B1019;
-}
-
-.modal-overlay {
-  opacity: 0;
-  pointer-events: none;
-  transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-}
-
-.modal-overlay.active {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.modal-content {
-  transform: translateY(40px) scale(0.95);
-  transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.modal-overlay.active .modal-content {
-  transform: translateY(0) scale(1);
-}
-
-.card-frost,
-.card-fire,
-.card-gold {
-  position: relative;
-  transform-style: preserve-3d;
-  perspective: 1000px;
-  transform: perspective(1000px) translateY(0) rotateX(0deg) rotateY(0deg);
-  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1),
-              box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 0.35s ease,
-              background 0.35s ease;
-  will-change: transform, box-shadow;
-  backface-visibility: hidden;
-}
-
-.card-frost:hover {
-  transform: perspective(1000px) translateY(var(--card-ty, -8px)) rotateX(var(--card-rx, 3.5deg)) rotateY(var(--card-ry, -2.5deg)) scale3d(1.02, 1.02, 1.02) !important;
-  box-shadow: 0 24px 45px -10px rgba(0, 0, 0, 0.7), 0 0 35px rgba(165, 243, 252, 0.35), inset 0 0 20px rgba(165, 243, 252, 0.08);
-  border-color: rgba(165, 243, 252, 0.75);
-  background: rgba(165, 243, 252, 0.09);
-}
-
-.card-fire:hover {
-  transform: perspective(1000px) translateY(var(--card-ty, -8px)) rotateX(var(--card-rx, 3.5deg)) rotateY(var(--card-ry, -2.5deg)) scale3d(1.02, 1.02, 1.02) !important;
-  box-shadow: 0 24px 45px -10px rgba(0, 0, 0, 0.7), 0 0 35px rgba(239, 68, 68, 0.35), inset 0 0 20px rgba(239, 68, 68, 0.08);
-  border-color: rgba(239, 68, 68, 0.75);
-  background: rgba(239, 68, 68, 0.09);
-}
-
-.card-no-tilt,
-.card-no-tilt:hover {
-  transform: translateY(-2px) !important;
-  perspective: none !important;
-  transform-style: flat !important;
-}
-
-.card-gold:hover:not(:disabled) {
-  transform: perspective(1000px) translateY(var(--card-ty, -8px)) rotateX(var(--card-rx, 3.5deg)) rotateY(var(--card-ry, -2.5deg)) scale3d(1.02, 1.02, 1.02) !important;
-  box-shadow: 0 24px 45px -10px rgba(0, 0, 0, 0.7), 0 0 35px rgba(232, 193, 94, 0.35), inset 0 0 20px rgba(232, 193, 94, 0.08);
-  border-color: rgba(232, 193, 94, 0.75);
-  background: rgba(232, 193, 94, 0.09);
-}
-
-.screen-transition {
-  transition: opacity 0.4s ease-in-out, transform 0.4s ease-in-out;
-}
-
-@keyframes modalPopIn {
-  from {
-    opacity: 0;
-    transform: scale(0.96) translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-}
-
-.modal-pop-in {
-  animation: modalPopIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.screen-hidden {
-  opacity: 0;
-  pointer-events: none;
-  transform: scale(1.05);
-  position: absolute;
 }
 
 .rye-font {

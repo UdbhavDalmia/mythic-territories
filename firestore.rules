@@ -4,6 +4,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     match /rooms/{roomId} {
       allow read: if request.auth != null
+        && resource != null
         && resource.data.playerUids is list
         && request.auth.uid in resource.data.playerUids;
       allow write: if false;

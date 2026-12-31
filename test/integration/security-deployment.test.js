@@ -32,32 +32,36 @@ describe('Integration: Firebase security boundaries', () => {
   });
 
   test('trusted room commands require authentication and restrict actions', () => {
-    const source = read('server/functions.js');
-    assert.match(source, /function requireAuth/);
-    assert.match(source, /Authentication is required/);
-    assert.match(source, /const ALLOWED_ACTIONS = new Set/);
-    assert.match(source, /permission-denied/);
-    assert.match(source, /assertParticipant/);
+    const fnSource = read('server/functions.js');
+    const dispatchSource = read('server/dispatchAction.js');
+    const roomsSource = read('server/rooms.js');
+    assert.match(fnSource, /function requireAuth/);
+    assert.match(fnSource, /Authentication is required/);
+    assert.match(dispatchSource, /const ALLOWED_ACTIONS = new Set/);
+    assert.match(dispatchSource, /permission-denied/);
+    assert.match(roomsSource, /assertParticipant/);
   });
 
   test('server room codes use cryptographic randomness and strict validation', () => {
-    const source = read('server/functions.js');
-    assert.match(source, /randomInt/);
-    assert.match(source, /INVITE_ALPHABET/);
-    assert.match(source, /VALID_CODE/);
-    assert.doesNotMatch(source, /Math\.random\(\).*generateRoomCode/s);
+    const roomsSource = read('server/rooms.js');
+    const configSource = read('shared/roomConfig.js');
+    assert.match(roomsSource, /randomInt/);
+    assert.match(configSource, /INVITE_ALPHABET/);
+    assert.match(configSource, /VALID_CODE/);
+    assert.match(configSource, /VALID_INVITE_CODE/);
+    assert.doesNotMatch(roomsSource, /Math\.random\(\).*generateRoomCode/s);
   });
 
   test('server records authenticated UIDs separately from display player IDs', () => {
-    const source = read('server/functions.js');
-    assert.match(source, /hostUid: uid/);
-    assert.match(source, /playerUids: \[uid\]/);
-    assert.match(source, /players: \[\{ id: playerId, uid/);
+    const roomsSource = read('server/rooms.js');
+    assert.match(roomsSource, /hostUid: uid/);
+    assert.match(roomsSource, /playerUids: \[uid\]/);
+    assert.match(roomsSource, /players: \[\{ id: playerId, uid/);
   });
 
   test('room summaries expose only public matchmaking metadata', () => {
-    const source = read('server/functions.js');
-    const summary = source.slice(source.indexOf('function publicSummary'), source.indexOf('function writeSummary'));
+    const roomsSource = read('server/rooms.js');
+    const summary = roomsSource.slice(roomsSource.indexOf('function publicSummary'), roomsSource.indexOf('function writeSummary'));
     for (const field of ['id', 'status', 'isPublic', 'playerCount', 'hostFaction', 'createdAt', 'updatedAt']) {
       assert.ok(summary.includes(field));
     }

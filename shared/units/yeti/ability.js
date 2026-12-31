@@ -12,15 +12,7 @@ export const GROUND_STOMP_VALUES = {
 
 // SECTION: IMPORTS
 import { applyAbilityDamage, applyDebuffToPiece } from "../../combatHelpers.js";
-
-// SECTION: LOCAL HELPERS
-function getPieceAt(r, c, pieces = []) {
-  for (let i = 0; i < pieces.length; i++) {
-    const p = pieces[i];
-    if (p && Math.hypot(p.row - r, p.col - c) < 0.7) return p;
-  }
-  return null;
-}
+import { getPieceAt, isAlivePiece } from "../../unitHelpers.js";
 
 // SECTION: GROUND STOMP ABILITY
 export const GroundStompAbility = {
@@ -32,7 +24,7 @@ export const GroundStompAbility = {
   canBeBlocked: true,
   effect: (p, t, gs) => {
     const primary = getPieceAt(t.r, t.c, gs.pieces);
-    if (!primary) return;
+    if (!primary || primary.team === p.team || !isAlivePiece(primary)) return;
 
     const pieces = gs.pieces || [];
     const tr = t.r;

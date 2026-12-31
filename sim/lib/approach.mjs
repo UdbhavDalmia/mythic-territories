@@ -1,6 +1,13 @@
 import * as C from '../../shared/constants.js';
 import { alive } from '../../shared/ai/helpers.js';
 
+/**
+ * Lightweight scripted action helper for simulation/soak scripts:
+ * 75% attack any reachable enemy, else 85% move toward the nearest enemy
+ * (never casts abilities). Distinct from the BOT INTERFACE baseline bot
+ * in `sim/bots/approach.mjs` (`chooseAction()`), which uses abilities and
+ * targets the enemy Leader.
+ */
 export function approachAction(gs, acts, rand) {
   if (acts.length === 0) return null;
   const side = gs.currentTurn;

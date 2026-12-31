@@ -58,7 +58,7 @@ describe('Unit: Obsidian Pillar Integration', () => {
     assert.ok(shield, 'Ally must receive shield');
     assert.strictEqual(shield.name, 'ObsidianPillarShield');
     assert.strictEqual(shield.hp, 2);
-    assert.strictEqual(shield.duration, 2);
+    assert.strictEqual(shield.duration, 3);
 
     // Test damage absorption: 1 damage absorbed
     Utils.dealDamage(enemyAttacker, ally, gs);
@@ -150,4 +150,34 @@ describe('Unit: Obsidian Pillar Integration', () => {
     assert.ok(gs.events.some(e => e.type === 'ANIMATION' && e.name === 'WallShatter'));
   });
 
+});
+
+test('Pillar lasts through two opposing turns, including the first reply after casting', async () => {
+  const { initGame, executeAbility, switchTurn } = await import('../../shared/logic.js');
+  const gs = initGame({ quiet: true }, 'classic9');
+  gs.gameStarted = true;
+  gs.currentTurn = 'ash';
+  const shaper = gs.pieces.find(p => p.key === 'ashMagmaShaper');
+  shaper.ability.cooldown = 0;
+  const ally = gs.pieces.find(p => p.key === 'ashAshTyrant');
+  assert.ok(executeAbility(shaper, { r: ally.row, c: ally.col }, 'ObsidianPillar', gs));
+  const shield = () => gs.shields.find(s => s.name === 'ObsidianPillarShield');
+  for (const remaining of [2, 1]) {
+    switchTurn(gs);
+    assert.equal(gs.currentTurn, 'snow');
+    assert.equal(shield()?.duration, remaining);
+    switchTurn(gs);
+  }
+  switchTurn(gs);
+  assert.equal(shield(), undefined);
+});
+
+test('depleting Pillar and an earlier permanent shield preserves unrelated shields', async () => {
+  const { applyShieldAbsorption } = await import('../../shared/combatHelpers.js');
+  const other = { pieceId: 3, hp: 1 };
+  const gs = { shields: [{ pieceId: 1, hp: 1, permanent: true },
+    { pieceId: 1, hp: 2, name: 'ObsidianPillarShield' }, other] };
+  applyShieldAbsorption({ id: 1, row: 3, col: 4 }, 3, gs);
+  assert.deepEqual(gs.shields, [other]);
+  assert.equal(gs.specialTerrains[0].type, 'magmaShards');
 });

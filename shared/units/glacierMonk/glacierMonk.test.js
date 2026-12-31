@@ -13,11 +13,11 @@ describe('Glacier Monk Unit (snowGlacierMonk)', () => {
     assert.equal(GlacierMonkUnit.name, 'Glacier Monk');
     assert.equal(isRangedAttacker('snowGlacierMonk'), false);
     assert.deepEqual(PIECE_TYPES.snowGlacierMonk.stats, {
-      hp: 6.5,
+      hp: 7.5,
       def: 1.5,
       strength: 2,
       range: 1.5,
-      agility: 1.3,
+      agility: 1.5,
       control: 0.7
     });
   });

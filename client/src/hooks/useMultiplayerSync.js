@@ -189,7 +189,8 @@ export function useMultiplayerSync({
 
       // Process any new events from this update (key on moveIndex so heartbeats don't replay SFX/FX)
       if (gs.events && gs.events.length > 0) {
-        const eventsKey = `${roomData.moveIndex ?? 0}_${JSON.stringify(gs.events)}`;
+        const lastEv = gs.events[gs.events.length - 1];
+        const eventsKey = `${roomData.moveIndex ?? 0}:${gs.events.length}:${lastEv?.id ?? ''}:${lastEv?.type ?? ''}:${lastEv?.message ?? ''}`;
         if (lastProcessedEventsRef.current !== eventsKey) {
           lastProcessedEventsRef.current = eventsKey;
           callbacksRef.current.processAnimationEvents?.(gs.events, gs);

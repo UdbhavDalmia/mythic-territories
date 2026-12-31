@@ -16,6 +16,56 @@ export const isDazed = (p) =>
 
 export const isStuck = (p) => Boolean(p && (p.stuck || 0) > 0);
 
+export const clamp01 = (x) => (!(x > 0) ? 0 : x >= 1 ? 1 : x);
+
+export const SUMMON_KEYS = new Set(['snowIceWisp', 'ashAshClone']);
+export const NON_SACRIFICE_KEYS = new Set(['snowFrostLord', 'ashAshTyrant', 'snowIceWisp', 'ashAshClone']);
+
+export function findLeader(pieces, team) {
+  if (!pieces) return null;
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i];
+    if (alive(p) && p.team === team && isLeader(p)) return p;
+  }
+  return null;
+}
+
+export function sumActiveShields(gs, weightFn = null) {
+  const rawShields = gs?.shields;
+  if (!Array.isArray(rawShields) || rawShields.length === 0) return null;
+  const byPiece = new Map();
+  for (let i = 0; i < rawShields.length; i++) {
+    const sh = rawShields[i];
+    if (!sh || sh.pieceId === null || sh.pieceId === undefined) continue;
+    if (sh.duration !== undefined && sh.duration <= 0) continue;
+    let value = sh.hp ?? 1;
+    if (weightFn) {
+      const w = weightFn(sh);
+      if (w === null) continue;
+      value *= w;
+    }
+    byPiece.set(sh.pieceId, (byPiece.get(sh.pieceId) || 0) + value);
+  }
+  return byPiece.size > 0 ? byPiece : null;
+}
+
+// Cache sorted ascension key signatures by raw key list so cloned states reuse
+// them without allocating Object.keys().sort() on every hash, while staying
+// accurate if an ascension object is mutated in place.
+const ascSigCache = new Map();
+function ascensionKeySig(asc) {
+  let raw = '';
+  for (const k in asc) {
+    if (Object.prototype.hasOwnProperty.call(asc, k)) raw += k + '\0';
+  }
+  let entry = ascSigCache.get(raw);
+  if (entry) return entry;
+  const keys = raw ? raw.slice(0, -1).split('\0').sort() : [];
+  entry = { keys, joined: keys.join(',') };
+  if (ascSigCache.size < 256) ascSigCache.set(raw, entry);
+  return entry;
+}
+
 // SECTION: PRNG (deterministic Mulberry32)
 export function seededRng(seed = 1) {
   let s = seed >>> 0;
@@ -201,12 +251,12 @@ export function zobristStateKey(gs) {
   const ashA = gs.factionPassives?.ash?.ascension;
   if (snowA?.isChosen) {
     mix(907);
-    const sk = Object.keys(snowA).sort();
+    const { keys: sk } = ascensionKeySig(snowA);
     for (let i = 0; i < sk.length; i++) mixStr(sk[i]);
   }
   if (ashA?.isChosen) {
     mix(919);
-    const ak = Object.keys(ashA).sort();
+    const { keys: ak } = ascensionKeySig(ashA);
     for (let i = 0; i < ak.length; i++) mixStr(ak[i]);
   }
   if (gs.factionPassives?.snow?.territory?.IcyHighways) mix(971);
@@ -296,8 +346,8 @@ export function fullStateKey(gs) {
   if (gs.specialTerrains?.length) parts.push('|st:', gs.specialTerrains.length);
   const snowA = gs.factionPassives?.snow?.ascension;
   const ashA = gs.factionPassives?.ash?.ascension;
-  if (snowA?.isChosen) parts.push('|sa:', Object.keys(snowA).sort().join(','));
-  if (ashA?.isChosen) parts.push('|aa:', Object.keys(ashA).sort().join(','));
+  if (snowA?.isChosen) parts.push('|sa:', ascensionKeySig(snowA).joined);
+  if (ashA?.isChosen) parts.push('|aa:', ascensionKeySig(ashA).joined);
   if (gs.factionPassives?.snow?.territory?.IcyHighways) parts.push('|ih:1');
   if (gs.factionPassives?.ash?.territory?.ScorchedEarth) parts.push('|se:1');
   return parts.join('');

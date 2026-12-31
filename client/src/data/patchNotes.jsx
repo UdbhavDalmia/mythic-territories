@@ -1,4 +1,3 @@
-import React, { useRef, useState, useEffect } from 'react';
 import { Plus } from "lucide-react";
 import { SlidersHorizontal } from "lucide-react";
 import { Minus } from "lucide-react";
@@ -402,7 +401,7 @@ const getScope = (text) => {
 
 export const versionId = (version) => `version-${String(version).replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase()}`;
 
-export function ChangeRow({ text, type }) {
+function ChangeRow({ text, type }) {
   const category = getCategory(text, type);
   const scope = getScope(text);
   const { title, description } = splitChange(text);
@@ -435,35 +434,6 @@ export function ChangeRow({ text, type }) {
 export function ReleaseCard({ patch, expanded, onToggle, onViewRules, featured = false, upcoming = false, archived = false }) {
   const changes = patch.highlights?.map((item) => ({ text: item.text, type: item.type })) || patch.bullets?.map((item) => ({ text: item.prefix, type: item.type })) || [];
   const summary = patch.summary || (changes.length ? splitChange(changes[0].text).description : '');
-  const articleRef = useRef(null);
-  const headerRef = useRef(null);
-  const [pinState, setPinState] = useState({ pinned: false, height: 0, edge: 'top' });
-
-  useEffect(() => {
-    if (!expanded) return undefined;
-    const onScroll = () => {
-      const el = articleRef.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      const h = headerRef.current ? headerRef.current.offsetHeight : 96;
-      const shouldPin = rect.top < 52 && rect.bottom > 52 + h + 40;
-      const edge = rect.top >= 52 ? 'top' : 'bottom';
-      setPinState((prev) =>
-        prev.pinned === shouldPin && prev.height === h && prev.edge === edge
-          ? prev
-          : { pinned: shouldPin, height: h, edge }
-      );
-    };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
-    };
-  }, [expanded]);
-
-  const pinnedActive = expanded && pinState.pinned;
 
   const titleInner = (
     <div className="w-full flex items-start justify-between gap-4">
@@ -510,60 +480,22 @@ export function ReleaseCard({ patch, expanded, onToggle, onViewRules, featured =
 
   return (
     <article
-      ref={articleRef}
       id={versionId(patch.version)}
       className="scroll-mt-16 group py-2 sm:py-3"
     >
-      {/* In-flow header always measures height cleanly; fades gently while pinned copy is active */}
       <button
-        ref={headerRef}
         type="button"
-        className={`w-full py-5 sm:py-6 text-left focus:outline-hidden cursor-pointer bg-transparent transition-opacity duration-200 ${
-          pinnedActive ? 'opacity-0 pointer-events-none' : 'opacity-100'
+        className={`w-full py-5 sm:py-6 text-left focus:outline-hidden cursor-pointer transition-colors duration-200 ${
+          expanded
+            ? 'sticky top-[52px] z-30 bg-[#0a0e16]/85 backdrop-blur-md border-b border-white/10 -mx-2 px-2'
+            : 'bg-transparent'
         }`}
         onClick={onToggle}
         aria-expanded={expanded}
-        aria-hidden={pinnedActive}
         aria-controls={`${versionId(patch.version)}-changes`}
       >
         {titleInner}
       </button>
-
-      {/* Animated pinned overlay smoothly entering/exiting from top & bottom */}
-      {expanded && (
-        <div
-          style={{
-            position: 'fixed',
-            top: '52px',
-            left: 0,
-            right: 0,
-            zIndex: 30,
-            transform: pinnedActive
-              ? 'translateY(0)'
-              : pinState.edge === 'bottom'
-                ? 'translateY(-14px)'
-                : 'translateY(-8px)',
-            opacity: pinnedActive ? 1 : 0,
-            pointerEvents: pinnedActive ? 'auto' : 'none',
-            transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease'
-          }}
-          aria-hidden={!pinnedActive}
-          className="w-full bg-[#0a0e16]/70 backdrop-blur-md border-b border-white/10 motion-reduce:transition-none"
-        >
-          <div className="max-w-2xl lg:max-w-4xl xl:max-w-5xl w-full mx-auto px-6 sm:px-8">
-            <button
-              type="button"
-              tabIndex={pinnedActive ? 0 : -1}
-              className="w-full py-4 text-left focus:outline-hidden cursor-pointer bg-transparent"
-              onClick={onToggle}
-              aria-expanded={expanded}
-              aria-controls={`${versionId(patch.version)}-changes`}
-            >
-              {titleInner}
-            </button>
-          </div>
-        </div>
-      )}
 
       <div
         id={`${versionId(patch.version)}-changes`}

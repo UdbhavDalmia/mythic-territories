@@ -5,7 +5,7 @@ import { getMotionPreference } from './motionPreference.js';
 // SECTION: MOTION & DOM HELPERS
 export const prefersReducedMotion = () =>
   getMotionPreference() === 'reduced' ||
-  (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 export const getDomElements = list => (list || []).filter(el => Boolean(el && el.nodeType === 1));
 
@@ -62,8 +62,11 @@ export function animateOverlayClose({
   const header = content?.querySelector?.('.text-center');
 
   const complete = () => {
-    onFinish();
-    isClosingRef.current = false;
+    try {
+      onFinish();
+    } finally {
+      isClosingRef.current = false;
+    }
   };
 
   loadGsap().then(gsap => {

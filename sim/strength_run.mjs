@@ -86,12 +86,12 @@ function snapshotUnits(gs) {
 // Combat decrements the shield object before removal. Expiry, replacement
 // and death remove it without consuming the remaining HP. Track actual
 // shield instances on the played board only, never on search branches.
-export function pillarTracker() {
+export function pillarTracker(name = 'ObsidianPillarShield') {
   const casts = new Set();
   return {
     observe(gs) {
       for (const shield of gs.shields || []) {
-        if (shield?.name === 'ObsidianPillarShield') casts.add(shield);
+        if (shield?.name === name) casts.add(shield);
       }
     },
     summary(gs) {
@@ -221,6 +221,12 @@ export function summarizeRows(selected, { pairName, requestedGames, maxPlies, fo
       const count = result => games.filter(r => r.result === result).length;
       lines.push(`| Hard as ${side} (wins / draws / losses) | ${count('A')} / ${count('draw')} / ${count('B')} |`);
     }
+  }
+  const frost = selected.filter(r => r.frostShield);
+  if (frost.length) {
+    const sum = key => frost.reduce((total, row) => total + row.frostShield[key], 0);
+    lines.push(`| Frost shields hit / issued (${frost.length} tracked games) | ${sum('hit')} / ${sum('shields')} |`);
+    lines.push(`| Frost shield HP absorbed / issued | ${sum('absorbed').toFixed(1)} / ${sum('issued').toFixed(1)} |`);
   }
   const tracked = selected.filter(r => r.pillar);
   if (tracked.length) {
@@ -369,6 +375,7 @@ export async function play(job) {
   const overCapMoves = [];
   const telemetry = { snow: emptyTeamTelemetry(), ash: emptyTeamTelemetry() };
   const pillar = pillarTracker();
+  const frostShield = pillarTracker('FrostShield');
   const opening = [];
   let endgame = null;
   const recordPolicy = Boolean(job.recordPolicy);
@@ -428,6 +435,7 @@ export async function play(job) {
     const snapHooks = {
       beforeSwitchTurn: (state) => {
         pillar.observe(state);
+        frostShield.observe(state);
         preSwitchSnap = snapshotUnits(state);
       }
     };
@@ -448,6 +456,7 @@ export async function play(job) {
     }
     if (plyNum <= 8) opening.push([actorTeam, actionSig(executedAction)]);
     pillar.observe(gs);
+    frostShield.observe(gs);
     const afterSnap = snapshotUnits(gs);
     const actionSnap = preSwitchSnap || afterSnap;
     const abilityKey = executedAction?.type === 'ABILITY' ? executedAction?.data?.abilityKey : null;
@@ -589,6 +598,7 @@ export async function play(job) {
       stagnationPly,
       repeatedPositions,
       pillar: pillar.summary(gs),
+      frostShield: frostShield.summary(gs),
       telemetry: roundTelemetry(telemetry),
       policySamples: recordPolicy ? labelPolicySamples(policySamples, winner || 'draw') : undefined,
       ms: totals,

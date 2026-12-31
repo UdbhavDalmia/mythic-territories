@@ -1,31 +1,18 @@
-import { insideBoard } from '../../modes/battleConfig.js';
 // SECTION: IMPORTS
+import { insideBoard } from '../../modes/battleConfig.js';
 import { applyAbilityDamage, applyDebuffToPiece, getPushbackDistance } from "../../combatHelpers.js";
+import { bumpBoardVersion, invalidateStatCache, markVoronoiDirty } from "../../stateCache.js";
+import { emitEvent, getPieceAt, isTileBlocked } from "../../unitHelpers.js";
 
 // SECTION: OBSIDIAN PILLAR VALUES
 export const OBSIDIAN_PILLAR_VALUES = {
   range: 2,
   wallDuration: 4,
-  shieldDuration: 2,
+  shieldDuration: 3, // The casting turn consumes the first tick.
   shieldHp: 2,
   cooldown: 5,
   damage: 1
 };
-
-// SECTION: LOCAL HELPERS
-function getPieceAt(r, c, pieces = []) {
-  for (let i = 0; i < pieces.length; i++) {
-    const p = pieces[i];
-    if (p && Math.hypot(p.row - r, p.col - c) < 0.7) return p;
-  }
-  return null;
-}
-
-function emit(gs, event) {
-  if (!gs || gs.quiet) return;
-  if (!gs.events) gs.events = [];
-  gs.events.push(event);
-}
 
 // SECTION: OBSIDIAN PILLAR ABILITY
 export const ObsidianPillarAbility = {
@@ -36,31 +23,11 @@ export const ObsidianPillarAbility = {
   canBeBlocked: true,
   requiresTargeting: true,
   effect: (p, t, gs) => {
+    if (!insideBoard(gs, t.r, t.c)) return;
     const tp = getPieceAt(t.r, t.c, gs.pieces);
 
     if (!tp) {
-      let blocked = false;
-
-      const walls = gs.glacialWalls || [];
-      for (let i = 0; i < walls.length; i++) {
-        const w = walls[i];
-        if (w && Math.hypot(w.row - t.r, w.col - t.c) < 0.6) { blocked = true; break; }
-      }
-      if (!blocked) {
-        const voids = gs.voidSquares || [];
-        for (let i = 0; i < voids.length; i++) {
-          const v = voids[i];
-          if (v && Math.hypot(v.row - t.r, v.col - t.c) < 0.6) { blocked = true; break; }
-        }
-      }
-      if (!blocked) {
-        const terrains = gs.specialTerrains || [];
-        for (let i = 0; i < terrains.length; i++) {
-          const st = terrains[i];
-          if (st && st.type === 'crater' && Math.hypot(st.row - t.r, st.col - t.c) < 0.6) { blocked = true; break; }
-        }
-      }
-      if (blocked) return;
+      if (isTileBlocked(t.r, t.c, gs, { checkPieces: false, craterRound: false })) return;
 
       gs.glacialWalls = gs.glacialWalls || [];
       gs.glacialWalls.push({
@@ -69,8 +36,11 @@ export const ObsidianPillarAbility = {
         duration: OBSIDIAN_PILLAR_VALUES.wallDuration,
         type: 'obsidianPillar'
       });
+      bumpBoardVersion(gs);
+      invalidateStatCache(gs);
+      markVoronoiDirty(gs);
 
-      emit(gs, {
+      emitEvent(gs, {
         type: "ANIMATION",
         name: "ObsidianPillarCast",
         subType: "wall",
@@ -104,8 +74,10 @@ export const ObsidianPillarAbility = {
       } else {
         shields.push(shieldData);
       }
+      invalidateStatCache(gs);
+      markVoronoiDirty(gs);
 
-      emit(gs, {
+      emitEvent(gs, {
         type: "ANIMATION",
         name: "ObsidianPillarCast",
         subType: "shield",
@@ -134,32 +106,10 @@ export const ObsidianPillarAbility = {
 
       const destR = tp.row + stepR;
       const destC = tp.col + stepC;
-
-      let isValid = insideBoard(gs, destR, destC) && !getPieceAt(destR, destC, gs.pieces);
-      if (isValid) {
-        const walls = gs.glacialWalls || [];
-        for (let i = 0; i < walls.length; i++) {
-          const w = walls[i];
-          if (w && w.row === destR && w.col === destC) { isValid = false; break; }
-        }
-      }
-      if (isValid) {
-        const voids = gs.voidSquares || [];
-        for (let i = 0; i < voids.length; i++) {
-          const v = voids[i];
-          if (v && v.row === destR && v.col === destC) { isValid = false; break; }
-        }
-      }
-      if (isValid) {
-        const terrains = gs.specialTerrains || [];
-        for (let i = 0; i < terrains.length; i++) {
-          const st = terrains[i];
-          if (st && st.type === 'crater' && Math.round(st.row) === destR && Math.round(st.col) === destC) { isValid = false; break; }
-        }
-      }
+      const isValid = !isTileBlocked(destR, destC, gs, { checkPieces: true });
 
       if (pushDist <= 0) {
-        emit(gs, {
+        emitEvent(gs, {
           type: "ANIMATION",
           name: "ObsidianPillarCast",
           subType: "slam",
@@ -170,7 +120,7 @@ export const ObsidianPillarAbility = {
           targetC: t.c
         });
       } else if (isValid) {
-        emit(gs, {
+        emitEvent(gs, {
           type: "ANIMATION",
           name: "ObsidianPillarCast",
           subType: "knockback",
@@ -194,6 +144,9 @@ export const ObsidianPillarAbility = {
           duration: OBSIDIAN_PILLAR_VALUES.wallDuration,
           type: 'obsidianPillar'
         });
+        bumpBoardVersion(gs);
+        invalidateStatCache(gs);
+        markVoronoiDirty(gs);
       } else {
         applyDebuffToPiece(tp, p.team, { type: "dazed", duration: 1 }, gs);
 
@@ -201,13 +154,14 @@ export const ObsidianPillarAbility = {
         if (blocker) {
           if (blocker.team !== p.team) {
             applyDebuffToPiece(blocker, p.team, { type: "dazed", duration: 1 }, gs);
-          } else if (!blocker.isSteadfast) {
+          } else if (blocker.key !== "snowYeti" && !blocker.isSteadfast && !blocker.hasPermanentSteadfast) {
             blocker.isDazed = true;
             blocker.dazedFor = Math.max(blocker.dazedFor || 0, 1);
+            invalidateStatCache(gs);
           }
         }
 
-        emit(gs, {
+        emitEvent(gs, {
           type: "ANIMATION",
           name: "ObsidianPillarCast",
           subType: "slam",

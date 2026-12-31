@@ -1,5 +1,6 @@
 // SECTION: IMPORTS
 import * as C from '@shared/constants.js';
+import { clampDtScale } from '../../effects/units/helpers.js';
 
 // SECTION: SPAWN AVALANCHE CHARGE
 export function spawnAvalancheChargeEffect(sourceRow, sourceCol, targetRow, targetCol, gameState, knocks = []) {
@@ -17,7 +18,7 @@ export function spawnAvalancheChargeEffect(sourceRow, sourceCol, targetRow, targ
 // SECTION: DRAW AVALANCHE CHARGE ANIMATIONS
 export function drawAvalancheChargeAnimations(ctx, gameState, dt = 16.67) {
   if (!gameState?.avalancheChargeAnimations?.length) return;
-  const dtScale = Math.min(3, Math.max(0.25, (dt || 16.67) / 16.67));
+  const dtScale = clampDtScale(dt);
   for (let i = gameState.avalancheChargeAnimations.length - 1; i >= 0; i--) {
     const anim = gameState.avalancheChargeAnimations[i];
     anim.progress = Math.min(1, anim.progress + anim.speed * dtScale);
@@ -27,10 +28,10 @@ export function drawAvalancheChargeAnimations(ctx, gameState, dt = 16.67) {
     const alpha = 1 - Math.max(0, (t - 0.55) / 0.45);
     const cx = anim.startX + (anim.endX - anim.startX) * easeT;
     const cy = anim.startY + (anim.endY - anim.startY) * easeT;
-    if (anim.charger) {
+    if (anim.charger && typeof document !== 'undefined') {
       const el = document.querySelector(`[data-piece-id="${anim.charger.id}"]`);
       if (el) {
-        if (chargeT < 1) {
+        if (t < 1 && chargeT < 1) {
           const cellPx = el.offsetWidth || C.CELL_SIZE;
           const dxPx = ((anim.startX - anim.endX) / C.CELL_SIZE) * cellPx * (1 - easeT);
           const dyPx = ((anim.startY - anim.endY) / C.CELL_SIZE) * cellPx * (1 - easeT);
@@ -44,7 +45,7 @@ export function drawAvalancheChargeAnimations(ctx, gameState, dt = 16.67) {
         const impT = (t - 0.65) / 0.27;
         const amp = (1 - impT) * 6;
         ctx.canvas.style.transform = `translate(${(Math.random() - 0.5) * amp}px, ${(Math.random() - 0.5) * amp}px)`;
-      } else if (t >= 0.92) ctx.canvas.style.transform = '';
+      } else ctx.canvas.style.transform = '';
     }
     ctx.save(); ctx.globalAlpha = alpha;
     const grad = ctx.createLinearGradient(anim.startX, anim.startY, cx, cy);
@@ -65,6 +66,13 @@ export function drawAvalancheChargeAnimations(ctx, gameState, dt = 16.67) {
       ctx.beginPath(); ctx.arc(anim.endX, anim.endY, C.CELL_SIZE * (0.3 + impT * 0.95), 0, Math.PI * 2); ctx.stroke();
     }
     ctx.restore();
-    if (anim.progress >= 1) gameState.avalancheChargeAnimations.splice(i, 1);
+    if (anim.progress >= 1) {
+      if (anim.charger && typeof document !== 'undefined') {
+        const el = document.querySelector(`[data-piece-id="${anim.charger.id}"]`);
+        if (el) el.style.transform = '';
+      }
+      if (ctx.canvas?.style) ctx.canvas.style.transform = '';
+      gameState.avalancheChargeAnimations.splice(i, 1);
+    }
   }
 }

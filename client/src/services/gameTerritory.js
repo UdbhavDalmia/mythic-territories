@@ -16,13 +16,22 @@ let lastTerritoryCache = {
   scores: { snow: 50.0, ash: 50.0, neutral: 0.0 }
 };
 
+export function buildPiecesKey(pieces) {
+  if (!Array.isArray(pieces) || pieces.length === 0) return '';
+  const piecesLen = pieces.length;
+  const parts = new Array(piecesLen);
+  for (let i = 0; i < piecesLen; i++) {
+    const p = pieces[i];
+    parts[i] = `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.isVeteran ? 1 : 0}`;
+  }
+  return parts.join('|');
+}
+
 // SECTION: CALCULATE DYNAMIC TERRITORY AREAS
 export function calculateDynamicTerritoryAreas(gs) {
   if (!gs || !gs.pieces || gs.pieces.length === 0) return { snow: 50.0, ash: 50.0, neutral: 0.0 };
 
-  const piecesKey = gs._piecesKey || gs.pieces
-    .map(p => `${p.id}:${Number(p.col).toFixed(2)},${Number(p.row).toFixed(2)},${p.currentHp},${p.isVeteran ? 1 : 0}`)
-    .join('|');
+  const piecesKey = gs._piecesKey || buildPiecesKey(gs.pieces);
   if (!gs._piecesKey) {
     gs._piecesKey = piecesKey;
   }

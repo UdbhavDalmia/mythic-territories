@@ -3,7 +3,7 @@ export const HELP_PREF_STORAGE_KEY = 'mythic_control_help_v1';
 export const INACTIVITY_HELP_MS = 12000;
 
 // SECTION: STORAGE HELPERS
-function getStorage() {
+export function getStorage() {
   try {
     if (typeof window !== 'undefined' && window.localStorage) return window.localStorage;
     if (typeof globalThis !== 'undefined' && globalThis.localStorage) return globalThis.localStorage;

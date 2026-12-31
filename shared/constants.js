@@ -1,20 +1,15 @@
-import { occupant } from './ai/compactBoard.js';
 // SECTION: IMPORTS
+import { occupant } from './spatial.js';
 import { UNIT_REGISTRY } from './units/registry.js';
 import { ensureSpatialGrid, invalidateStatCache } from './stateCache.js';
+import { getPieceAt as _getPieceAt, emitEvent } from './unitHelpers.js';
 
 // SECTION: CORE ENGINE METRICS
 export const CANVAS_SIZE = 920;
 export const COLS = 10;
 export const ROWS = 10;
 export const CELL_SIZE = CANVAS_SIZE / COLS;
-export const TILE_TYPES = {
-  EMPTY: "empty",
-  VOID: "void",
-  ELEMENTAL_CORE: "core"
-};
 export const Teams = { ASH: "ash", SNOW: "snow" };
-export const BOOST_NAMES = {};
 export const RANGED_ATTACKER_KEYS = new Set([
   "snowGlacialMage",
   "snowIceWeaver",
@@ -33,7 +28,6 @@ export const isRangedAttacker = (pieceOrKey) => {
 };
 
 // SECTION: ASSET REGISTRIES
-export const BOARD_IMAGE_KEYS = ["gameBackgroundSnow", "gameBackgroundAsh"];
 export const IMAGES = {
   ashAshTyrant: UNIT_REGISTRY.ashAshTyrant.image,
   ashAshblade: UNIT_REGISTRY.ashAshblade.image,
@@ -95,6 +89,7 @@ export function cellIntersectsSector(r, c, sourceR, sourceC, targetR, targetC, r
   const dist = Math.hypot(dx, dy);
 
   if (dist > range + 0.45) return false;
+  if (tx === cx && ty === cy) return dist <= 0.45;
 
   const theta = Math.atan2(ty - cy, tx - cx);
   const angle = Math.atan2(dy, dx);
@@ -105,28 +100,10 @@ export function cellIntersectsSector(r, c, sourceR, sourceC, targetR, targetC, r
 }
 
 // SECTION: ENGINE HELPERS & TARGETING
-export const getPieceAt = (r, c, pieces) => {
-  if (!pieces) return null;
-  let best = null;
-  let bestDistSq = 0.49;
-  const len = pieces.length;
-  for (let i = 0; i < len; i++) {
-    const p = pieces[i];
-    if (!p) continue;
-    const dr = p.row - r;
-    if (dr > 0.7 || dr < -0.7) continue;
-    const dc = p.col - c;
-    if (dc > 0.7 || dc < -0.7) continue;
-    const dSq = dr * dr + dc * dc;
-    if (dSq < bestDistSq) {
-      bestDistSq = dSq;
-      best = p;
-      if (dSq === 0) return p;
-    }
-  }
-  return best;
-};
+export const getPieceAt = (r, c, pieces, opts) => _getPieceAt(r, c, pieces, opts);
 export const inBounds = (r, c) => r >= 0 && r < ROWS && c >= 0 && c < COLS;
+
+const LOS_CACHE_MAX = 2048;
 
 export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) {
   const { ignoredPieceId = null, targetPieceId = null, ignoreTargetPiece = true } = options;
@@ -292,7 +269,10 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
     const result = closestBlocker
       ? { hasLos: false, blocker: closestBlocker, hitDistance: minHitDist, hitRow: hitR, hitCol: hitC }
       : { hasLos: true, blocker: null, hitDistance: null, hitRow: null, hitCol: null };
-    if (losCacheKey !== null) spatial.losCache.set(losCacheKey, result);
+    if (losCacheKey !== null) {
+      if (spatial.losCache.size >= LOS_CACHE_MAX) spatial.losCache.clear();
+      spatial.losCache.set(losCacheKey, result);
+    }
     return result;
   }
 
@@ -315,6 +295,7 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
       const perpDistSq = (wR * wR + wC * wC) - (t * t);
       const pieceRadius = 0.48;
       if (perpDistSq < pieceRadius * pieceRadius) {
+        if (booleanOnly) return { hasLos: false };
         if (t < minHitDist) {
           minHitDist = t;
           hitR = fromR + uR * t;
@@ -344,6 +325,7 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
             const rayFrac = (diffR * sC - diffC * sR) / denom;
             const segFrac = (diffR * dc - diffC * dr) / denom;
             if (rayFrac > 0.02 && rayFrac < 0.99 && segFrac >= -0.05 && segFrac <= 1.05) {
+              if (booleanOnly) return { hasLos: false };
               const t = rayFrac * totalDist;
               if (t < minHitDist) {
                 minHitDist = t;
@@ -365,6 +347,7 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
       const perpDistSq = (wR * wR + wC * wC) - (t * t);
       const wallRadius = 0.48;
       if (perpDistSq < wallRadius * wallRadius) {
+        if (booleanOnly) return { hasLos: false };
         if (t < minHitDist) {
           minHitDist = t;
           hitR = fromR + uR * t;
@@ -389,6 +372,7 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
       const perpDistSq = (wR * wR + wC * wC) - (t * t);
       const voidRadius = 0.48;
       if (perpDistSq < voidRadius * voidRadius) {
+        if (booleanOnly) return { hasLos: false };
         if (t < minHitDist) {
           minHitDist = t;
           hitR = fromR + uR * t;
@@ -416,6 +400,7 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
       const perpDistSq = (wR * wR + wC * wC) - (t * t);
       const craterRadius = 0.48;
       if (perpDistSq < craterRadius * craterRadius) {
+        if (booleanOnly) return { hasLos: false };
         if (t < minHitDist) {
           minHitDist = t;
           hitR = fromR + uR * t;
@@ -426,19 +411,19 @@ export function hasLineOfSight(fromR, fromC, toR, toC, gameState, options = {}) 
     }
   }
 
+  if (booleanOnly) return { hasLos: !closestBlocker };
   const result = closestBlocker
     ? { hasLos: false, blocker: closestBlocker, hitDistance: minHitDist, hitRow: hitR, hitCol: hitC }
     : { hasLos: true, blocker: null, hitDistance: null, hitRow: null, hitCol: null };
   if (spatial && losCacheKey !== null) {
+    if (spatial.losCache.size >= LOS_CACHE_MAX) spatial.losCache.clear();
     spatial.losCache.set(losCacheKey, result);
   }
   return result;
 }
 
 export function emit(gs, eventPayload) {
-  if (!gs || gs.quiet) return;
-  if (!gs.events) gs.events = [];
-  gs.events.push(eventPayload);
+  return emitEvent(gs, eventPayload);
 }
 
 export function applyDebuff(gs, debuff) {
@@ -850,4 +835,4 @@ export const PASSIVE_DESCRIPTIONS = {
   ashMagmaShaper: UNIT_REGISTRY.ashMagmaShaper.passiveDescription
 };
 
-export { UNIT_REGISTRY, getUnit } from './units/registry.js';
+export { UNIT_REGISTRY } from './units/registry.js';

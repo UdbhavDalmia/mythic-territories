@@ -82,7 +82,6 @@ function VictoryScreen({
   winnerShare = 68,
   loserShare,
   neutralShare = 0,
-  stats = [],
   onPlayAgain = () => {},
   onMainMenu = () => {},
 }) {
@@ -90,6 +89,7 @@ function VictoryScreen({
   const [isExiting, setIsExiting] = useState(false);
   const [exitTarget, setExitTarget] = useState(null); // 'playAgain' | 'mainMenu'
   const dialogRef = useRef(null);
+  const exitTimerRef = useRef(null);
   const key = team === "ash" ? "ash" : "frost";
   const normalizedMyTeam = myTeam === 'ash' ? 'ash' : myTeam === 'snow' ? 'frost' : myTeam;
   const isVictory = isLocal ? true : key === normalizedMyTeam;
@@ -111,11 +111,20 @@ function VictoryScreen({
     return () => { clearTimeout(reset); clearTimeout(t); };
   }, [normalizedWinnerPct, key]);
 
+  useEffect(() => () => {
+    if (exitTimerRef.current) {
+      clearTimeout(exitTimerRef.current);
+      exitTimerRef.current = null;
+    }
+  }, []);
+
   const handleExit = (fn, target) => {
     if (isExiting) return;
     setIsExiting(true);
     setExitTarget(target);
-    setTimeout(() => {
+    if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
+    exitTimerRef.current = setTimeout(() => {
+      exitTimerRef.current = null;
       fn();
     }, 520);
   };
@@ -145,7 +154,7 @@ function VictoryScreen({
       {/* Main Compact Single-Viewport Stage */}
       <section key={`v-stage-${key}`} className="v-stage" aria-labelledby="v-title">
         {/* Animated Heraldic Faction Banner */}
-        <FactionBanner faction={key} mode="storm" className="v-banner" />
+        <FactionBanner faction={key} options={{ waveSpeed: 'storm' }} className="v-banner" />
 
         {/* Victory Content Presentation */}
         <div className="v-content">

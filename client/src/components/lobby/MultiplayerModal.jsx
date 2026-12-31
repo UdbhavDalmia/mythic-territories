@@ -6,15 +6,10 @@ import { Zap } from "lucide-react";
 import { Swords } from "lucide-react";
 import { Snowflake } from "lucide-react";
 import { Flame } from "lucide-react";
-import { KeyRound } from "lucide-react";
 import { Loader2 } from "lucide-react";
-import { RefreshCw } from "lucide-react";
 import { Copy } from "lucide-react";
-import { Check } from "lucide-react";
 import { Lock } from "lucide-react";
-import { Globe } from "lucide-react";
 import { Globe2 } from "lucide-react";
-import { AlertCircle } from "lucide-react";
 import { ArrowLeft } from "lucide-react";
 import { PlusCircle } from "lucide-react";
 import { RotateCcw } from "lucide-react";
@@ -64,25 +59,31 @@ function MultiplayerModal({
   const matching = mpPanel === 'match';
   const busy = isMatching || isHosting;
   const panelRef = useRef(null);
+  const codeInputRef = useRef(null);
   const panelExitTimerRef = useRef(null);
+  const panelExitingRef = useRef(false);
   const [panelEntered, setPanelEntered] = useState(false);
   const [panelExiting, setPanelExiting] = useState(false);
   const [hovered, setHovered] = useState(null);
 
   const closePanel = useCallback(() => {
-    setPanelExiting((prev) => {
-      if (prev) return prev;
-      panelExitTimerRef.current = setTimeout(() => {
-        setPanelExiting(false);
-        setPanelEntered(false);
-        setMpPanel(null);
-      }, 240);
-      return true;
-    });
+    if (panelExitingRef.current) return;
+    panelExitingRef.current = true;
+    setPanelExiting(true);
+    panelExitTimerRef.current = setTimeout(() => {
+      panelExitTimerRef.current = null;
+      panelExitingRef.current = false;
+      setPanelExiting(false);
+      setPanelEntered(false);
+      setMpPanel(null);
+    }, 240);
   }, [setMpPanel]);
 
   useEffect(() => {
-    if (!mpPanel) return undefined;
+    if (!mpPanel) {
+      panelExitingRef.current = false;
+      return undefined;
+    }
     const raf = requestAnimationFrame(() => setPanelEntered(true));
     const handleKey = (e) => {
       if (e.key === 'Escape') closePanel();
@@ -91,12 +92,16 @@ function MultiplayerModal({
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener('keydown', handleKey);
-      if (panelExitTimerRef.current) clearTimeout(panelExitTimerRef.current);
+      if (panelExitTimerRef.current) {
+        clearTimeout(panelExitTimerRef.current);
+        panelExitTimerRef.current = null;
+      }
+      panelExitingRef.current = false;
     };
   }, [mpPanel, closePanel]);
 
   useDialogFocus(showMultiplayer && !showModes && !mpPanel, mpOverlayRef);
-  useDialogFocus(Boolean(mpPanel) && !panelExiting, panelRef);
+  useDialogFocus(Boolean(mpPanel) && !panelExiting, panelRef, mpPanel === 'join' ? codeInputRef : undefined);
   if (!showMultiplayer) return null;
   const panelShown = panelEntered && !panelExiting;
 
@@ -481,6 +486,7 @@ function MultiplayerModal({
                       </button>
                     </div>
                     <input
+                      ref={codeInputRef}
                       type="text"
                       maxLength={15}
                       value={roomCode}
@@ -494,7 +500,6 @@ function MultiplayerModal({
                       onKeyDown={(e) => { if (e.key === 'Enter' && isValidRoomCode(roomCode)) handleJoinSpecificRoom(roomCode); }}
                       autoComplete="off"
                       spellCheck="false"
-                      autoFocus
                       aria-label="Realm code"
                     />
                   </div>

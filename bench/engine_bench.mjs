@@ -22,17 +22,15 @@
 
 const L = await import('../shared/logic.js');
 const U = await import('../shared/utils.js');
+const { boardFor } = await import('../shared/modes/battleConfig.js');
+const { seededRng } = await import('../shared/ai/helpers.js');
+const { parseCliArgs, intArg } = await import('../sim/lib/args.mjs');
 
-const args = Object.fromEntries(
-    process.argv.slice(2).map((a) => {
-        const [k, v] = a.replace(/^--/, '').split('=');
-        return [k, v === undefined ? true : v];
-    })
-);
-const GAMES = Number(args.games ?? 20);
-const MAX_TURNS = Number(args.maxTurns ?? 150);
-const SEED = Number(args.seed ?? 1);
-const START_TURN = Math.max(0, Number(args.startTurn ?? 0));
+const { values: args } = parseCliArgs();
+const GAMES = intArg(args.games, 20, { min: 1, name: 'games' });
+const MAX_TURNS = intArg(args.maxTurns, 150, { min: 1, name: 'maxTurns' });
+const SEED = intArg(args.seed, 1, { name: 'seed' });
+const START_TURN = Math.max(0, intArg(args.startTurn, 0, { min: 0, name: 'startTurn' }));
 const MEASURE_TURNS = START_TURN > 0 ? 30 : Infinity;
 const END_TURN = START_TURN > 0 ? Math.min(MAX_TURNS, START_TURN + MEASURE_TURNS) : MAX_TURNS;
 const VERIFY = Boolean(args.verify);
@@ -41,16 +39,7 @@ const ALL_MOVES = Boolean(args.allMoves);
 const ABILITY_TARGETS = Boolean(args.abilityTargets);
 const TEST_MODE = args.testMode === 'true' || args.testMode === true;
 const POLICY = typeof args.policy === 'string' ? args.policy : 'random';
-
-function rng(seed) {
-    let a = seed >>> 0;
-    return () => {
-        a |= 0; a = (a + 0x6d2b79f5) | 0;
-        let t = Math.imul(a ^ (a >>> 15), 1 | a);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
+const JSON_OUT = Boolean(args.json);
 
 const now = () => Number(process.hrtime.bigint()) / 1e6;
 const buckets = {}; // name -> {ms, n}
@@ -99,7 +88,8 @@ function tryAbility(gs, piece, rand) {
             const units = gs.pieces.filter(alive);
             units.filter((p) => p.team !== piece.team).forEach((p) => cands.push({ r: Math.round(p.row), c: Math.round(p.col) }));
             units.filter((p) => p.team === piece.team).forEach((p) => cands.push({ r: Math.round(p.row), c: Math.round(p.col) }));
-            for (let i = 0; i < 8; i++) cands.push({ r: Math.floor(rand() * 10), c: Math.floor(rand() * 10) });
+            const { min, size } = boardFor(gs);
+            for (let i = 0; i < 8; i++) cands.push({ r: min + Math.floor(rand() * size), c: min + Math.floor(rand() * size) });
             for (let i = 0; i < 18; i++) {
                 const t = i < 6 ? cands[i] : cands[Math.floor(rand() * cands.length)];
                 if (!t || t.r === null || t.r === undefined) continue;
@@ -114,7 +104,7 @@ function tryAbility(gs, piece, rand) {
 }
 
 for (let g = 0; g < GAMES; g++) {
-    const rand = rng(SEED * 1000 + g);
+    const rand = seededRng(SEED * 1000 + g);
     const gs = { testMode: TEST_MODE };
     L.initGame(gs);
     gs.gameStarted = true;
@@ -284,29 +274,32 @@ for (let g = 0; g < GAMES; g++) {
 
 const totalMs = Object.values(phase).reduce((a, p) => a + p.ms, 0);
 const fmt = (n, d = 3) => n.toFixed(d);
-console.log(`\nNode ${process.version} | games=${GAMES} maxTurns=${MAX_TURNS} seed=${SEED} testMode=${TEST_MODE} policy=${POLICY}${START_TURN > 0 ? ` startTurn=${START_TURN} (measured ${MEASURE_TURNS}t)` : ''}${VERIFY ? ' | VERIFY ON (timings inflated)' : ''}`);
-console.log(`turns played: ${stats.turns} | games reaching game-over: ${stats.gamesEnded}/${stats.games}`);
-const attempts = stats.moveOk + stats.moveFail;
-console.log(`action success: moves ${stats.moveOk}/${attempts} (${fmt(100 * stats.moveOk / Math.max(1, attempts), 1)}%), attacks ${stats.attackOk}, abilities ${stats.abilityOk} ok / ${stats.abilityFail} failed / ${stats.abilityReadyNotTried} ready but not tried, no-action turns ${stats.noAction}, errors ${stats.errors}`);
-if (attempts && stats.moveOk / attempts < 0.5) console.log('WARNING: most moves failed - results may not represent real play.');
-console.log(`\nms per turn  -> overall ${fmt(totalMs / Math.max(1, stats.turns))} | turns/sec ${fmt(1000 * stats.turns / totalMs, 0)}`);
-for (const [k, p] of Object.entries(phase)) if (p.n) console.log(`  ${k.padEnd(6)} (${k === 'early' ? 'turns 1-20' : k === 'mid' ? 'turns 21-60' : 'turns 61+'}): ${fmt(p.ms / p.n)} ms/turn over ${p.n} turns`);
-console.log('\nper-operation (avg µs, calls):');
-for (const [k, b] of Object.entries(buckets).sort((a, b) => b[1].ms - a[1].ms)) {
-    console.log(`  ${k.padEnd(14)} ${fmt(1000 * b.ms / b.n, 1).padStart(10)} µs  x${b.n}  (${fmt(100 * b.ms / totalMs, 1)}% of turn time)`);
-}
-if (VERIFY) console.log(`\nterritory mismatches (lazy vs forced): ${stats.verifyMismatch}`);
-if (VERIFY_MOVES) {
-    console.log(`\nmove cache mismatches (cached vs uncached): ${stats.verifyMoveMismatch}`);
-    for (const s of moveMismatchSamples) {
-        console.log(`  - ${s.key} at (${s.pos}): onlyCached=[${s.onlyCached.join(' ')}] onlyUncached=[${s.onlyUncached.join(' ')}]`);
+if (JSON_OUT) {
+    console.log(JSON.stringify({ node: process.version, stats, phase, buckets, msPerTurn: totalMs / Math.max(1, stats.turns) }));
+} else {
+    console.log(`\nNode ${process.version} | games=${GAMES} maxTurns=${MAX_TURNS} seed=${SEED} testMode=${TEST_MODE} policy=${POLICY}${START_TURN > 0 ? ` startTurn=${START_TURN} (measured ${MEASURE_TURNS}t)` : ''}${VERIFY ? ' | VERIFY ON (timings inflated)' : ''}`);
+    console.log(`turns played: ${stats.turns} | games reaching game-over: ${stats.gamesEnded}/${stats.games}`);
+    const attempts = stats.moveOk + stats.moveFail;
+    console.log(`action success: moves ${stats.moveOk}/${attempts} (${fmt(100 * stats.moveOk / Math.max(1, attempts), 1)}%), attacks ${stats.attackOk}, abilities ${stats.abilityOk} ok / ${stats.abilityFail} failed / ${stats.abilityReadyNotTried} ready but not tried, no-action turns ${stats.noAction}, errors ${stats.errors}`);
+    if (attempts && stats.moveOk / attempts < 0.5) console.log('WARNING: most moves failed - results may not represent real play.');
+    console.log(`\nms per turn  -> overall ${fmt(totalMs / Math.max(1, stats.turns))} | turns/sec ${fmt(1000 * stats.turns / totalMs, 0)}`);
+    for (const [k, p] of Object.entries(phase)) if (p.n) console.log(`  ${k.padEnd(6)} (${k === 'early' ? 'turns 1-20' : k === 'mid' ? 'turns 21-60' : 'turns 61+'}): ${fmt(p.ms / p.n)} ms/turn over ${p.n} turns`);
+    console.log('\nper-operation (avg µs, calls):');
+    for (const [k, b] of Object.entries(buckets).sort((a, b) => b[1].ms - a[1].ms)) {
+        console.log(`  ${k.padEnd(14)} ${fmt(1000 * b.ms / b.n, 1).padStart(10)} µs  x${b.n}  (${fmt(100 * b.ms / totalMs, 1)}% of turn time)`);
     }
+    if (VERIFY) console.log(`\nterritory mismatches (lazy vs forced): ${stats.verifyMismatch}`);
+    if (VERIFY_MOVES) {
+        console.log(`\nmove cache mismatches (cached vs uncached): ${stats.verifyMoveMismatch}`);
+        for (const s of moveMismatchSamples) {
+            console.log(`  - ${s.key} at (${s.pos}): onlyCached=[${s.onlyCached.join(' ')}] onlyUncached=[${s.onlyUncached.join(' ')}]`);
+        }
+    }
+    if (U.moveCacheStats) {
+        const mc = U.moveCacheStats;
+        const total = mc.hits + mc.misses;
+        console.log(`\nmove cache stats: ${mc.hits} hits / ${mc.misses} misses (${total ? fmt(100 * mc.hits / total, 1) : '0.0'}% hit rate), globalSigClears=${mc.globalSigClears}`);
+        console.log(`  miss reasons: noEntry=${mc.reasonNoEntry} posOrRadius=${mc.reasonPosOrRadiusChanged} localBox=${mc.reasonLocalBoxChanged} flags=${mc.reasonFlagsChanged} fractional=${mc.reasonFractional} bypass=${mc.reasonBypass}`);
+    }
+    if (errSamples.size) { console.log('\nerror samples:');[...errSamples].slice(0, 8).forEach((e) => console.log('  ' + e)); }
 }
-if (U.moveCacheStats) {
-    const mc = U.moveCacheStats;
-    const total = mc.hits + mc.misses;
-    console.log(`\nmove cache stats: ${mc.hits} hits / ${mc.misses} misses (${total ? fmt(100 * mc.hits / total, 1) : '0.0'}% hit rate), globalSigClears=${mc.globalSigClears}`);
-    console.log(`  miss reasons: noEntry=${mc.reasonNoEntry} posOrRadius=${mc.reasonPosOrRadiusChanged} localBox=${mc.reasonLocalBoxChanged} flags=${mc.reasonFlagsChanged} fractional=${mc.reasonFractional} bypass=${mc.reasonBypass}`);
-}
-if (errSamples.size) { console.log('\nerror samples:');[...errSamples].slice(0, 8).forEach((e) => console.log('  ' + e)); }
-if (args.json) console.log(JSON.stringify({ node: process.version, stats, phase, buckets, msPerTurn: totalMs / Math.max(1, stats.turns) }));

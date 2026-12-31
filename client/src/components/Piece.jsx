@@ -26,6 +26,60 @@ const getGsap = () => {
   });
 };
 
+function ShieldOrb({ variant }) {
+  const isMeteor = variant === 'meteor';
+  const shellStyle = isMeteor
+    ? {
+        background: 'radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.45) 0%, rgba(254, 240, 138, 0.22) 22%, rgba(245, 158, 11, 0.08) 52%, rgba(217, 119, 6, 0.25) 78%, rgba(250, 204, 21, 0.85) 96%, rgba(255, 255, 240, 0.95) 100%)',
+        boxShadow: 'inset -6px -8px 15px rgba(180, 83, 9, 0.65), inset 5px 6px 12px rgba(255, 255, 255, 0.75), inset 0 0 20px rgba(250, 204, 21, 0.35), 0 0 16px rgba(250, 204, 21, 0.75), 0 0 32px rgba(234, 179, 8, 0.3)',
+        border: '1.5px solid rgba(255, 250, 190, 0.9)'
+      }
+    : {
+        background: 'radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.5) 0%, rgba(186, 230, 253, 0.25) 22%, rgba(56, 189, 248, 0.08) 52%, rgba(14, 116, 144, 0.25) 78%, rgba(56, 189, 248, 0.85) 96%, rgba(240, 249, 255, 0.95) 100%)',
+        boxShadow: 'inset -6px -8px 15px rgba(12, 74, 110, 0.65), inset 5px 6px 12px rgba(255, 255, 255, 0.8), inset 0 0 20px rgba(56, 189, 248, 0.35), 0 0 16px rgba(56, 189, 248, 0.75), 0 0 32px rgba(14, 165, 233, 0.3)',
+        border: '1.5px solid rgba(224, 242, 254, 0.9)'
+      };
+  const glintBg = isMeteor
+    ? 'radial-gradient(ellipse at center, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.4) 50%, rgba(255, 255, 255, 0) 100%)'
+    : 'radial-gradient(ellipse at center, rgba(255, 255, 255, 0.98) 0%, rgba(224, 242, 254, 0.45) 50%, rgba(255, 255, 255, 0) 100%)';
+  const rimBg = isMeteor
+    ? 'radial-gradient(ellipse at center, rgba(254, 240, 138, 0.7) 0%, rgba(245, 158, 11, 0.25) 55%, transparent 100%)'
+    : 'radial-gradient(ellipse at center, rgba(186, 230, 253, 0.7) 0%, rgba(14, 165, 233, 0.25) 55%, transparent 100%)';
+
+  return (
+    <div
+      className="absolute inset-[-12px] rounded-full pointer-events-none z-30 overflow-visible"
+      style={{ animation: 'shieldSpawnIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards' }}
+    >
+      <div className="absolute inset-0 rounded-full" style={shellStyle} />
+      <div
+        className="absolute rounded-full"
+        style={{
+          width: '44%',
+          height: '24%',
+          top: '12%',
+          left: '14%',
+          transform: 'rotate(-38deg)',
+          background: glintBg,
+          filter: 'blur(0.5px)'
+        }}
+      />
+      <div
+        className="absolute rounded-full"
+        style={{
+          width: '48%',
+          height: '20%',
+          bottom: '10%',
+          right: '12%',
+          transform: 'rotate(-28deg)',
+          background: rimBg,
+          filter: 'blur(1.2px)'
+        }}
+      />
+    </div>
+  );
+}
+
 function Piece({
   piece,
   gameState,
@@ -47,6 +101,9 @@ function Piece({
   const prevCoords = useRef({ row: piece.row, col: piece.col });
   const prevHp = useRef(getPieceInitialHp(piece));
   const handledMeteorOriginRef = useRef(null);
+  const appliedKnockbackCoordRef = useRef(null);
+  const damageIdRef = useRef(0);
+  const animatedDamageElsRef = useRef(new WeakSet());
 
   const [damageTexts, setDamageTexts] = useState([]);
   const damageTimersRef = useRef(new Set());
@@ -92,13 +149,13 @@ function Piece({
     prevShieldActive.current = isShieldActive;
     if (wasActive && !isShieldActive) {
       setShieldBreaking(true);
-      setShieldBreakFaction(piece.key === 'snowFrostLord' ? 'snow' : 'ash');
+      setShieldBreakFaction(piece.team === 'snow' ? 'snow' : 'ash');
       const timer = setTimeout(() => {
         setShieldBreaking(false);
       }, 650);
       return () => clearTimeout(timer);
     }
-  }, [isShieldActive, piece.key]);
+  }, [isShieldActive, piece.team]);
 
 /* Faction Themes */
   const isSnow = piece.team === 'snow';
@@ -320,7 +377,11 @@ function Piece({
       const visualDy = isLocalTeamAsh ? -rawDy : rawDy;
       const isBackwardMove = visualDx < 0 || (visualDx === 0 && visualDy > 0);
       const stepCount = Math.max(1, Math.round(Math.hypot(rawDx, rawDy)));
-      const moveDelay = piece.knockbackDelay || 0;
+      const coordKey = `${piece.row},${piece.col}`;
+      const moveDelay = piece.knockbackDelay && appliedKnockbackCoordRef.current !== coordKey
+        ? piece.knockbackDelay
+        : 0;
+      if (moveDelay > 0) appliedKnockbackCoordRef.current = coordKey;
       const moveSheet = getMotionPreference() !== 'reduced'
         ? getSpriteSheetConfig(piece.key, 'move')
         : null;
@@ -352,7 +413,6 @@ function Piece({
 
       getGsap().then(gsap => {
         if (!pieceRef.current) return;
-        if (piece.knockbackDelay) piece.knockbackDelay = 0;
         gsap.to(pieceRef.current, {
           left: `${targetLeft}%`,
           top: `${targetTop}%`,
@@ -380,14 +440,15 @@ function Piece({
       }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [piece.row, piece.col, gameState?.playerTeam]);
+  }, [piece.row, piece.col, isAsh, gameState?.playerTeam]);
 
   /* Damage Detection */
   useEffect(() => {
     const currentHp = typeof piece.currentHp === 'number' ? piece.currentHp : (piece.maxHp || PIECE_TYPES[piece.key]?.stats?.hp || 5);
     if (currentHp < prevHp.current) {
       const diff = Number((prevHp.current - currentHp).toFixed(1));
-      const id = Math.random();
+      damageIdRef.current += 1;
+      const id = damageIdRef.current;
 
       setDamageTexts(prev => [...prev, { id, val: `-${diff}` }]);
 
@@ -435,7 +496,12 @@ function Piece({
         } else {
           triggerMelee();
         }
-        return;
+        return () => {
+          if (meleeDelayTimerRef.current) {
+            clearTimeout(meleeDelayTimerRef.current);
+            meleeDelayTimerRef.current = null;
+          }
+        };
       }
       if (innerRef.current) {
         const lungeTarget = piece.meleeLungeTarget;
@@ -501,20 +567,27 @@ function Piece({
         });
       }
     }
+    return () => {
+      if (meleeDelayTimerRef.current) {
+        clearTimeout(meleeDelayTimerRef.current);
+        meleeDelayTimerRef.current = null;
+      }
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [piece.isPhasing, piece.isAnimating]);
 
   /* Floating Damage Text */
-  const handleDamageTextMount = (el) => {
-    if (!el) return;
+  const handleDamageTextMount = useCallback((el) => {
+    if (!el || animatedDamageElsRef.current.has(el)) return;
+    animatedDamageElsRef.current.add(el);
     getGsap().then(gsap => {
-      if (!el) return;
+      if (!el.isConnected) return;
       gsap.fromTo(el,
         { y: 8, opacity: 1, scale: 0.75 },
         { y: -48, opacity: 0, scale: 1.25, duration: 0.9, ease: "power2.out" }
       );
     });
-  };
+  }, []);
 
   const getImgSource = () => {
     if (piece.isCounterStance) {
@@ -528,7 +601,7 @@ function Piece({
       }
     }
     const alertSheet = getSpriteSheetConfig(piece.key, 'alert');
-    if (alertSheet?.src && hasNearbyEnemy(piece, gameState, alertSheet.radius)) {
+    if (alertSheet?.src && isEnemyNearby) {
       return alertSheet.src;
     }
     const src = IMAGES[piece.key] || '/units/wisp.webp';
@@ -632,7 +705,7 @@ function Piece({
     (l) => l && (l.piece1Id === piece.id || l.piece2Id === piece.id || l.sourceId === piece.id || l.targetId === piece.id)
   );
   const hasMoltenTether = (gameState?.moltenTethers || []).some(
-    (t) => t && (t.allyId === piece.id || t.enemyId === piece.id)
+    (t) => t && (t.unitAId === piece.id || t.unitBId === piece.id) && (t.duration === undefined || t.duration > 0)
   );
   if (hasFateLink || hasMoltenTether || (piece.tethers?.length || 0) > 0) {
     statusBadges.push({
@@ -650,7 +723,8 @@ function Piece({
       cls: 'bg-emerald-950/90 border-emerald-400/90 text-emerald-200',
       Icon: ArrowUp
     });
-  } else if (effStr < baseStr - 0.1 || hasActiveDebuff) {
+  }
+  if (effStr < baseStr - 0.1 || hasActiveDebuff) {
     statusBadges.push({
       key: 'debuff',
       title: 'Weakened / Debuffed',
@@ -703,97 +777,9 @@ function Piece({
         </div>
       )}
 
-      {/* Meteor Shield (Invulnerability) 3D Glowing Spherical Energy Orb */}
-      {piece.hasDeathMeteorInvincibility && (
-        <div
-          className="absolute inset-[-12px] rounded-full pointer-events-none z-30 overflow-visible"
-          style={{
-            animation: 'shieldSpawnIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards'
-          }}
-        >
-          {/* 1. Volumetric Shaded Glass Sphere Shell */}
-          <div
-            className="absolute inset-0 rounded-full"
-            style={{
-              background: 'radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.45) 0%, rgba(254, 240, 138, 0.22) 22%, rgba(245, 158, 11, 0.08) 52%, rgba(217, 119, 6, 0.25) 78%, rgba(250, 204, 21, 0.85) 96%, rgba(255, 255, 240, 0.95) 100%)',
-              boxShadow: 'inset -6px -8px 15px rgba(180, 83, 9, 0.65), inset 5px 6px 12px rgba(255, 255, 255, 0.75), inset 0 0 20px rgba(250, 204, 21, 0.35), 0 0 16px rgba(250, 204, 21, 0.75), 0 0 32px rgba(234, 179, 8, 0.3)',
-              border: '1.5px solid rgba(255, 250, 190, 0.9)'
-            }}
-          />
-          {/* 2. Distinct Top-Left Specular Highlight Glint */}
-          <div
-            className="absolute rounded-full"
-            style={{
-              width: '44%',
-              height: '24%',
-              top: '12%',
-              left: '14%',
-              transform: 'rotate(-38deg)',
-              background: 'radial-gradient(ellipse at center, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.4) 50%, rgba(255, 255, 255, 0) 100%)',
-              filter: 'blur(0.5px)'
-            }}
-          />
-          {/* 3. Bottom-Right Subtle Fresnel Rim Glow */}
-          <div
-            className="absolute rounded-full"
-            style={{
-              width: '48%',
-              height: '20%',
-              bottom: '10%',
-              right: '12%',
-              transform: 'rotate(-28deg)',
-              background: 'radial-gradient(ellipse at center, rgba(254, 240, 138, 0.7) 0%, rgba(245, 158, 11, 0.25) 55%, transparent 100%)',
-              filter: 'blur(1.2px)'
-            }}
-          />
-        </div>
-      )}
+      {piece.hasDeathMeteorInvincibility && <ShieldOrb variant="meteor" />}
 
-      {/* Frost Lord Help From Above (Divine Shield) 3D Glowing Spherical Energy Orb */}
-      {piece.hasHelpFromAboveActive && (
-        <div
-          className="absolute inset-[-12px] rounded-full pointer-events-none z-30 overflow-visible"
-          style={{
-            animation: 'shieldSpawnIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards'
-          }}
-        >
-          {/* 1. Volumetric Shaded Glacial Glass Sphere Shell */}
-          <div
-            className="absolute inset-0 rounded-full"
-            style={{
-              background: 'radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.5) 0%, rgba(186, 230, 253, 0.25) 22%, rgba(56, 189, 248, 0.08) 52%, rgba(14, 116, 144, 0.25) 78%, rgba(56, 189, 248, 0.85) 96%, rgba(240, 249, 255, 0.95) 100%)',
-              boxShadow: 'inset -6px -8px 15px rgba(12, 74, 110, 0.65), inset 5px 6px 12px rgba(255, 255, 255, 0.8), inset 0 0 20px rgba(56, 189, 248, 0.35), 0 0 16px rgba(56, 189, 248, 0.75), 0 0 32px rgba(14, 165, 233, 0.3)',
-              border: '1.5px solid rgba(224, 242, 254, 0.9)'
-            }}
-          />
-          {/* 2. Distinct Top-Left Specular Highlight Glint */}
-          <div
-            className="absolute rounded-full"
-            style={{
-              width: '44%',
-              height: '24%',
-              top: '12%',
-              left: '14%',
-              transform: 'rotate(-38deg)',
-              background: 'radial-gradient(ellipse at center, rgba(255, 255, 255, 0.98) 0%, rgba(224, 242, 254, 0.45) 50%, rgba(255, 255, 255, 0) 100%)',
-              filter: 'blur(0.5px)'
-            }}
-          />
-          {/* 3. Bottom-Right Subtle Fresnel Rim Glow */}
-          <div
-            className="absolute rounded-full"
-            style={{
-              width: '48%',
-              height: '20%',
-              bottom: '10%',
-              right: '12%',
-              transform: 'rotate(-28deg)',
-              background: 'radial-gradient(ellipse at center, rgba(186, 230, 253, 0.7) 0%, rgba(14, 165, 233, 0.25) 55%, transparent 100%)',
-              filter: 'blur(1.2px)'
-            }}
-          />
-        </div>
-      )}
+      {piece.hasHelpFromAboveActive && <ShieldOrb variant="divine" />}
 
       {/* Shattering Shield Break Animation */}
       {shieldBreaking && (
@@ -980,12 +966,62 @@ export default React.memo(Piece, (prev, next) => {
       p1.isPhasing !== p2.isPhasing ||
       p1.shrineBoost !== p2.shrineBoost ||
       p1.anchorBoost !== p2.anchorBoost ||
+      p1.coiledCharges !== p2.coiledCharges ||
+      p1.innerChillActive !== p2.innerChillActive ||
+      p1.overloadBoost?.duration !== p2.overloadBoost?.duration ||
+      p1.overloadBoost?.amount !== p2.overloadBoost?.amount ||
+      p1.renderOffsetX !== p2.renderOffsetX ||
+      p1.renderOffsetY !== p2.renderOffsetY ||
+      p1.deathMeteorOrigin?.row !== p2.deathMeteorOrigin?.row ||
+      p1.deathMeteorOrigin?.col !== p2.deathMeteorOrigin?.col ||
       p1.tethers?.length !== p2.tethers?.length ||
       p1.debuffs?.length !== p2.debuffs?.length ||
-      (prev.gameState?.debuffs?.length || 0) !== (next.gameState?.debuffs?.length || 0) ||
-      (prev.gameState?.fateLinks?.length || 0) !== (next.gameState?.fateLinks?.length || 0) ||
-      (prev.gameState?.moltenTethers?.length || 0) !== (next.gameState?.moltenTethers?.length || 0) ||
       p1.damageDealt !== p2.damageDealt
+    ) {
+      return false;
+    }
+  }
+
+  /* Memo: Debuffs, FateLinks, and MoltenTethers affecting this piece */
+  const id = next.piece.id;
+  const prevDebuffs = (prev.gameState?.debuffs || []).filter(d => d && d.pieceId === id);
+  const nextDebuffs = (next.gameState?.debuffs || []).filter(d => d && d.pieceId === id);
+  if (prevDebuffs.length !== nextDebuffs.length) return false;
+  for (let i = 0; i < prevDebuffs.length; i++) {
+    if (
+      prevDebuffs[i].name !== nextDebuffs[i].name ||
+      prevDebuffs[i].duration !== nextDebuffs[i].duration ||
+      prevDebuffs[i].amount !== nextDebuffs[i].amount
+    ) {
+      return false;
+    }
+  }
+
+  const matchesFateLink = (l) => l && (l.piece1Id === id || l.piece2Id === id || l.sourceId === id || l.targetId === id);
+  const prevLinks = (prev.gameState?.fateLinks || []).filter(matchesFateLink);
+  const nextLinks = (next.gameState?.fateLinks || []).filter(matchesFateLink);
+  if (prevLinks.length !== nextLinks.length) return false;
+  for (let i = 0; i < prevLinks.length; i++) {
+    if (
+      prevLinks[i].duration !== nextLinks[i].duration ||
+      prevLinks[i].piece1Id !== nextLinks[i].piece1Id ||
+      prevLinks[i].piece2Id !== nextLinks[i].piece2Id ||
+      prevLinks[i].sourceId !== nextLinks[i].sourceId ||
+      prevLinks[i].targetId !== nextLinks[i].targetId
+    ) {
+      return false;
+    }
+  }
+
+  const matchesTether = (t) => t && (t.unitAId === id || t.unitBId === id);
+  const prevTethers = (prev.gameState?.moltenTethers || []).filter(matchesTether);
+  const nextTethers = (next.gameState?.moltenTethers || []).filter(matchesTether);
+  if (prevTethers.length !== nextTethers.length) return false;
+  for (let i = 0; i < prevTethers.length; i++) {
+    if (
+      prevTethers[i].duration !== nextTethers[i].duration ||
+      prevTethers[i].unitAId !== nextTethers[i].unitAId ||
+      prevTethers[i].unitBId !== nextTethers[i].unitBId
     ) {
       return false;
     }

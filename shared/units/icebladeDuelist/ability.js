@@ -1,5 +1,6 @@
 // SECTION: IMPORTS
 import { applyAbilityDamage, getEffectiveStrengthSafe } from "../../combatHelpers.js";
+import { getPieceAt } from "../../unitHelpers.js";
 
 // SECTION: SHATTERSTRIKE VALUES
 export const SHATTERSTRIKE_VALUES = {
@@ -9,15 +10,6 @@ export const SHATTERSTRIKE_VALUES = {
   duration: 2,
   veteranBonusDamage: 1
 };
-
-// SECTION: LOCAL HELPER
-function getPieceAt(r, c, pieces = []) {
-  for (let i = 0; i < pieces.length; i++) {
-    const p = pieces[i];
-    if (p && Math.hypot(p.row - r, p.col - c) < 0.7) return p;
-  }
-  return null;
-}
 
 // SECTION: SHATTERSTRIKE ABILITY
 export const ShatterstrikeAbility = {
@@ -36,7 +28,7 @@ export const ShatterstrikeAbility = {
     const baseStr = getEffectiveStrengthSafe(p, gs, enemy);
     const dmg = Math.round((baseStr + vetBonus) * 10) / 10;
     const { actualDmg } = applyAbilityDamage(enemy, dmg, gs);
-    if (actualDmg <= 0 && enemy.currentHp > 0 && (enemy.hasHelpFromAboveActive || enemy.hasDeathMeteorInvincibility)) return;
+    if (actualDmg <= 0) return;
     if (typeof enemy.currentHp === "number" && enemy.currentHp <= 0) return;
 
     const steal = SHATTERSTRIKE_VALUES.strSteal;

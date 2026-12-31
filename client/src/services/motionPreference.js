@@ -17,7 +17,9 @@ export function getMotionPreference() {
       cachedMotionMode = saved;
       return cachedMotionMode;
     }
-    cachedMotionMode = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'full';
+    cachedMotionMode = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 'reduced'
+      : 'full';
   } catch {
     cachedMotionMode = 'full';
   }
@@ -26,15 +28,16 @@ export function getMotionPreference() {
 
 // SECTION: APPLY MOTION PREFERENCE
 export function applyMotionPreference(mode) {
-  cachedMotionMode = mode;
+  const normalized = mode === 'reduced' ? 'reduced' : 'full';
+  cachedMotionMode = normalized;
   if (typeof document === 'undefined') return;
-  if (mode === 'reduced') {
+  if (normalized === 'reduced') {
     document.documentElement.classList.add('reduced-motion');
   } else {
     document.documentElement.classList.remove('reduced-motion');
   }
   try {
-    setSetting('mythic_motion_mode', mode);
+    setSetting('mythic_motion_mode', normalized);
   } catch {
     // Graceful fallback on restricted storage
   }

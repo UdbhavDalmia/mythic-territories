@@ -1,6 +1,6 @@
-export const name = 'materialEHP';
+import { clamp01 } from '../helpers.js';
 
-const clamp01 = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
+export const name = 'materialEHP';
 
 function teamScore(ctx, team) {
   const maxEhp = ctx.teamMaxEhp?.[team] || 0;

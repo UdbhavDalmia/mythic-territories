@@ -3,6 +3,7 @@ import { lazy, Suspense, useState, useEffect, useCallback, useRef } from 'react'
 import { flushSync } from 'react-dom';
 import Lobby from './components/Lobby.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
+import useDialogFocus from './hooks/useDialogFocus.js';
 import { soundEngine } from '@sounds';
 
 // SECTION: LAZY ROUTES
@@ -95,21 +96,22 @@ function ScreenLoader() {
   );
 }
 
+// SECTION: ROUTE HELPERS
+const parseCurrentView = () => {
+  const params = new URLSearchParams(window.location.search);
+  const page = params.get('page')?.toLowerCase();
+  const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+
+  if (page === 'rules' || page === 'guide' || path.endsWith('/rules') || path.endsWith('/guide')) return 'GUIDE';
+  if (page === 'notes' || path.endsWith('/notes')) return 'NOTES';
+  if (page === 'settings' || path.endsWith('/settings')) return 'SETTINGS';
+  if ((params.get('room') && params.get('team')) || params.get('mode') === 'local') return 'GAME';
+  if (page === 'tutorial') return 'TUTORIAL';
+  return 'LOBBY';
+};
+
 // SECTION: APP
 export default function App() {
-  const parseCurrentView = () => {
-    const params = new URLSearchParams(window.location.search);
-    const page = params.get('page')?.toLowerCase();
-    const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
-
-    if (page === 'rules' || page === 'guide' || path.endsWith('/rules') || path.endsWith('/guide')) return 'GUIDE';
-    if (page === 'notes' || path.endsWith('/notes')) return 'NOTES';
-    if (page === 'settings' || path.endsWith('/settings')) return 'SETTINGS';
-    if ((params.get('room') && params.get('team')) || params.get('mode') === 'local') return 'GAME';
-    if (page === 'tutorial') return 'TUTORIAL';
-    return 'LOBBY';
-  };
-
   const [view, setView] = useState(parseCurrentView);
   const [showAudioGate, setShowAudioGate] = useState(() => {
     if (view === 'GUIDE' || view === 'NOTES' || view === 'TUTORIAL' || view === 'SETTINGS') {
@@ -120,6 +122,8 @@ export default function App() {
   const [gateFading, setGateFading] = useState(false);
 
   const gateTimerRef = useRef(null);
+  const gateRef = useRef(null);
+  useDialogFocus(showAudioGate, gateRef);
 
   const dismissAudioGate = useCallback((muteAudio = false) => {
     if (gateFading || !showAudioGate) return;
@@ -167,7 +171,7 @@ export default function App() {
     return () => document.removeEventListener('click', handleMenuClick, true);
   }, [view, showAudioGate]);
 
-  const transitionView = (nextView) => {
+  const transitionView = useCallback((nextView) => {
     const prefersReduced =
       typeof document !== 'undefined' &&
       (document.documentElement.classList.contains('reduced-motion') ||
@@ -182,7 +186,7 @@ export default function App() {
     } else {
       setView(nextView);
     }
-  };
+  }, []);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -191,12 +195,13 @@ export default function App() {
       transitionView(v);
     };
     window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [transitionView]);
 
+  useEffect(() => {
     if (view !== 'LOBBY') {
       loadSecondaryFonts();
     }
-
-    return () => window.removeEventListener('popstate', handlePopState);
   }, [view]);
 
   useEffect(() => {
@@ -279,7 +284,9 @@ export default function App() {
       LOBBY: '/',
       GUIDE: '/rules',
       NOTES: '/notes',
-      SETTINGS: '/'
+      SETTINGS: '/',
+      GAME: '/',
+      TUTORIAL: '/'
     };
     const targetPath = pathMap[newView] ?? window.location.pathname;
     const url = new URL(window.location.origin + targetPath);
@@ -308,10 +315,10 @@ export default function App() {
     transitionView(newView);
   };
 
-  const isMenuView = view === 'GAME';
+  const isGameView = view === 'GAME';
 
   return (
-    <div className={`w-full flex flex-col ${isMenuView ? 'h-screen h-[100dvh] max-h-screen max-h-[100dvh] overflow-hidden' : 'min-h-screen'} ${view === 'GAME' ? 'bg-transparent' : 'bg-surface'} text-on-surface select-none font-body-md`}>
+    <div className={`w-full flex flex-col ${isGameView ? 'h-screen h-[100dvh] max-h-screen max-h-[100dvh] overflow-hidden' : 'min-h-screen'} ${view === 'GAME' ? 'bg-transparent' : 'bg-surface'} text-on-surface select-none font-body-md`}>
       <ErrorBoundary onReset={() => navigateTo('LOBBY')}>
         <Suspense fallback={<ScreenLoader />}>
           {view === 'LOBBY' && <Lobby navigateTo={navigateTo} onWarm={warmRoute} />}
@@ -325,9 +332,11 @@ export default function App() {
 
       {showAudioGate && (
         <div
+          ref={gateRef}
           role="dialog"
           aria-modal="true"
           aria-label="Enter Mythic Territories"
+          tabIndex={-1}
           onClick={() => dismissAudioGate(false)}
           className={`fixed inset-0 z-[9998] flex flex-col items-center justify-center bg-slate-950/65 backdrop-blur-md cursor-pointer transition-opacity duration-500 ${
             gateFading ? 'opacity-0 pointer-events-none' : 'opacity-100'

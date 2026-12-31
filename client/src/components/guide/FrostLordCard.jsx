@@ -1,5 +1,5 @@
 // SECTION: IMPORTS
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Sparkles, Shield } from 'lucide-react';
 
 // SECTION: CONSTANTS

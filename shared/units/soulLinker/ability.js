@@ -1,24 +1,14 @@
+// SECTION: IMPORTS
+import { invalidateStatCache, markVoronoiDirty } from "../../stateCache.js";
+import { emitEvent, getPieceAt, isAlivePiece } from "../../unitHelpers.js";
+
 // SECTION: FATE LINK VALUES
 export const FATE_LINK_VALUES = {
   cooldown: 7,
   range: 3,
-  duration: 4
+  duration: 4,
+  veteranDurationBonus: 1
 };
-
-// SECTION: LOCAL HELPERS
-function getPieceAt(r, c, pieces = []) {
-  for (let i = 0; i < pieces.length; i++) {
-    const p = pieces[i];
-    if (p && Math.hypot(p.row - r, p.col - c) < 0.7) return p;
-  }
-  return null;
-}
-
-function emit(gs, event) {
-  if (!gs || gs.quiet) return;
-  if (!gs.events) gs.events = [];
-  gs.events.push(event);
-}
 
 // SECTION: FATE LINK ABILITY
 export const FateLinkAbility = {
@@ -29,7 +19,7 @@ export const FateLinkAbility = {
   targetType: "special",
   specialTargeting: (p, t, gs) => {
     const tp = getPieceAt(t.r, t.c, gs.pieces);
-    if (!tp || tp.id === p.id) return false;
+    if (!tp || tp.id === p.id || !isAlivePiece(tp)) return false;
     if (gs.abilityContext && gs.abilityContext.abilityKey === 'FateLink' && gs.abilityContext.step === 1) {
       return true;
     }
@@ -44,16 +34,17 @@ export const FateLinkAbility = {
         if (pc && pc.id === t.target1.id) { target1 = pc; break; }
       }
     }
-    if (target1 && target2) {
-      const duration = FATE_LINK_VALUES.duration + (p.isVeteran || p.isVeteranSoulAnchor ? 1 : 0);
-      gs.fateLinks = gs.fateLinks || [];
-      gs.fateLinks.push({
-        casterId: p.id,
-        sourceId: target1.id,
-        targetId: target2.id,
-        duration
-      });
-      emit(gs, { type: "ANIMATION", name: "FateLinkCast", pieceId: p.id, casterId: p.id, sourceId: target1.id, targetId: target2.id });
-    }
+    if (!target1 || !target2 || target1.id === target2.id || !isAlivePiece(target1) || !isAlivePiece(target2)) return;
+    const duration = FATE_LINK_VALUES.duration + (p.isVeteran || p.isVeteranSoulAnchor ? FATE_LINK_VALUES.veteranDurationBonus : 0);
+    gs.fateLinks = gs.fateLinks || [];
+    gs.fateLinks.push({
+      casterId: p.id,
+      sourceId: target1.id,
+      targetId: target2.id,
+      duration
+    });
+    invalidateStatCache(gs);
+    markVoronoiDirty(gs);
+    emitEvent(gs, { type: "ANIMATION", name: "FateLinkCast", pieceId: p.id, casterId: p.id, sourceId: target1.id, targetId: target2.id });
   }
 };

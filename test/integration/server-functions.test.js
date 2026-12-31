@@ -21,18 +21,19 @@ const hook = registerHooks({
 });
 const { handleRoomCommand, runCleanupStaleRooms } = await import(serverUrl).finally(() => hook.deregister());
 
-const roomId = 'FROST-234';
+const roomId = 'FROST-AB23-CD45';
 const host = 'host-account';
 const guest = 'guest-account';
 const outsider = 'outsider-account';
 const run = (uid, command, data = {}) => handleRoomCommand(uid, { roomId, command, ...data });
 const create = (options = {}) => run(host, 'CREATE', {
   playerId: 'host-display',
-  customCode: ' frost-234 ',
+  customCode: ' frost-ab23-cd45 ',
   preferredFaction: 'snow',
   ...options
 });
 const status = async () => (await run(host, 'CHECK_STATUS')).room;
+const rawRoom = async (id = roomId) => (await getFirestore().collection('rooms').doc(id).get()).data();
 const summary = () => getFirestore().collection('roomSummaries').doc(roomId).get();
 
 beforeEach((t) => {
@@ -44,7 +45,9 @@ test('publishes only matchmaking fields for a public room and removes the listin
   const created = await create();
   assert.equal(created.roomId, roomId);
   assert.equal(created.room.hostId, 'host-display');
-  assert.equal(created.room.hostUid, host);
+  assert.equal(created.room.hostUid, undefined);
+  assert.equal(created.room.playerUids, undefined);
+  assert.equal((await rawRoom()).hostUid, host);
   assert.ok(created.room.expireAt > Date.now());
   assert.deepEqual((await summary()).data(), {
     id: roomId, status: 'WAITING', isPublic: true, playerCount: 1,
@@ -91,7 +94,8 @@ test('enforces countdown, turn ownership and move indexes before persisting a le
   assert.equal(next.currentTurn, 'ash');
   assert.deepEqual(next.timers, { snow: 598, ash: 600 });
   assert.equal(room.moveIndex, 1);
-  assert.equal(room.lastAction.senderUid, host);
+  assert.equal(room.lastAction.senderUid, undefined);
+  assert.equal((await rawRoom()).lastAction.senderUid, host);
 });
 
 test('rejects premature timeout and awards the match when the active clock expires', async (t) => {
@@ -120,15 +124,18 @@ test('forfeiting finishes the match and preserves access to the result for both 
   assert.equal(room.status, 'FINISHED');
   assert.equal(room.disbandReason, 'SNOW_FORFEIT');
   assert.equal(parseGameState(room.gameState).winner, 'ash');
-  assert.deepEqual(room.players.map(({ uid }) => uid), [guest]);
-  assert.deepEqual(room.playerUids, [host, guest]);
+  assert.equal(room.players[0].uid, undefined);
+  assert.equal(room.playerUids, undefined);
+  const stored = await rawRoom();
+  assert.deepEqual(stored.players.map(({ uid }) => uid), [guest]);
+  assert.deepEqual(stored.playerUids, [host, guest]);
   assert.ok((await status()).gameState === room.gameState);
   await assert.rejects(run(outsider, 'CHECK_STATUS'), { code: 'permission-denied' });
 });
 
 test('stale-room cleanup removes expired listings and awards a win to the connected player', async (t) => {
   await startMatch();
-  const waiting = await create({ customCode: 'EMBER-234' });
+  const waiting = await create({ customCode: 'EMBER-AB23-CD45' });
   assert.equal((await getFirestore().collection('roomSummaries').doc(waiting.roomId).get()).exists, true);
 
   t.mock.timers.tick(181_000);
@@ -710,4 +717,63 @@ test('Quick Frostfall Blessing crosses a wall for AI, local and server casting',
   const remote = parseGameState((await status()).gameState);
   assert.equal(remote.frostfallBlessings.length, 1);
   assert.deepEqual(remote.frostfallBlessings, gs.frostfallBlessings);
+});
+
+for (const format of ['quick', 'classic9']) {
+  test(format + ' reconnect preserves Frost durability and Cinder Swarm leader damage', async t => {
+    const initial = await startMatch(format);
+    for (const stat of ['maxHp', 'def']) {
+      const sum = team => initial.pieces.filter(p => p.team === team).reduce((s, p) => s + p[stat], 0);
+      assert.ok(sum('snow') > sum('ash'));
+    }
+    t.mock.timers.tick(5000);
+    await patchRoomGameState(gs => {
+      gs.currentTurn = 'ash';
+      const wing = gs.pieces.find(p => p.key === 'ashBloodWing');
+      Object.assign(wing, { row: 4, col: 4 });
+      wing.ability.cooldown = 0;
+      Object.assign(gs.pieces.find(p => p.key === 'snowFrostLord'), { row: 5, col: 4 });
+      Object.assign(gs.pieces.find(p => p.key === 'snowYeti'), { row: 6, col: 4 });
+    });
+    const local = parseGameState((await status()).gameState);
+    const wing = local.pieces.find(p => p.key === 'ashBloodWing');
+    const cast = { pieceId: wing.id, abilityKey: 'CinderSwarm', target: { r: 6, c: 4 } };
+    applyGameAction(local, 'ABILITY', cast);
+    await command(guest, 0, 'ABILITY', cast);
+    const remote = parseGameState((await run(host, 'JOIN')).room.gameState);
+    assert.equal(remote.currentTurn, 'snow');
+    for (const key of ['snowFrostLord', 'snowYeti']) {
+      const hp = state => state.pieces.find(p => p.key === key).currentHp;
+      assert.equal(hp(remote), hp(local));
+      const damage = (format === 'quick' ? 1.5 : 2) - (key === 'snowFrostLord' ? 0.5 : 0);
+      assert.equal(hp(initial) - hp(remote), damage);
+    }
+  });
+}
+
+test('Classic Pillar survives rejoin for two Frost replies and expires on schedule', async t => {
+  const initial = await startMatch('classic9');
+  t.mock.timers.tick(5000);
+  const shaper = initial.pieces.find(p => p.key === 'ashMagmaShaper');
+  const leader = initial.pieces.find(p => p.key === 'ashAshTyrant');
+  await patchRoomGameState(gs => {
+    gs.currentTurn = 'ash';
+    gs.pieces.find(p => p.id === shaper.id).ability.cooldown = 0;
+  });
+  await command(guest, 0, 'ABILITY', {
+    pieceId: shaper.id, abilityKey: 'ObsidianPillar', target: { r: leader.row, c: leader.col }
+  });
+  for (let i = 1; i <= 5; i++) {
+    const uid = i % 2 ? host : guest;
+    const gs = parseGameState((await run(uid, 'JOIN')).room.gameState);
+    const shield = gs.shields.find(s => s.name === 'ObsidianPillarShield' && s.pieceId === leader.id);
+    if (i === 5) {
+      assert.equal(shield, undefined);
+      break;
+    }
+    assert.equal(shield.hp, 2);
+    assert.equal(shield.duration, i <= 2 ? 2 : 1);
+    const move = legalActions(gs).find(a => a.type === 'MOVE' && a.data.pieceId !== leader.id);
+    await command(uid, i, 'MOVE', move.data);
+  }
 });

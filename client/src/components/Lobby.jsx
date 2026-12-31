@@ -1,21 +1,18 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { soundEngine } from '@sounds';
+import { useState, useEffect, useRef } from 'react';
+import { X } from 'lucide-react';
 import LobbyHero from './lobby/LobbyHero.jsx';
 import LobbyFooter from './lobby/LobbyFooter.jsx';
 import LobbyModals from './lobby/LobbyModals.jsx';
 import SavedGamesModal from './lobby/SavedGamesModal.jsx';
 import { listLocalSaves, deleteLocalSave } from '../services/localSaves.js';
 import { useLobbyMatchmaking } from '../hooks/useLobbyMatchmaking.js';
+import { useOverlayTransition } from '../hooks/useOverlayTransition.js';
 import '@/styles/menu.css';
-import { triggerHaptic } from '../services/haptics.js';
 import { loadGsap } from '../services/gsap.js';
-import { getMotionPreference } from '../services/motionPreference.js';
 import {
   prefersReducedMotion,
   getDomElements,
   safeKillTweens,
-  handleLobbyCardMouseMove as handleCardMouseMove,
-  handleLobbyCardMouseLeave as handleCardMouseLeave,
   animateOverlayClose
 } from '../services/lobbyEffects.js';
 const loadMultiplayer = () => import('../services/multiplayer.js');
@@ -27,10 +24,10 @@ export default function Lobby({ navigateTo, onWarm }) {
   const [showAiSetup, setShowAiSetup] = useState(false);
   const [showSavedGames, setShowSavedGames] = useState(false);
   const [localSaves, setLocalSaves] = useState(() => listLocalSaves());
+  const [hoveredFaction, setHoveredFaction] = useState(null);
 
   useEffect(() => {
     const syncSaves = () => setLocalSaves(listLocalSaves());
-    syncSaves();
     window.addEventListener('focus', syncSaves);
     window.addEventListener('storage', syncSaves);
     return () => {
@@ -56,7 +53,6 @@ export default function Lobby({ navigateTo, onWarm }) {
     deleteLocalSave(id);
     setLocalSaves(listLocalSaves());
   };
-  const [hoveredFaction, setHoveredFaction] = useState(null);
 
   const {
     roomCode,
@@ -65,12 +61,10 @@ export default function Lobby({ navigateTo, onWarm }) {
     setCurrentMode,
     currentRoomId,
     currentRoomData,
-    mySelectedFaction,
     playersList,
     mpPanel,
     setMpPanel,
     openRooms,
-    isLoadingRooms,
     isMatching,
     isHosting,
     hostIsPublic,
@@ -79,6 +73,8 @@ export default function Lobby({ navigateTo, onWarm }) {
     copiedLink,
     disbandCountdown,
     recoverableSession,
+    lobbyNotice,
+    clearLobbyNotice,
     handleResumeSession,
     handleAbandonSession,
     handleJoinSpecificRoom,
@@ -102,17 +98,14 @@ export default function Lobby({ navigateTo, onWarm }) {
   });
 
   const hasAnimatedFactionRef = useRef(false);
-
-  // ── Page ref for exit transition ──────────────────────────────────────────
   const pageRef = useRef(null);
 
-  // Exit — fade + drift up, then navigate
   const handleNavigate = (dest, params = {}) => {
     if (prefersReducedMotion() || !pageRef.current) {
       navigateTo(dest, params);
       return;
     }
-    loadGsap().then(gsap => {
+    loadGsap().then((gsap) => {
       if (pageRef.current?.nodeType === 1) {
         gsap.to(pageRef.current, {
           opacity: 0, y: -30, duration: 0.3, ease: 'power2.in',
@@ -123,12 +116,6 @@ export default function Lobby({ navigateTo, onWarm }) {
       }
     }).catch(() => navigateTo(dest, params));
   };
-
-  // ── Element refs for GSAP ──────────────────────────────────────────────────
-  const titleRef = useRef(null);
-  const subtitleRef = useRef(null);
-  const playBtnRef = useRef(null);
-  const footerLinksRef = useRef(null);
 
   const modesOverlayRef = useRef(null);
   const modeCardsRef = useRef([]);
@@ -148,7 +135,6 @@ export default function Lobby({ navigateTo, onWarm }) {
   const ashCardRef = useRef(null);
   const factionBackRef = useRef(null);
 
-  // ── Warm up GSAP on first user interaction intent ─────────────────────────
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const warmGsap = () => {
@@ -167,7 +153,6 @@ export default function Lobby({ navigateTo, onWarm }) {
     };
   }, []);
 
-  // ── 2. Game-mode overlay entrance & exit ──────────────────────────────────
   const handleCloseModes = () => animateOverlayClose({
     overlayRef: modesOverlayRef,
     cardsRef: modeCardsRef,
@@ -193,231 +178,26 @@ export default function Lobby({ navigateTo, onWarm }) {
     setShowMultiplayer(true);
   };
 
-  useEffect(() => {
-    if (!showModes) return;
-    isClosingModesRef.current = false;
+  useOverlayTransition({
+    active: showModes,
+    overlayRef: modesOverlayRef,
+    cardsRef: modeCardsRef,
+    backRef: modesBackRef,
+    isClosingRef: isClosingModesRef,
+    isTransitioningRef,
+    transitionDirectionRef,
+    expectedSwapDirection: 'mp-to-modes',
+    swapDir: -1,
+    fromOverlayRef: mpOverlayRef,
+    fromCardsRef: mpCardsRef,
+    fromBackRef: mpBackRef,
+    onSwapComplete: () => {
+      setShowMultiplayer(false);
+      setMpPanel(null);
+    },
+    onEscape: handleCloseModes
+  });
 
-    // Transitioning from Multiplayer back to Modes in sync
-    if (transitionDirectionRef.current === 'mp-to-modes') {
-      transitionDirectionRef.current = null;
-      let active = true;
-
-      loadGsap().then(gsap => {
-        if (!active) return;
-        if (prefersReducedMotion()) {
-          setShowMultiplayer(false);
-          setMpPanel(null);
-          isTransitioningRef.current = false;
-          const targets = getDomElements([modesOverlayRef.current, ...(modeCardsRef.current || [])]);
-          if (targets.length > 0) {
-            gsap.set(targets, { opacity: 1, y: 0, scale: 1 });
-          }
-          return;
-        }
-
-        const modesCards = getDomElements(modeCardsRef.current);
-        const modesContent = modesOverlayRef.current?.querySelector?.('.modal-content');
-        const modesHeader = modesContent?.querySelector?.('.text-center');
-        const modesFooter = modesContent?.querySelector?.('.modal-footer');
-        const modesBack = modesBackRef.current?.nodeType === 1 ? modesBackRef.current : null;
-        const modesFoot = modesFooter?.nodeType === 1 ? modesFooter : modesBack;
-
-        const mpCards = getDomElements(mpCardsRef.current);
-        const mpContent = mpOverlayRef.current?.querySelector?.('.modal-content');
-        const mpHeader = mpContent?.querySelector?.('.text-center');
-        const mpFooter = mpContent?.querySelector?.('.modal-footer');
-        const mpBack = mpBackRef.current?.nodeType === 1 ? mpBackRef.current : null;
-        const mpFoot = mpFooter?.nodeType === 1 ? mpFooter : mpBack;
-
-        if (modesOverlayRef.current?.nodeType === 1) gsap.set(modesOverlayRef.current, { opacity: 1 });
-        if (mpOverlayRef.current?.nodeType === 1) gsap.set(mpOverlayRef.current, { opacity: 1 });
-
-        if (modesHeader?.nodeType === 1) gsap.set(modesHeader, { opacity: 0, y: -14 });
-        if (modesCards.length > 0) gsap.set(modesCards, { opacity: 0, y: -18, scale: 0.98 });
-        if (modesFoot) gsap.set(modesFoot, { opacity: 0, y: -10 });
-
-        const tl = gsap.timeline({
-          onComplete: () => {
-            setShowMultiplayer(false);
-            setMpPanel(null);
-            isTransitioningRef.current = false;
-            const clearTargets = getDomElements([...modesCards, modesHeader, modesFoot, modesBack]);
-            if (clearTargets.length > 0) {
-              gsap.set(clearTargets, { clearProps: 'transform' });
-            }
-          }
-        });
-
-        // ── Exit animation of Multiplayer Hub (finishes cleanly before Modes enter) ──
-        if (mpCards.length > 0) {
-          tl.to(mpCards, {
-            y: 18,
-            opacity: 0,
-            scale: 0.98,
-            duration: 0.2,
-            stagger: 0.025,
-            ease: 'power2.in'
-          }, 0);
-        }
-
-        const mpHeaderAndBack = getDomElements([mpHeader, mpFoot]);
-        if (mpHeaderAndBack.length > 0) {
-          tl.to(mpHeaderAndBack, {
-            y: 12,
-            opacity: 0,
-            duration: 0.18,
-            ease: 'power2.in'
-          }, 0);
-        }
-
-        // ── Entry animation of Modes Screen (matched timing & travel, no overlapping titles) ──
-        if (modesHeader?.nodeType === 1) {
-          tl.to(modesHeader, {
-            opacity: 1,
-            y: 0,
-            duration: 0.32,
-            ease: 'power3.out'
-          }, 0.18);
-        }
-
-        if (modesCards.length > 0) {
-          tl.to(modesCards, {
-            opacity: 1,
-            y: 0,
-            scale: 1,
-            duration: 0.36,
-            stagger: 0.045,
-            ease: 'power3.out'
-          }, 0.2);
-        }
-
-        if (modesFoot) {
-          tl.to(modesFoot, {
-            opacity: 1,
-            y: 0,
-            duration: 0.3,
-            ease: 'power3.out'
-          }, 0.24);
-        }
-
-        const backArrow = modesBack?.querySelector?.('.back-arrow-icon');
-        if (backArrow?.nodeType === 1) {
-          gsap.to(backArrow, { x: -3, repeat: -1, yoyo: true, duration: 0.65, ease: 'sine.inOut' });
-        }
-      }).catch(() => {
-        setShowMultiplayer(false);
-        setMpPanel(null);
-        isTransitioningRef.current = false;
-      });
-
-      const handleKeyDown = (e) => {
-        if (e.key === 'Escape' && !isTransitioningRef.current) handleCloseModes();
-      };
-      window.addEventListener('keydown', handleKeyDown);
-
-      const capturedCards = modeCardsRef.current;
-      const capturedOverlay = modesOverlayRef.current;
-      const capturedBack = modesBackRef.current;
-      return () => {
-        active = false;
-        window.removeEventListener('keydown', handleKeyDown);
-        loadGsap().then(gsap => {
-          const cards = getDomElements(capturedCards);
-          const header = capturedOverlay?.querySelector?.('.modal-content')?.querySelector?.('.text-center');
-          const backArrow = capturedBack?.querySelector?.('.back-arrow-icon');
-          safeKillTweens(gsap, [capturedOverlay, ...cards, backArrow, header, capturedBack]);
-        }).catch(() => { });
-      };
-    }
-
-    let active = true;
-
-    loadGsap().then(gsap => {
-      if (!active || !modesOverlayRef.current) return;
-      const cards = getDomElements(modeCardsRef.current);
-      if (prefersReducedMotion()) {
-        const targets = getDomElements([modesOverlayRef.current, ...cards]);
-        if (targets.length > 0) {
-          gsap.set(targets, { opacity: 1, y: 0, scale: 1 });
-        }
-        return;
-      }
-      // Stagger cards in from below
-      const content = modesOverlayRef.current?.querySelector?.('.modal-content');
-      const header = content?.querySelector?.('.text-center');
-
-      const initialTargets = getDomElements([modesOverlayRef.current, ...cards]);
-      if (initialTargets.length > 0) gsap.set(initialTargets, { opacity: 0 });
-      if (header?.nodeType === 1) gsap.set(header, { opacity: 0, y: 20 });
-      if (modesBackRef.current?.nodeType === 1) gsap.set(modesBackRef.current, { opacity: 0, y: 15 });
-
-      const tl = gsap.timeline();
-
-      if (modesOverlayRef.current?.nodeType === 1) {
-        tl.to(modesOverlayRef.current, {
-          opacity: 1,
-          duration: 0.35,
-          ease: 'power2.out'
-        });
-      }
-
-      if (header?.nodeType === 1) {
-        tl.to(header, {
-          opacity: 1,
-          y: 0,
-          duration: 0.5,
-          ease: 'expo.out'
-        }, '-=0.2');
-      }
-
-      if (cards.length > 0) {
-        tl.fromTo(cards,
-          { y: 50, opacity: 0, scale: 0.95 },
-          { y: 0, opacity: 1, scale: 1, duration: 0.7, stagger: 0.12, ease: 'expo.out', clearProps: 'transform' },
-          (header?.nodeType === 1) ? '-=0.35' : 0
-        );
-      }
-
-      if (modesBackRef.current?.nodeType === 1) {
-        tl.to(modesBackRef.current, {
-          opacity: 1,
-          y: 0,
-          duration: 0.45,
-          ease: 'expo.out'
-        }, '-=0.4');
-      }
-
-      // Back arrow nudge loop
-      const backArrow = modesBackRef.current?.querySelector?.('.back-arrow-icon');
-      if (backArrow?.nodeType === 1) {
-        gsap.to(backArrow, {
-          x: -3, repeat: -1, yoyo: true, duration: 0.65, ease: 'sine.inOut'
-        });
-      }
-    });
-
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && !isTransitioningRef.current) handleCloseModes();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-
-    const capturedCards = modeCardsRef.current;
-    const capturedOverlay = modesOverlayRef.current;
-    const capturedBack = modesBackRef.current;
-    return () => {
-      active = false;
-      window.removeEventListener('keydown', handleKeyDown);
-      loadGsap().then(gsap => {
-        const cards = getDomElements(capturedCards);
-        const header = capturedOverlay?.querySelector?.('.modal-content')?.querySelector?.('.text-center');
-        const backArrow = capturedBack?.querySelector?.('.back-arrow-icon');
-        safeKillTweens(gsap, [capturedOverlay, ...cards, backArrow, header, capturedBack]);
-      }).catch(() => { });
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showModes]);
-
-  // ── 3. Multiplayer overlay entrance & exit ────────────────────────────────
   const handleCloseMp = (onDone) => animateOverlayClose({
     overlayRef: mpOverlayRef,
     cardsRef: mpCardsRef,
@@ -447,209 +227,31 @@ export default function Lobby({ navigateTo, onWarm }) {
     setShowModes(true);
   };
 
-  useEffect(() => {
-    if (!showMultiplayer) return;
-    isClosingMpRef.current = false;
-
-    // Transitioning from Modes to Multiplayer in sync
-    if (transitionDirectionRef.current === 'modes-to-mp') {
-      transitionDirectionRef.current = null;
-      let active = true;
-
-      loadGsap().then(gsap => {
-        if (!active) return;
-        if (prefersReducedMotion()) {
-          setShowModes(false);
-          isTransitioningRef.current = false;
-          const targets = getDomElements([mpOverlayRef.current, ...(mpCardsRef.current || [])]);
-          if (targets.length > 0) {
-            gsap.set(targets, { opacity: 1, y: 0, scale: 1 });
-          }
-          return;
-        }
-
-        const modesCards = getDomElements(modeCardsRef.current);
-        const modesContent = modesOverlayRef.current?.querySelector?.('.modal-content');
-        const modesHeader = modesContent?.querySelector?.('.text-center');
-        const modesFooter = modesContent?.querySelector?.('.modal-footer');
-        const modesBack = modesBackRef.current?.nodeType === 1 ? modesBackRef.current : null;
-        const modesFoot = modesFooter?.nodeType === 1 ? modesFooter : modesBack;
-
-        const mpCards = getDomElements(mpCardsRef.current);
-        const mpContent = mpOverlayRef.current?.querySelector?.('.modal-content');
-        const mpHeader = mpContent?.querySelector?.('.text-center');
-        const mpFooter = mpContent?.querySelector?.('.modal-footer');
-        const mpBack = mpBackRef.current?.nodeType === 1 ? mpBackRef.current : null;
-        const mpFoot = mpFooter?.nodeType === 1 ? mpFooter : mpBack;
-
-        if (modesOverlayRef.current?.nodeType === 1) gsap.set(modesOverlayRef.current, { opacity: 1 });
-        if (mpOverlayRef.current?.nodeType === 1) gsap.set(mpOverlayRef.current, { opacity: 1 });
-
-        if (mpHeader?.nodeType === 1) gsap.set(mpHeader, { opacity: 0, y: 14 });
-        if (mpCards.length > 0) gsap.set(mpCards, { opacity: 0, y: 18, scale: 0.98 });
-        if (mpFoot) gsap.set(mpFoot, { opacity: 0, y: 10 });
-
-        const tl = gsap.timeline({
-          onComplete: () => {
-            setShowModes(false);
-            isTransitioningRef.current = false;
-            const clearTargets = getDomElements([...mpCards, mpHeader, mpFoot, mpBack]);
-            if (clearTargets.length > 0) {
-              gsap.set(clearTargets, { clearProps: 'transform' });
-            }
-          }
-        });
-
-        // ── Exit animation of Modes Screen (finishes cleanly before Multiplayer enters) ──
-        if (modesCards.length > 0) {
-          tl.to(modesCards, {
-            y: -18,
-            opacity: 0,
-            scale: 0.98,
-            duration: 0.2,
-            stagger: 0.025,
-            ease: 'power2.in'
-          }, 0);
-        }
-
-        const modesHeaderAndBack = getDomElements([modesHeader, modesFoot]);
-        if (modesHeaderAndBack.length > 0) {
-          tl.to(modesHeaderAndBack, {
-            y: -12,
-            opacity: 0,
-            duration: 0.18,
-            ease: 'power2.in'
-          }, 0);
-        }
-
-        // ── Entry animation of Multiplayer Lobby (matched timing & travel, no overlapping titles) ──
-        if (mpHeader?.nodeType === 1) {
-          tl.to(mpHeader, {
-            opacity: 1,
-            y: 0,
-            duration: 0.32,
-            ease: 'power3.out'
-          }, 0.18);
-        }
-
-        if (mpCards.length > 0) {
-          tl.to(mpCards, {
-            opacity: 1,
-            y: 0,
-            scale: 1,
-            duration: 0.36,
-            stagger: 0.045,
-            ease: 'power3.out'
-          }, 0.2);
-        }
-
-        if (mpFoot) {
-          tl.to(mpFoot, {
-            opacity: 1,
-            y: 0,
-            duration: 0.3,
-            ease: 'power3.out'
-          }, 0.24);
-        }
-
-        const backArrow = mpBack?.querySelector?.('.back-arrow-icon');
-        if (backArrow?.nodeType === 1) {
-          gsap.to(backArrow, { x: -3, repeat: -1, yoyo: true, duration: 0.65, ease: 'sine.inOut' });
-        }
-      }).catch(() => {
-        setShowModes(false);
-        isTransitioningRef.current = false;
+  useOverlayTransition({
+    active: showMultiplayer,
+    overlayRef: mpOverlayRef,
+    cardsRef: mpCardsRef,
+    backRef: mpBackRef,
+    isClosingRef: isClosingMpRef,
+    isTransitioningRef,
+    transitionDirectionRef,
+    expectedSwapDirection: 'modes-to-mp',
+    swapDir: 1,
+    fromOverlayRef: modesOverlayRef,
+    fromCardsRef: modeCardsRef,
+    fromBackRef: modesBackRef,
+    onSwapComplete: () => {
+      setShowModes(false);
+    },
+    onEscape: () => {
+      setMpPanel((prev) => {
+        if (prev) return null;
+        handleCloseMp();
+        return null;
       });
-
-      const handleKeyDown = (e) => {
-        if (e.key === 'Escape' && !isTransitioningRef.current) {
-          setMpPanel(prev => {
-            if (prev) return null;
-            handleCloseMp();
-            return null;
-          });
-        }
-      };
-      window.addEventListener('keydown', handleKeyDown);
-
-      const capturedMpCards = mpCardsRef.current;
-      const capturedMpOverlay = mpOverlayRef.current;
-      const capturedMpBack = mpBackRef.current;
-      return () => {
-        active = false;
-        window.removeEventListener('keydown', handleKeyDown);
-        loadGsap().then(gsap => {
-          const cards = getDomElements(capturedMpCards);
-          const header = capturedMpOverlay?.querySelector?.('.modal-content')?.querySelector?.('.text-center');
-          const backArrow = capturedMpBack?.querySelector?.('.back-arrow-icon');
-          safeKillTweens(gsap, [capturedMpOverlay, ...cards, backArrow, header, capturedMpBack]);
-        }).catch(() => { });
-      };
     }
+  });
 
-    let active = true;
-    loadGsap().then(gsap => {
-      if (!active || !mpOverlayRef.current) return;
-      const cards = getDomElements(mpCardsRef.current);
-      if (prefersReducedMotion()) {
-        const targets = getDomElements([mpOverlayRef.current, ...cards]);
-        if (targets.length > 0) {
-          gsap.set(targets, { opacity: 1, y: 0, scale: 1 });
-        }
-        return;
-      }
-      const content = mpOverlayRef.current?.querySelector?.('.modal-content');
-      const header = content?.querySelector?.('.text-center');
-
-      const initialTargets = getDomElements([mpOverlayRef.current, ...cards]);
-      if (initialTargets.length > 0) gsap.set(initialTargets, { opacity: 0 });
-      if (header?.nodeType === 1) gsap.set(header, { opacity: 0, y: 20 });
-      if (mpBackRef.current?.nodeType === 1) gsap.set(mpBackRef.current, { opacity: 0, y: 15 });
-
-      const tl = gsap.timeline();
-      if (mpOverlayRef.current?.nodeType === 1) tl.to(mpOverlayRef.current, { opacity: 1, duration: 0.35, ease: 'power2.out' });
-      if (header?.nodeType === 1) tl.to(header, { opacity: 1, y: 0, duration: 0.5, ease: 'expo.out' }, '-=0.2');
-      if (cards.length > 0) {
-        tl.fromTo(cards,
-          { y: 50, opacity: 0, scale: 0.95 },
-          { y: 0, opacity: 1, scale: 1, duration: 0.7, ease: 'expo.out', clearProps: 'transform' },
-          (header?.nodeType === 1) ? '-=0.35' : 0
-        );
-      }
-      if (mpBackRef.current?.nodeType === 1) tl.to(mpBackRef.current, { opacity: 1, y: 0, duration: 0.45, ease: 'expo.out' }, '-=0.4');
-
-      const backArrow = mpBackRef.current?.querySelector?.('.back-arrow-icon');
-      if (backArrow?.nodeType === 1) gsap.to(backArrow, { x: -3, repeat: -1, yoyo: true, duration: 0.65, ease: 'sine.inOut' });
-    });
-
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && !isTransitioningRef.current) {
-        setMpPanel(prev => {
-          if (prev) return null;
-          handleCloseMp();
-          return null;
-        });
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-
-    const capturedMpCards = mpCardsRef.current;
-    const capturedMpOverlay = mpOverlayRef.current;
-    const capturedMpBack = mpBackRef.current;
-    return () => {
-      active = false;
-      window.removeEventListener('keydown', handleKeyDown);
-      loadGsap().then(gsap => {
-        const cards = getDomElements(capturedMpCards);
-        const header = capturedMpOverlay?.querySelector?.('.modal-content')?.querySelector?.('.text-center');
-        const backArrow = capturedMpBack?.querySelector?.('.back-arrow-icon');
-        safeKillTweens(gsap, [capturedMpOverlay, ...cards, backArrow, header, capturedMpBack]);
-      }).catch(() => { });
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showMultiplayer]);
-
-  // ── 4. Faction selection entrance ─────────────────────────────────────────
   useEffect(() => {
     if (!showFactionSelection) {
       hasAnimatedFactionRef.current = false;
@@ -659,62 +261,34 @@ export default function Lobby({ navigateTo, onWarm }) {
     hasAnimatedFactionRef.current = true;
 
     let active = true;
-    loadGsap().then(gsap => {
+    loadGsap().then((gsap) => {
       if (!active || !factionOverlayRef.current) return;
       const cards = getDomElements([snowCardRef.current, ashCardRef.current]);
       if (prefersReducedMotion()) {
         const targets = getDomElements([factionOverlayRef.current, ...cards]);
-        if (targets.length > 0) {
-          gsap.set(targets, {
-            opacity: 1,
-            x: 0,
-            scale: 1,
-            clearProps: 'all'
-          });
-        }
+        if (targets.length > 0) gsap.set(targets, { opacity: 1, x: 0, scale: 1, clearProps: 'all' });
         return;
       }
 
       const tl = gsap.timeline({
         onComplete: () => {
-          if (cards.length > 0) {
-            gsap.set(cards, {
-              clearProps: 'transform,scale,x,y'
-            });
-          }
+          if (cards.length > 0) gsap.set(cards, { clearProps: 'transform,scale,x,y' });
         }
       });
 
       if (factionOverlayRef.current?.nodeType === 1) {
-        tl.fromTo(factionOverlayRef.current,
-          { opacity: 0 },
-          { opacity: 1, duration: 0.35, ease: 'power2.out' },
-          0
-        );
+        tl.fromTo(factionOverlayRef.current, { opacity: 0 }, { opacity: 1, duration: 0.35, ease: 'power2.out' }, 0);
       }
-
-      // Both banners fly in from the sides (Snow from left, Ash from right)
       if (snowCardRef.current?.nodeType === 1) {
-        tl.fromTo(snowCardRef.current,
-          { x: -50, opacity: 0, scale: 0.96 },
-          { x: 0, opacity: 1, scale: 1, duration: 0.6, ease: 'expo.out' },
-          0.05
-        );
+        tl.fromTo(snowCardRef.current, { x: -50, opacity: 0, scale: 0.96 }, { x: 0, opacity: 1, scale: 1, duration: 0.6, ease: 'expo.out' }, 0.05);
       }
       if (ashCardRef.current?.nodeType === 1) {
-        tl.fromTo(ashCardRef.current,
-          { x: 50, opacity: 0, scale: 0.96 },
-          { x: 0, opacity: 1, scale: 1, duration: 0.6, ease: 'expo.out' },
-          0.05
-        );
+        tl.fromTo(ashCardRef.current, { x: 50, opacity: 0, scale: 0.96 }, { x: 0, opacity: 1, scale: 1, duration: 0.6, ease: 'expo.out' }, 0.05);
       }
 
-      // Back arrow nudge
       const backArrow = factionBackRef.current?.querySelector?.('.back-arrow-icon');
       if (backArrow?.nodeType === 1) {
-        gsap.to(backArrow, {
-          x: -3, repeat: -1, yoyo: true, duration: 0.65, ease: 'sine.inOut'
-        });
+        gsap.to(backArrow, { x: -3, repeat: -1, yoyo: true, duration: 0.65, ease: 'sine.inOut' });
       }
     });
 
@@ -724,28 +298,17 @@ export default function Lobby({ navigateTo, onWarm }) {
     const capturedAshCard = ashCardRef.current;
     return () => {
       active = false;
-      loadGsap().then(gsap => {
+      loadGsap().then((gsap) => {
         const backArrow = capturedFactionBack?.querySelector?.('.back-arrow-icon');
-        const killTargets = getDomElements([
-          capturedFactionOverlay,
-          capturedSnowCard,
-          capturedAshCard,
-          backArrow
-        ]);
-        safeKillTweens(gsap, killTargets);
+        safeKillTweens(gsap, getDomElements([capturedFactionOverlay, capturedSnowCard, capturedAshCard, backArrow]));
         const cards = getDomElements([capturedSnowCard, capturedAshCard]);
-        if (cards.length > 0) {
-          gsap.set(cards, {
-            clearProps: 'transform,scale,x,y'
-          });
-        }
-      }).catch(() => { });
+        if (cards.length > 0) gsap.set(cards, { clearProps: 'transform,scale,x,y' });
+      }).catch(() => {});
     };
   }, [showFactionSelection]);
 
   return (
     <div ref={pageRef} className="relative min-h-screen min-h-[100dvh] flex flex-col justify-between overflow-x-hidden overflow-y-auto bg-void-black text-on-surface select-none font-body-md">
-
       {/* Background */}
       <div
         className="fixed inset-0 z-0"
@@ -775,43 +338,70 @@ export default function Lobby({ navigateTo, onWarm }) {
         <div className="home-grid absolute inset-0 opacity-15" />
       </div>
 
+      {/* Non-blocking in-app notice for matchmaking/copy errors */}
+      {lobbyNotice && (
+        <div
+          role={lobbyNotice.type === 'error' ? 'alert' : 'status'}
+          aria-live="polite"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex max-w-[92vw] items-center gap-3 rounded-xl border border-ember-gold/40 bg-void-black/92 px-4 py-2.5 text-xs text-pure-snow shadow-2xl backdrop-blur-md"
+        >
+          <span className="min-w-0">
+            <span>{lobbyNotice.message}</span>
+            {lobbyNotice.copyText && (
+              <input
+                type="text"
+                readOnly
+                value={lobbyNotice.copyText}
+                onFocus={(e) => e.currentTarget.select()}
+                className="mt-1 block w-full rounded bg-white/10 px-2 py-1 font-mono text-[11px] text-ember-gold"
+                aria-label="Invite link"
+              />
+            )}
+          </span>
+          <button
+            type="button"
+            onClick={clearLobbyNotice}
+            aria-label="Dismiss notice"
+            className="shrink-0 rounded-full p-1 text-on-surface-variant hover:text-pure-snow cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       {/* ── SCREEN 1: MAIN MENU HERO & FOOTER ── */}
       <div
         className="relative z-10 flex min-h-0 flex-1 flex-col"
         aria-hidden={showModes || showMultiplayer || showFactionSelection || Boolean(showAiSetup) || showSavedGames}
         inert={showModes || showMultiplayer || showFactionSelection || Boolean(showAiSetup) || showSavedGames ? true : undefined}
       >
-      <LobbyHero
-        recoverableSession={recoverableSession}
-        handleResumeSession={handleResumeSession}
-        handleAbandonSession={handleAbandonSession}
-        localSaves={localSaves}
-        onResumeLocalSave={handleResumeLocalSave}
-        onDiscardLocalSave={handleDiscardLocalSave}
-        onOpenSavedGames={() => setShowSavedGames(true)}
-        titleRef={titleRef}
-        subtitleRef={subtitleRef}
-        playBtnRef={playBtnRef}
-        onWarm={onWarm}
-        onOpenTutorial={() => navigateTo('TUTORIAL')}
-        setShowModes={() => {
-          let welcome = false;
-          try {
-            welcome = !localSaves.length && !recoverableSession &&
-              !localStorage.getItem('mythic_territories_ai_config') &&
-              !localStorage.getItem('mythic_welcome_seen');
-            localStorage.setItem('mythic_welcome_seen', '1');
-          } catch { /* Storage is optional. */ }
-          if (welcome) setShowAiSetup('welcome');
-          else setShowModes(true);
-        }}
-      />
+        <LobbyHero
+          recoverableSession={recoverableSession}
+          handleResumeSession={handleResumeSession}
+          handleAbandonSession={handleAbandonSession}
+          localSaves={localSaves}
+          onResumeLocalSave={handleResumeLocalSave}
+          onDiscardLocalSave={handleDiscardLocalSave}
+          onOpenSavedGames={() => setShowSavedGames(true)}
+          onWarm={onWarm}
+          onOpenTutorial={() => navigateTo('TUTORIAL')}
+          setShowModes={() => {
+            let welcome = false;
+            try {
+              welcome = !localSaves.length && !recoverableSession &&
+                !localStorage.getItem('mythic_territories_ai_config') &&
+                !localStorage.getItem('mythic_welcome_seen');
+              localStorage.setItem('mythic_welcome_seen', '1');
+            } catch { /* Storage is optional. */ }
+            if (welcome) setShowAiSetup('welcome');
+            else setShowModes(true);
+          }}
+        />
 
-      <LobbyFooter
-        footerLinksRef={footerLinksRef}
-        handleNavigate={handleNavigate}
-        onWarm={onWarm}
-      />
+        <LobbyFooter
+          handleNavigate={handleNavigate}
+          onWarm={onWarm}
+        />
       </div>
 
       <SavedGamesModal
@@ -857,8 +447,6 @@ export default function Lobby({ navigateTo, onWarm }) {
         handleCloseModes={handleCloseModes}
         handleModesToMultiplayer={handleModesToMultiplayer}
         loadMultiplayer={loadMultiplayer}
-        handleCardMouseMove={handleCardMouseMove}
-        handleCardMouseLeave={handleCardMouseLeave}
         navigateTo={navigateTo}
         mpOverlayRef={mpOverlayRef}
         handleCloseMp={handleCloseMp}

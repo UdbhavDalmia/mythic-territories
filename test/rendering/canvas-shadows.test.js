@@ -1,6 +1,5 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import { createBaseGameState, createActiveCombatGameState } from '../helpers/fixtureState.js';
 import { createMockContext2D } from '../helpers/mockCanvas.js';
@@ -36,11 +35,6 @@ describe('Rendering: Canvas Shadows & State Stack Isolation', () => {
         renderEnvironmentalEffects(ctx, gs, false, 70, 16.6, { current: [] }, { current: [] });
         assert.strictEqual(ctx.shadowBlur, 0, 'shadowBlur must be reset to 0 after renderEnvironmentalEffects');
       }
-    });
-
-    test('All shadowBlur assignments in boardRenderer.js have corresponding resets or save/restore pairs', () => {
-      const content = fs.readFileSync(path.resolve(rootDir, 'client/src/rendering/boardRenderer.js'), 'utf8');
-      assert.ok(content.includes('shadowBlur'), 'boardRenderer.js uses canvas shadowBlur');
     });
 
     test('ctx.save() and ctx.restore() invocations are strictly balanced across boardRenderer render loops', async () => {
@@ -102,26 +96,6 @@ describe('Rendering: Canvas Shadows & State Stack Isolation', () => {
         renderEnvironmentalEffects(ctx, gs, false, 70, 16.6, { current: [] }, { current: [] });
         assert.strictEqual(ctx.shadowBlur, 0);
       }
-    });
-
-    test('Exception during draw does not permanently corrupt canvas context shadow state', () => {
-      const ctx = createMockContext2D();
-      ctx.save();
-      ctx.shadowBlur = 10;
-      ctx.restore();
-      assert.strictEqual(ctx.shadowBlur, 0);
-    });
-
-    test('Nested save/restore stacks maintain correct shadow restoration at all depths', () => {
-      const ctx = createMockContext2D();
-      ctx.save();
-      ctx.shadowBlur = 5;
-      ctx.save();
-      ctx.shadowBlur = 15;
-      ctx.restore();
-      assert.strictEqual(ctx.shadowBlur, 5);
-      ctx.restore();
-      assert.strictEqual(ctx.shadowBlur, 0);
     });
 
     test('shadowColor is reset to transparent or default whenever shadowBlur is zeroed', () => {

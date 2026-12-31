@@ -1,9 +1,9 @@
 // SECTION: IMPORTS
-import React from 'react';
+import React, { useMemo } from 'react';
 import '@/styles/banners.css';
 
 // SECTION: CREST COMPONENTS
-function SnowflakeCrest({ factionKey = 'frost', detailed = false }) {
+function SnowflakeCrest({ detailed = false }) {
   return (
     <>
       {detailed && (
@@ -98,41 +98,27 @@ const AshOrnament = (
   </g>
 );
 
+const FROST_BANNER_CONFIG = {
+  key: 'frost',
+  name: 'Frost Domain',
+  cloth: ['#14639c', '#0b3d68', '#072543'],
+  rim: ['#e6f7ff', '#35d6f5'],
+  glow: '#35d6f5',
+  rod: '#bfe9ff',
+  inner: '#bfe9ff',
+  crack: '#bfe9ff',
+  crackOpacity: 0.35,
+  clothPath: 'M22 16 H198 V345 L110 415 L22 345 Z',
+  innerPath: 'M36 30 H184 V338 L110 396 L36 338 Z',
+  cracks: ['22,250 52,262 60,290 84,300', '198,220 170,236 164,262 142,270', '110,415 112,380 100,356'],
+  Crest: SnowflakeCrest,
+  ornament: FrostOrnament,
+  accentRgb: '53, 214, 245'
+};
+
 export const FACTION_BANNER_CONFIGS = {
-  frost: {
-    key: 'frost',
-    name: 'Frost Domain',
-    cloth: ['#14639c', '#0b3d68', '#072543'],
-    rim: ['#e6f7ff', '#35d6f5'],
-    glow: '#35d6f5',
-    rod: '#bfe9ff',
-    inner: '#bfe9ff',
-    crack: '#bfe9ff',
-    crackOpacity: 0.35,
-    clothPath: 'M22 16 H198 V345 L110 415 L22 345 Z',
-    innerPath: 'M36 30 H184 V338 L110 396 L36 338 Z',
-    cracks: ['22,250 52,262 60,290 84,300', '198,220 170,236 164,262 142,270', '110,415 112,380 100,356'],
-    Crest: SnowflakeCrest,
-    ornament: FrostOrnament,
-    accentRgb: '53, 214, 245'
-  },
-  snow: {
-    key: 'frost',
-    name: 'Frost Domain',
-    cloth: ['#14639c', '#0b3d68', '#072543'],
-    rim: ['#e6f7ff', '#35d6f5'],
-    glow: '#35d6f5',
-    rod: '#bfe9ff',
-    inner: '#bfe9ff',
-    crack: '#bfe9ff',
-    crackOpacity: 0.35,
-    clothPath: 'M22 16 H198 V345 L110 415 L22 345 Z',
-    innerPath: 'M36 30 H184 V338 L110 396 L36 338 Z',
-    cracks: ['22,250 52,262 60,290 84,300', '198,220 170,236 164,262 142,270', '110,415 112,380 100,356'],
-    Crest: SnowflakeCrest,
-    ornament: FrostOrnament,
-    accentRgb: '53, 214, 245'
-  },
+  frost: FROST_BANNER_CONFIG,
+  snow: FROST_BANNER_CONFIG,
   ash: {
     key: 'ash',
     name: 'Ash Domain',
@@ -159,16 +145,15 @@ function FactionBanner({ faction = 'frost', className = '', idPrefix = '', optio
   const Crest = cfg.Crest;
   const pfx = idPrefix ? `${idPrefix}-${normKey}` : normKey;
 
-  // Resolve customization options (user choices applied as permanent defaults)
-  let savedOpts = {};
-  if (!options && typeof window !== 'undefined') {
+  const savedOpts = useMemo(() => {
+    if (options || typeof window === 'undefined') return {};
     try {
       const raw = localStorage.getItem('mt_banner_options');
-      if (raw) savedOpts = JSON.parse(raw);
-    } catch (e) {
-      // ignore
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
     }
-  }
+  }, [options]);
 
   const effectiveOpts = {
     rodStyle: 'fantasy',

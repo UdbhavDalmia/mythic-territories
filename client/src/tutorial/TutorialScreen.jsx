@@ -1,5 +1,5 @@
 // SECTION: IMPORTS
-import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
+import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import {
   ArrowLeft,
   Lightbulb,
@@ -14,6 +14,7 @@ import '@/styles/game.css';
 import AscensionModal from '../components/AscensionModal.jsx';
 import { getSaveId, loadLocalSave } from '../services/localSaves.js';
 import Board from '../components/Board.jsx';
+import { formatHp } from '../components/game/PieceTooltip.jsx';
 import { getAbilitySummary } from '../services/actionPresentation.js';
 import { previewAttack } from '@shared/preview.js';
 import { TUTORIAL_LESSONS } from './lessons.js';
@@ -32,14 +33,6 @@ import {
 } from './storage.js';
 
 // SECTION: HELPERS
-function fmtStat(v) {
-  if (v === null || v === undefined) return '?';
-  const n = Number(v);
-  if (!Number.isFinite(n)) return '?';
-  const r = Math.round(n * 10) / 10;
-  return Number.isInteger(r) ? Math.round(r) : r;
-}
-
 function getCompletionSummary(lessonId, status) {
   if (status === 'skipped') return 'You skipped this lesson. You can replay it any time from the hub.';
   switch (lessonId) {
@@ -101,10 +94,16 @@ function TutorialBackdrop() {
 export default function TutorialScreen({ navigateTo }) {
   const [progress, setProgress] = useState(() => loadTutorialProgress());
   const [session, setSession] = useState(null);
+  const [pendingStartEasyFormat, setPendingStartEasyFormat] = useState(null);
   const [isExiting, setIsExiting] = useState(false);
+  const sessionRef = useRef(session);
   const exitTimerRef = useRef(null);
   const replyTimerRef = useRef(null);
   const isExitingRef = useRef(false);
+
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
 
   const clearPendingTimers = useCallback(() => {
     if (exitTimerRef.current) {
@@ -162,7 +161,17 @@ export default function TutorialScreen({ navigateTo }) {
 
   function startEasy(format) {
     const id = getSaveId({ vsAI: true, aiLevel: 'easy', format });
-    if (loadLocalSave(id) && !window.confirm('Replace your saved Easy battle? Cancel to keep your save.')) return;
+    if (loadLocalSave(id)) {
+      setPendingStartEasyFormat(format);
+      return;
+    }
+    navigateTo('GAME', { mode: 'local', ai: '1', format, team: 'snow', level: 'easy', personality: 'balanced' });
+  }
+
+  function confirmStartEasy() {
+    const format = pendingStartEasyFormat;
+    setPendingStartEasyFormat(null);
+    if (!format) return;
     navigateTo('GAME', { mode: 'local', ai: '1', format, team: 'snow', level: 'easy', personality: 'balanced' });
   }
 
@@ -204,10 +213,12 @@ export default function TutorialScreen({ navigateTo }) {
 
   const attackPreviewInfo = useMemo(() => {
     if (!session || session.lessonId !== 'basics-read-attack') return null;
-    const archer = (session.gameState.pieces || []).find((p) => p && p.id === 'snow-archer');
-    const target = (session.gameState.pieces || []).find((p) => p && p.id === 'ash-target');
-    if (!archer || !target) return null;
-    return previewAttack(archer, target, session.gameState);
+    const attackerId = session.step?.previewAttackerId || 'snow-archer';
+    const targetId = session.step?.targetUnitId || 'ash-target';
+    const attacker = (session.gameState.pieces || []).find((p) => p && p.id === attackerId);
+    const target = (session.gameState.pieces || []).find((p) => p && p.id === targetId);
+    if (!attacker || !target) return null;
+    return previewAttack(attacker, target, session.gameState);
   }, [session]);
 
   const handlePieceClick = useCallback((piece) => {
@@ -301,25 +312,26 @@ export default function TutorialScreen({ navigateTo }) {
   }, [session, selectedPiece, refreshProgress]);
 
   const handleCancelTargeting = useCallback(() => {
-    if (!session || session.status !== 'active' || isExitingRef.current) return;
+    if (!sessionRef.current || sessionRef.current.status !== 'active' || isExitingRef.current) return;
     setSession((prev) => dispatchLessonAction(prev, 'CANCEL_TARGETING', {}));
-  }, [session]);
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.key !== 'Escape' || session?.gameState.pendingAscension) return;
-      if (!session || session.status !== 'active' || isExitingRef.current) return;
-      if (session.gameState?.abilityContext) {
+      const current = sessionRef.current;
+      if (e.key !== 'Escape' || current?.gameState.pendingAscension) return;
+      if (!current || current.status !== 'active' || isExitingRef.current) return;
+      if (current.gameState?.abilityContext) {
         e.preventDefault();
         handleCancelTargeting();
-      } else if (session.selectedPieceId) {
+      } else if (current.selectedPieceId) {
         e.preventDefault();
         setSession((prev) => dispatchLessonAction(prev, 'SELECT_PIECE', { pieceId: null }));
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [session, handleCancelTargeting]);
+  }, [handleCancelTargeting]);
 
   const handleBackToLobby = useCallback(() => {
     navigateTo('LOBBY');
@@ -355,6 +367,32 @@ export default function TutorialScreen({ navigateTo }) {
           </button>
 
           <header className="pb-6 border-b border-outline/25">
+            {pendingStartEasyFormat && (
+              <div
+                role="alertdialog"
+                aria-modal="false"
+                aria-label="Replace saved Easy battle"
+                className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ember-gold/40 bg-void-black/85 px-4 py-3 text-xs text-pure-snow"
+              >
+                <span>Replace your saved Easy battle? Cancel to keep your save.</span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setPendingStartEasyFormat(null)}
+                    className="rounded-full border border-outline/40 px-3 py-1 font-label-caps text-[10px] uppercase tracking-[0.14em] text-on-surface-variant hover:text-pure-snow cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={confirmStartEasy}
+                    className="rounded-full bg-ember-gold px-3 py-1 font-label-caps text-[10px] font-bold uppercase tracking-[0.14em] text-void-black hover:bg-amber-300 cursor-pointer"
+                  >
+                    Replace Save
+                  </button>
+                </div>
+              </div>
+            )}
             <p className="font-label-caps text-[10px] sm:text-xs tracking-[0.3em] uppercase text-ember-gold/80 mb-2">
               Interactive Guide · {coreDoneCount}/{coreLessons.length} Core Done
             </p>
@@ -621,11 +659,11 @@ export default function TutorialScreen({ navigateTo }) {
               <div className="flex flex-wrap items-center gap-3 shrink-0">
                 <div className="text-[11px] text-on-surface-variant">
                   <span className="font-semibold text-pure-snow mr-1.5">{selectedPiece.name}</span>
-                  <span>{fmtStat(selectedPiece.currentHp)}/{fmtStat(selectedPiece.maxHp)} HP</span>
+                  <span>{formatHp(selectedPiece.currentHp)}/{formatHp(selectedPiece.maxHp)} HP</span>
                   <span className="mx-1.5 opacity-40">·</span>
-                  <span>{fmtStat(selectedPiece.strength)} STR</span>
+                  <span>{formatHp(selectedPiece.strength)} STR</span>
                   <span className="mx-1.5 opacity-40">·</span>
-                  <span>{fmtStat(selectedPiece.def)} DEF</span>
+                  <span>{formatHp(selectedPiece.def)} DEF</span>
                 </div>
                 {specialAction && selectedPiece.id === session.step.requiredPieceId && (
                   <button type="button" className="rounded-full bg-ember-gold px-4 py-2 text-xs font-bold text-void-black cursor-pointer"
@@ -678,11 +716,11 @@ export default function TutorialScreen({ navigateTo }) {
                 {selectedPiece && (
                   <div className="text-[10px] text-on-surface-variant mt-1">
                     <span className="font-semibold text-pure-snow mr-1.5">{selectedPiece.name}</span>
-                    <span>{fmtStat(selectedPiece.currentHp)}/{fmtStat(selectedPiece.maxHp)} HP</span>
+                    <span>{formatHp(selectedPiece.currentHp)}/{formatHp(selectedPiece.maxHp)} HP</span>
                     <span className="mx-1.5 opacity-40">·</span>
-                    <span>{fmtStat(selectedPiece.strength)} STR</span>
+                    <span>{formatHp(selectedPiece.strength)} STR</span>
                     <span className="mx-1.5 opacity-40">·</span>
-                    <span>{fmtStat(selectedPiece.def)} DEF</span>
+                    <span>{formatHp(selectedPiece.def)} DEF</span>
                   </div>
                 )}
               </div>

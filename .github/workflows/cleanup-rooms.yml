@@ -13,6 +13,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Trigger stale room cleanup
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          curl -fsS --max-time 30 -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
-            https://mythic-territories.vercel.app/api/cleanupStaleRooms
+          escaped=${CRON_SECRET//\\/\\\\}
+          escaped=${escaped//\"/\\\"}
+          printf 'header = "Authorization: Bearer %s"\n' "$escaped" | \
+            curl -fsS --max-time 30 -K - \
+              https://mythic-territories.vercel.app/api/cleanupStaleRooms

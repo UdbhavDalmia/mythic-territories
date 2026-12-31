@@ -127,6 +127,9 @@ export function initCastAnimations(gameState) {
  * @param {string} abilityKey – e.g. 'ReignOfFire'
  * @param {object} gameState
  */
+const MAX_CAST_ANIMATIONS = 24;
+let castAnimationSeq = 0;
+
 export function spawnCastAnimation(caster, abilityKey, gameState) {
   if (!gameState || !caster) return;
   if (!gameState.castAnimations) gameState.castAnimations = [];
@@ -138,6 +141,9 @@ export function spawnCastAnimation(caster, abilityKey, gameState) {
   const sequence = ABILITY_FRAME_SEQUENCES[sequenceKey];
   if (!sequence) return;
 
+  if (gameState.castAnimations.length >= MAX_CAST_ANIMATIONS) {
+    gameState.castAnimations.splice(0, gameState.castAnimations.length - MAX_CAST_ANIMATIONS + 1);
+  }
   gameState.castAnimations.push({
     casterCol: caster.col,
     casterRow: caster.row,
@@ -147,7 +153,7 @@ export function spawnCastAnimation(caster, abilityKey, gameState) {
     done: false,
     team: caster.team,
     abilityKey,
-    id: `cast_${caster.id}_${Date.now()}`,
+    id: `cast_${caster.id}_${++castAnimationSeq}`,
   });
 }
 

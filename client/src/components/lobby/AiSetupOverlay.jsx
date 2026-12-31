@@ -1,10 +1,13 @@
 import { resolveBudget } from '@shared/ai/levels.js';
 import BattleFormatSelector from './BattleFormatSelector.jsx';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Crosshair, Flame, Play, Shield, Snowflake, Swords } from 'lucide-react';
 import useDialogFocus from '../../hooks/useDialogFocus.js';
+import {
+  loadSavedAiConfig,
+  saveAiConfig
+} from '../../services/aiConfigStorage.js';
 
-const AI_CONFIG_STORAGE_KEY = 'mythic_territories_ai_config';
 const AI_LEVELS = [
   { id: 'easy', label: 'Easy' },
   { id: 'normal', label: 'Normal' },
@@ -16,34 +19,10 @@ const AI_STYLES = [
   { id: 'turtle', label: 'Turtle', meta: 'Defensive', Icon: Shield }
 ];
 
-function loadSavedAiSetup() {
-  try {
-    const raw = typeof window !== 'undefined' && window.localStorage?.getItem(AI_CONFIG_STORAGE_KEY);
-    if (!raw) return { side: 'snow', level: 'normal', personality: 'balanced' };
-    const parsed = JSON.parse(raw);
-    const side = parsed?.side === 'ash' ? 'ash' : 'snow';
-    const level = AI_LEVELS.some((l) => l.id === parsed?.level) ? parsed.level : 'normal';
-    const personality = AI_STYLES.some((s) => s.id === parsed?.personality) ? parsed.personality : 'balanced';
-    return { side, level, personality };
-  } catch {
-    return { side: 'snow', level: 'normal', personality: 'balanced' };
-  }
-}
-
-function saveAiSetup(cfg) {
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(AI_CONFIG_STORAGE_KEY, JSON.stringify(cfg));
-    }
-  } catch {
-    // Ignore storage quota/privacy errors
-  }
-}
-
 export default function AiSetupOverlay({ kind = 'rematch', battleFormat = 'classic9', visible, onBack, onStart, backLabel = 'Back to Modes' }) {
   const overlayRef = useRef(null);
   const exitTimerRef = useRef(null);
-  const [setup, setSetup] = useState(() => loadSavedAiSetup());
+  const [setup, setSetup] = useState(() => loadSavedAiConfig());
   const [format, setFormat] = useState('quick');
   const welcome = kind === 'welcome';
   const local = kind === 'local';
@@ -97,7 +76,7 @@ export default function AiSetupOverlay({ kind = 'rematch', battleFormat = 'class
   const updateSetup = (patch) => {
     setSetup((prev) => {
       const next = { ...prev, ...patch };
-      saveAiSetup(next);
+      saveAiConfig(next);
       return next;
     });
   };

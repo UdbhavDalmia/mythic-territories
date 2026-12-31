@@ -12,6 +12,12 @@ import { legalActions } from '../../../shared/ai/engine.js';
 
 if (typeof self !== 'undefined') {
   self.onmessage = (event) => {
+    // Dedicated Web Workers receive same-thread messages with origin === ''.
+    // Reject any message carrying an unexpected non-empty or opaque origin.
+    const selfOrigin = self.location?.origin;
+    if (!event || (event.origin !== '' && (!selfOrigin || selfOrigin === 'null' || event.origin !== selfOrigin))) {
+      return;
+    }
     const { type, requestId, gameState, aiConfig } = event.data || {};
     if (type === 'RESET') {
       if (typeof resetBotCache === 'function') resetBotCache();
@@ -28,6 +34,7 @@ if (typeof self !== 'undefined') {
             level: cfg.level || 'normal',
             personality: cfg.personality || 'balanced',
             timeMs: sliceMs,
+            strictBudget: true,
             seed: typeof cfg.seed === 'number' ? cfg.seed : (requestId || 1),
             history: Array.isArray(cfg.history) ? cfg.history : undefined,
             reuseTree: true
@@ -52,7 +59,11 @@ if (typeof self !== 'undefined') {
       const { action, info } = chooseAction(gameState, {
         level: cfg.level || 'normal',
         personality: cfg.personality || 'balanced',
-        timeMs: typeof cfg.timeMs === 'number' ? cfg.timeMs : undefined,
+        strictBudget: true,
+        replyHistory: cfg.replyHistory,
+        timeMs: typeof cfg.timeMs === 'number' && Number.isFinite(cfg.timeMs)
+          ? Math.min(60_000, Math.max(1, cfg.timeMs))
+          : undefined,
         seed: typeof cfg.seed === 'number' ? cfg.seed : (requestId || 1),
         history: Array.isArray(cfg.history) ? cfg.history : undefined,
         reuseTree: Boolean(cfg.reuseTree)

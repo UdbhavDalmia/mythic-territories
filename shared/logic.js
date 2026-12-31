@@ -1,7 +1,15 @@
 import { OPENING_COOLDOWN, isBattleFormat, isQuick, boardFor, insideBoard, validBoardTarget, shrineTiles, territoryThreshold } from './modes/battleConfig.js';
 // SECTION: IMPORTS
 import * as C from "./constants.js";
-import { isCaptureSuccessful, attackLimit, getValidMoves, applyAbilityDamage } from "./utils.js";
+import { isCaptureSuccessful, attackLimit, getPieceMoveRadius, getValidMoves, applyAbilityDamage } from "./utils.js";
+import {
+  isAlivePiece,
+  isLeaderPiece,
+  isTileBlocked,
+  isUnitRooted,
+  isUnitDazed,
+  emitEvent
+} from "./unitHelpers.js";
 import {
   executeAscensionChoice as _executeAscensionLogic,
   applySiphonSurgeShield,
@@ -97,9 +105,7 @@ export function emit(gs = gameState, eventPayload) {
     eventPayload = gs;
     gs = gameState;
   }
-  if (!gs || gs.quiet) return;
-  if (!gs.events) gs.events = [];
-  gs.events.push(eventPayload);
+  return emitEvent(gs, eventPayload);
 }
 
 const flash = (msg, team, gs = gameState) => {
@@ -109,7 +115,7 @@ const flash = (msg, team, gs = gameState) => {
 
 // SECTION: TERRITORY THRESHOLDS
 export function checkTerritoryThresholds(gs = gameState) {
-  if (!gs || !gs.factionPassives) return;
+  if (!gs || !gs.factionPassives?.snow?.territory || !gs.factionPassives?.ash?.territory) return;
   updateVoronoiState(gs);
   if (isQuick(gs)) return;
   const snowSize = (gs.searchMode && gs._estSnowCount !== undefined)
@@ -124,8 +130,7 @@ export function checkTerritoryThresholds(gs = gameState) {
     ashSize >= territoryThreshold(gs, C.TERRITORY_UNLOCK_THRESHOLD);
 }
 
-const isLeader = (piece) =>
-  piece && (piece.key.includes("Lord") || piece.key.includes("Tyrant"));
+const isLeader = isLeaderPiece;
 
 
 // SECTION: SPECIAL TERRAINS
@@ -190,8 +195,9 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
     return false;
   }
 
+  const pieceMap = new Map((gs.pieces || []).filter(Boolean).map(p => [p.id, p]));
+
   if (gs.TheReapersTolls) {
-    const pieceMap = new Map((gs.pieces || []).filter(Boolean).map(p => [p.id, p]));
     gs.TheReapersTolls = gs.TheReapersTolls.filter(mg => {
       if (mg.harvesterId === capturedPiece.id) {
         const target = pieceMap.get(mg.targetId);
@@ -213,26 +219,49 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
     });
   }
 
+  if (Array.isArray(gs.shatterstrikeSteals) && gs.shatterstrikeSteals.length > 0) {
+    gs.shatterstrikeSteals = gs.shatterstrikeSteals.filter((st) => {
+      if (!st) return false;
+      if (st.casterId === capturedPiece.id) {
+        const target = pieceMap.get(st.targetId);
+        if (target && isAlivePiece(target)) {
+          const restoreAmt = st.targetLoss ?? st.amount ?? 0.5;
+          target.strength = Math.round(((target.strength ?? 1) + restoreAmt) * 10) / 10;
+        }
+        return false;
+      }
+      if (st.targetId === capturedPiece.id) {
+        const caster = pieceMap.get(st.casterId);
+        if (caster && isAlivePiece(caster)) {
+          const loseAmt = st.casterGain ?? st.amount ?? 0.5;
+          caster.strength = Math.max(0.5, Math.round(((caster.strength ?? 2.5) - loseAmt) * 10) / 10);
+        }
+        return false;
+      }
+      return true;
+    });
+  }
+
   if (
-    gs.factionPassives[capturedPiece.team]?.ascension?.Martyrdom &&
+    gs.factionPassives?.[capturedPiece.team]?.ascension?.Martyrdom &&
     attacker &&
     !attacker.isSteadfast
   ) {
     attacker.isRooted = true;
     attacker.rootedFor = 2;
   }
-  if (gs.factionPassives[capturedPiece.team]?.ascension?.Vengeance && attacker) {
+  if (gs.factionPassives?.[capturedPiece.team]?.ascension?.Vengeance && attacker) {
+    gs.markedPieces = gs.markedPieces || [];
     gs.markedPieces.push({ targetId: attacker.id, duration: 2 });
   }
 
   if (gs.fateLinks) {
     const matchingLinks = gs.fateLinks.filter(fl => fl.targetId === capturedPiece.id);
     if (matchingLinks.length > 0) {
-      const pieceMap = new Map((gs.pieces || []).filter(Boolean).map(p => [p.id, p]));
       for (const link of matchingLinks) {
         const casterId = link.casterId ?? link.sourceId;
         const soulLinker = pieceMap.get(casterId);
-        if (soulLinker && (soulLinker.currentHp === undefined || soulLinker.currentHp > 0)) {
+        if (soulLinker && isAlivePiece(soulLinker)) {
           const maxHp = soulLinker.maxHp || C.PIECE_TYPES[soulLinker.key]?.stats?.hp || 9;
           const healAmt = (soulLinker.isVeteran || soulLinker.isVeteranSoulAnchor) ? 1.5 : 1;
           const missingHp = maxHp - soulLinker.currentHp;
@@ -277,12 +306,11 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
     gs.moltenTethers = gs.moltenTethers.filter(
       (mt) => mt && mt.unitAId !== capturedPiece.id && mt.unitBId !== capturedPiece.id
     );
-    const pieceMap = new Map((gs.pieces || []).filter(Boolean).map(p => [p.id, p]));
     for (const mt of snapped) {
       const partnerId = mt.unitAId === capturedPiece.id ? mt.unitBId : mt.unitAId;
       const partner = pieceMap.get(partnerId);
-      if (partner && (partner.currentHp === undefined || partner.currentHp > 0) && partner.team !== mt.team) {
-        applyAbilityDamage(partner, 2.0, gs, { bypassShields: true, noTetherEcho: true });
+      if (partner && isAlivePiece(partner) && partner.team !== mt.team) {
+        applyAbilityDamage(partner, 2.0, gs, { bypassShields: true });
         applyDebuffToPiece(partner, mt.team, { type: "root", duration: 1 }, gs);
         flash(`Chain Snap! ${C.PIECE_TYPES[partner.key]?.name || 'Unit'} takes 2.0 damage and is Rooted!`, mt.team, gs);
       }
@@ -338,7 +366,9 @@ export function handlePieceCapture(capturedPiece, attacker = null, gs = gameStat
     }
   }
 
-  const activeShield = gs.shields && gs.shields.find(s => s.pieceId === capturedPiece.id && s.name === 'ObsidianPillarShield');
+  const activeShield = gs.shields && gs.shields.find(
+    s => s && s.pieceId === capturedPiece.id && (s.name === 'ObsidianPillarShield' || s.onBreak === 'magmaShards')
+  );
   if (activeShield) {
     gs.specialTerrains = gs.specialTerrains || [];
     gs.specialTerrains.push({
@@ -423,13 +453,13 @@ export function activateAbility(piece, unleashCostOrKey = 0, gs = gameState) {
     );
     return false;
   }
-  const isPieceDazed = (piece.dazedFor ?? 0) > 0 || (piece.isDazed && piece.dazedFor === undefined);
+  const isPieceDazed = isUnitDazed(piece);
   if (isPieceDazed) {
     flash(`${C.PIECE_TYPES[piece.key]?.name || "Unit"} is Dazed and cannot act!`, "neutral", gs);
     return false;
   }
   const MOVEMENT_ABILITIES = new Set(["AvalancheCharge"]);
-  const isPieceRooted = (piece.rootedFor ?? 0) > 0 || (piece.isRooted && piece.rootedFor === undefined);
+  const isPieceRooted = isUnitRooted(piece);
   let abilityKeyToUse;
 
   if (typeof unleashCostOrKey === "string" && C.ABILITIES[unleashCostOrKey]) {
@@ -841,23 +871,12 @@ export function isTargetValid(piece, target, ability, gameStateLocal = gameState
     case "empty":
       return (
         !targetPiece &&
-        !(gameStateLocal.glacialWalls || []).some(
-          (w) => w.row === r && w.col === c
-        ) &&
-        !(gameStateLocal.voidSquares || []).some(
-          (v) => v.row === r && v.col === c
-        ) &&
-        !(gameStateLocal.specialTerrains || []).some(
-          (t) => t.type === 'crater' && Math.round(t.row) === r && Math.round(t.col) === c
-        )
+        !isTileBlocked(r, c, gameStateLocal, { allowOutOfBounds: true })
       );
     case "any":
       if (ability.name === "Obsidian Pillar" || ability?.key === "ObsidianPillar") {
         if (targetPiece) return true;
-        const isWall = (gameStateLocal.glacialWalls || []).some(w => w.row === r && w.col === c);
-        const isVoid = (gameStateLocal.voidSquares || []).some(v => v.row === r && v.col === c);
-        const isCrater = (gameStateLocal.specialTerrains || []).some(t => t.type === 'crater' && Math.round(t.row) === r && Math.round(t.col) === c);
-        return !isWall && !isVoid && !isCrater;
+        return !isTileBlocked(r, c, gameStateLocal, { allowOutOfBounds: true });
       }
       return true;
     case "special":
@@ -872,8 +891,7 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
   if (gs?.battleFormat && !insideBoard(gs, targetRow, targetCol)) return false;
   if (!gs.gameStarted) return false;
   if (gs.gameOver || !piece || piece.team !== gs.currentTurn) return false;
-  const isPieceDazed = (piece.dazedFor ?? 0) > 0 || (piece.isDazed && piece.dazedFor === undefined);
-  if (isPieceDazed) {
+  if (isUnitDazed(piece)) {
     if (!gs.quiet) {
       emit(gs, {
         type: "TOAST_ERROR",
@@ -882,12 +900,7 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
     }
     return false;
   }
-  if (
-    (piece.rootedFor ?? 0) > 0 ||
-    (piece.isRooted && piece.rootedFor === undefined) ||
-    (piece.stuck || 0) > 0 ||
-    piece.isTrapped
-  )
+  if (isUnitRooted(piece) || (piece.stuck || 0) > 0 || piece.isTrapped)
     return false;
 
   ensureSets(gs);
@@ -916,14 +929,28 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
 
   const defender = occupyingPiece;
   let jump = false;
-  if (defender && gs.battleFormat && !gs.testMode) {
-    const beyondReach = Math.hypot(defender.row - startRow, defender.col - startCol) > attackLimit(piece, gs);
-    if (beyondReach || piece.isAcrobat || isHighwayMove) {
-      const special = getValidMoves(piece, gs).find(m => (m.isAcrobatJump || m.isIcyHighway) &&
-        m.row === defender.row && m.col === defender.col);
-      if (beyondReach && !special) return false;
-      jump = Boolean(special?.isAcrobatJump);
-      isHighwayMove = Boolean(special?.isIcyHighway);
+  if (!gs.testMode && !gs.pendingHitAndRun) {
+    if (defender) {
+      const beyondReach = Math.hypot(defender.row - startRow, defender.col - startCol) > attackLimit(piece, gs);
+      if (beyondReach || piece.isAcrobat || isHighwayMove) {
+        const special = getValidMoves(piece, gs).find(m => (m.isAcrobatJump || m.isIcyHighway) &&
+          m.row === defender.row && m.col === defender.col);
+        if (beyondReach && !special) return false;
+        if (isHighwayMove && !special?.isIcyHighway) return false;
+        jump = Boolean(special?.isAcrobatJump);
+        isHighwayMove = Boolean(special?.isIcyHighway);
+      }
+    } else {
+      const moveDist = Math.hypot(targetRow - startRow, targetCol - startCol);
+      const moveRadius = getPieceMoveRadius(piece, gs);
+      if (isHighwayMove || moveDist > moveRadius + 0.05) {
+        const match = getValidMoves(piece, gs).find(
+          (m) => Math.hypot(m.row - targetRow, m.col - targetCol) < 0.05
+        );
+        if (!match) return false;
+        if (isHighwayMove && !match.isIcyHighway) return false;
+        isHighwayMove = Boolean(match.isIcyHighway);
+      }
     }
   }
   if (piece.isCounterStance && !defender) {
@@ -1154,9 +1181,7 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
           fromRanged: !!rangedAttackEvent
         });
 
-        if (gs.factionPassives[piece.team].ascension.HitAndRun)
-          piece.isEntrenched = true;
-        if (gs.factionPassives[piece.team]?.ascension?.cinderReflex) {
+        if (gs.factionPassives?.[piece.team]?.ascension?.cinderReflex) {
           gs.temporaryBoosts = gs.temporaryBoosts || [];
           gs.temporaryBoosts.push({
             pieceId: piece.id,
@@ -1263,7 +1288,7 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
     if (
       tookDamage &&
       defender.team === "ash" &&
-      gs.factionPassives?.ash?.ascension?.afterburn &&
+      (gs.factionPassives?.ash?.ascension?.afterburn || gs.factionPassives?.ash?.ascension?.Afterburn) &&
       (defender.currentHp === undefined || defender.currentHp > 0) &&
       (defender.key === "ashAshTyrant" || !C.isRangedAttacker(defender))
     ) {
@@ -1325,7 +1350,7 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
       (piece.currentHp === undefined || piece.currentHp > 0) &&
       nextRandom(gs) < 0.2
     ) {
-      applyAbilityDamage(piece, 1, gs, { sourcePiece: defender });
+      applyAbilityDamage(piece, 1, gs);
       flash(`Chi Resonance! Reflected 1 damage to ${C.PIECE_TYPES[piece.key]?.name || "Attacker"}!`, "snow", gs);
       emit(gs, {
         type: "ANIMATION",
@@ -1472,33 +1497,14 @@ export function movePiece(piece, targetRow, targetCol, isHighwayMove = false, gs
       }
     }
   } else {
-    const pointToSegDist = (px, py, x1, y1, x2, y2) => {
-      const dx = x2 - x1, dy = y2 - y1;
-      const lenSq = dx * dx + dy * dy;
-      if (lenSq === 0) return Math.hypot(px - x1, py - y1);
-      const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
-      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
-    };
-    const segsIntersect = (ax, ay, bx, by, cx, cy, dx, dy) => {
-      const ccw = (p1x, p1y, p2x, p2y, p3x, p3y) => (p3y - p1y) * (p2x - p1x) > (p2y - p1y) * (p3x - p1x);
-      return ccw(ax, ay, cx, cy, dx, dy) !== ccw(bx, by, cx, cy, dx, dy) &&
-        ccw(ax, ay, bx, by, cx, cy) !== ccw(ax, ay, bx, by, dx, dy);
-    };
-
-    const isBlocked = (gs.voidSquares || []).some(v => Math.hypot(v.row - targetRow, v.col - targetCol) < 0.6) ||
-      (gs.glacialWalls || []).some(w => {
-        if (w.duration !== undefined && w.duration <= 0) return false;
-        if (w.type === 'glacialArc' && Array.isArray(w.points) && w.points.length >= 2) {
-          for (let i = 0; i < w.points.length - 1; i++) {
-            const a = w.points[i], b = w.points[i + 1];
-            if (pointToSegDist(targetRow, targetCol, a.row, a.col, b.row, b.col) < 0.45) return true;
-            if (segsIntersect(startRow, startCol, targetRow, targetCol, a.row, a.col, b.row, b.col)) return true;
-          }
-          return false;
-        }
-        return Math.hypot(w.row - targetRow, w.col - targetCol) < 0.6;
-      }) ||
-      (gs.specialTerrains || []).some(t => t.type === 'crater' && Math.hypot(t.row - targetRow, t.col - targetCol) < 0.65);
+    const isBlocked = isTileBlocked(targetRow, targetCol, gs, {
+      allowOutOfBounds: true,
+      arcTolerance: 0.45,
+      craterRound: false,
+      craterTolerance: 0.65,
+      startR: startRow,
+      startC: startCol
+    });
     if (isBlocked) return false;
 
     if (!isHighwayMove) {
@@ -1596,7 +1602,7 @@ export function selectPiece(piece, gs = gameState) {
   gs.invalidAbilityAttempts = 0;
   setCurrentState(GameState.PIECE_SELECTED, gs);
   emit(gs, { type: "SHOW_ABILITY_PANEL", pieceId: piece.id });
-  const isPieceDazed = (piece.dazedFor ?? 0) > 0 || (piece.isDazed && piece.dazedFor === undefined);
+  const isPieceDazed = isUnitDazed(piece);
   if (isPieceDazed && !gs.quiet) {
     emit(gs, {
       type: "TOAST_ERROR",
@@ -1609,6 +1615,7 @@ export function deselectPiece(gs = gameState) {
   if (gs.selectedPiece) emit(gs, { type: "HIDE_ABILITY_PANEL" });
   gs.selectedPiece = null;
   gs.abilityContext = null;
+  gs.wallPoints = [];
   gs.invalidAbilityAttempts = 0;
   setCurrentState(GameState.AWAITING_PIECE_SELECTION, gs);
 }
@@ -1672,6 +1679,7 @@ export function createPiece(r, c, key, team, gs = gameState) {
 
 // SECTION: DESPAWN / PROMOTE
 export function despawnPiece(piece, gs = gameState) {
+  if (!gs || gs.gameOver || gs.pendingAscension) return;
   if (!piece || piece.key !== "snowIceWisp") return;
   handlePieceCapture(piece, null, gs);
   flash("The Ice Wisp dissipates.", "snow", gs);
@@ -1768,15 +1776,18 @@ function handleShrineCapture(piece, defender, gs = gameState) {
 
 export function checkAscensionReady(gs = gameState) {
   if (!gs || !gs.pendingAscension) return false;
-  const isChosen = gs.factionPassives[gs.pendingAscension.team].ascension.isChosen;
+  const isChosen = gs.factionPassives?.[gs.pendingAscension.team]?.ascension?.isChosen;
   return !isChosen;
 }
 
 export function executeSacrifice(piece, gs = gameState) {
   if (
+    !gs ||
+    gs.gameOver ||
+    gs.pendingAscension ||
     !piece ||
     !piece.isTrapped ||
-    gs.factionPassives[piece.team].ascension.isChosen
+    gs.factionPassives?.[piece.team]?.ascension?.isChosen
   )
     return false;
   if (
@@ -1807,9 +1818,11 @@ export function executeSacrifice(piece, gs = gameState) {
 
 export function executeAscensionChoice(choice, gs = gameState) {
   if (
+    !gs ||
+    gs.gameOver ||
     !gs.pendingAscension ||
-    gs.factionPassives[gs.pendingAscension.team].ascension
-      .isChosen
+    gs.factionPassives?.[gs.pendingAscension.team]?.ascension
+      ?.isChosen
   )
     return false;
   const { team, sacrificedPieceId } = gs.pendingAscension;
@@ -1860,7 +1873,7 @@ export function cancelAscensionChoice(gs = gameState) {
 }
 
 export function executeRelease(piece, gs = gameState) {
-  if (!piece || !piece.isTrapped) return false;
+  if (!gs || gs.gameOver || gs.pendingAscension || !piece || !piece.isTrapped) return false;
   flash(
     `The ${C.PIECE_TYPES[piece.key].name} is released!`,
     piece.team,
@@ -2024,23 +2037,23 @@ function startOfTurnUpkeep(team, gs = gameState) {
     }
   });
 
-  const expiredCloneIds = new Set();
+  let expiredCloneIds;
   gs.pieces.forEach((p) => {
     if (!p || p.key !== "ashAshClone" || p.team !== team) return;
     if (typeof p.currentHp === "number" && p.currentHp <= 0) return;
     if (typeof p.cloneTurns === "number") {
       p.cloneTurns -= 1;
       if (p.cloneTurns <= 0) {
-        expiredCloneIds.add(p.id);
+        (expiredCloneIds ??= new Set()).add(p.id);
         const owner = gs.pieces.find((u) => u && u.id === p.cloneOwnerId);
         if (owner?.ability?.key === "ShadowProjection") {
-          writableAbility(owner, gs).cooldown = 4;
+          writableAbility(owner, gs).cooldown = Math.max(owner.ability.cooldown || 0, 4);
         }
         return;
       }
     }
     const enemies = gs.pieces.filter(
-      (e) => e && e.team !== p.team && (e.currentHp === undefined || e.currentHp > 0)
+      (e) => e && e.team !== p.team && isAlivePiece(e)
     );
     if (enemies.length === 0) return;
     let nearest = enemies[0];
@@ -2055,30 +2068,8 @@ function startOfTurnUpkeep(team, gs = gameState) {
     const stepR = p.row + Math.sign(nearest.row - p.row);
     const stepC = p.col + Math.sign(nearest.col - p.col);
 
-    const occupied = gs.pieces.some(
-      (u) => u && u.id !== p.id && Math.round(u.row) === stepR && Math.round(u.col) === stepC && (u.currentHp === undefined || u.currentHp > 0)
-    );
-    const blockedByVoid = (gs.voidSquares || []).some((v) => Math.round(v.row) === stepR && Math.round(v.col) === stepC);
-    const blockedByCrater = (gs.specialTerrains || []).some((t) => t && t.type === 'crater' && Math.round(t.row) === stepR && Math.round(t.col) === stepC);
-    const blockedByWall = (gs.glacialWalls || []).some((w) => {
-      if (!w || (w.duration !== undefined && w.duration <= 0)) return false;
-      if (w.type === "glacialArc" && Array.isArray(w.points) && w.points.length >= 2) {
-        for (let wi = 0; wi < w.points.length - 1; wi++) {
-          const a = w.points[wi];
-          const b = w.points[wi + 1];
-          const dx = b.c - a.c;
-          const dy = b.r - a.r;
-          const lenSq = dx * dx + dy * dy;
-          let t = lenSq === 0 ? 0 : ((stepC - a.c) * dx + (stepR - a.r) * dy) / lenSq;
-          if (t < 0) t = 0;
-          else if (t > 1) t = 1;
-          if (Math.hypot(stepC - (a.c + t * dx), stepR - (a.r + t * dy)) < 0.6) return true;
-        }
-        return false;
-      }
-      return Math.round(w.row) === stepR && Math.round(w.col) === stepC;
-    });
-    if (insideBoard(gs, stepR, stepC) && !occupied && !blockedByVoid && !blockedByCrater && !blockedByWall) {
+    const blocked = isTileBlocked(stepR, stepC, gs, { checkPieces: true, excludeId: p.id });
+    if (!blocked) {
       updatePiecePosition(p, stepR, stepC, gs);
     }
     if (Math.hypot(nearest.row - p.row, nearest.col - p.col) <= 1.55) {
@@ -2088,8 +2079,32 @@ function startOfTurnUpkeep(team, gs = gameState) {
       resolveDeaths(gs, p);
     }
   });
-  if (expiredCloneIds.size > 0) {
+  if (expiredCloneIds) {
     gs.pieces = gs.pieces.filter((p) => p && !expiredCloneIds.has(p.id));
+    if (Array.isArray(gs.shields)) gs.shields = gs.shields.filter((s) => s && !expiredCloneIds.has(s.pieceId));
+    if (Array.isArray(gs.fateLinks)) {
+      gs.fateLinks = gs.fateLinks.filter(
+        (fl) => fl && !expiredCloneIds.has(fl.sourceId) && !expiredCloneIds.has(fl.targetId) && !expiredCloneIds.has(fl.casterId)
+      );
+    }
+    if (Array.isArray(gs.moltenTethers)) {
+      gs.moltenTethers = gs.moltenTethers.filter(
+        (mt) => mt && !expiredCloneIds.has(mt.unitAId) && !expiredCloneIds.has(mt.unitBId)
+      );
+    }
+    if (Array.isArray(gs.TheReapersTolls)) {
+      gs.TheReapersTolls = gs.TheReapersTolls.filter(
+        (mg) => mg && !expiredCloneIds.has(mg.harvesterId) && !expiredCloneIds.has(mg.targetId)
+      );
+    }
+    if (Array.isArray(gs.shatterstrikeSteals)) {
+      gs.shatterstrikeSteals = gs.shatterstrikeSteals.filter(
+        (st) => st && !expiredCloneIds.has(st.casterId) && !expiredCloneIds.has(st.targetId)
+      );
+    }
+    if (Array.isArray(gs.temporaryBoosts)) gs.temporaryBoosts = gs.temporaryBoosts.filter((b) => b && !expiredCloneIds.has(b.pieceId));
+    if (Array.isArray(gs.debuffs)) gs.debuffs = gs.debuffs.filter((d) => d && !expiredCloneIds.has(d.pieceId));
+    if (Array.isArray(gs.markedPieces)) gs.markedPieces = gs.markedPieces.filter((m) => m && !expiredCloneIds.has(m.targetId));
     bumpBoardVersion(gs);
     invalidateStatCache(gs);
     markVoronoiDirty(gs);
@@ -2185,20 +2200,19 @@ function endOfTurnUpkeep(gs = gameState) {
 
   if (gs.shields?.length) {
     gs.shields.forEach((s) => {
-      if (s.name === 'ObsidianPillarShield') {
+      if (s && s.name === 'ObsidianPillarShield') {
         const pId = s.pieceId;
-        const p = gs.pieces.find((piece) => piece.id === pId);
-        if (p && p.team === gs.currentTurn) {
-          if (s.duration - 1 <= 0) {
-            gs.specialTerrains = gs.specialTerrains || [];
-            gs.specialTerrains.push({
-              row: p.row,
-              col: p.col,
-              type: 'magmaShards',
-              duration: 2,
-              age: 0
-            });
-          }
+        const p = gs.pieces.find((piece) => piece && piece.id === pId);
+        const tickTeam = s.team ?? (p ? p.team : null);
+        if (p && tickTeam === gs.currentTurn && !s.permanent && s.duration - 1 <= 0) {
+          gs.specialTerrains = gs.specialTerrains || [];
+          gs.specialTerrains.push({
+            row: p.row,
+            col: p.col,
+            type: 'magmaShards',
+            duration: 2,
+            age: 0
+          });
         }
       }
     });
@@ -2367,7 +2381,7 @@ function endOfTurnUpkeep(gs = gameState) {
       s.duration -= 1;
       if (s.duration > 0 && gs.currentTurn === s.team) {
         gs.pieces.forEach(p => {
-          if (p.team === s.team && p.currentHp > 0 && !healedThisTurn.has(p.id)) {
+          if (p.team === s.team && isAlivePiece(p) && !healedThisTurn.has(p.id)) {
             const dist = Math.hypot(p.row - s.r, p.col - s.c);
             if (dist <= s.radius + 0.5) {
               const maxHp = p.maxHp || C.PIECE_TYPES[p.key]?.stats?.hp || 5;
@@ -2419,7 +2433,7 @@ function endOfTurnUpkeep(gs = gameState) {
       if (z.duration > 0) {
         const creator = gs.pieces.find(c => c.id === z.creatorId) || { id: 'fracture', team: z.team, name: 'Glacial Fracture' };
         gs.pieces.forEach((p) => {
-          if (p.team !== z.team && p.currentHp > 0 && Math.hypot(p.row - z.r, p.col - z.c) <= z.radius + 0.45) {
+          if (p.team !== z.team && isAlivePiece(p) && Math.hypot(p.row - z.r, p.col - z.c) <= z.radius + 0.45) {
             applyAbilityDamage(p, z.damage, gs);
           }
         });

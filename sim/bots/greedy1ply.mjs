@@ -7,22 +7,8 @@
 
 import * as Logic from '../../shared/logic.js';
 import { cloneForSearch, legalActions, applyAction, isTerminal } from '../../shared/ai/engine.js';
+import { alive, isLeader, seededRng } from '../../shared/ai/helpers.js';
 import { getEffectiveDefense } from '../../shared/utils.js';
-
-const alive = (p) => p && (typeof p.currentHp !== 'number' || p.currentHp > 0);
-const isLeader = (p) =>
-  Boolean(p && (p.isLeader === true || (typeof p.key === 'string' && (p.key.includes('Lord') || p.key.includes('Tyrant')))));
-
-function seededRng(seed) {
-  let a = (seed ?? 1) >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 function evalEhp(gs, ourTeam) {
   const term = isTerminal(gs);

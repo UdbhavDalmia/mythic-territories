@@ -1,6 +1,6 @@
-export const name = 'abilityReadiness';
+import { clamp01 } from '../helpers.js';
 
-const clamp01 = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
+export const name = 'abilityReadiness';
 
 const DEFENSIVE_UNITS = new Set([
   'snowGlacierMonk',

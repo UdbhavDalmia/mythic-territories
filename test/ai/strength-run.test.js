@@ -15,6 +15,7 @@ import {
 describe('Strength runner metrics and gates', () => {
   it('counts absorbed Pillar damage once and excludes expired or active HP', () => {
     const tracker = pillarTracker();
+    const frost = pillarTracker('FrostShield');
     const target = { id: 0, row: 1, col: 1 };
     const shield = { pieceId: 0, name: 'ObsidianPillarShield', hp: 2, maxHp: 2 };
     const gs = { shields: [{ ...shield }] };
@@ -26,6 +27,8 @@ describe('Strength runner metrics and gates', () => {
     applyShieldAbsorption(target, 3, gs);
     gs.shields = [{ ...shield }, { ...shield, name: 'FrostShield' }];
     tracker.observe(gs);
+    frost.observe(gs);
+    assert.equal(frost.summary(gs).shields, 1);
     assert.deepEqual(tracker.summary(gs), {
       shields: 3, issued: 6, absorbed: 2.5, hit: 2, broken: 1, active: 1
     });

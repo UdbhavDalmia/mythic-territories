@@ -1,5 +1,9 @@
 // SECTION: IMPORTS
+import { insideBoard } from "../../modes/battleConfig.js";
 import { applyAbilityDamage, getEffectiveDefenseSafe } from "../../combatHelpers.js";
+import { invalidateStatCache, markVoronoiDirty } from "../../stateCache.js";
+import { getPieceAt, isAlivePiece } from "../../unitHelpers.js";
+import { FURNACE_GOLEM_STATS } from "./constants.js";
 
 // SECTION: FURNACE BEAM VALUES
 export const FURNACE_BEAM_VALUES = {
@@ -28,20 +32,16 @@ export const HEAT_VALUES = {
   strengthPerHeat: 0.5
 };
 
-// SECTION: LOCAL HELPER
-function getPieceAt(r, c, pieces = []) {
-  for (let i = 0; i < pieces.length; i++) {
-    const p = pieces[i];
-    if (p && Math.round(p.row) === r && Math.round(p.col) === c) return p;
-  }
-  return null;
+function inBeamBounds(gs, r, c) {
+  if (gs?.battleFormat) return insideBoard(gs, r, c);
+  const rows = gs?.boardRows || 10;
+  const cols = gs?.boardCols || 10;
+  return r >= 0 && r < rows && c >= 0 && c < cols;
 }
 
 // SECTION: BEAM TARGETS
 export function getFurnaceBeamTargets(piece, gs) {
   if (!piece || (piece.heat || 0) < 1) return [];
-  const rows = gs?.boardRows || 10;
-  const cols = gs?.boardCols || 10;
   const targets = [];
   const dirs = [
     [-1, 0], [1, 0], [0, -1], [0, 1],
@@ -53,7 +53,7 @@ export function getFurnaceBeamTargets(piece, gs) {
     const dc = dirs[d][1];
     let r = piece.row + dr;
     let c = piece.col + dc;
-    while (r >= 0 && r < rows && c >= 0 && c < cols) {
+    while (inBeamBounds(gs, r, c)) {
       targets.push({ r, c });
       r += dr;
       c += dc;
@@ -86,24 +86,22 @@ export const FurnaceBeamAbility = {
     const dc = Math.sign(target.c - p.col);
     if (dr === 0 && dc === 0) return;
 
-    const rows = gs?.boardRows || 10;
-    const cols = gs?.boardCols || 10;
     const wildfireBonus = (p.team === "ash" && gs?.factionPassives?.ash?.ascension?.wildfire) ? 0.5 : 0;
     const rawDamage = FURNACE_BEAM_VALUES.baseDamage + FURNACE_BEAM_VALUES.heatScale * heat + wildfireBonus;
 
     const hitTargets = [];
     let r = p.row + dr;
     let c = p.col + dc;
-    while (r >= 0 && r < rows && c >= 0 && c < cols) {
+    while (inBeamBounds(gs, r, c)) {
       const enemy = getPieceAt(r, c, gs?.pieces);
-      if (enemy && enemy.team !== p.team && (enemy.currentHp === undefined || enemy.currentHp > 0)) {
+      if (enemy && enemy.team !== p.team && isAlivePiece(enemy)) {
         const def = Math.max(0, getEffectiveDefenseSafe(enemy, gs));
         const dmg = Math.max(
           FURNACE_BEAM_VALUES.minDamage,
           Math.round(rawDamage * (6 / (def + 6)) * 10) / 10
         );
         if (helpers.applyDamage) {
-          helpers.applyDamage(enemy, dmg, { attacker: p });
+          helpers.applyDamage(enemy, dmg);
         } else {
           applyAbilityDamage(enemy, dmg, gs);
         }
@@ -115,12 +113,14 @@ export const FurnaceBeamAbility = {
 
     const isVet = Boolean(p.isVeteran || p.isVeteranPressurizedCore);
     if (isVet) {
-      const maxHp = p.maxHp ?? 10;
+      const maxHp = p.maxHp ?? FURNACE_GOLEM_STATS.stats.hp;
       const heal = FURNACE_BEAM_VALUES.veteranHealPerHeat * heat;
       p.currentHp = Math.min(maxHp, Math.round(((p.currentHp ?? maxHp) + heal) * 10) / 10);
     }
 
     p.heat = 0;
+    invalidateStatCache(gs);
+    markVoronoiDirty(gs);
     return { dr, dc, rawDamage, hitTargets, heatSpent: heat };
   }
 };

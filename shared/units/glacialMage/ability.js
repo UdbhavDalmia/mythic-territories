@@ -1,6 +1,8 @@
-import { insideBoard } from '../../modes/battleConfig.js';
 // SECTION: IMPORTS
+import { insideBoard } from '../../modes/battleConfig.js';
 import { applyAbilityDamage } from "../../combatHelpers.js";
+import { bumpBoardVersion, invalidateStatCache, markVoronoiDirty } from "../../stateCache.js";
+import { emitEvent, isAlivePiece, isTileBlocked, isUnitInvulnerable } from "../../unitHelpers.js";
 
 // SECTION: VALUES
 export const GLACIAL_FRACTURE_VALUES = {
@@ -16,17 +18,10 @@ export const WISP_ENHANCEMENT_VALUES = {
   powerBoost: 1
 };
 
-// SECTION: LOCAL HELPERS
-function emit(gs, event) {
-  if (!gs || gs.quiet) return;
-  if (!gs.events) gs.events = [];
-  gs.events.push(event);
-}
-
 // SECTION: EXECUTE GLACIAL FRACTURE
 export function executeGlacialFracture(piece, target, gameStateLocal, createPiece, helpers = {}) {
   const flash = helpers.flash || (() => {});
-  const emitFn = helpers.emit || emit;
+  const emitFn = helpers.emit || emitEvent;
   const inBoundsFn = (r, c) => insideBoard(gameStateLocal, r, c) && (!helpers.inBounds || helpers.inBounds(r, c));
 
   const rad = GLACIAL_FRACTURE_VALUES.radius;
@@ -41,7 +36,7 @@ export function executeGlacialFracture(piece, target, gameStateLocal, createPiec
   for (let i = 0; i < piecesLen; i++) {
     const p = pieces[i];
     if (!p || p.team === piece.team || typeof p.currentHp !== "number" || p.currentHp <= 0) continue;
-    if ((p.key === 'snowFrostLord' && p.hasHelpFromAboveActive) || (p.key === 'ashAshTyrant' && p.hasDeathMeteorInvincibility)) continue;
+    if (isUnitInvulnerable(p)) continue;
     const dx = p.row - tr;
     const dy = p.col - tc;
     if (dx * dx + dy * dy > radPlusSq) continue;
@@ -84,7 +79,6 @@ export function executeGlacialFracture(piece, target, gameStateLocal, createPiec
   // 4. Spawn Ice Wisp at optimal open location
   let bestTile = null;
   let maxDistSum = -1;
-  let closestToMage = Infinity;
   const radFloor2 = Math.floor(rad);
   const radCeil2 = Math.ceil(rad);
   const radSq2 = rad * rad;
@@ -95,62 +89,17 @@ export function executeGlacialFracture(piece, target, gameStateLocal, createPiec
       const gridR = Math.round((target.r + r) * 10) / 10;
       const gridC = Math.round((target.c + c) * 10) / 10;
 
-      let blocked = false;
-      for (let i = 0; i < piecesLen; i++) {
-        const p = pieces[i];
-        if (!p) continue;
-        if (Math.hypot(p.row - gridR, p.col - gridC) < 0.7) { blocked = true; break; }
-      }
-      if (blocked) continue;
-
-      const walls = gameStateLocal.glacialWalls || [];
-      for (let i = 0; i < walls.length; i++) {
-        const w = walls[i];
-        if (!w || (w.duration !== undefined && w.duration <= 0)) continue;
-        if (w.type === "glacialArc" && Array.isArray(w.points)) {
-          for (let s = 0; s < w.points.length; s++) {
-            const pt = w.points[s];
-            if (pt && Math.hypot(pt.row - gridR, pt.col - gridC) < 0.65) { blocked = true; break; }
-          }
-          if (blocked) break;
-          continue;
-        }
-        if (Math.hypot(w.row - gridR, w.col - gridC) < 0.6) { blocked = true; break; }
-      }
-      if (blocked) continue;
-
-      const voids = gameStateLocal.voidSquares || [];
-      for (let i = 0; i < voids.length; i++) {
-        const v = voids[i];
-        if (v && Math.hypot(v.row - gridR, v.col - gridC) < 0.6) { blocked = true; break; }
-      }
-      if (blocked) continue;
-
-      const terrains = gameStateLocal.specialTerrains || [];
-      for (let i = 0; i < terrains.length; i++) {
-        const st = terrains[i];
-        if (st && st.type === "crater" && Math.round(st.row) === Math.round(gridR) && Math.round(st.col) === Math.round(gridC)) { blocked = true; break; }
-      }
-      if (blocked) continue;
-
       if (!insideBoard(gameStateLocal, gridR, gridC) || !inBoundsFn(Math.round(gridR), Math.round(gridC))) continue;
+      if (isTileBlocked(gridR, gridC, gameStateLocal, { checkPieces: true, arcTolerance: 0.65 })) continue;
 
-      if (enemiesCaught.length > 0) {
-        let distSum = 0;
-        for (let i = 0; i < enemiesCaught.length; i++) {
-          const ep = enemiesCaught[i];
-          distSum += Math.hypot(ep.row - gridR, ep.col - gridC);
-        }
-        if (distSum > maxDistSum) {
-          maxDistSum = distSum;
-          bestTile = { r: gridR, c: gridC };
-        }
-      } else {
-        const distToMage = Math.hypot(piece.row - gridR, piece.col - gridC);
-        if (distToMage < closestToMage) {
-          closestToMage = distToMage;
-          bestTile = { r: gridR, c: gridC };
-        }
+      let distSum = 0;
+      for (let i = 0; i < enemiesCaught.length; i++) {
+        const ep = enemiesCaught[i];
+        distSum += Math.hypot(ep.row - gridR, ep.col - gridC);
+      }
+      if (distSum > maxDistSum) {
+        maxDistSum = distSum;
+        bestTile = { r: gridR, c: gridC };
       }
     }
   }
@@ -159,7 +108,7 @@ export function executeGlacialFracture(piece, target, gameStateLocal, createPiec
     const hasWispEnhancement = Boolean(piece.isVeteran || piece.isVeteranWispEnhancement);
     const newWisp = createPiece(bestTile.r, bestTile.c, "snowIceWisp", piece.team, gameStateLocal);
     if (hasWispEnhancement) {
-      newWisp.strength = 1;
+      newWisp.strength = WISP_ENHANCEMENT_VALUES.powerBoost;
       newWisp.maxHp = (newWisp.maxHp || 2) + 1;
       newWisp.currentHp = newWisp.maxHp;
       newWisp.def = (newWisp.def ?? 1) + 1;
@@ -169,6 +118,9 @@ export function executeGlacialFracture(piece, target, gameStateLocal, createPiec
       newWisp.currentHp = newWisp.maxHp;
     }
     gameStateLocal.pieces.push(newWisp);
+    bumpBoardVersion(gameStateLocal);
+    invalidateStatCache(gameStateLocal);
+    markVoronoiDirty(gameStateLocal);
     emitFn(gameStateLocal, { type: "ANIMATION", name: "GlacialFracture", pieceId: piece.id, targetR: tr, targetC: tc, wispId: newWisp.id });
   } else {
     emitFn(gameStateLocal, { type: "ANIMATION", name: "GlacialFracture", pieceId: piece.id, targetR: tr, targetC: tc });
@@ -197,7 +149,7 @@ export function getGlacialMageDynamicStats(piece, gameState) {
   let wispCount = 0;
   for (let i = 0; i < pieces.length; i++) {
     const p = pieces[i];
-    if (p && p.key === "snowIceWisp" && p.team === piece.team && p.currentHp > 0) wispCount++;
+    if (p && p.key === "snowIceWisp" && p.team === piece.team && isAlivePiece(p)) wispCount++;
   }
   return {
     strengthBonus: wispCount >= 2 ? 0.5 : 0,

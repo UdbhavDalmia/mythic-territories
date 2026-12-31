@@ -4,25 +4,29 @@
  * Lightweight, bounded iterative-deepening Negamax + Alpha-Beta tactical search
  * over forcing moves only (kills, Leader threats, heavy damage, defenses).
  * Runs right after 1-ply win/defense shortcuts in MCTS, strictly capped at
- * Math.min(120, Math.floor(timeMs * 0.06)) ms.
+ * Math.min(45, Math.floor(timeMs * 0.04)) ms.
  */
 
 import { cloneForSearch, legalActions, applyAction, isTerminal } from './engine.js';
-import { actionSig } from './candidates.js';
+import { actionSig, candidates as scoreCandidates } from './candidates.js';
 import { evaluate } from './evaluate.js';
-import { fullStateKey, nowMs, alive as alivePiece, isLeader as isLeaderPiece } from './helpers.js';
+import { zobristStateKey, nowMs, findLeader, alive as alivePiece, isLeader as isLeaderPiece } from './helpers.js';
 
+const REPLY_CAP = 6;
 const MAX_TACTICAL_TT = 4096;
 const WIN_SCORE = 1000;
 const FORCED_WIN_THRESHOLD = 900;
 
-function findLeader(gs, team) {
-  const pieces = gs.pieces || [];
-  for (let i = 0; i < pieces.length; i++) {
-    const p = pieces[i];
-    if (alivePiece(p) && p.team === team && isLeaderPiece(p)) return p;
-  }
-  return null;
+function toTtScore(score, ply) {
+  if (score >= FORCED_WIN_THRESHOLD) return score + ply;
+  if (score <= -FORCED_WIN_THRESHOLD) return score - ply;
+  return score;
+}
+
+function fromTtScore(score, ply) {
+  if (score >= FORCED_WIN_THRESHOLD) return score - ply;
+  if (score <= -FORCED_WIN_THRESHOLD) return score + ply;
+  return score;
 }
 
 function teamMaxHp(p) {
@@ -49,7 +53,7 @@ function pieceById(gs, id) {
 }
 
 function isLeaderUnderThreat(gs, team) {
-  const leader = findLeader(gs, team);
+  const leader = findLeader(gs.pieces, team);
   if (!leader) return false;
   const maxHp = teamMaxHp(leader);
   if (maxHp > 0 && leader.currentHp <= maxHp * 0.5) return true;
@@ -71,8 +75,8 @@ function isLeaderUnderThreat(gs, team) {
  */
 function hasTacticalTension(gs) {
   const pieces = gs.pieces || [];
-  const snowL = findLeader(gs, 'snow');
-  const ashL = findLeader(gs, 'ash');
+  const snowL = findLeader(pieces, 'snow');
+  const ashL = findLeader(pieces, 'ash');
   if (!snowL || !ashL) return true;
   if (snowL.currentHp <= 6 || ashL.currentHp <= 6) return true;
   for (let i = 0; i < pieces.length; i++) {
@@ -98,23 +102,35 @@ function ttPut(tt, key, entry) {
  * Returns up to `maxForcing` tactical actions sorted highest impact first.
  */
 export function getForcingMoves(state, side, maxForcing = 6) {
+  return forcingMoves(state, side, maxForcing, false);
+}
+
+// Only internal probes use copy-on-write. Returned public states must allow
+// arbitrary caller mutations without affecting the original or their siblings.
+function forcingMoves(state, side, maxForcing, shareAbilities, deadline = Infinity) {
   const raw = legalActions(state).filter((a) => a && a.type !== 'SWITCH_TURN');
   if (raw.length === 0) return [];
   const opp = side === 'snow' ? 'ash' : 'snow';
-  const myLeader = findLeader(state, side);
-  const oppLeader = findLeader(state, opp);
+  const myLeader = findLeader(state.pieces, side);
+  const oppLeader = findLeader(state.pieces, opp);
   const underThreat = isLeaderUnderThreat(state, side);
   const oppHpBefore = teamHpSum(state, opp);
   const oppLeaderHpBefore = oppLeader ? oppLeader.currentHp : 0;
 
-  // Quick geometric pre-score so we only simulate promising tactical candidates
-  const candidates = [];
+  // Equal spell scores let the first caster exhaust every probe. Rank
+  // legal targets by expected effects before spending simulation time.
+  const abilities = raw.filter(a => a.type === 'ABILITY');
+  const ranked = abilities.length > 1
+    ? scoreCandidates(state, abilities, { raw: true })
+    : abilities.map(action => ({ action, mustKeep: false, score: 0 }));
+  if (nowMs() >= deadline) return null;
+  const candidates = ranked.map(({ action, mustKeep, score }) => ({
+    action, pre: mustKeep ? 110 : 40 + Math.min(55, Math.max(0, score * 5))
+  }));
   for (let i = 0; i < raw.length; i++) {
     const a = raw[i];
     let pre = 0;
-    if (a.type === 'ABILITY') {
-      pre = 60;
-    } else if (a.type === 'MOVE' && a.data) {
+    if (a.type === 'MOVE' && a.data) {
       const mover = pieceById(state, a.data.pieceId);
       const pieces = state.pieces || [];
       let attacksEnemy = false;
@@ -133,7 +149,7 @@ export function getForcingMoves(state, side, maxForcing = 6) {
       else if (underThreat && myLeader) {
         if (mover && isLeaderPiece(mover)) {
           // Leader escape: reward moving away from enemies
-          pre = 35;
+          pre = 75;
         } else if (Math.hypot(a.data.r - myLeader.row, a.data.c - myLeader.col) <= 2.2) {
           // Potential block/screen near threatened leader
           pre = 25;
@@ -148,12 +164,14 @@ export function getForcingMoves(state, side, maxForcing = 6) {
   candidates.sort((a, b) => b.pre - a.pre);
   const probeCap = Math.min(candidates.length, 16);
   const scored = [];
+  const enemyCount = state.pieces.filter(p => p.team === opp && alivePiece(p)).length;
 
   for (let i = 0; i < probeCap; i++) {
+    if (nowMs() >= deadline) return null;
     const a = candidates[i].action;
-    const c = cloneForSearch(state);
+    const c = cloneForSearch(state, shareAbilities);
     try {
-      applyAction(c, a);
+      if (!applyAction(c, a).applied) continue;
     } catch {
       continue;
     }
@@ -166,11 +184,12 @@ export function getForcingMoves(state, side, maxForcing = 6) {
       // Skip immediate self-mate in forcing list unless nothing else exists
       continue;
     }
-    const oppLeaderAfter = findLeader(c, opp);
+    const oppLeaderAfter = findLeader(c.pieces, opp);
     const oppLeaderDmg = oppLeaderHpBefore - (oppLeaderAfter ? oppLeaderAfter.currentHp : 0);
     const oppDmg = oppHpBefore - teamHpSum(c, opp);
-    const killedEnemy = (c.pieces || []).filter((p) => p && p.team === opp && !alivePiece(p)).length >
-      (state.pieces || []).filter((p) => p && p.team === opp && !alivePiece(p)).length;
+    let remaining = 0;
+    for (const p of c.pieces) if (p.team === opp && alivePiece(p)) remaining++;
+    const killedEnemy = remaining < enemyCount;
 
     let impact = 0;
     if (oppLeaderDmg > 0) impact += 500 + oppLeaderDmg * 50;
@@ -185,7 +204,10 @@ export function getForcingMoves(state, side, maxForcing = 6) {
   }
 
   scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, maxForcing);
+  const moves = scored.slice(0, maxForcing);
+  // A selective reply set cannot prove that every defense loses.
+  if (shareAbilities) moves.complete = moves.length === raw.length;
+  return moves;
 }
 
 /**
@@ -239,18 +261,23 @@ export function runTacticalSearch(rootState, opts = {}) {
       return evaluate(state, side, profile);
     }
 
-    const ttKey = fullStateKey(state);
+    const ttKey = zobristStateKey(state);
     const origAlpha = alpha;
     const entry = tt.get(ttKey);
     if (entry && entry.depth >= depth) {
-      if (entry.flag === 'EXACT') return entry.score;
-      if (entry.flag === 'LOWER' && entry.score > alpha) alpha = entry.score;
-      else if (entry.flag === 'UPPER' && entry.score < beta) beta = entry.score;
-      if (alpha >= beta) return entry.score;
+      const ttScore = fromTtScore(entry.score, ply);
+      if (entry.flag === 'EXACT') return ttScore;
+      if (entry.flag === 'LOWER' && ttScore > alpha) alpha = ttScore;
+      else if (entry.flag === 'UPPER' && ttScore < beta) beta = ttScore;
+      if (alpha >= beta) return ttScore;
     }
 
-    const maxF = ply >= 4 ? 4 : 6;
-    const forcing = getForcingMoves(state, side, maxF);
+    const maxF = ply >= 4 ? 4 : REPLY_CAP;
+    const forcing = forcingMoves(state, side, maxF, true, deadline);
+    if (!forcing || nowMs() >= deadline) {
+      aborted = true;
+      return 0;
+    }
     if (forcing.length === 0) {
       return evaluate(state, side, profile);
     }
@@ -285,12 +312,29 @@ export function runTacticalSearch(rootState, opts = {}) {
     }
 
     const flag = bestScore <= origAlpha ? 'UPPER' : (bestScore >= beta ? 'LOWER' : 'EXACT');
-    ttPut(tt, ttKey, { depth, score: bestScore, flag, bestSig });
+    const clamped = !forcing.complete && bestScore <= -FORCED_WIN_THRESHOLD;
+    if (clamped) bestScore = -0.99;
+    // Skip caching clamped LOWER/EXACT bounds so an incomplete forcing search
+    // never stores a bogus non-losing bound at -0.99.
+    if (!clamped || flag === 'UPPER') {
+      ttPut(tt, ttKey, { depth, score: toTtScore(bestScore, ply), flag, bestSig });
+    }
     return bestScore;
   }
 
-  const rootForcing = getForcingMoves(rootState, rootSide, 6);
-  if (rootForcing.length === 0) {
+  let rootForcing = forcingMoves(rootState, rootSide, 6, true, deadline);
+  if (opts.winsOnly && rootForcing?.length) {
+    // A defender with more legal replies than the first-ply cap cannot
+    // yield a proven loss at any depth. Skip only when no blunder scores
+    // are requested. Terminals and same-side continuations still qualify.
+    rootForcing = rootForcing.filter(({ state }) => {
+      if (isTerminal(state).over || state.currentTurn === rootSide) return true;
+      if (nowMs() >= deadline) return false;
+      // SWITCH_TURN only appears as a singleton in legalActions.
+      return legalActions(state).length <= REPLY_CAP;
+    });
+  }
+  if (!rootForcing?.length) {
     tt.clear();
     return { forcedWin: null, blunders: new Set(), bestSurvival: null, stats: emptyStats(nowMs() - t0) };
   }

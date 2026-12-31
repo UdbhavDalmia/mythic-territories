@@ -31,11 +31,10 @@ export const FireStormAbility = {
     const tr = t.r;
     const tc = t.c;
 
-    const wildfireBonus = gs?.factionPassives?.ash?.ascension?.wildfire ? 0.5 : 0;
+    const wildfireBonus = (p.team === "ash" && gs?.factionPassives?.ash?.ascension?.wildfire) ? 0.5 : 0;
 
     const pieces = gs.pieces || [];
     const piecesLen = pieces.length;
-    gs.debuffs = gs.debuffs || [];
 
     for (let i = 0; i < piecesLen; i++) {
       const u = pieces[i];
@@ -75,7 +74,7 @@ export const FireStormAbility = {
           row: gridR,
           col: gridC,
           duration: FIRE_STORM_VALUES.hazardDuration,
-          creator: p,
+          creatorId: p.id,
           creatorTeam: p.team
         });
       }

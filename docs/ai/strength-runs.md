@@ -62,3 +62,46 @@ See the [AI resource benchmark](resources.md) for local CPU, memory and sustaine
 Run `hard-vs-normal` and `hard-vs-normal-ash-first` with identical format, seed start, even game count and ply cap. Each seed keeps its Hard faction assignment across runs. Only the second matchup starts with Ash. Use separate state files. The Ash-first diagnostic does not affect live games or the standard difficulty gate. The summary reports Hard wins, draws and losses for each faction.
 
 New rows include the first eight actions (`opening`), the GitHub Actions SHA when available (`revision`) and an `endgame` snapshot when either army first falls below 25% of starting HP. The snapshot records the ply, side to move, surviving unit counts, leader HP and available leader saves. A null snapshot means neither side crossed the threshold.
+
+## Offline opening review
+
+Run `npm run analyze:strength` from the repository root to summarize existing
+`strength-state*.zip` and `strength-state*.json` reports. ZIP files require
+`unzip` on PATH. You can pass individual files after `--`. The reader
+rejects conflicting copies of a game and groups results by revision, format,
+matchup and ply cap.
+
+- `npm run analyze:strength -- --prefix=3 --json` groups games by their first three actions.
+- `npm run analyze:strength -- --fixtures=review.json` writes representative Hard mirror openings to a new file. Review before replacing the checked-in fixtures.
+- `node --test test/ai/opening-replay.test.js` replays the saved actions without the reports or a fresh match.
+
+The fixtures from 880f7fb cover nine Quick and eight Classic opening lines
+across 420 Hard mirrors. Each line records its opener, action signatures,
+representative seed and frequency. The same seed can occur with both openers.
+Replay checks legality against the current rules. Outcomes from the original
+games cannot establish the strength of a changed search policy.
+
+## Opening reply prediction and match-local adaptation
+
+Run `npm run train:openings` with the six matching ZIP reports in the root,
+or pass explicit report paths after `--`. This regenerates
+`shared/ai/openingCounts.js`. Only the first eight recorded actions
+contribute. Keys describe format, opener, action index, responding faction
+and preceding unit/action type. Values count unit moves and ability uses.
+Destinations, outcomes and later play are excluded.
+
+On 880f7fb, 1,820 games yielded 408 distinct opening lines. Five-fold
+evaluation held out complete lines and excluded their seeds from training.
+Each distinct line counted once. For 2,837 eligible replies the top candidate
+matched the actual unit and action type 2,003 times (70.6%). Applying the
+opening adjustment raised this to 2,082 (73.4%). The first fold informed
+model development. This measures candidate ranking on AI data, not human
+accuracy, variety, win rate or the final MCTS choice.
+
+Local AI games send the worker at most 12 recent opponent action categories.
+After three observations, recent actions receive exponentially decaying
+weight. The combined exploration bonus is capped at 24% and applies only to
+the opponent's first reply. It never removes alternatives or modifies stored
+priors. The offline bonus ends after action eight. Resetting a match clears
+the history. Resumed games start with empty live history and skip the offline
+bonus. No player profile is written to disk or sent to a server.

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { evaluate } from '@shared/ai/evaluate.js';
 
 function scoreToSnowPercent(score, gameState) {
@@ -25,9 +25,20 @@ function formatAdvantage(score, gameState) {
   return `${sign}${abs.toFixed(1)}`;
 }
 
+function buildEvalKey(gameState) {
+  if (!gameState || !Array.isArray(gameState.pieces) || gameState.pieces.length === 0) return 'empty';
+  const piecesKey = gameState.pieces
+    .map((p) => `${p.id}:${p.team}:${Number(p.row).toFixed(2)},${Number(p.col).toFixed(2)},${p.currentHp},${p.maxHp},${p.isVeteran ? 1 : 0},${p.isRooted ? 1 : 0},${p.rootedFor ?? 0},${p.stuck ?? 0},${p.isDazed ? 1 : 0},${p.dazedFor ?? 0},${p.isTrapped ? 1 : 0},${p.isCounterStance ? 1 : 0},${p.heat ?? 0},${p.coiledCharges ?? 0}`)
+    .join('|');
+  const shieldsKey = (gameState.shields || []).map((s) => `${s.pieceId}:${s.hp ?? ''}:${s.duration ?? ''}`).join(',');
+  const debuffsKey = (gameState.debuffs || []).map((d) => `${d.pieceId}:${d.name}:${d.duration ?? ''}`).join(',');
+  return `${gameState.battleFormat || ''}|${gameState.currentTurn || ''}|${gameState.gameOver ? 1 : 0}|${gameState.winner || ''}|${piecesKey}|${shieldsKey}|${debuffsKey}`;
+}
+
 export default function EvalBar({ gameState }) {
+  const evalKey = buildEvalKey(gameState);
   const { snowPct, ashPct, label, leader } = useMemo(() => {
-    if (!gameState || !Array.isArray(gameState.pieces) || gameState.pieces.length === 0) {
+    if (evalKey === 'empty') {
       return { snowPct: 50, ashPct: 50, label: 'Even', leader: 'even' };
     }
     let score = 0;
@@ -43,7 +54,8 @@ export default function EvalBar({ gameState }) {
       ? (gameState.winner === 'snow' ? 'snow' : gameState.winner === 'ash' ? 'ash' : 'even')
       : (Math.abs(score) < 0.005 ? 'even' : score > 0 ? 'snow' : 'ash');
     return { snowPct: sPct, ashPct: aPct, label: text, leader: lead };
-  }, [gameState]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [evalKey]);
 
   const badgeClass = leader === 'snow'
     ? 'text-ice-light'

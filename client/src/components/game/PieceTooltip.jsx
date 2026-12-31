@@ -10,7 +10,7 @@ export function formatHp(value) {
   return Number.isInteger(rounded) ? Math.round(rounded) : parseFloat(rounded.toFixed(1));
 }
 
-function PieceTooltip({ hoveredPiece, gameState, initialMousePos }) {
+function PieceTooltip({ hoveredPiece, gameState, initialMousePos, isModalActive = false }) {
   const popupRef = useRef(null);
   const targetMousePosRef = useRef(initialMousePos || { x: 0, y: 0 });
   const currentMousePosRef = useRef(initialMousePos || { x: 0, y: 0 });
@@ -69,7 +69,7 @@ function PieceTooltip({ hoveredPiece, gameState, initialMousePos }) {
     };
   }, [hoveredPiece]);
 
-  if (!hoveredPiece || gameState?.gameOver) return null;
+  if (!hoveredPiece || gameState?.gameOver || isModalActive || gameState?.pendingAscension) return null;
   const piece = hoveredPiece;
   const type = C.PIECE_TYPES[piece.key] || {};
   const maxHpValue = piece.maxHp ?? piece.currentHp ?? type.stats?.strength ?? piece.strength ?? 1;
@@ -124,7 +124,7 @@ function PieceTooltip({ hoveredPiece, gameState, initialMousePos }) {
   ] : [];
 
   return (
-    <div ref={popupRef} id="piecePopup" className="piece-popup pointer-events-none" style={{ display: 'block', position: 'fixed', top: 0, left: 0, zIndex: 10000, willChange: 'transform', transform: `translate3d(${Math.round(((initialMousePos?.x) || 100) + 18)}px, ${Math.round(((initialMousePos?.y) || 100) + 18)}px, 0)` }}>
+    <div ref={popupRef} id="piecePopup" className="piece-popup pointer-events-none" style={{ display: 'block', position: 'fixed', top: 0, left: 0, zIndex: 'var(--z-tooltip, 10050)', willChange: 'transform', transform: `translate3d(${Math.round(((initialMousePos?.x) || 100) + 18)}px, ${Math.round(((initialMousePos?.y) || 100) + 18)}px, 0)` }}>
       <strong>{type.name || 'Unit'}</strong> ({piece.team?.[0]?.toUpperCase()}{piece.team?.slice(1)})<br />
       <div style={{ margin: '3px 0 4px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}><span>HP</span><span style={{ color: hpColor }}>{formatHp(hpValue)}/{formatHp(maxHpValue)}</span></div>

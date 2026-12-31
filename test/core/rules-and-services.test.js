@@ -314,10 +314,13 @@ describe('Rules, API, services, audio, and effects behavior', () => {
     for (const expected of ['Frost Lord', 'Soul Linker', 'Yeti', 'Glacial Brute', 'Glacial Mage', 'Frost Archer', 'Glacier Monk', 'Ice Wisp']) {
       assert.ok(guideSrc.includes(`name: "${expected}"`), `UNIT_PROFILES missing ${expected}`);
     }
-    assert.ok(guideSrc.includes(`HP: ${PIECE_TYPES.snowFrostLord.stats.hp}, DEF: ${PIECE_TYPES.snowFrostLord.stats.def}, STR: ${PIECE_TYPES.snowFrostLord.stats.strength}`));
-    assert.ok(guideSrc.includes(`HP: ${PIECE_TYPES.snowYeti.stats.hp}, DEF: ${PIECE_TYPES.snowYeti.stats.def}, STR: ${PIECE_TYPES.snowYeti.stats.strength}`));
-    assert.ok(guideSrc.includes(`HP: ${PIECE_TYPES.snowGlacialBrute.stats.hp}, DEF: ${PIECE_TYPES.snowGlacialBrute.stats.def}, STR: ${PIECE_TYPES.snowGlacialBrute.stats.strength}`));
-    assert.ok(guideSrc.includes(`HP: ${PIECE_TYPES.snowFrostArcher.stats.hp}, DEF: ${PIECE_TYPES.snowFrostArcher.stats.def}, STR: ${PIECE_TYPES.snowFrostArcher.stats.strength}`));
+    for (const unitKey of ['snowFrostLord', 'snowYeti', 'snowGlacialBrute', 'snowFrostArcher']) {
+      assert.ok(
+        guideSrc.includes(`statsFromRegistry("${unitKey}")`) ||
+        guideSrc.includes(`HP: ${PIECE_TYPES[unitKey].stats.hp}, DEF: ${PIECE_TYPES[unitKey].stats.def}, STR: ${PIECE_TYPES[unitKey].stats.strength}`),
+        `guideData must derive or match stats for ${unitKey}`
+      );
+    }
 
     for (const role of ['Yeti', 'Glacial Brute', 'Frost Archer']) {
       assert.ok(guideSrc.includes(`unit: "${role}"`), `ASCENSION_ROLES missing ${role}`);
